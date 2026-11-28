@@ -19,9 +19,11 @@ import {
 import {
   AuthorizationService,
   type Capability,
+  type Transaction,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { RecoveryService } from "../../src/core/installation/RecoveryService";
 import { OrganizationService } from "../../src/core/organization/OrganizationService";
 import { MembershipService } from "../../src/features/members/MembershipService";
@@ -35,7 +37,7 @@ let runtimePool: Pool;
 let migrationPool: Pool;
 let db: Database;
 let authorization: AuthorizationService;
-let installationService: InstallationService;
+let installationService: InstallationService<Transaction>;
 let members: MembershipService;
 installationEmailChecks(() => ({ db, actor: syntheticActor, prepareClaim }));
 installationTemplateChecks(() => ({
@@ -123,7 +125,7 @@ beforeAll(async () => {
   });
   db = drizzle(runtimePool, { schema });
   authorization = new AuthorizationService(db);
-  installationService = new InstallationService(db);
+  installationService = new InstallationService(new PostgresInstallationStore(db));
   members = new MembershipService(db, authorization);
 });
 

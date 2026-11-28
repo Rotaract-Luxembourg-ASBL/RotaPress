@@ -1,26 +1,18 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  installation,
-  membership,
-  organization,
-} from "../../../db/schema/club";
-import type { Database } from "../../infrastructure/database/client";
-import { AuditRepository } from "../audit/AuditRepository";
 import {
   DomainError,
   requireRecentActor,
   requireVerifiedActor,
   type TrustedActor,
-  type Transaction,
 } from "../authorization/AuthorizationService";
 import {
   organizationIdentitySchema,
   type PublicOrganization,
 } from "../organization/organization_schemas";
 import { kitIdSchema } from "@/features/cms/kits/catalogue";
+import type { InstallationState, InstallationStore } from "./installation_store";
 
 const installationInput = organizationIdentitySchema.extend({
   claim: z.string().min(32).max(256),
@@ -33,41 +25,37 @@ function matchesClaim(raw: string, digest: string | null): boolean {
   return timingSafeEqual(submitted, Buffer.from(digest, "hex"));
 }
 
-export class InstallationService {
-  private readonly audit = new AuditRepository();
+function claimIsOpen(state: InstallationState | null): state is InstallationState {
+  return Boolean(
+    state &&
+    !state.completedAt &&
+    state.claimExpiresAt &&
+    state.claimExpiresAt.getTime() > Date.now(),
+  );
+}
 
+/** Engine-neutral protected owner setup; persistence is supplied by a store. */
+export class InstallationService<Tx> {
   constructor(
-    private readonly db: Database,
+    private readonly store: InstallationStore<Tx>,
     private readonly website?: {
       selectTemplate(
         actor: TrustedActor,
         input: unknown,
-        tx: Transaction,
+        tx: Tx,
       ): Promise<void>;
     },
   ) {}
 
   async isComplete(): Promise<boolean> {
-    const [state] = await this.db
-      .select({ completedAt: installation.completedAt })
-      .from(installation)
-      .where(eq(installation.id, 1));
+    const state = await this.store.readState();
     return Boolean(state?.completedAt);
   }
 
   async acceptsClaim(claim: string): Promise<boolean> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(claim)) return false;
-    const [state] = await this.db
-      .select()
-      .from(installation)
-      .where(eq(installation.id, 1));
-    return Boolean(
-      state &&
-      !state.completedAt &&
-      state.claimExpiresAt &&
-      state.claimExpiresAt.getTime() > Date.now() &&
-      matchesClaim(claim, state.claimHash),
-    );
+    const state = await this.store.readState();
+    return claimIsOpen(state) && matchesClaim(claim, state.claimHash);
   }
 
   async complete(
@@ -77,19 +65,12 @@ export class InstallationService {
     requireVerifiedActor(actor);
     requireRecentActor(actor);
     const { claim, templateId, ...identity } = installationInput.parse(input);
-    return this.db.transaction(async (tx) => {
+    return this.store.transaction(async (session) => {
       // The singleton lock covers verification and every installation write. A second
       // contender sees the consumed claim only after the winner commits.
-      const [state] = await tx
-        .select()
-        .from(installation)
-        .where(eq(installation.id, 1))
-        .for("update");
+      const state = await session.lockState();
       if (
-        !state ||
-        state.completedAt ||
-        !state.claimExpiresAt ||
-        state.claimExpiresAt.getTime() <= Date.now() ||
+        !claimIsOpen(state) ||
         state.nominatedEmail.toLowerCase() !==
           actor.email.trim().toLowerCase() ||
         !matchesClaim(claim, state.claimHash)
@@ -100,27 +81,9 @@ export class InstallationService {
           409,
         );
       }
-      const [created] = await tx
-        .insert(organization)
-        .values(identity)
-        .returning({ id: organization.id });
-      if (!created)
-        throw new Error("Organization insert did not return an identifier.");
-      await tx.insert(membership).values({
-        organizationId: created.id,
-        userId: actor.userId,
-        role: "owner",
-        status: "approved",
-      });
-      await tx
-        .update(installation)
-        .set({
-          organizationId: created.id,
-          completedAt: new Date(),
-          claimHash: null,
-          claimExpiresAt: null,
-        })
-        .where(eq(installation.id, 1));
+      const organizationId = await session.createOrganization(identity);
+      await session.addApprovedOwner(organizationId, actor.userId);
+      await session.markCompleted(organizationId);
       if (templateId) {
         if (!this.website) throw new Error("Website setup is unavailable.");
         await this.website.selectTemplate(
@@ -131,14 +94,14 @@ export class InstallationService {
             expectedVersion: 0,
             confirmed: true,
           },
-          tx,
+          session.tx,
         );
       }
-      await this.audit.record(tx, {
-        organizationId: created.id,
+      await session.recordAudit({
+        organizationId,
         actorUserId: actor.userId,
         action: "installation.completed",
-        targetId: created.id,
+        targetId: organizationId,
       });
       return identity;
     });

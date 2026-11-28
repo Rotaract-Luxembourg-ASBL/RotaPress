@@ -93,6 +93,31 @@ transports exercise adapter behavior without real provider calls. Google policy
 checks do not simulate a successful live callback. Report these distinctions in
 the pull request and retain exact command outcomes in local handover notes.
 
+## MariaDB engine
+
+Ported slices of the opt-in MariaDB engine run against real MariaDB 11.4 in the
+separate `tests/mariadb` group. `mariadb:prepare` starts the loopback-only MariaDB
+service, creates cPanel-shaped accounts (database-level grants) and applies the
+MariaDB migrations to the `rotapress_test` database. The disposable
+`rotapress_rehearsal` database is emptied by the migration recovery checks.
+
+```sh
+node scripts/pnpm.mjs mariadb:prepare
+node scripts/pnpm.mjs test:mariadb
+node scripts/pnpm.mjs mariadb:stop
+```
+
+| Group | Boundary |
+| ----- | -------- |
+| M01   | Forward migrations: exact schema check, replay, interruption recovery per DDL kind, changed or newer history, serialized migrators, drift |
+| M02   | Runtime account with data privileges only; guard triggers protect history; migrator maintenance path |
+| M03   | Session policy, JSON/UTF-8/UUID/UTC round trips past 2038, exact comparison |
+| C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
+
+Run the MariaDB group when a change touches a ported slice, the MariaDB schema or
+the shared connection policy. Schema changes to ported tables need both migration
+streams; see the [portable hosting plan](portable-hosting.md).
+
 ## Migrations and generated files
 
 For a hosting change, also run the isolated Docker rehearsal described in the

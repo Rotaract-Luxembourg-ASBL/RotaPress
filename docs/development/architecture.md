@@ -1,7 +1,8 @@
 # Architecture
 
 RotaPress is a modular monolith: one Next.js App Router application, one package
-manifest, one PostgreSQL migration history and one Better Auth integration.
+manifest, one Better Auth integration and one reviewed migration history per
+supported database engine (PostgreSQL 17 by default, MariaDB 11.4 in development).
 Each installation serves one club. Multi-tenant SaaS administration is outside
 its current scope.
 
@@ -19,8 +20,9 @@ src/
   ui/                    Shared interface components and styling
   locales/               Interface dictionaries
 db/
-  schema/                Feature-owned Drizzle definitions
+  schema/                Feature-owned Drizzle definitions (PostgreSQL)
   migrations/            Ordered SQL migrations and generated schema metadata
+  mariadb/               MariaDB schema, connection policy and migration stream
 scripts/                 Project bootstrap, services, migrations, jobs and checks
 tests/
   critical/              Scoped security and data-integrity checks
@@ -110,6 +112,19 @@ Runtime feature toggles never install or drop tables.
 Keep schema snapshots and the migration journal with their SQL. They are required
 migration tooling artifacts, not disposable documentation. Generated SQL remains
 subject to the 800-line authored-file limit.
+
+### Database engines
+
+`DATABASE_ENGINE` selects PostgreSQL (default) or MariaDB for one installation; it
+is never switched at runtime. MariaDB keeps its own schema modules in
+`db/mariadb/schema`, migrations in `db/mariadb/migrations` and runner in
+`scripts/mariadb`. Services stay engine-neutral: where SQL differs, a service is
+generic over its engine's transaction type and receives an engine store, as
+`InstallationService` does. On MariaDB the runtime account holds data privileges
+only, and guard triggers defined by the migrator protect the same history that
+PostgreSQL protects with per-table revokes. Feature slices port one at a time; the
+web application refuses MariaDB until all have parity. See the
+[portable hosting plan](portable-hosting.md) for conventions and status.
 
 ## Publication and files
 

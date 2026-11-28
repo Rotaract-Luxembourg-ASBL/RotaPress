@@ -18,6 +18,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { MediaService } from "../../src/features/media/MediaService";
 import { mediaMetadataRevision } from "../../src/features/media/media_automation";
 import type { Database } from "../../src/infrastructure/database/client";
@@ -86,7 +87,7 @@ async function installedClub() {
       new Date(Date.now() + 60_000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Media Club",
     tagline: "",

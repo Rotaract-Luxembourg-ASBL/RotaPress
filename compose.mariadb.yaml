@@ -1,0 +1,24 @@
+# Opt-in MariaDB engine, added to the rotapress-local project only by the
+# mariadb:prepare and mariadb:stop commands. Kept out of compose.yaml because Compose
+# resolves required variables in every service, even in unselected profiles.
+# Server defaults are left untouched, like a shared host: the RotaPress migration
+# runner enforces charset, collation, time zone and SQL mode.
+services:
+  mariadb:
+    profiles: [mariadb]
+    image: mariadb:11.4.14
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Run node scripts/pnpm.mjs mariadb:prepare first}
+    ports:
+      - "127.0.0.1:53306:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+    restart: unless-stopped
+
+volumes:
+  mariadb-data:

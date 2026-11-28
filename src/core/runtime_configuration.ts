@@ -1,8 +1,13 @@
 import { z } from "zod";
+import {
+  databaseEngines,
+  databaseTarget,
+} from "@/infrastructure/database/database_target";
 
 const schema = z.object({
   ROTAPRESS_DEPLOYMENT: z.enum(["local", "hosted"]).default("local"),
   ROTAPRESS_PROXY: z.enum(["none", "trusted"]).default("none"),
+  DATABASE_ENGINE: z.enum(databaseEngines).default("postgresql"),
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   APP_URL: z.url().default("http://127.0.0.1:3000"),
@@ -25,13 +30,8 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
       `Invalid server configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}.`,
     );
   const config = parsed.data;
-  const database = new URL(config.DATABASE_URL);
+  const database = databaseTarget(config.DATABASE_ENGINE, config.DATABASE_URL);
   const origin = new URL(config.APP_URL);
-  if (
-    !["postgres:", "postgresql:"].includes(database.protocol) ||
-    database.username !== "rotapress_app"
-  )
-    throw new Error("Use the restricted RotaPress runtime database account.");
   if (
     !["http:", "https:"].includes(origin.protocol) ||
     origin.username ||
@@ -43,16 +43,13 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
     throw new Error(
       "APP_URL must be the website origin, without credentials, a path or a query.",
     );
-  const loopbackDatabase = ["localhost", "127.0.0.1", "[::1]"].includes(
-    database.hostname,
-  );
   const loopbackOrigin = ["localhost", "127.0.0.1", "[::1]"].includes(
     origin.hostname,
   );
   if (config.ROTAPRESS_DEPLOYMENT === "local") {
     if (
-      !loopbackDatabase ||
-      !["/rotapress", "/rotapress_test"].includes(database.pathname)
+      !database.loopback ||
+      !["rotapress", "rotapress_test"].includes(database.database)
     )
       throw new Error(
         "This local release requires a dedicated local RotaPress database.",
@@ -61,7 +58,7 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
       throw new Error(
         "Local development requires a loopback application origin without a proxy.",
       );
-    if (config.LUMA_FIXTURE_ORIGIN && database.pathname !== "/rotapress_test")
+    if (config.LUMA_FIXTURE_ORIGIN && database.database !== "rotapress_test")
       throw new Error(
         "Provider fixtures require the disposable test database.",
       );
@@ -75,7 +72,7 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
         "Hosted RotaPress requires the public HTTPS website address.",
       );
     if (
-      database.pathname !== "/rotapress" ||
+      database.database !== "rotapress" ||
       !config.INTEGRATION_ENCRYPTION_KEY
     )
       throw new Error(
@@ -90,5 +87,11 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
         "Development providers and fixtures cannot run in a hosted installation.",
       );
   }
+  // Feature slices port to MariaDB one at a time; the web application stays on
+  // PostgreSQL until every slice has parity (docs/development/portable-hosting.md).
+  if (config.DATABASE_ENGINE !== "postgresql")
+    throw new Error(
+      "The MariaDB engine is not yet available to the web application. Use PostgreSQL 17 for now.",
+    );
   return { ...config, APP_URL: origin.origin };
 }

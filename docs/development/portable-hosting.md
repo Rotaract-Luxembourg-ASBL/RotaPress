@@ -1,0 +1,276 @@
+# Portable hosting plan
+
+RotaPress should install on the hosting a club already has. That includes a VPS or
+container platform with Docker, and ordinary shared Node hosting such as cPanel,
+which has no Docker and only a hosting control panel. Each installation chooses
+PostgreSQL or MariaDB. Installing should feel like WordPress: download a release,
+create a database in the hosting panel, open the website and follow the installer.
+
+**Status:** in development. Docker hosting with PostgreSQL 17 is the supported path
+today. The MariaDB foundation slice is implemented and tested against real MariaDB
+11.4, but the web application refuses the MariaDB engine until every feature slice
+has parity. Nothing here claims that a particular host has been accepted.
+
+## Goals
+
+1. **Install where Node runs.** Support two runtime shapes: the existing Docker
+   image, and a plain Node process started by the host (cPanel Node Selector and
+   Passenger, Plesk, systemd or a platform service).
+2. **Choose the database per installation.** PostgreSQL 17 stays the default.
+   MariaDB 11.4 is the opt-in engine for hosts that offer it. Both engines get the
+   same features, permissions and data protection.
+3. **Guided installation without Docker.** No build on the host, no database
+   commands and no manual migrations. The hosting panel creates the database and
+   accounts; RotaPress checks requirements and applies its own migrations.
+4. **Safe updates.** Back up, migrate, switch, then verify, with a documented
+   recovery path. Automatic deployment from `main` for the maintainers' `dev` site.
+5. **Fit shared hosting.** One process with bounded memory, scheduled work through
+   cron, no Redis, workers or extra services.
+6. **Keep the security model.** Restricted runtime credentials, protected history,
+   private files and the verified owner claim apply on every profile.
+
+## What "any hosting" requires
+
+| Capability | Requirement |
+| --- | --- |
+| Application runtime | Node.js 24.21 or a newer 24.x release |
+| Database | PostgreSQL 17, or MariaDB 11.4 with InnoDB |
+| Accounts | A migration account with full privileges on one database and a runtime account limited to data access |
+| Storage | A persistent writable directory outside the public web root |
+| Web | HTTPS for the site's domain, routed to the Node process |
+| Scheduling | A command every 1–5 minutes (cron or the panel's Cron Jobs page) |
+| Email | Outbound SMTP or HTTPS to Resend |
+
+Out of scope unless separately decided:
+
+- **PHP-only hosting.** RotaPress is a Node application; a PHP port would be a new product.
+- **Other database versions,** including MySQL 8 and other MariaDB series.
+- **Serverless or ephemeral hosting** without a persistent disk.
+- **Several application replicas.**
+
+## Hosting profiles
+
+| Profile | Runs through | Database | Scheduled work | Status |
+| --- | --- | --- | --- | --- |
+| Docker VPS or container platform | `node scripts/host.mjs` or the Dockerfile | PostgreSQL 17 | Hosted supervisor | Supported |
+| Shared Node hosting (cPanel; Krystal first) | The host's Node application manager | MariaDB 11.4 | Cron | In development |
+| Node server with PostgreSQL | systemd or a platform process | PostgreSQL 17 | Cron | Planned |
+| Docker with MariaDB | The Dockerfile | MariaDB 11.4 | Hosted supervisor | Planned after parity |
+
+The first live target is the maintainers' `dev` site on Krystal Amethyst charity
+hosting. On 28 November 2026 the maintainer reported Node.js 24.22.3, MariaDB 11.4.13,
+phpMyAdmin, Cron Jobs and Git Version Control on that account. Recheck these before
+the live rollout.
+
+## Target shared-hosting installation
+
+When phases 2 and 3 are complete, an operator will:
+
+1. In the hosting panel, create the domain or subdomain, one database and two
+   database users. Give the installer user all privileges, and give the website user
+   `SELECT, INSERT, UPDATE, DELETE` only.
+2. Download the release archive and extract it outside `public_html`, or use the
+   panel's Git deployment. The archive is already built, so nothing compiles on the host.
+3. Create the Node.js application in the panel: Node 24, the release folder as the
+   application root, and `server.js` as the startup file.
+4. Open `https://your-domain/install` and enter the one-time install key. RotaPress
+   writes this key to a private file in its data folder on first start, so only
+   someone with access to the hosting account can continue.
+5. Enter both database accounts, the email sender and the owner's email address.
+   The installer:
+   - runs the same checks as the host probe;
+   - saves private settings outside the web root;
+   - applies migrations with the installer account;
+   - shows the cron line to add.
+6. Continue with the existing owner email verification and club setup.
+
+The installer must follow these rules:
+
+- It accepts no settings before the install key is checked.
+- The key expires and works once.
+- Credentials are stored only in a mode-0600 file outside the web root.
+- The website process receives only the restricted runtime account.
+- The installer closes once installation completes.
+- It never replaces the owner claim or the verified-email requirement.
+
+## Architecture decisions
+
+The maintainer accepted these on 28 November 2026.
+
+- **One engine per installation.** `DATABASE_ENGINE` is `postgresql` (default) or
+  `mariadb`, validated together with the runtime URL and account in
+  [runtime configuration](../../src/core/runtime_configuration.ts). Engines are not
+  switched at runtime. Moving a club between engines is a reviewed data transfer.
+- **Shared above the database.** Domain services, authorization, validation, DTOs,
+  the interface, job logic and the REST/MCP contract are written once.
+- **Engine-specific below it.** Each engine has its own:
+  - schema modules (`db/schema` and `db/mariadb/schema`);
+  - migration stream (`db/migrations` and `db/mariadb/migrations`);
+  - stores or repositories where SQL differs;
+  - migration runner and privilege model.
+- **Stores, not a query framework.** A service is generic over its engine's
+  transaction type and receives a store. `InstallationService` uses
+  `PostgresInstallationStore` or `MariaDbInstallationStore`. Same-engine
+  collaborators can still join the transaction.
+- **Drivers.** `pg` for PostgreSQL and `mysql2` for MariaDB. `mysql2` is pure
+  JavaScript, so no native module has to build on a shared host.
+- **No third engine.** Other databases need a new decision.
+
+## MariaDB conventions
+
+| PostgreSQL | MariaDB 11.4 |
+| --- | --- |
+| `club` schema | The selected database, which may carry a cPanel account prefix (`cpuser_rotapress`) |
+| Exact `text` comparison | `utf8mb4_nopad_bin`: case, accent and trailing-space sensitive. Shared hosts often default to case-insensitive collations |
+| `timestamptz` | `DATETIME(3)` in UTC. Every connection sets `time_zone = '+00:00'`. `TIMESTAMP` would stop at 2038 |
+| `uuid` | `VARCHAR(36)` with random v4 values from Node; triggers use `RANDOM_BYTES` |
+| `jsonb` | MariaDB `JSON`, which is `LONGTEXT` with `JSON_VALID`, parsed on read by a custom column type |
+| `text[]` | JSON array (planned with the slices that use arrays) |
+| Partial unique index | A persistent generated column that is `NULL` outside the indexed state, plus a unique key |
+| `RETURNING` | An identifier generated before the insert, or a keyed read in the same transaction |
+| `ON CONFLICT` | `ON DUPLICATE KEY UPDATE` only where exactly one unique key can match; otherwise a locked read, then a write |
+| `REPEATABLE READ` | InnoDB raises no serialization failure. Each of the 26 such transactions needs review, with locking reads where a write depends on a read |
+| Advisory locks | `GET_LOCK` with a name derived from the database, held on one dedicated connection |
+| Per-table `REVOKE` | The runtime account gets data privileges on the database only. Guard triggers, defined by the migrator, reject protected changes from any other account. The runtime has no `TRIGGER`, `ALTER` or `DROP` |
+
+Every connection, including the runtime pool, the migrator and the probe, applies the
+shared [connection policy](../../db/mariadb/connection.mjs): UTC, exact collation,
+strict SQL mode with `ONLY_FULL_GROUP_BY`, and `READ COMMITTED` by default.
+
+## MariaDB migrations
+
+[`scripts/mariadb/migrations.mjs`](../../scripts/mariadb/migrations.mjs) applies the
+reviewed stream through one migrator connection. MariaDB DDL commits implicitly, so
+the runner works as follows:
+
+- **One migrator at a time.** A `GET_LOCK` scoped to the database serializes migrators.
+- **Ledger.** `rotapress_migration` records each migration's checksum and
+  per-statement progress. Guard triggers protect the ledger itself.
+- **Data statements** commit together with their progress record.
+- **Interruptions.** After an interruption, only the one in-flight DDL statement may
+  report that its object already exists. MariaDB 10.6+ DDL is atomic. Foreign keys
+  are confirmed by name, because InnoDB reports them with a generic error.
+- **Schema check.** Before a migration is marked applied, the live schema must match
+  that migration's Drizzle snapshot: tables, columns, types, nullability, collations,
+  indexes, foreign keys, checks and declared triggers.
+- **Refusals.** It refuses changed history and databases migrated by a newer release.
+- **Runtime gate.** `mariaDbSchemaIsCurrent` lets the runtime serve only against a
+  current schema.
+
+**Adding a schema change** to a ported table:
+1. Update both schema trees.
+2. Run `db:generate` and `db:generate:mariadb`.
+3. Write triggers or data changes in a reviewed custom migration.
+4. Test on both engines.
+
+Tables in slices that haven't been ported yet only change in the PostgreSQL stream.
+Their MariaDB baseline is written from the current schema when the slice ports.
+
+## Cost of two engines
+
+Measured at baseline `ac35ed6`:
+
+- **Schema and migrations.** 39 PostgreSQL schema modules and 48 migrations stay as
+  they are. MariaDB gets its own modules and stream, and every later change to a
+  ported table is written and reviewed twice. This is the main ongoing cost.
+- **Code that talks to the database.** 118 source files use the database client, and
+  85 of them use behavior that differs between engines:
+  - 56 `.returning()` calls;
+  - 25 upserts;
+  - 27 row locks;
+  - 86 raw SQL fragments, including 35 casts and about 41 JSON operators;
+  - 26 `REPEATABLE READ` transactions, 16 of which write.
+- **Database-enforced rules.** 9 triggers, 14 partial unique indexes and 18 array
+  columns need MariaDB equivalents. MariaDB enforces `CHECK` natively, so about 163
+  check constraints port with a syntax review.
+- **Tests.** Critical tests and both browser journeys run on both engines, which
+  roughly doubles database test time.
+
+## Phases
+
+### Phase 0: decision and plan (done)
+
+The decision is recorded in this guide, [AGENTS.md](../../AGENTS.md),
+[architecture](architecture.md) and the [roadmap](roadmap.md).
+
+### Phase 1: host capability proofs (operator action required)
+
+[`scripts/hosting/probe.mjs`](../../scripts/hosting/probe.mjs) reports what a host
+can do. It is read-only apart from one uniquely named synthetic table, which it
+removes again. It never prints credentials. Run it on the Krystal account with
+dedicated synthetic database accounts:
+
+```sh
+PROBE_MIGRATOR_URL='mariadb://cpuser_rotapress_migrator:…@localhost:3306/cpuser_rotapress' \
+PROBE_RUNTIME_URL='mariadb://cpuser_rotapress_app:…@localhost:3306/cpuser_rotapress' \
+node scripts/hosting/probe.mjs --chromium
+```
+
+It checks:
+
+- Node, CPU and memory limits, and CloudLinux, cPanel and Passenger markers;
+- private writable storage and free space;
+- Git and cron;
+- user namespaces and the sandboxed pinned Chromium;
+- Resend and SMTP reachability;
+- the MariaDB version, engine, defaults, binary logging and connection limits;
+- named locks, trigger creation, generated unique keys;
+- runtime grants, protected updates and `READ COMMITTED` writes.
+
+The probe can't show these, so they still need manual proof on the real account:
+
+- a minimal Next.js deployment through Node Selector, with its startup time, memory,
+  restart, HTTPS, secure cookies, headers, static assets and upload size;
+- cron frequency and timeouts;
+- the SSH or Git deployment channel;
+- a backup and restore rehearsal.
+
+Record each result, operator action and feature limit in this guide. Keep
+account-specific receipts in `.local/STATUS.md`.
+
+### Phase 2: database slices
+
+| Slice | Scope | Status |
+| --- | --- | --- |
+| S1 Foundation | Engine selection, MariaDB client and connection policy, migration runner, privilege model, Better Auth core tables, protected owner setup | Implemented and tested on real MariaDB. Web wiring and health remain |
+| S2 Club and members | Club settings, staff sign-in policy, memberships, member portal | Next |
+| S3 Website | CMS, media, publication, revisions, scheduled publication | Planned |
+| S4 Forms and email | Forms, submissions, delivery jobs, email connections | Planned |
+| S5 Events | Events, registrations, packages, prizes, guest access | Planned |
+| S6 Calendars and providers | Calendars, feeds, Luma | Planned |
+| S7 Automation and recovery | API keys, OAuth provider, receipts, jobs, content reset, owner recovery | Planned |
+| S8 Enablement | Lift the web-runtime guard; B01/B02 and a CI matrix on both engines | Planned |
+
+Each slice records its invariants below and adds MariaDB regressions in `tests/mariadb`.
+
+### Phase 3: installer, releases and deployment
+
+- A built standalone release archive with `public`, `.next/static` and traced runtime files.
+- The guided installer described above.
+- One cron entry that runs the existing bounded jobs.
+- MariaDB backup and restore of the database, uploads and keys.
+- A GitHub Actions deployment that:
+  - builds the exact tested commit;
+  - serializes deployments and refuses stale revisions;
+  - backs up, migrates and restarts;
+  - verifies HTTPS and `/api/health`.
+
+### Phase 4: acceptance on `dev`
+
+- A fresh install, owner verification and the principal workflows.
+- Repeat deployments that preserve data.
+- A failed deployment with recovery, on isolated synthetic data.
+- A published operator guide.
+
+## Invariant ledger
+
+| Operation | PostgreSQL | MariaDB | Regression |
+| --- | --- | --- | --- |
+| Consume the owner setup claim once | `FOR UPDATE` on the singleton row | InnoDB `FOR UPDATE` under `READ COMMITTED` | `tests/mariadb/owner-setup.test.ts` (racing claims) |
+| Organization identifier | `RETURNING id` | `randomUUID()` before the insert | `owner-setup.test.ts` |
+| One content generation per organization | `AFTER INSERT` PL/pgSQL trigger | `AFTER INSERT` trigger with a `RANDOM_BYTES` v4 UUID | `foundation.test.ts` M03, `owner-setup.test.ts` |
+| Audit entries are append-only | `REVOKE UPDATE, DELETE, TRUNCATE` | Guard triggers; runtime lacks `DROP` | `foundation.test.ts` M02 |
+| Installation, owner recovery and generation history | Per-table `REVOKE` | Guard triggers on the same operations | `foundation.test.ts` M02 |
+| Serialized migrations | `pg_advisory_lock` | `GET_LOCK` per database on one connection | `migrations.test.ts` M01 |
+| Exact token, email and slug equality | PostgreSQL `text` | `utf8mb4_nopad_bin` | `foundation.test.ts` M03 |
+| Email OTP sessions | Better Auth `pg` adapter | Better Auth `mysql` adapter, same plugin options | `owner-setup.test.ts` |

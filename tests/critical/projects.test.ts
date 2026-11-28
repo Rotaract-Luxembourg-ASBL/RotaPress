@@ -18,6 +18,7 @@ import {
 } from "../../src/core/authorization/AuthorizationService";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { MediaService } from "../../src/features/media/MediaService";
 import { ProjectReader } from "../../src/features/projects/ProjectReader";
 import { ProjectService } from "../../src/features/projects/ProjectService";
@@ -89,7 +90,7 @@ async function club() {
       new Date(Date.now() + 60_000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Projects Club",
     tagline: "",

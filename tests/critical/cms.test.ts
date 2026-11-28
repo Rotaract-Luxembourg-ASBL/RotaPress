@@ -15,6 +15,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { CmsService } from "../../src/features/cms";
 import { FormService } from "../../src/features/forms/FormService";
 import {
@@ -142,7 +143,7 @@ async function installedClub() {
       new Date(Date.now() + 60_000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic CMS Club",
     tagline: "",

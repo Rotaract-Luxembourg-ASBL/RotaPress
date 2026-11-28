@@ -21,6 +21,7 @@ import {
 } from "../../src/core/authorization/AuthorizationService";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { EventModuleService } from "../../src/features/events/EventModuleService";
 import { EventService } from "../../src/features/events/EventService";
 import { FormService } from "../../src/features/forms/FormService";
@@ -124,7 +125,7 @@ async function club() {
       new Date(Date.now() + 60000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Inbox Club",
     tagline: "",
