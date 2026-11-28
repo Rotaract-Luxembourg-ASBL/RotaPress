@@ -14,6 +14,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { EventService } from "../../src/features/events";
 import type { EventDraft } from "../../src/features/events/event_schemas";
 import type { Database } from "../../src/infrastructure/database/client";
@@ -127,7 +128,7 @@ async function club() {
     "INSERT INTO club.installation (id,nominated_email,claim_hash,claim_expires_at) VALUES (1,$1,$2,now()+interval '5 minutes')",
     [owner.email, createHash("sha256").update(claim).digest("hex")],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic event club",
     tagline: "",

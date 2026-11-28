@@ -47,7 +47,7 @@ function candidate(name) {
 }
 
 function scopedSnapshot(relative) {
-  return /^db\/migrations\/meta\/[^/]+\.json$/.test(relative);
+  return /^db\/(?:mariadb\/)?migrations\/meta\/[^/]+\.json$/.test(relative);
 }
 
 const violations = [];

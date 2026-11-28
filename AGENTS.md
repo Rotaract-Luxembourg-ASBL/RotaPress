@@ -17,10 +17,15 @@ to use or contribute to a fresh clone.
 
 ## Fixed decisions
 
-Use PostgreSQL 17, Drizzle with `pg`, Better Auth, Puck, local file storage and SMTP
-in one Node application. Use the project pnpm wrapper and pinned manifest/lockfile.
-Do not add another database engine, authentication system, content engine,
-microservice, generic job engine or executable plugin marketplace.
+Use Drizzle, Better Auth, Puck, local file storage and SMTP in one Node application.
+Each installation selects one database engine: PostgreSQL 17 with `pg` (default) or
+MariaDB 11.4 with `mysql2` (opt-in, for shared hosts such as cPanel). Keep the
+PostgreSQL migration history intact; MariaDB has its own reviewed stream. Follow the
+[portable hosting plan](docs/development/portable-hosting.md): share services and
+authorization, keep engine differences in stores and infrastructure, and change both
+schema trees once a slice is ported. Use the project pnpm wrapper and pinned
+manifest/lockfile. Do not add a third database engine, another authentication system,
+content engine, microservice, generic job engine or executable plugin marketplace.
 
 Use small composed classes for services, repositories and adapters where warranted;
 plain constructor injection; functions for React components and hooks. Keep strict

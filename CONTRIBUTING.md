@@ -13,7 +13,8 @@ documentation corrections can go straight to a pull request.
 Read the [architecture](docs/development/architecture.md),
 [roadmap](docs/development/roadmap.md) and relevant [feature guide](docs/README.md).
 Continue the existing application; do not introduce another authentication
-system, database engine or content engine.
+system, content engine or a database engine beyond PostgreSQL 17 and MariaDB 11.4.
+Database work follows the [portable hosting plan](docs/development/portable-hosting.md).
 
 Every feature change also needs an [API/MCP contract review](docs/development/automation.md):
 update shared operations, schemas, prompts and coverage as needed, record the

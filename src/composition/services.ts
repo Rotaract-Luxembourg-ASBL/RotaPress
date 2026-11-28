@@ -12,6 +12,7 @@ import { db } from "@/infrastructure/database/client";
 import { AuthorizationService } from "@/core/authorization/AuthorizationService";
 import { FeatureService } from "@/core/features/FeatureService";
 import { InstallationService } from "@/core/installation/InstallationService";
+import { PostgresInstallationStore } from "@/core/installation/PostgresInstallationStore";
 import { OrganizationService } from "@/core/organization/OrganizationService";
 import { MembershipService } from "@/features/members/MembershipService";
 import { RequestLimiter } from "@/core/RequestLimiter";
@@ -340,7 +341,10 @@ export const services = {
   starter: new CmsStarterService(cms),
   kits,
   websiteSetup,
-  installation: new InstallationService(db, websiteSetup),
+  installation: new InstallationService(
+    new PostgresInstallationStore(db),
+    websiteSetup,
+  ),
   organization: new OrganizationService(db, authorization, googleAuthStore),
   googleAuth: new GoogleAuthSettingsService(
     db,

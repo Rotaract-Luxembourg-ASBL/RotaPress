@@ -62,6 +62,11 @@ automatic migrations, persistent uploads, jobs, backup and fresh-stack restore.
 See [hosting](../guides/hosting.md) for operating instructions and
 [testing](testing.md) for local verification.
 
+The [portable hosting plan](portable-hosting.md) tracks installation on shared Node
+hosting without Docker (cPanel first) and the opt-in MariaDB 11.4 engine. Its
+foundation slice is tested against real MariaDB; the web application stays on
+PostgreSQL until every feature slice has parity.
+
 ## Release priorities
 
 - Validate clean installation and first-owner setup without demo data on each
@@ -152,7 +157,7 @@ API/MCP contract review. See [AI & API](../guides/ai-and-api.md) and the
 | Domains        | Ownership/setup records do not provision DNS, certificates, routing or custom-domain hosting                                                                                                                                     |
 | File storage   | Local JPEG/PNG/WebP images, PDF documents, MP3/AAC-LC audio and supported MP4/WebM video with bounded resumable uploads, authorized ranges and streamed backup/restore; object storage is not implemented                        |
 | Owner recovery | The local `.test` recovery command is not a hosted email-lockout procedure                                                                                                                                                       |
-| Hosting        | One application replica, PostgreSQL 17, persistent uploads, trusted HTTPS proxy and the hosted job supervisor                                                                                                                    |
+| Hosting        | One application replica, PostgreSQL 17, persistent uploads, trusted HTTPS proxy and the hosted job supervisor. Shared hosting with MariaDB 11.4 is in development and not yet installable                                     |
 
 External provider access defaults to disabled where operator flags apply. Saved
 configuration does not establish a working connection or authorize real mail.

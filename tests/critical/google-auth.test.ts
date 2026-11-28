@@ -19,6 +19,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { OrganizationService } from "../../src/core/organization/OrganizationService";
 import type { Database } from "../../src/infrastructure/database/client";
 import { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";
@@ -81,7 +82,7 @@ async function club() {
       new Date(Date.now() + 60000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Google Settings Club",
     tagline: "",

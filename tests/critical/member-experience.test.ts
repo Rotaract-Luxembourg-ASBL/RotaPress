@@ -10,6 +10,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
+import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
 import { MemberAccountService } from "../../src/features/members/MemberAccountService";
 import { MembershipService } from "../../src/features/members/MembershipService";
 import { DomainService } from "../../src/core/organization/DomainService";
@@ -90,7 +91,7 @@ async function installed() {
       new Date(Date.now() + 60000),
     ],
   );
-  await new InstallationService(db).complete(owner, {
+  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Experience Club",
     tagline: "",

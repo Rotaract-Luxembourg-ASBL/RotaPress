@@ -56,6 +56,7 @@ before opening an issue or pull request.
 
 - [Architecture](development/architecture.md): code layout, data model and security boundaries.
 - [Container hosting contract](development/hosting.md): runtime, persistent storage and recovery.
+- [Portable hosting plan](development/portable-hosting.md): shared hosting without Docker, MariaDB engine and status.
 - [Testing](development/testing.md): commands, critical scenarios and browser journeys.
 - [Security testing](development/security-testing.md): attack surfaces and assessment methods.
 - [REST/MCP extension contract](development/automation.md): operations, schemas, prompts and compatibility checks.

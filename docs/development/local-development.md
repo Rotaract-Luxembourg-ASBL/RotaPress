@@ -218,8 +218,29 @@ See [testing](testing.md) for the critical catalogue and focused commands.
 Do not point these scripts at a remote database.
 
 The 800-line checker includes untracked authored files. Its exceptions are
-package lockfiles, Drizzle-generated `db/migrations/meta/*.json`, properly marked
-generated types, and generated/build/vendor/private-data directories. Generated SQL is checked.
+package lockfiles, Drizzle-generated `db/migrations/meta/*.json` and
+`db/mariadb/migrations/meta/*.json`, properly marked generated types, and
+generated/build/vendor/private-data directories. Generated SQL is checked.
+
+### Optional MariaDB engine
+
+Contributors porting a slice to the opt-in MariaDB engine start a second local
+database service after the normal setup:
+
+```text
+node scripts/pnpm.mjs mariadb:prepare
+node scripts/pnpm.mjs mariadb:migrate
+node scripts/pnpm.mjs db:generate:mariadb
+node scripts/pnpm.mjs mariadb:stop
+```
+
+MariaDB 11.4 listens on `127.0.0.1:53306` with server defaults left untouched, like
+a shared host. Generated credentials stay in `.local/mariadb.env`; connection URLs
+for the migrator and runtime accounts are in `.local/mariadb-targets.env`. As on
+cPanel, `rotapress_migrator` holds all privileges on its databases and
+`rotapress_app` holds `SELECT, INSERT, UPDATE, DELETE` only. Prepare preserves
+existing data and credentials. The web application does not run on MariaDB yet;
+see the [portable hosting plan](portable-hosting.md).
 
 ## Local owner recovery
 

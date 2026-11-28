@@ -4,6 +4,11 @@ The [guided installer](../guides/hosting.md) is the default standalone path.
 `Dockerfile` is also the artifact for other container hosts; no hosting SDK,
 vendor database engine or separate application architecture is used.
 
+This contract covers PostgreSQL 17 in Docker. Shared Node hosting without Docker and
+the opt-in MariaDB 11.4 engine are in development; the
+[portable hosting plan](portable-hosting.md) defines their capability profile,
+privilege model and the `scripts/hosting/probe.mjs` host check.
+
 The Node base image comes from Docker's official publisher on
 [ECR Public](https://aws.amazon.com/blogs/containers/docker-official-images-now-available-on-amazon-elastic-container-registry-public/).
 Both stages use the same version and immutable multi-platform manifest digest,

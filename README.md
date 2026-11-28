@@ -134,7 +134,9 @@ See [testing](docs/development/testing.md) for focused commands.
 
 One Next.js App Router application using TypeScript, PostgreSQL 17, Drizzle with
 the `pg` driver, Better Auth and Puck. Local files store uploads; PostgreSQL stores
-durable jobs; a separate optional service captures synthetic development email. Exact versions live in
+durable jobs; a separate optional service captures synthetic development email.
+MariaDB 11.4 support for shared hosting without Docker, such as cPanel, is in
+development; see the [portable hosting plan](docs/development/portable-hosting.md). Exact versions live in
 [package.json](package.json), [pnpm-lock.yaml](pnpm-lock.yaml) and
 [compose.yaml](compose.yaml).
 
