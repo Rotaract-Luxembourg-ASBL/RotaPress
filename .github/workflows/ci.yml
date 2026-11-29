@@ -40,6 +40,9 @@ jobs:
       # The private visual review (C14) renders with Playwright's default Chromium.
       - run: sudo "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium
       - run: node node_modules/@playwright/test/cli.js install chromium
+      # Previews keep Chromium's sandbox, which needs unprivileged user namespaces
+      # (Ubuntu 24.04 restricts them through AppArmor).
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Disposable local services on the runner, bound to loopback.
       - run: node scripts/pnpm.mjs setup
       - if: matrix.engine == 'postgresql'
@@ -71,6 +74,9 @@ jobs:
         run: node scripts/pnpm.mjs mariadb:prepare
       - run: sudo "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium
       - run: node scripts/pnpm.mjs browser:install
+      # Previews keep Chromium's sandbox, which needs unprivileged user namespaces
+      # (Ubuntu 24.04 restricts them through AppArmor).
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: matrix.engine == 'postgresql'
         run: node scripts/pnpm.mjs build
       # Build-time placeholder only; the smoke server passes the test database.
