@@ -1,8 +1,8 @@
 import "server-only";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { installation } from "../../../db/schema/club";
-import { mediaAsset } from "../../../db/schema/media";
-import { project } from "../../../db/schema/projects";
+import { installation } from "@schema/club";
+import { mediaAsset } from "@schema/media";
+import { project } from "@schema/projects";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import { FeatureAvailability } from "../../core/features/FeatureAvailability";
 import type { Database } from "../../infrastructure/database/client";

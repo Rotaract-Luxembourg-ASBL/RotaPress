@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { Pool } from "pg";
+import { eq } from "drizzle-orm";
+import { upsert } from "@engine";
+import { rateLimit } from "@schema/auth";
+import { openTestDatabases } from "../support/database";
 import type {
   FormDto,
   SubmissionDto,
@@ -21,25 +23,6 @@ import {
 
 type MailSummary = { ID: string; To: Array<{ Address: string }> };
 const mailboxUrl = "http://127.0.0.1:18025";
-
-async function testDatabaseUrl() {
-  const environment = parseEnv(await readFile(".local/test.env", "utf8"));
-  if (!environment.DATABASE_URL) {
-    throw new Error("Run local test setup before the form browser check.");
-  }
-  const target = new URL(environment.DATABASE_URL);
-  if (
-    target.hostname !== "127.0.0.1" ||
-    target.port !== "55432" ||
-    target.pathname !== "/rotapress_test" ||
-    target.username !== "rotapress_app"
-  ) {
-    throw new Error(
-      "Form browser checks require the dedicated test database and restricted runtime role.",
-    );
-  }
-  return environment.DATABASE_URL;
-}
 
 async function mailText(recipient: string) {
   let text = "";
@@ -121,12 +104,17 @@ async function submissionAbuseBoundary(
   });
   expect(foreign.status()).toBe(403);
 
-  const database = new Pool({ connectionString: await testDatabaseUrl() });
+  // The restricted runtime account of the disposable local rotapress_test database.
+  const databases = await openTestDatabases();
+  const database = databases.db;
   const key = `app:form-submit-global:${createHash("sha256").update("local").digest("hex")}`;
   try {
-    await database.query(
-      "INSERT INTO club.rate_limit (id,key,count,last_request) VALUES ($1,$1,120,$2) ON CONFLICT (key) DO UPDATE SET count=120,last_request=EXCLUDED.last_request",
-      [key, Date.now()],
+    const lastRequest = Date.now();
+    await upsert(
+      database,
+      rateLimit,
+      { id: key, key, count: 120, lastRequest },
+      { target: rateLimit.key, set: { count: 120, lastRequest } },
     );
     const limited = await publicPage.request.post(endpoint, {
       headers: {
@@ -141,9 +129,9 @@ async function submissionAbuseBoundary(
   } finally {
     // Remove only the one known application bucket changed by this check.
     try {
-      await database.query("DELETE FROM club.rate_limit WHERE key=$1", [key]);
+      await database.delete(rateLimit).where(eq(rateLimit.key, key));
     } finally {
-      await database.end();
+      await databases.close();
     }
   }
 }

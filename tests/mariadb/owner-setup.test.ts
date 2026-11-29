@@ -12,7 +12,7 @@ import { contentGeneration } from "../../db/mariadb/schema/content-generation";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import { sessionAuthenticationMethod } from "../../src/core/auth/session_policy";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { MariaDbInstallationStore } from "../../src/core/installation/MariaDbInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import {
   createMariaDbDatabase,
   type MariaDbDatabase,
@@ -117,7 +117,7 @@ beforeAll(async () => {
   const targets = await mariaDbTargets();
   migrator = await openSession(targets.migrator);
   ({ db, pool } = createMariaDbDatabase(targets.runtime, 5));
-  installer = new InstallationService(new MariaDbInstallationStore(db));
+  installer = new InstallationService(new DatabaseInstallationStore(db));
 });
 
 beforeEach(async () => {

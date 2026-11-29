@@ -2,7 +2,7 @@
 
 RotaPress is a modular monolith: one Next.js App Router application, one package
 manifest, one Better Auth integration and one reviewed migration history per
-supported database engine (PostgreSQL 17 by default, MariaDB 11.4 in development).
+supported database engine (PostgreSQL 17 by default, MariaDB 11.4 opt-in).
 Each installation serves one club. Multi-tenant SaaS administration is outside
 its current scope.
 
@@ -44,6 +44,10 @@ image. The root startup supervisor prepares database roles and forward migration
 then runs web and bounded jobs as an unprivileged user with restricted credentials.
 PostgreSQL and uploads use persistent volumes; HTTPS terminates at the configured
 proxy. See the [hosting contract](hosting.md) for secrets, origins and recovery.
+Shared Node hosting instead receives a prebuilt MariaDB release
+(`scripts/release`): a startup file that serves a key-gated installer until private
+settings exist, checks the schema against the release, then starts Next's traced
+standalone server. See [shared hosting](../guides/shared-hosting.md).
 
 ## Request and dependency flow
 
@@ -118,12 +122,20 @@ subject to the 800-line authored-file limit.
 `DATABASE_ENGINE` selects PostgreSQL (default) or MariaDB for one installation; it
 is never switched at runtime. MariaDB keeps its own schema modules in
 `db/mariadb/schema`, migrations in `db/mariadb/migrations` and runner in
-`scripts/mariadb`. Services stay engine-neutral: where SQL differs, a service is
-generic over its engine's transaction type and receives an engine store, as
-`InstallationService` does. On MariaDB the runtime account holds data privileges
-only, and guard triggers defined by the migrator protect the same history that
-PostgreSQL protects with per-table revokes. Feature slices port one at a time; the
-web application refuses MariaDB until all have parity. See the
+`scripts/mariadb`.
+
+Each build compiles for one engine. Shared services import the schema tree through
+`@schema/*` and the engine module through `@engine`; `tsconfig.json` points both at
+PostgreSQL and `tsconfig.mariadb.json` at MariaDB, and `next.config.ts`, Vitest,
+Playwright and the jobs command select the matching configuration from
+`DATABASE_ENGINE`. The engine modules
+(`src/infrastructure/database/{postgresql,mariadb}/engine.ts`) export the same
+names: the client, transaction types and the dialect helpers for what SQL spells
+differently (returned rows, upserts, JSON reads, transaction locks, shared row
+locks). Services above them are written once. The database facade refuses to start
+when the configured engine differs from the build's. On MariaDB the runtime account
+holds data privileges only, and guard triggers defined by the migrator protect the
+same history that PostgreSQL protects with per-table revokes. See the
 [portable hosting plan](portable-hosting.md) for conventions and status.
 
 ## Publication and files
@@ -157,12 +169,14 @@ automatically publish the result.
 
 ## Jobs and provider boundaries
 
-PostgreSQL holds bounded durable notification and scheduling work. The development
+The database holds bounded durable notification and scheduling work. The development
 launcher and hosted supervisor periodically invoke the application's `jobs:run`
 command. The standalone `start` command runs only the web server; an operator
-using it outside the hosted supervisor must invoke jobs separately. There is no
-Redis or separate task platform. See [local development](local-development.md) and
-the [hosting contract](hosting.md) for the two launch modes.
+using it outside the hosted supervisor must invoke jobs separately. On shared Node
+hosting, cron calls the key-protected `/api/jobs` endpoint, which runs the same
+bounded batch (`runScheduledJobs`) inside the web process. There is no Redis or
+separate task platform. See [local development](local-development.md), the
+[hosting contract](hosting.md) and [shared hosting](../guides/shared-hosting.md).
 
 Workers recheck current scope and lifecycle, lease work, bound retries and preserve
 failure state. External requests have time/size limits and constrained destinations.

@@ -21,9 +21,9 @@ import {
 } from "../../src/integrations/automation/client_examples";
 
 // Protocol-only fixtures do not connect to a database or initialize Better Auth.
-vi.mock("../../src/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("../../src/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 
 describe("C14 documented contracts and failure privacy", () => {
   it("requires stable request IDs for mutations, with explicit durable upload-session exceptions", () => {

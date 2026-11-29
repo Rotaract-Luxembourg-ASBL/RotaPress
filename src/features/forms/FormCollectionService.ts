@@ -5,12 +5,12 @@ import {
   count,
   desc,
   eq,
-  ilike,
   isNotNull,
   isNull,
   sql,
 } from "drizzle-orm";
-import { form, formSubmission, formVersion } from "../../../db/schema/forms";
+import { countWhere, ilike, jsonText, textOrder } from "@engine";
+import { form, formSubmission, formVersion } from "@schema/forms";
 import {
   AuthorizationService,
   DomainError,
@@ -91,7 +91,7 @@ export class FormCollectionService {
       query.kind === "all" ? undefined : eq(form.kind, query.kind),
       query.search
         ? ilike(
-            sql`${form.draft}->>'title'`,
+            jsonText(form.draft, "title"),
             `%${query.search.replace(/[\\%_]/g, "\\$&")}%`,
           )
         : undefined,
@@ -101,23 +101,16 @@ export class FormCollectionService {
         const [totals] = await tx
           .select({
             all: count(),
-            active:
-              sql<number>`count(*) filter (where not ${form.archived})`.mapWith(
-                Number,
+            active: countWhere(eq(form.archived, false)),
+            published: countWhere(published),
+            draft: countWhere(draft),
+            archived: countWhere(eq(form.archived, true)),
+            changes: countWhere(
+              and(
+                eq(form.archived, false),
+                sql`${form.draftRevision} > coalesce((select ${formVersion.number} from ${formVersion} where ${formVersion.id} = ${form.publishedVersionId}), 0)`,
               ),
-            published:
-              sql<number>`count(*) filter (where ${published})`.mapWith(Number),
-            draft: sql<number>`count(*) filter (where ${draft})`.mapWith(
-              Number,
             ),
-            archived:
-              sql<number>`count(*) filter (where ${form.archived})`.mapWith(
-                Number,
-              ),
-            changes:
-              sql<number>`count(*) filter (where not ${form.archived} and ${form.draftRevision} > coalesce((select number from club.form_version where id = ${form.publishedVersionId}), 0))`.mapWith(
-                Number,
-              ),
           })
           .from(form)
           .where(boundary);
@@ -153,7 +146,7 @@ export class FormCollectionService {
           .where(filter)
           .orderBy(
             query.sort === "name"
-              ? asc(sql`${form.draft}->>'title'`)
+              ? asc(textOrder(jsonText(form.draft, "title")))
               : query.sort === "responses"
                 ? desc(responseCount)
                 : desc(form.updatedAt),

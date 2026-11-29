@@ -2,9 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { and, eq, isNotNull, lte } from "drizzle-orm";
+import { updateReturning } from "@engine";
 import { Temporal } from "@js-temporal/polyfill";
-import { calendar } from "../../../db/schema/calendar";
-import { calendarSource } from "../../../db/schema/calendar-sources";
+import { calendar } from "@schema/calendar";
+import { calendarSource } from "@schema/calendar-sources";
 import {
   AuthorizationService,
   DomainError,
@@ -474,17 +475,17 @@ export class CalendarSourceService {
       .limit(3);
     let refreshed = 0;
     for (const s of rows) {
-      const claimed = await this.db
-        .update(calendarSource)
-        .set({ nextSyncAt: new Date(Date.now() + 3600000) })
-        .where(
-          and(
-            eq(calendarSource.id, s.id),
-            eq(calendarSource.version, s.version),
-            lte(calendarSource.nextSyncAt, new Date()),
-          ),
-        )
-        .returning({ id: calendarSource.id });
+      const claimed = await updateReturning(
+        this.db,
+        calendarSource,
+        { nextSyncAt: new Date(Date.now() + 3600000) },
+        and(
+          eq(calendarSource.id, s.id),
+          eq(calendarSource.version, s.version),
+          lte(calendarSource.nextSyncAt, new Date()),
+        ),
+        { id: calendarSource.id },
+      );
       if (!claimed.length) continue;
       try {
         const identity = await this.resolveActor(s.sessionId, s.createdBy);

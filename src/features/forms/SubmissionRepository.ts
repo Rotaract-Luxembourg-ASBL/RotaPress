@@ -1,21 +1,8 @@
 import "server-only";
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lte,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import { user } from "../../../db/schema/auth";
-import {
-  formNotification,
-  formSubmission,
-  formVersion,
-} from "../../../db/schema/forms";
+import { and, count, desc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { jsonText } from "@engine";
+import { user } from "@schema/auth";
+import { formNotification, formSubmission, formVersion } from "@schema/forms";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -154,7 +141,7 @@ export class SubmissionRepository {
         status: formSubmission.status,
         createdAt: formSubmission.createdAt,
         versionNumber: formVersion.number,
-        title: sql<string>`${formVersion.definition}->>'title'`,
+        title: jsonText<string>(formVersion.definition, "title"),
       })
       .from(formSubmission)
       .innerJoin(

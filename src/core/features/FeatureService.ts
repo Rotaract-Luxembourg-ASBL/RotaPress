@@ -1,5 +1,6 @@
 import "server-only";
-import { clubFeature } from "../../../db/schema/features";
+import { clubFeature } from "@schema/features";
+import { upsert } from "@engine";
 import type { Database } from "../../infrastructure/database/client";
 import {
   AuthorizationService,
@@ -58,13 +59,15 @@ export class FeatureService {
           version: current.version + 1,
           lastDisabledAt: values.enabled ? current.lastDisabledAt : new Date(),
         };
-        await tx
-          .insert(clubFeature)
-          .values({ organizationId, key: values.key, ...updated })
-          .onConflictDoUpdate({
+        await upsert(
+          tx,
+          clubFeature,
+          { organizationId, key: values.key, ...updated },
+          {
             target: [clubFeature.organizationId, clubFeature.key],
             set: updated,
-          });
+          },
+        );
         await this.audit.record(tx, {
           organizationId,
           actorUserId: actor.userId,

@@ -1,14 +1,15 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { insertIgnoringDuplicates } from "@engine";
 import { z } from "zod";
-import { organization } from "../../../db/schema/club";
-import { lumaApiEvent } from "../../../db/schema/luma-sync";
-import { eventPackageSource } from "../../../db/schema/event-packages";
+import { organization } from "@schema/club";
+import { lumaApiEvent } from "@schema/luma-sync";
+import { eventPackageSource } from "@schema/event-packages";
 import {
   lumaWebhook,
   lumaWebhookReceipt as receipts,
-} from "../../../db/schema/luma-webhooks";
+} from "@schema/luma-webhooks";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -300,17 +301,19 @@ export class LumaWebhookService {
         .where(
           and(eq(receipts.webhookId, id), lt(receipts.receivedAt, cutoff)),
         );
-      await tx
-        .insert(receipts)
-        .values({
-          webhookId: id,
-          eventType: payload.data.type,
-          providerEventId: data.data.id,
-          bodyHash: createHash("sha256").update(body).digest("hex"),
-        })
-        .onConflictDoNothing({
-          target: [receipts.webhookId, receipts.bodyHash],
-        });
+      await insertIgnoringDuplicates(
+        tx,
+        receipts,
+        [
+          {
+            webhookId: id,
+            eventType: payload.data.type,
+            providerEventId: data.data.id,
+            bodyHash: createHash("sha256").update(body).digest("hex"),
+          },
+        ],
+        [receipts.webhookId, receipts.bodyHash],
+      );
       return { accepted: true };
     });
   }

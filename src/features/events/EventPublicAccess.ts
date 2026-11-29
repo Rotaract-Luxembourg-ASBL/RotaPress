@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull, isNotNull } from "drizzle-orm";
-import { clubEvent } from "../../../db/schema/events";
-import { installation } from "../../../db/schema/club";
+import { clubEvent } from "@schema/events";
+import { installation } from "@schema/club";
 import {
   DomainError,
   type DatabaseExecutor,

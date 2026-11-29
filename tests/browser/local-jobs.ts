@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseEnv, promisify } from "node:util";
 import { z } from "zod";
+import { testDatabaseUrls, testEngine } from "../support/database";
 import { startLumaFixture } from "./luma-provider-fixture.mjs";
 
 const receipt = z.object({
@@ -13,17 +14,10 @@ const receipt = z.object({
 });
 /** Real process invocations, restricted to the isolated test database and Mailpit. */
 export async function runLocalTestJobs(origin: string, lumaFixture = false) {
-  const test = parseEnv(await readFile(".local/test.env", "utf8"));
+  // The restricted runtime account of the disposable local rotapress_test database.
+  const { runtime } = await testDatabaseUrls();
   const local = parseEnv(await readFile(".env.local", "utf8"));
-  if (!test.DATABASE_URL)
-    throw new Error("Run local test setup before browser jobs.");
-  const target = new URL(test.DATABASE_URL);
-  if (
-    target.hostname !== "127.0.0.1" ||
-    target.port !== "55432" ||
-    target.pathname !== "/rotapress_test" ||
-    target.username !== "rotapress_app"
-  )
+  if (new URL(runtime).username !== "rotapress_app")
     throw new Error(
       "Browser jobs require the disposable local test database, restricted runtime role and Mailpit.",
     );
@@ -43,7 +37,13 @@ export async function runLocalTestJobs(origin: string, lumaFixture = false) {
         env: {
           ...process.env,
           ...local,
-          DATABASE_URL: test.DATABASE_URL,
+          DATABASE_ENGINE: testEngine,
+          DATABASE_URL: runtime,
+          // tsx resolves @engine and @schema for the engine under test.
+          TSX_TSCONFIG_PATH:
+            testEngine === "mariadb"
+              ? "tsconfig.mariadb.json"
+              : "tsconfig.json",
           APP_URL: origin,
           LUMA_API_REQUESTS_ENABLED: "false",
           FORM_WEBHOOK_REQUESTS_ENABLED: "false",

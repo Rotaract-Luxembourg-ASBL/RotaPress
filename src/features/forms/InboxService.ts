@@ -2,20 +2,20 @@ import "server-only";
 import {
   and,
   asc,
+  count,
   desc,
   eq,
-  ilike,
   inArray,
   gte,
   lt,
   isNull,
   or,
-  sql,
   type SQL,
 } from "drizzle-orm";
-import { clubEvent } from "../../../db/schema/events";
-import { user } from "../../../db/schema/auth";
-import { form, formSubmission, formVersion } from "../../../db/schema/forms";
+import { ilike, jsonAsText, jsonText } from "@engine";
+import { clubEvent } from "@schema/events";
+import { user } from "@schema/auth";
+import { form, formSubmission, formVersion } from "@schema/forms";
 import {
   AuthorizationService,
   DomainError,
@@ -91,7 +91,7 @@ export class InboxService {
     scope: SQL | undefined,
     filter: ReturnType<typeof inboxFormQuerySchema.parse>,
   ): Promise<InboxFormPage> {
-    const title = sql<string>`${form.draft}->>'title'`;
+    const title = jsonText<string>(form.draft, "title");
     const search = `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`;
     const where = and(
       scope,
@@ -118,8 +118,8 @@ export class InboxService {
             eq(clubEvent.organizationId, form.organizationId),
           ),
         );
-    const [count] = await executor
-      .select({ total: sql<number>`count(*)::int` })
+    const [matched] = await executor
+      .select({ total: count() })
       .from(form)
       .leftJoin(
         clubEvent,
@@ -129,7 +129,7 @@ export class InboxService {
         ),
       )
       .where(where);
-    const total = count?.total ?? 0;
+    const total = matched?.total ?? 0;
     const page = Math.min(
       filter.page,
       Math.max(1, Math.ceil(total / filter.pageSize)),
@@ -174,10 +174,10 @@ export class InboxService {
           const search = `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`;
           conditions.push(
             or(
-              ilike(sql`${formSubmission.answers}::text`, search),
+              ilike(jsonAsText(formSubmission.answers), search),
               ilike(user.name, search),
               ilike(user.email, search),
-              ilike(sql`${formVersion.definition}->>'title'`, search),
+              ilike(jsonText(formVersion.definition, "title"), search),
             ),
           );
         }
@@ -228,7 +228,7 @@ export class InboxService {
         const totals = await tx
           .select({
             status: formSubmission.status,
-            count: sql<number>`count(*)::integer`,
+            count: count(),
           })
           .from(formSubmission)
           .innerJoin(

@@ -6,16 +6,22 @@ import {
   eq,
   exists,
   gte,
-  ilike,
   isNotNull,
   isNull,
   lt,
   sql,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import { user } from "../../../db/schema/auth";
-import { membership } from "../../../db/schema/club";
-import { clubEvent, eventManager } from "../../../db/schema/events";
+import {
+  alias,
+  countWhere,
+  ilike,
+  insertIgnoringDuplicates,
+  insertReturning,
+  textOrder,
+} from "@engine";
+import { user } from "@schema/auth";
+import { membership } from "@schema/club";
+import { clubEvent, eventManager } from "@schema/events";
 import type {
   DatabaseExecutor,
   Transaction,
@@ -132,30 +138,12 @@ export class EventRepository {
         const [counts] = await tx
           .select({
             all: count(),
-            active:
-              sql<number>`count(*) filter (where ${predicates.active})`.mapWith(
-                Number,
-              ),
-            published:
-              sql<number>`count(*) filter (where ${predicates.published})`.mapWith(
-                Number,
-              ),
-            draft:
-              sql<number>`count(*) filter (where ${predicates.draft})`.mapWith(
-                Number,
-              ),
-            cancelled:
-              sql<number>`count(*) filter (where ${predicates.cancelled})`.mapWith(
-                Number,
-              ),
-            archived:
-              sql<number>`count(*) filter (where ${predicates.archived})`.mapWith(
-                Number,
-              ),
-            upcoming:
-              sql<number>`count(*) filter (where ${predicates.upcoming})`.mapWith(
-                Number,
-              ),
+            active: countWhere(predicates.active),
+            published: countWhere(predicates.published),
+            draft: countWhere(predicates.draft),
+            cancelled: countWhere(predicates.cancelled),
+            archived: countWhere(predicates.archived),
+            upcoming: countWhere(predicates.upcoming),
           })
           .from(clubEvent)
           .where(scope);
@@ -175,7 +163,7 @@ export class EventRepository {
           .where(where)
           .orderBy(
             input.sort === "title"
-              ? clubEvent.title
+              ? textOrder(clubEvent.title)
               : input.sort === "starts"
                 ? clubEvent.startsAt
                 : desc(clubEvent.createdAt),
@@ -299,10 +287,9 @@ export class EventRepository {
     managerUserId: string,
     tx: Transaction,
   ) {
-    const [event] = await tx
-      .insert(clubEvent)
-      .values(input)
-      .returning({ id: clubEvent.id });
+    const [event] = await insertReturning(tx, clubEvent, input, {
+      id: clubEvent.id,
+    });
     await tx.insert(eventManager).values({
       eventId: event.id,
       organizationId: input.organizationId,
@@ -326,13 +313,23 @@ export class EventRepository {
           eq(eventManager.role, "manager"),
         ),
       );
-    await tx
-      .insert(eventManager)
-      .values({ eventId: id, organizationId, userId, role: "manager" })
-      .onConflictDoUpdate({
-        target: [eventManager.eventId, eventManager.userId],
-        set: { role: "manager" },
-      });
+    // A locked read, not an upsert: MariaDB's ON DUPLICATE KEY UPDATE would also
+    // match the one-responsible-manager key and silently update another row.
+    const assignment = and(
+      eq(eventManager.eventId, id),
+      eq(eventManager.userId, userId),
+    );
+    const [assigned] = await tx
+      .select({ role: eventManager.role })
+      .from(eventManager)
+      .where(assignment)
+      .for("update");
+    if (assigned)
+      await tx.update(eventManager).set({ role: "manager" }).where(assignment);
+    else
+      await tx
+        .insert(eventManager)
+        .values({ eventId: id, organizationId, userId, role: "manager" });
   }
 
   async role(
@@ -389,10 +386,9 @@ export class EventRepository {
     role: "editor" | "registration-manager",
   ) {
     if (operation === "grant")
-      await tx
-        .insert(eventManager)
-        .values({ eventId: id, organizationId, userId, role })
-        .onConflictDoNothing();
+      await insertIgnoringDuplicates(tx, eventManager, [
+        { eventId: id, organizationId, userId, role },
+      ]);
     else
       await tx
         .delete(eventManager)

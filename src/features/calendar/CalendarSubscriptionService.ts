@@ -1,12 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { upsert } from "@engine";
 import { z } from "zod";
-import {
-  calendarSubscription,
-  calendarNotification,
-} from "../../../db/schema/calendar";
-import { organization } from "../../../db/schema/club";
+import { calendarSubscription, calendarNotification } from "@schema/calendar";
+import { organization } from "@schema/club";
 import {
   DomainError,
   requireVerifiedActor,
@@ -61,15 +59,20 @@ export class CalendarSubscriptionService {
           ),
         );
       if (!existing && !values.active) return { saved: true };
-      const [saved] = await tx
-        .insert(calendarSubscription)
-        .values({
+      const subscriber = and(
+        eq(calendarSubscription.calendarId, values.calendarId),
+        eq(calendarSubscription.userId, actor.userId),
+      );
+      await upsert(
+        tx,
+        calendarSubscription,
+        {
           ...values,
           organizationId: org,
           userId: actor.userId,
           fingerprint: this.reader.fingerprint(source),
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: [
             calendarSubscription.calendarId,
             calendarSubscription.userId,
@@ -85,8 +88,13 @@ export class CalendarSubscriptionService {
             subscribedAt: new Date(),
             checkedAt: new Date(),
           },
-        })
-        .returning({ id: calendarSubscription.id });
+        },
+      );
+      // The upsert holds this subscriber's row lock, so the stored identifier is exact.
+      const [saved] = await tx
+        .select({ id: calendarSubscription.id })
+        .from(calendarSubscription)
+        .where(subscriber);
       await tx
         .update(calendarNotification)
         .set({ status: "cancelled", leaseToken: null, leaseExpiresAt: null })

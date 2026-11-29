@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { installation } from "../../../db/schema/club";
-import { googleAuthConfiguration } from "../../../db/schema/google-auth";
+import { installation } from "@schema/club";
+import { googleAuthConfiguration } from "@schema/google-auth";
 import type { Database } from "../../infrastructure/database/client";
 import type { CredentialCipher } from "../../infrastructure/security/CredentialCipher";
 import {

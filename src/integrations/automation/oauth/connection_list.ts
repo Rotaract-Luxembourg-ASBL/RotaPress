@@ -1,6 +1,13 @@
 import "server-only";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
-import { oauthClient } from "../../../../db/schema/oauth";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import {
+  descNullsLast,
+  ilike,
+  jsonDocument,
+  jsonText,
+  stringListText,
+} from "@engine";
+import { oauthClient } from "@schema/oauth";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -32,23 +39,17 @@ export async function listOAuthConnections(
       );
       // Better Auth has persisted both JSON objects and JSON-encoded strings.
       // Invalid legacy strings must not make casts fail or enter another scope.
-      const metadata = sql`(case when jsonb_typeof(${oauthClient.metadata}) = 'string'
-      then case when pg_input_is_valid(${oauthClient.metadata} #>> '{}', 'jsonb')
-        then (${oauthClient.metadata} #>> '{}')::jsonb else null end
-      else ${oauthClient.metadata} end)`;
+      const metadata = jsonDocument(oauthClient.metadata);
       const search = `%${query.search.replace(/[\\%_]/g, "\\$&")}%`;
       const filter = and(
         eq(oauthClient.userId, actor.userId),
-        sql`${metadata}->>'purpose' = 'rotapress-oauth-v1'`,
-        sql`${metadata}->>'organizationId' = ${access.organizationId}`,
+        sql`${jsonText(metadata, "purpose")} = 'rotapress-oauth-v1'`,
+        sql`${jsonText(metadata, "organizationId")} = ${access.organizationId}`,
         query.search
           ? or(
               ilike(oauthClient.name, search),
               ilike(oauthClient.clientId, search),
-              ilike(
-                sql`array_to_string(${oauthClient.redirectUris}, ' ')`,
-                search,
-              ),
+              ilike(stringListText(oauthClient.redirectUris), search),
             )
           : undefined,
       );
@@ -74,7 +75,7 @@ export async function listOAuthConnections(
         .from(oauthClient)
         .where(filter)
         .orderBy(
-          sql`${oauthClient.createdAt} desc nulls last`,
+          descNullsLast(oauthClient.createdAt),
           desc(oauthClient.clientId),
         )
         .limit(query.pageSize)

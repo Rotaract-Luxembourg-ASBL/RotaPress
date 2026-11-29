@@ -1,10 +1,11 @@
 import "server-only";
 import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { upsert } from "@engine";
 import {
   lumaApiEvent,
   lumaGuestProjection,
   lumaSyncRun,
-} from "../../../db/schema/luma-sync";
+} from "@schema/luma-sync";
 import type {
   DatabaseExecutor,
   Transaction,
@@ -160,16 +161,18 @@ export class LumaSyncRepository {
         observedAt: now,
         lastSeenRunId: runId,
       };
-      await tx
-        .insert(lumaGuestProjection)
-        .values({ organizationId: org, eventId, sourceId, ...values })
-        .onConflictDoUpdate({
+      await upsert(
+        tx,
+        lumaGuestProjection,
+        { organizationId: org, eventId, sourceId, ...values },
+        {
           target: [
             lumaGuestProjection.sourceId,
             lumaGuestProjection.providerGuestId,
           ],
           set: values,
-        });
+        },
+      );
     }
     await tx
       .update(lumaGuestProjection)
@@ -193,18 +196,21 @@ export class LumaSyncRepository {
       );
   }
   async prune(org: string, eventId: string, tx: Transaction, sourceId: string) {
-    const old = await tx
-      .select({ id: lumaSyncRun.id })
-      .from(lumaSyncRun)
-      .where(
-        and(
-          eq(lumaSyncRun.organizationId, org),
-          eq(lumaSyncRun.eventId, eventId),
-          eq(lumaSyncRun.sourceId, sourceId),
-        ),
-      )
-      .orderBy(desc(lumaSyncRun.startedAt))
-      .offset(10);
+    // Every recorded run is pruned in the same transaction, so a source holds at most
+    // eleven here; keep the newest ten (MariaDB accepts OFFSET only after a LIMIT).
+    const old = (
+      await tx
+        .select({ id: lumaSyncRun.id })
+        .from(lumaSyncRun)
+        .where(
+          and(
+            eq(lumaSyncRun.organizationId, org),
+            eq(lumaSyncRun.eventId, eventId),
+            eq(lumaSyncRun.sourceId, sourceId),
+          ),
+        )
+        .orderBy(desc(lumaSyncRun.startedAt))
+    ).slice(10);
     if (old.length)
       await tx.delete(lumaSyncRun).where(
         inArray(

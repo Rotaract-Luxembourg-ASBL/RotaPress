@@ -1,8 +1,8 @@
 import "server-only";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
-import { clubEvent } from "../../../db/schema/events";
-import { eventRegistration } from "../../../db/schema/registrations";
+import { clubEvent } from "@schema/events";
+import { eventRegistration } from "@schema/registrations";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,

@@ -1,14 +1,8 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
-import {
-  formWebhook,
-  formWebhookDelivery,
-} from "../../../db/schema/form-webhooks";
-import {
-  form,
-  formNotification,
-  formSubmission,
-} from "../../../db/schema/forms";
+import { and, eq } from "drizzle-orm";
+import { insertReturning, sqlClock } from "@engine";
+import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
+import { form, formNotification, formSubmission } from "@schema/forms";
 import {
   DomainError,
   requireVerifiedActor,
@@ -105,19 +99,16 @@ export class SubmissionIntake {
       }
       membershipStatus = applied.status;
     }
-    const [submission] = await tx
-      .insert(formSubmission)
-      .values({
-        organizationId,
-        formId,
-        versionId: version.id,
-        requestId: values.requestId,
-        payloadHash: hash,
-        answers,
-        submittedByUserId: applicant?.userId ?? null,
-        membershipStatus,
-      })
-      .returning();
+    const [submission] = await insertReturning(tx, formSubmission, {
+      organizationId,
+      formId,
+      versionId: version.id,
+      requestId: values.requestId,
+      payloadHash: hash,
+      answers,
+      submittedByUserId: applicant?.userId ?? null,
+      membershipStatus,
+    });
     const settings = formSettingsSchema.parse({
       recipients: current.recipients,
       retentionDays: current.retentionDays,
@@ -129,7 +120,7 @@ export class SubmissionIntake {
           formId,
           submissionId: submission.id,
           recipient,
-          reviewedAt: sql`clock_timestamp()`,
+          reviewedAt: sqlClock(),
         })),
       );
     }
@@ -150,7 +141,7 @@ export class SubmissionIntake {
         submissionId: submission.id,
         webhookId: webhook.id,
         revision: webhook.revision,
-        reviewedAt: sql`clock_timestamp()`,
+        reviewedAt: sqlClock(),
       });
     return receipt(submission, false, definition.successMessage);
   }

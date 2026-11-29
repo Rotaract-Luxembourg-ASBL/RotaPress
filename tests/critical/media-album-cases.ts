@@ -1,9 +1,10 @@
+import { insertReturning } from "@engine";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
-import { mediaAlbumRevision } from "../../db/schema/media-albums";
-import { cmsContent, cmsRevision, cmsVariant } from "../../db/schema/cms";
+import { membership } from "@schema/club";
+import { mediaAlbumRevision } from "@schema/media-albums";
+import { cmsContent, cmsRevision, cmsVariant } from "@schema/cms";
 import type {
   AuthorizationService,
   StaffAccess,
@@ -31,28 +32,22 @@ export function mediaAlbumChecks(fixture: () => Fixture) {
         filename: "checkpoint.png",
         bytes: imageBytes,
       });
-      const [content] = await db
-        .insert(cmsContent)
-        .values({ organizationId: scope.organizationId, kind: "page" })
-        .returning();
-      const [variant] = await db
-        .insert(cmsVariant)
-        .values({
-          organizationId: scope.organizationId,
-          contentId: content.id,
-          locale: "en",
-        })
-        .returning();
-      const [revision] = await db
-        .insert(cmsRevision)
-        .values({
-          variantId: variant.id,
-          title: "Recovery page",
-          slug: "recovery-page",
-          data: {},
-          createdBy: owner.userId,
-        })
-        .returning();
+      const [content] = await insertReturning(db, cmsContent, {
+        organizationId: scope.organizationId,
+        kind: "page",
+      });
+      const [variant] = await insertReturning(db, cmsVariant, {
+        organizationId: scope.organizationId,
+        contentId: content.id,
+        locale: "en",
+      });
+      const [revision] = await insertReturning(db, cmsRevision, {
+        variantId: variant.id,
+        title: "Recovery page",
+        slug: "recovery-page",
+        data: {},
+        createdBy: owner.userId,
+      });
       await db
         .update(cmsVariant)
         .set({ draftRevisionId: revision.id })

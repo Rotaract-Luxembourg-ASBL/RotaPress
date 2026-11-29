@@ -1,4 +1,5 @@
-import "server-only";
+// Server code reaches this module through the server-only database facade
+// (../client.ts); test harnesses and scripts import the engine module directly.
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 import { createPool, type Pool, type PoolConnection } from "mysql2";
 import * as schema from "../../../../db/mariadb/schema";

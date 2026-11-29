@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { auditEntry, membership } from "../../db/schema/club";
-import { lumaConnection } from "../../db/schema/integrations";
+import { auditEntry, membership } from "@schema/club";
+import { lumaConnection } from "@schema/integrations";
 import type {
   AuthorizationService,
   TrustedActor,

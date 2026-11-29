@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { clubFeature } from "../../db/schema/features";
+import { clubFeature } from "@schema/features";
 import sharp from "sharp";
 import {
   cmsContent,
   cmsRevision,
   cmsSite,
   cmsVariant,
-} from "../../db/schema/cms";
+} from "@schema/cms";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,

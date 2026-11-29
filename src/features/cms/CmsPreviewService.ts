@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, lt, or } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
-import { cmsPreview } from "../../../db/schema/editorial-history";
+import { cmsPreview } from "@schema/editorial-history";
 import {
   DomainError,
   type TrustedActor,
@@ -110,17 +111,19 @@ export class CmsPreviewService {
           ),
         );
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-      const [snapshot] = await tx
-        .insert(cmsPreview)
-        .values({
+      const [snapshot] = await insertReturning(
+        tx,
+        cmsPreview,
+        {
           contentId: draft.id,
           organizationId: prepared.organizationId,
           userId: actor.userId,
           sessionId: actor.sessionId,
           payload,
           expiresAt,
-        })
-        .returning({ id: cmsPreview.id });
+        },
+        { id: cmsPreview.id },
+      );
       return {
         url: `/admin/website/${draft.id}/preview?locale=${draft.locale}&snapshot=${snapshot.id}`,
         expiresAt: expiresAt.toISOString(),

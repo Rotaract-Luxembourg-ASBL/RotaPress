@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { hasTruncatePrivilege } from "../support/database";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
-import { clubEvent, eventManager } from "../../db/schema/events";
+import { membership } from "@schema/club";
+import { clubEvent, eventManager } from "@schema/events";
 import {
   eventDraw,
   eventDrawResult,
   eventDrawReview,
   eventDrawSlot,
-} from "../../db/schema/event-draws";
+} from "@schema/event-draws";
 import { EventEntryService } from "../../src/features/events/EventEntryService";
 import { EventDrawService } from "../../src/features/events/EventDrawService";
 import { EventPrizeService } from "../../src/features/events/EventPrizeService";
@@ -279,13 +280,7 @@ export function eventDrawChecks(get: () => Context) {
       await expect(
         s.db.delete(eventDrawSlot).where(eq(eventDrawSlot.drawId, one.id)),
       ).rejects.toThrow();
-      expect(
-        (
-          await s.db.execute<{ allowed: boolean }>(
-            sql`select has_table_privilege(current_user, 'club.event_draw_result', 'TRUNCATE') as allowed`,
-          )
-        ).rows[0].allowed,
-      ).toBe(false);
+      expect(await hasTruncatePrivilege(s.db, eventDrawResult)).toBe(false);
       expect(
         freezeDrawSchema.safeParse({ ...input, mode: "live" }).success,
       ).toBe(false);

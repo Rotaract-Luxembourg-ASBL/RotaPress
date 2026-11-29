@@ -1,0 +1,87 @@
+name: Deploy dev
+# Deploys main to the maintainers' dev site after CI passes for that exact commit.
+# Off until the `dev` environment sets DEV_DEPLOY_ENABLED=true with its SSH
+# secrets; see docs/guides/shared-hosting.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      vars.DEV_DEPLOY_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 45
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      SITE_URL: ${{ vars.DEV_SITE_URL }}
+      APP_PATH: ${{ vars.DEV_APP_PATH }}
+      DATA_DIR: ${{ vars.DEV_DATA_DIR }}
+      REMOTE_NODE: ${{ vars.DEV_NODE_PATH || 'node' }}
+      TARGET: ${{ secrets.DEV_SSH_TARGET }}
+      SSH_PORT: ${{ vars.DEV_SSH_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - name: Refuse a stale revision
+        run: |
+          git fetch --quiet origin main
+          if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "A newer commit is on main; its own run deploys it."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+      - run: node scripts/pnpm.mjs install --frozen-lockfile
+      - name: Build the release of this commit
+        run: node scripts/pnpm.mjs release:build
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEV_SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEV_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          printf 'Host dev\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  BatchMode yes\n  StrictHostKeyChecking yes\n' \
+            "${TARGET#*@}" "${TARGET%@*}" "$SSH_PORT" > ~/.ssh/config
+      - name: Refuse to replace a newer deployed revision
+        run: |
+          deployed=$(ssh dev "cat '$APP_PATH/current/RELEASE.json' 2>/dev/null" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit)}catch{}})')
+          if [ -n "$deployed" ] && ! git merge-base --is-ancestor "$deployed" "$SHA"; then
+            echo "The deployed revision is not an ancestor of $SHA; refusing to deploy out of order."
+            exit 1
+          fi
+      - name: Upload and activate (backup, migrate, switch, restart)
+        id: activate
+        run: |
+          archive=$(ls .local/release/*.tar.gz)
+          name=$(basename "$archive" .tar.gz)
+          ssh dev "mkdir -p '$APP_PATH/incoming' '$APP_PATH/releases'"
+          scp -q "$archive" "dev:$APP_PATH/incoming/$name.tar.gz"
+          # Extract beside, never over, the live release; activate moves it into place.
+          ssh dev "set -e; cd '$APP_PATH'; staging=\$(mktemp -d \"\$PWD/incoming/extract.XXXXXX\"); \
+            tar -xzf 'incoming/$name.tar.gz' -C \"\$staging\"; rm 'incoming/$name.tar.gz'; \
+            ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' \"\$staging/$name/app/scripts/release/deploy.mjs\" activate --app-path '$APP_PATH' --staged \"\$staging/$name\""
+      - name: Verify HTTPS and health
+        run: |
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 20 \
+            "$SITE_URL/api/health" | grep -q '"status":"ok"'
+      - name: Return to the previous release when no migration ran
+        if: failure() && steps.activate.outcome == 'success'
+        run: |
+          ssh dev "ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' '$APP_PATH/current/app/scripts/release/deploy.mjs' rollback --app-path '$APP_PATH'"

@@ -1,8 +1,9 @@
 import "server-only";
-import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { ilike } from "@engine";
 import { z } from "zod";
-import { user } from "../../../db/schema/auth";
-import { eventRegistration } from "../../../db/schema/registrations";
+import { user } from "@schema/auth";
+import { eventRegistration } from "@schema/registrations";
 import {
   collectionPage,
   collectionQuerySchema,

@@ -2,15 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import {
-  calendar,
-  calendarPage,
-  calendarSchedule,
-} from "../../../db/schema/calendar";
-import { calendarSource } from "../../../db/schema/calendar-sources";
+import { calendar, calendarPage, calendarSchedule } from "@schema/calendar";
+import { calendarSource } from "@schema/calendar-sources";
 import { calendarImportAdapter } from "./providers/adapters";
-import { installation, membership } from "../../../db/schema/club";
-import { user } from "../../../db/schema/auth";
+import { installation, membership } from "@schema/club";
+import { user } from "@schema/auth";
 import { FeatureAvailability } from "@/core/features/FeatureAvailability";
 import type { Database } from "@/infrastructure/database/client";
 import {

@@ -1,16 +1,18 @@
+import { insertReturning } from "@engine";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import * as schema from "../../db/schema";
+import * as schema from "@schema";
+import {
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { MemberAccountService } from "../../src/features/members/MemberAccountService";
 import { MembershipService } from "../../src/features/members/MembershipService";
 import { DomainService } from "../../src/core/organization/DomainService";
@@ -31,37 +33,20 @@ import { defaultSiteSeo } from "../../src/features/cms/site_seo";
 import { selectProfiles } from "../../src/features/partners/collection_selection";
 import type { Database } from "../../src/infrastructure/database/client";
 
-let pool: Pool;
-let migrator: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
-function connection(value: string | undefined) {
-  if (!value) throw new Error("Run local setup first.");
-  const url = new URL(value);
-  if (
-    !["127.0.0.1", "localhost"].includes(url.hostname) ||
-    url.pathname !== "/rotapress_test"
-  )
-    throw new Error("Only the disposable local test database is allowed.");
-  return value;
-}
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  pool = new Pool({ connectionString: connection(env.DATABASE_URL), max: 5 });
-  migrator = new Pool({
-    connectionString: connection(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(pool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
 });
 beforeEach(async () => {
-  await migrator.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 afterAll(async () => {
-  await Promise.all([pool?.end(), migrator?.end()]);
+  await databases?.close();
 });
 
 async function identity(label: string): Promise<TrustedActor> {
@@ -83,15 +68,13 @@ async function identity(label: string): Promise<TrustedActor> {
 async function installed() {
   const owner = await identity("owner");
   const claim = randomBytes(32).toString("hex");
-  await migrator.query(
-    "INSERT INTO club.installation (id,nominated_email,claim_hash,claim_expires_at) VALUES (1,$1,$2,$3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(schema.installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Experience Club",
     tagline: "",
@@ -307,17 +290,14 @@ it("C02 verifies exact domain ownership without activating origins and enforces 
     domains.change(owner, { id: failed.items[0].id, operation: "verify" }),
   ).rejects.toMatchObject({ code: "DNS_NOT_VERIFIED" });
   expect((await domains.workspace(owner)).items[0].verifiedAt).toBeNull();
-  const [event] = await db
-    .insert(schema.clubEvent)
-    .values({
+  const [event] = await insertReturning(db, schema.clubEvent, {
       organizationId: scope.organizationId,
       title: "Synthetic event domain",
       slug: "synthetic-event-domain",
       startsAt: new Date("2030-06-12T14:00:00Z"),
       timezone: "Europe/Luxembourg",
       createdBy: owner.userId,
-    })
-    .returning();
+    });
   await expect(
     domains.add(owner, {
       hostname: "night.example.org",

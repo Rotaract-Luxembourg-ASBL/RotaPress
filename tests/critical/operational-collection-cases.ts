@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { clubEvent, eventManager } from "../../db/schema/events";
-import { calendarSchedule } from "../../db/schema/calendar";
+import { clubEvent, eventManager } from "@schema/events";
+import { calendarSchedule } from "@schema/calendar";
 import type { Context } from "./luma-sync-fixture";
 import { activity, calendarFixture } from "./calendar-cases";
 

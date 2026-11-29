@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { automationAvailability } from "../../../db/schema/automation-availability";
-import { installation } from "../../../db/schema/club";
+import { upsert } from "@engine";
+import { automationAvailability } from "@schema/automation-availability";
+import { installation } from "@schema/club";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,
@@ -91,16 +92,18 @@ export class AutomationAvailability {
         enabled: values.enabled,
         version: (current?.version ?? 0) + 1,
       };
-      await tx
-        .insert(automationAvailability)
-        .values({ organizationId, kind: values.kind, ...update })
-        .onConflictDoUpdate({
+      await upsert(
+        tx,
+        automationAvailability,
+        { organizationId, kind: values.kind, ...update },
+        {
           target: [
             automationAvailability.organizationId,
             automationAvailability.kind,
           ],
           set: update,
-        });
+        },
+      );
       await new AuditRepository().record(tx, {
         organizationId,
         actorUserId: actor.userId,

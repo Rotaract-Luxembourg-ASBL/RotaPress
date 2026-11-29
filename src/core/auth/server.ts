@@ -10,8 +10,9 @@ import {
   createAuthMiddleware,
   getOAuthState,
 } from "better-auth/api";
-import * as schema from "../../../db/schema/auth";
-import * as oauthSchema from "../../../db/schema/oauth";
+import { authDatabaseProvider } from "@engine";
+import * as schema from "@schema/auth";
+import * as oauthSchema from "@schema/oauth";
 import { automationOAuthValidation, oauthOptions } from "./automation_oauth";
 import { config } from "@/core/config";
 import { db } from "@/infrastructure/database/client";
@@ -44,7 +45,7 @@ function createAuth(google: GoogleProviderConfiguration | null) {
     trustedOrigins: [config.APP_URL],
     advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
     database: drizzleAdapter(db, {
-      provider: "pg",
+      provider: authDatabaseProvider,
       schema: { ...schema, ...oauthSchema },
       transaction: true,
     }),

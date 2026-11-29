@@ -1,8 +1,8 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { calendar } from "../../../db/schema/calendar";
-import { organization } from "../../../db/schema/club";
-import { emailTemplateOverride } from "../../../db/schema/email";
+import { calendar } from "@schema/calendar";
+import { organization } from "@schema/club";
+import { emailTemplateOverride } from "@schema/email";
 import {
   AuthorizationService,
   DomainError,

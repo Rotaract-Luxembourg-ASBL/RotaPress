@@ -1,5 +1,5 @@
 import "server-only";
-import { form } from "../../../db/schema/forms";
+import { form } from "@schema/forms";
 import {
   AuthorizationService,
   DomainError,

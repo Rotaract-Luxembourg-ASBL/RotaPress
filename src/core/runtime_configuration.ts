@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 import {
   databaseEngines,
@@ -20,6 +21,18 @@ const schema = z.object({
   CALENDAR_FEED_REQUESTS_ENABLED: z.enum(["true", "false"]).default("false"),
   EMAIL_REMOTE_DELIVERY_ENABLED: z.enum(["true", "false"]).default("false"),
   LUMA_FIXTURE_ORIGIN: z.url().optional(),
+  // Private data folder outside the application, for releases that are replaced on
+  // update (shared Node hosting). Defaults to the project's .data folder.
+  ROTAPRESS_DATA_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value), "Use an absolute data folder path.")
+    .optional(),
+  // SHA-256 of the cron key that may start the scheduled jobs through /api/jobs.
+  // Unset (Docker supervisor and local development): the endpoint does not exist.
+  ROTAPRESS_CRON_KEY_SHA256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 
 /** Startup policy is explicit; hosting never relaxes development/test targeting. */
@@ -87,11 +100,18 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
         "Development providers and fixtures cannot run in a hosted installation.",
       );
   }
-  // Feature slices port to MariaDB one at a time; the web application stays on
-  // PostgreSQL until every slice has parity (docs/development/portable-hosting.md).
-  if (config.DATABASE_ENGINE !== "postgresql")
+  // Installations stay on PostgreSQL until MariaDB parity is proven. Only the local
+  // disposable test database may run MariaDB, to run that proof (critical tests and
+  // browser journeys); see docs/development/portable-hosting.md.
+  if (
+    config.DATABASE_ENGINE !== "postgresql" &&
+    !(
+      config.ROTAPRESS_DEPLOYMENT === "local" &&
+      database.database === "rotapress_test"
+    )
+  )
     throw new Error(
-      "The MariaDB engine is not yet available to the web application. Use PostgreSQL 17 for now.",
+      "The MariaDB engine is not yet available to installations. Use PostgreSQL 17 for now.",
     );
   return { ...config, APP_URL: origin.origin };
 }

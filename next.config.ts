@@ -8,8 +8,19 @@ const policy =
 const config: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
+  // Prebuilt releases for shared Node hosting (scripts/release/build.mjs) ship the
+  // traced standalone server; Docker and local runs keep `next start`.
+  ...(process.env.ROTAPRESS_STANDALONE === "1" ? { output: "standalone" as const } : {}),
+  typescript: {
+    tsconfigPath:
+      process.env.DATABASE_ENGINE === "mariadb"
+        ? "tsconfig.mariadb.json"
+        : "tsconfig.json",
+  },
   serverExternalPackages: [
     "pg",
+    // Traced into releases: the installer and operator commands load it too.
+    "mysql2",
     "nodemailer",
     "playwright-core",
     "mediainfo.js",

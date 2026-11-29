@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
-import { installation, organization } from "../../../db/schema/club";
-import { form, formVersion } from "../../../db/schema/forms";
+import { installation, organization } from "@schema/club";
+import { form, formVersion } from "@schema/forms";
 import {
   DomainError,
   type DatabaseExecutor,

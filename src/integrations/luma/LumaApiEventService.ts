@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { lumaApiEvent } from "../../../db/schema/luma-sync";
+import { lumaApiEvent } from "@schema/luma-sync";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,

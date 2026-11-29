@@ -1,9 +1,7 @@
 import "server-only";
 import { and, count, eq, isNotNull } from "drizzle-orm";
-import {
-  lumaAvailability,
-  lumaEventLink,
-} from "../../../db/schema/integrations";
+import { upsert } from "@engine";
+import { lumaAvailability, lumaEventLink } from "@schema/integrations";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -79,17 +77,19 @@ export class LumaAvailabilityService {
           "Reload the current Luma availability before confirming.",
           409,
         );
-      await tx
-        .insert(lumaAvailability)
-        .values({
+      await upsert(
+        tx,
+        lumaAvailability,
+        {
           organizationId,
           enabled: values.enabled,
           version: current.version + 1,
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: lumaAvailability.organizationId,
           set: { enabled: values.enabled, version: current.version + 1 },
-        });
+        },
+      );
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,

@@ -1,11 +1,12 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
+import { insertReturning, textOrder } from "@engine";
 import { z } from "zod";
 import {
   eventPackage,
   eventPackageRevision,
   eventPackageSource,
-} from "../../../db/schema/event-packages";
+} from "@schema/event-packages";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -77,7 +78,7 @@ export class EventPackageService {
           eq(eventPackageSource.eventId, eventId),
         ),
       )
-      .orderBy(asc(eventPackageSource.label), asc(eventPackageSource.id));
+      .orderBy(asc(textOrder(eventPackageSource.label)), asc(eventPackageSource.id));
   }
   private async rows(
     organizationId: string,
@@ -364,17 +365,14 @@ export class EventPackageService {
               409,
             );
         }
-        const [revision] = await tx
-          .insert(eventPackageRevision)
-          .values({
+        const [revision] = await insertReturning(tx, eventPackageRevision, {
             packageId,
             eventId,
             organizationId,
             snapshot,
             sourceId: snapshot.checkoutEnabled ? row.sourceId : null,
             createdBy: actor.userId,
-          })
-          .returning({ id: eventPackageRevision.id });
+          }, { id: eventPackageRevision.id });
         publishedRevisionId = revision.id;
       }
       await tx

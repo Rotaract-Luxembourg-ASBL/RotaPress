@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, count, eq, gt } from "drizzle-orm";
-import { apikey } from "../../../db/schema/auth";
+import { apikey } from "@schema/auth";
 import { auth } from "@/core/auth/server";
 import { scheduledActor } from "@/core/auth/scheduled_actor";
 import {

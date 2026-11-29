@@ -33,7 +33,8 @@ export function previewOrigin(rawPort = process.env.PORT ?? "3000") {
 /** Static application files only. Never use a user URL as a file path or fetch target. */
 export async function readPreviewStatic(
   pathname: string,
-  root = process.cwd(),
+  // Not a traced dependency: .next/static and public ship beside the server.
+  root = /* turbopackIgnore: true */ process.cwd(),
 ): Promise<PreviewAsset | null> {
   if (
     !/^\/[A-Za-z0-9_./-]+$/.test(pathname) ||

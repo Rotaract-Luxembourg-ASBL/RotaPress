@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { EventRevisionWriter } from "./EventRevisionWriter";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { organization } from "../../../db/schema/club";
+import { organization } from "@schema/club";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,

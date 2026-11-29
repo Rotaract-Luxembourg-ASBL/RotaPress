@@ -117,9 +117,16 @@ async function synthetic(record, migrator, runtime, table, created) {
   record("runtime:read-committed", transaction === null ? "pass" : "fail", `read-committed write transaction: ${detail(transaction)}`);
 }
 
-/** @param {(id: string, status: string, detail: string) => void} record */
-export async function probeDatabase(record) {
-  const migratorUrl = process.env.PROBE_MIGRATOR_URL;
+/**
+ * @param {(id: string, status: string, detail: string) => void} record
+ * @param {{ migratorUrl?: string, runtimeUrl?: string }} [targets] the release
+ *   installer passes the entered accounts; the probe command reads PROBE_* variables.
+ */
+export async function probeDatabase(record, targets = {
+  migratorUrl: process.env.PROBE_MIGRATOR_URL,
+  runtimeUrl: process.env.PROBE_RUNTIME_URL,
+}) {
+  const { migratorUrl, runtimeUrl } = targets;
   if (!migratorUrl) return record("mariadb", "info", "set PROBE_MIGRATOR_URL (and PROBE_RUNTIME_URL) to test MariaDB");
   const table = `rotapress_probe_${randomBytes(4).toString("hex")}`;
   let migrator;
@@ -127,7 +134,7 @@ export async function probeDatabase(record) {
   let created = false;
   try {
     const migratorTarget = mariaDbConnectionOptions(migratorUrl);
-    const runtimeTarget = process.env.PROBE_RUNTIME_URL ? mariaDbConnectionOptions(process.env.PROBE_RUNTIME_URL) : null;
+    const runtimeTarget = runtimeUrl ? mariaDbConnectionOptions(runtimeUrl) : null;
     if (runtimeTarget && (runtimeTarget.host !== migratorTarget.host || runtimeTarget.port !== migratorTarget.port ||
         runtimeTarget.database !== migratorTarget.database || runtimeTarget.user === migratorTarget.user)) {
       record("mariadb:target", "fail", "use two distinct accounts for the same synthetic database and server");

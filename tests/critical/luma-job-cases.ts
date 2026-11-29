@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { FeatureService } from "../../src/core/features/FeatureService";
-import { membership } from "../../db/schema/club";
-import { clubEvent } from "../../db/schema/events";
-import { lumaConnection } from "../../db/schema/integrations";
-import { registrationSettings } from "../../db/schema/registrations";
+import { membership } from "@schema/club";
+import { clubEvent } from "@schema/events";
+import { lumaConnection } from "@schema/integrations";
+import { registrationSettings } from "@schema/registrations";
 import { eventFieldsSchema } from "../../src/features/events/event_schemas";
-import { lumaApiEvent, lumaGuestProjection } from "../../db/schema/luma-sync";
-import { lumaReconciliationJob as jobs } from "../../db/schema/luma-jobs";
+import { lumaApiEvent, lumaGuestProjection } from "@schema/luma-sync";
+import { lumaReconciliationJob as jobs } from "@schema/luma-jobs";
 import {
   type Context,
   fixture,

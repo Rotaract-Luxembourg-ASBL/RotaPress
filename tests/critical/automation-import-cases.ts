@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { automationImport } from "../../db/schema/automation";
-import { membership } from "../../db/schema/club";
+import { automationImport } from "@schema/automation";
+import { membership } from "@schema/club";
 import { ContentImportService } from "../../src/integrations/automation/ContentImportService";
 import { RequestLimiter } from "../../src/core/RequestLimiter";
 import type { AutomationPrincipal } from "../../src/integrations/automation/AutomationAccess";

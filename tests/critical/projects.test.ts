@@ -1,24 +1,25 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
-import { parseEnv } from "node:util";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { auditEntry, membership } from "../../db/schema/club";
-import { mediaUsage } from "../../db/schema/media";
-import { project } from "../../db/schema/projects";
+import { user } from "@schema/auth";
+import { auditEntry, installation, membership } from "@schema/club";
+import {
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
+import { mediaUsage } from "@schema/media";
+import { project } from "@schema/projects";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { MediaService } from "../../src/features/media/MediaService";
 import { ProjectReader } from "../../src/features/projects/ProjectReader";
 import { ProjectService } from "../../src/features/projects/ProjectService";
@@ -29,8 +30,8 @@ import {
 import type { Database } from "../../src/infrastructure/database/client";
 import { LocalStorageDriver } from "../../src/infrastructure/storage/LocalStorageDriver";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let projects: ProjectService;
@@ -47,18 +48,6 @@ const action = (row: ProjectDto) => ({
   confirmed: true,
 });
 
-function testDatabase(value: string | undefined) {
-  if (!value) throw new Error("Run local setup before Projects checks.");
-  const target = new URL(value);
-  if (
-    !["127.0.0.1", "localhost"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  )
-    throw new Error(
-      "Projects checks require the dedicated local rotapress_test database.",
-    );
-  return value;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   const userId = randomUUID();
@@ -82,15 +71,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function club() {
   const owner = await actor("project-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60_000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60_000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Projects Club",
     tagline: "",
@@ -103,16 +90,8 @@ async function club() {
 }
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: testDatabase(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: testDatabase(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   media = new MediaService(
     db,
@@ -124,13 +103,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
   if (
     path.dirname(storageRoot) !== storageBase ||
     !/^projects-[0-9a-f-]{36}$/u.test(path.basename(storageRoot))
@@ -371,10 +348,10 @@ describe("C03 Projects publication and current authority", () => {
     ).rejects.toMatchObject({ code: "PROJECT_SUMMARY_REQUIRED" });
     let row = await projects.create(owner, content);
     row = await projects.change(owner, row.id, "publish", action(row));
-    await migrationPool.query(
-      "UPDATE club.project SET published = $1 WHERE id = $2",
-      [JSON.stringify({ title: "bad", privateField: "secret" }), row.id],
-    );
+    await migrator
+      .update(project)
+      .set({ published: { title: "bad", privateField: "secret" } })
+      .where(eq(project.id, row.id));
     expect(await reader.publicList()).toEqual([]);
     expect(await reader.publicBySlug(row.slug)).toBeNull();
     await expect(

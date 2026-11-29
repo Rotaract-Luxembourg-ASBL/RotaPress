@@ -1,10 +1,11 @@
+import { insertReturning } from "@engine";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { cmsContent, cmsRevision, cmsVariant } from "../../db/schema/cms";
-import { membership } from "../../db/schema/club";
-import { eventManager, eventModule } from "../../db/schema/events";
-import { mediaAsset, mediaUsage } from "../../db/schema/media";
+import { cmsContent, cmsRevision, cmsVariant } from "@schema/cms";
+import { membership } from "@schema/club";
+import { eventManager, eventModule } from "@schema/events";
+import { mediaAsset, mediaUsage } from "@schema/media";
 import type {
   AuthorizationService,
   StaffAccess,
@@ -33,28 +34,19 @@ export function mediaUsageChecks(get: () => Fixture) {
     title: string,
     eventId?: string,
   ) {
-    const [content] = await f.db
-      .insert(cmsContent)
-      .values({
+    const [content] = await insertReturning(f.db, cmsContent, {
         organizationId,
         kind: "page",
         ...(eventId ? { eventId, moduleKey: "website" as const } : {}),
-      })
-      .returning();
-    const [variant] = await f.db
-      .insert(cmsVariant)
-      .values({ organizationId, contentId: content.id, locale: "en" })
-      .returning();
-    const [revision] = await f.db
-      .insert(cmsRevision)
-      .values({
+      });
+    const [variant] = await insertReturning(f.db, cmsVariant, { organizationId, contentId: content.id, locale: "en" });
+    const [revision] = await insertReturning(f.db, cmsRevision, {
         variantId: variant.id,
         title,
         slug: `usage-${content.id}`,
         data: {},
         createdBy: owner.userId,
-      })
-      .returning();
+      });
     await f.db
       .update(cmsVariant)
       .set({ draftRevisionId: revision.id })
@@ -74,18 +66,13 @@ export function mediaUsageChecks(get: () => Fixture) {
         pages.push(
           await page(f, owner, scope.organizationId, `Usage page ${index}`),
         );
-      const historical = await f.db
-        .insert(cmsRevision)
-        .values(
-          Array.from({ length: 520 }, (_, index) => ({
+      const historical = await insertReturning(f.db, cmsRevision, Array.from({ length: 520 }, (_, index) => ({
             variantId: pages[0].variant.id,
             title: `Retained title ${index}`,
             slug: "retained",
             data: {},
             createdBy: owner.userId,
-          })),
-        )
-        .returning({ id: cmsRevision.id });
+          })), { id: cmsRevision.id });
       await f.db.insert(mediaUsage).values([
         ...pages.map(({ revision }) => ({
           ownerKey: `cms-revision:${revision.id}`,
@@ -247,9 +234,7 @@ export function mediaUsageChecks(get: () => Fixture) {
       expect(downgraded).toMatchObject({ total: 1, savedReferences: 2 });
       expect(JSON.stringify(downgraded)).not.toContain("Private event title");
       context.principal.actor = owner;
-      const [file] = await f.db
-        .insert(mediaAsset)
-        .values({
+      const [file] = await insertReturning(f.db, mediaAsset, {
           organizationId: scope.organizationId,
           uploaderId: owner.userId,
           kind: "document",
@@ -257,8 +242,7 @@ export function mediaUsageChecks(get: () => Fixture) {
           originalName: "synthetic.pdf",
           storageKey: `${randomUUID()}.pdf`,
           size: 10,
-        })
-        .returning({ id: mediaAsset.id });
+        }, { id: mediaAsset.id });
       await expect(
         executeOperation(context, "media_usage", { id: file.id }),
       ).rejects.toMatchObject({ code: "MEDIA_KIND_REQUIRED" });

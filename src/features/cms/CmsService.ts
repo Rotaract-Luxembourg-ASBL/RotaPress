@@ -4,8 +4,9 @@ import { contentAlbums } from "./cms_albums";
 import { contentAssetKinds } from "./cms_asset_kinds";
 import { detachPageChildren } from "./cms_hierarchy";
 import { eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
-import { cmsContent, cmsSite, cmsVariant } from "../../../db/schema/cms";
+import { cmsContent, cmsSite, cmsVariant } from "@schema/cms";
 import type { Database } from "../../infrastructure/database/client";
 import {
   AuthorizationService,
@@ -568,10 +569,10 @@ export class CmsService {
         contentAssets(draft.data, draft.socialImageId),
         tx,
       );
-      const [copy] = await tx
-        .insert(cmsContent)
-        .values({ organizationId, kind: content.kind })
-        .returning();
+      const [copy] = await insertReturning(tx, cmsContent, {
+        organizationId,
+        kind: content.kind,
+      });
       await this.revisions.createVariant(
         tx,
         actor,

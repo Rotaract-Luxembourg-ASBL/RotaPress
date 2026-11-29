@@ -1,13 +1,36 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { and, count, eq, like } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import type { Database } from "@engine";
+import { user, verification } from "@schema/auth";
+import { membership } from "@schema/club";
+import { oauthClient } from "@schema/oauth";
 import type { RenewalContext } from "./oauth-renewal-cases";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
+
+async function organizationOf(migrator: Database, userId: string) {
+  const [row] = await migrator
+    .select({ organizationId: membership.organizationId })
+    .from(membership)
+    .where(eq(membership.userId, userId));
+  return row!.organizationId;
+}
+
+const storedCredentials = (migrator: Database, clientId: string) =>
+  migrator
+    .select({
+      clientSecret: oauthClient.clientSecret,
+      redirectUris: oauthClient.redirectUris,
+      scopes: oauthClient.scopes,
+    })
+    .from(oauthClient)
+    .where(eq(oauthClient.clientId, clientId));
 
 export function oauthLifecycleChecks(context: () => RenewalContext) {
   describe("C14 OAuth access revocation and permanent removal", () => {
     it("revokes every grant while retaining credentials for an explicit fresh consent", async () => {
       const {
-        pool,
+        migrator,
         connections,
         access,
         actor,
@@ -31,10 +54,12 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
         sourceOrigins: [],
       });
       const sentinel = randomUUID();
-      await pool.query(
-        "INSERT INTO club.verification(id,identifier,value,expires_at) VALUES($1,$1,'not-json-otp-state',now()+interval '5 minutes')",
-        [sentinel],
-      );
+      await migrator.insert(verification).values({
+        id: sentinel,
+        identifier: sentinel,
+        value: "not-json-otp-state",
+        expiresAt: new Date(Date.now() + 5 * 60_000),
+      });
       const codeRequest = (
         flow: { code: string; verifier: string },
         selected = client,
@@ -80,10 +105,7 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
         const before = (await connections.list(actor)).clients.find(
           (item) => item.clientId === client.clientId,
         )!;
-        const credentials = await pool.query(
-          "SELECT client_secret,redirect_uris,scopes FROM club.oauth_client WHERE client_id=$1",
-          [client.clientId],
-        );
+        const credentials = await storedCredentials(migrator, client.clientId);
         await expect(
           connections.revoke(
             {
@@ -116,14 +138,9 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
           permissionsRevision: revoked.permissionsRevision,
         });
         expect(after.permissionsRevision).not.toBe(before.permissionsRevision);
-        expect(
-          (
-            await pool.query(
-              "SELECT client_secret,redirect_uris,scopes FROM club.oauth_client WHERE client_id=$1",
-              [client.clientId],
-            )
-          ).rows,
-        ).toEqual(credentials.rows);
+        expect(await storedCredentials(migrator, client.clientId)).toEqual(
+          credentials,
+        );
         await expect(
           connections.consent(actor, headers, {
             oauth_query: unused.signed,
@@ -157,12 +174,11 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
         expect((await codeRequest(unused)).ok).toBe(false);
         expect((await codeRequest(independent, other)).status).toBe(200);
         expect(
-          (
-            await pool.query("SELECT id FROM club.verification WHERE id=$1", [
-              sentinel,
-            ])
-          ).rowCount,
-        ).toBe(1);
+          await migrator
+            .select({ id: verification.id })
+            .from(verification)
+            .where(eq(verification.id, sentinel)),
+        ).toHaveLength(1);
         const fresh = await authorize(
           client.clientId,
           callback,
@@ -196,9 +212,9 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
           headers,
           other.clientId,
         );
-        await pool.query("DELETE FROM club.verification WHERE id=$1", [
-          sentinel,
-        ]);
+        await migrator
+          .delete(verification)
+          .where(eq(verification.id, sentinel));
       }
     });
 
@@ -261,7 +277,7 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
     });
 
     it("requires current ownership and explicit guarded HTTP commands", async () => {
-      const { pool, connections, actor, headers, origin } = context();
+      const { migrator, connections, actor, headers, origin } = context();
       const client = await connections.create(actor, headers, {
         name: "Synthetic guarded revocation",
         redirectUris: [`${origin}/synthetic-guard-callback`],
@@ -269,14 +285,18 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
         sourceOrigins: [],
       });
       const otherId = randomUUID();
-      await pool.query(
-        "INSERT INTO club.user(id,name,email,email_verified,created_at,updated_at) VALUES($1,'Synthetic admin',$2,true,now(),now())",
-        [otherId, `${otherId}@example.test`],
-      );
-      await pool.query(
-        "INSERT INTO club.membership(organization_id,user_id,role,status) SELECT organization_id,$1,'administrator','approved' FROM club.membership WHERE user_id=$2",
-        [otherId, actor.userId],
-      );
+      await migrator.insert(user).values({
+        id: otherId,
+        name: "Synthetic admin",
+        email: `${otherId}@example.test`,
+        emailVerified: true,
+      });
+      await migrator.insert(membership).values({
+        organizationId: await organizationOf(migrator, actor.userId),
+        userId: otherId,
+        role: "administrator",
+        status: "approved",
+      });
       try {
         const other = {
           ...actor,
@@ -350,10 +370,8 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
             headers,
             client.clientId,
           );
-        await pool.query("DELETE FROM club.membership WHERE user_id=$1", [
-          otherId,
-        ]);
-        await pool.query("DELETE FROM club.user WHERE id=$1", [otherId]);
+        await migrator.delete(membership).where(eq(membership.userId, otherId));
+        await migrator.delete(user).where(eq(user.id, otherId));
       }
     });
 
@@ -399,7 +417,7 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
     });
 
     it("counts retained registrations after revocation and frees capacity only on removal", async () => {
-      const { pool, connections, actor, headers, origin } = context();
+      const { migrator, connections, actor, headers, origin } = context();
       const input = {
         name: "Synthetic limited client",
         redirectUris: [`${origin}/synthetic-limit-callback`],
@@ -408,31 +426,33 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
       };
       const client = await connections.create(actor, headers, input);
       const prefix = `synthetic-limit-${randomUUID()}`;
-      const active = await pool.query(
-        "SELECT count(*)::integer AS count FROM club.oauth_client WHERE user_id=$1 AND disabled=false",
-        [actor.userId],
-      );
-      const added = 20 - (active.rows[0].count as number);
-      try {
-        await pool.query(
-          "INSERT INTO club.oauth_client(id,client_id,user_id,redirect_uris,disabled,metadata) SELECT $1||n,$1||n,$2,ARRAY[$3],false,$4 FROM generate_series(1,$5) n",
-          [
-            prefix,
-            actor.userId,
-            input.redirectUris[0],
-            {
-              purpose: "rotapress-oauth-v1",
-              organizationId: (
-                await pool.query(
-                  "SELECT organization_id FROM club.membership WHERE user_id=$1",
-                  [actor.userId],
-                )
-              ).rows[0].organization_id,
-              sourceOrigins: [],
-            },
-            added,
-          ],
+      const [active] = await migrator
+        .select({ count: count() })
+        .from(oauthClient)
+        .where(
+          and(
+            eq(oauthClient.userId, actor.userId),
+            eq(oauthClient.disabled, false),
+          ),
         );
+      const added = 20 - active!.count;
+      const metadata = {
+        purpose: "rotapress-oauth-v1",
+        organizationId: await organizationOf(migrator, actor.userId),
+        sourceOrigins: [],
+      };
+      try {
+        if (added > 0)
+          await migrator.insert(oauthClient).values(
+            Array.from({ length: added }, (_, index) => ({
+              id: `${prefix}${index + 1}`,
+              clientId: `${prefix}${index + 1}`,
+              userId: actor.userId,
+              redirectUris: [input.redirectUris[0]!],
+              disabled: false,
+              metadata,
+            })),
+          );
         const revoked = await connections.revoke(
           actor,
           headers,
@@ -456,10 +476,14 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
           replacement.clientId,
         );
       } finally {
-        await pool.query(
-          "DELETE FROM club.oauth_client WHERE user_id=$1 AND client_id LIKE $2",
-          [actor.userId, `${prefix}%`],
-        );
+        await migrator
+          .delete(oauthClient)
+          .where(
+            and(
+              eq(oauthClient.userId, actor.userId),
+              like(oauthClient.clientId, `${prefix}%`),
+            ),
+          );
         const retained = (await connections.list(actor)).clients.find(
           (item) => item.clientId === client.clientId,
         );

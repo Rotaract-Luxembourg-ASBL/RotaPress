@@ -1,11 +1,8 @@
 import "server-only";
 import { and, count, eq, inArray } from "drizzle-orm";
-import { installation } from "../../../db/schema/club";
-import {
-  automationMediaUpload,
-  mediaAsset,
-  mediaUsage,
-} from "../../../db/schema/media";
+import { insertReturning, updateReturning } from "@engine";
+import { installation } from "@schema/club";
+import { automationMediaUpload, mediaAsset, mediaUsage } from "@schema/media";
 import type {
   DatabaseExecutor,
   Transaction,
@@ -97,10 +94,12 @@ export class MediaRepository {
     input: typeof mediaAsset.$inferInsert,
     tx: Transaction,
   ): Promise<MediaAssetDto> {
-    const [created] = await tx
-      .insert(mediaAsset)
-      .values(input)
-      .returning(mediaProjection);
+    const [created] = await insertReturning(
+      tx,
+      mediaAsset,
+      input,
+      mediaProjection,
+    );
     return mediaAssetDto(created);
   }
 
@@ -153,16 +152,13 @@ export class MediaRepository {
     values: MediaMetadata & { visibility: "private" | "public" },
     tx: Transaction,
   ): Promise<MediaAssetDto> {
-    const [updated] = await tx
-      .update(mediaAsset)
-      .set({ ...values, updatedAt: new Date() })
-      .where(
-        and(
-          eq(mediaAsset.id, id),
-          eq(mediaAsset.organizationId, organizationId),
-        ),
-      )
-      .returning(mediaProjection);
+    const [updated] = await updateReturning(
+      tx,
+      mediaAsset,
+      { ...values, updatedAt: new Date() },
+      and(eq(mediaAsset.id, id), eq(mediaAsset.organizationId, organizationId)),
+      mediaProjection,
+    );
     return mediaAssetDto(updated);
   }
 
@@ -208,16 +204,16 @@ export class MediaRepository {
     tx: Transaction,
   ) {
     if (!ids.length) return [];
-    const rows = await tx
-      .update(mediaAsset)
-      .set({ ...values, updatedAt: new Date() })
-      .where(
-        and(
-          eq(mediaAsset.organizationId, organizationId),
-          inArray(mediaAsset.id, ids),
-        ),
-      )
-      .returning(mediaProjection);
+    const rows = await updateReturning(
+      tx,
+      mediaAsset,
+      { ...values, updatedAt: new Date() },
+      and(
+        eq(mediaAsset.organizationId, organizationId),
+        inArray(mediaAsset.id, ids),
+      ),
+      mediaProjection,
+    );
     return rows.map(mediaAssetDto);
   }
 

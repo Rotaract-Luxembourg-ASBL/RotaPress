@@ -1,15 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { collectionPage } from "@/core/collections";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, jsonFlag, jsonText } from "@engine";
 import { kitIdSchema } from "./kits/catalogue";
-import { installation } from "../../../db/schema/club";
-import {
-  cmsContent,
-  cmsRevision,
-  cmsSite,
-  cmsVariant,
-} from "../../../db/schema/cms";
+import { installation } from "@schema/club";
+import { cmsContent, cmsRevision, cmsSite, cmsVariant } from "@schema/cms";
 import type { Database } from "../../infrastructure/database/client";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import { type CmsLocale, type CmsSummary } from "./cms_schemas";
@@ -46,9 +41,14 @@ export class CmsRepository {
         archivedAt: cmsContent.archivedAt,
         updatedAt: cmsRevision.createdAt,
         liveSlug: liveRevision.slug,
-        homePageId: sql<string | null>`${cmsSite.published}->>'homePageId'`,
-        kit: sql<string | null>`${cmsRevision.data}->'root'->'props'->>'kit'`,
-        demonstration: sql<boolean>`coalesce((${cmsRevision.data}->'root'->'props'->>'demonstration')::boolean, false)`,
+        homePageId: jsonText<string | null>(cmsSite.published, "homePageId"),
+        kit: jsonText<string | null>(cmsRevision.data, "root", "props", "kit"),
+        demonstration: jsonFlag(
+          cmsRevision.data,
+          "root",
+          "props",
+          "demonstration",
+        ),
       })
       .from(cmsContent)
       .innerJoin(cmsVariant, eq(cmsVariant.contentId, cmsContent.id))

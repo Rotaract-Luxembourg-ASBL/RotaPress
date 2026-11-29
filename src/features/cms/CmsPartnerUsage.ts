@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
-import { cmsContent, cmsRevision, cmsVariant } from "../../../db/schema/cms";
-import { partner } from "../../../db/schema/partners";
+import { cmsContent, cmsRevision, cmsVariant } from "@schema/cms";
+import { partner } from "@schema/partners";
 import { partnerProfileSchema } from "../partners/partner_schemas";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import type { PartnerPlacement } from "../partners/partner_schemas";

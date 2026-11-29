@@ -2,7 +2,8 @@ import "server-only";
 import { AlbumReader } from "../media/AlbumReader";
 import { contentAlbums } from "./cms_albums";
 import { and, eq } from "drizzle-orm";
-import { cmsEditorCheckpoint } from "../../../db/schema/cms-workspace";
+import { deleteReturning, upsert } from "@engine";
+import { cmsEditorCheckpoint } from "@schema/cms-workspace";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,
@@ -125,9 +126,10 @@ export class CmsCheckpointService {
         socialImageId: draft.socialImageId,
         data: draft.data,
       };
-      const [saved] = await tx
-        .insert(cmsEditorCheckpoint)
-        .values({
+      await upsert(
+        tx,
+        cmsEditorCheckpoint,
+        {
           actorId: actor.userId,
           organizationId,
           contentId: values.id,
@@ -135,8 +137,8 @@ export class CmsCheckpointService {
           baseRevisionId: values.expectedRevisionId,
           document,
           version: (existing?.version ?? 0) + 1,
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: [cmsEditorCheckpoint.actorId, cmsEditorCheckpoint.variantId],
           set: {
             baseRevisionId: values.expectedRevisionId,
@@ -144,8 +146,18 @@ export class CmsCheckpointService {
             version: (existing?.version ?? 0) + 1,
             updatedAt: new Date(),
           },
-        })
-        .returning();
+        },
+      );
+      // The upsert holds this checkpoint's row lock; read back the stored row.
+      const [saved] = await tx
+        .select()
+        .from(cmsEditorCheckpoint)
+        .where(
+          and(
+            eq(cmsEditorCheckpoint.actorId, actor.userId),
+            eq(cmsEditorCheckpoint.variantId, variant.id),
+          ),
+        );
       await this.media.replaceUsage(
         `cms-checkpoint:${actor.userId}:${variant.id}`,
         organizationId,
@@ -193,16 +205,16 @@ export class CmsCheckpointService {
           "This page is unavailable.",
           404,
         );
-      const removed = await tx
-        .delete(cmsEditorCheckpoint)
-        .where(
-          and(
-            eq(cmsEditorCheckpoint.actorId, actor.userId),
-            eq(cmsEditorCheckpoint.variantId, variant.id),
-            eq(cmsEditorCheckpoint.version, values.expectedCheckpointVersion),
-          ),
-        )
-        .returning({ id: cmsEditorCheckpoint.variantId });
+      const removed = await deleteReturning(
+        tx,
+        cmsEditorCheckpoint,
+        and(
+          eq(cmsEditorCheckpoint.actorId, actor.userId),
+          eq(cmsEditorCheckpoint.variantId, variant.id),
+          eq(cmsEditorCheckpoint.version, values.expectedCheckpointVersion),
+        ),
+        { id: cmsEditorCheckpoint.variantId },
+      );
       if (!removed.length)
         throw new DomainError(
           "CHECKPOINT_CONFLICT",

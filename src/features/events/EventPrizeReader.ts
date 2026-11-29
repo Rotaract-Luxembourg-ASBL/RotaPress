@@ -1,9 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import {
-  eventPrize,
-  eventPrizeRevision,
-} from "../../../db/schema/event-prizes";
+import { eventPrize, eventPrizeRevision } from "@schema/event-prizes";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import { PartnerReader } from "../partners/PartnerReader";
 import type { PartnerPlacement } from "../partners/partner_schemas";

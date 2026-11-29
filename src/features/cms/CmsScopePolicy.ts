@@ -1,9 +1,9 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
-import { calendar } from "../../../db/schema/calendar";
+import { calendar } from "@schema/calendar";
 import { PartnerReader } from "../partners/PartnerReader";
 import { contentPartners } from "./cms_validation";
-import { cmsContent } from "../../../db/schema/cms";
+import { cmsContent } from "@schema/cms";
 import {
   AuthorizationService,
   DomainError,

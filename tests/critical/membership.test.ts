@@ -1,12 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { account, user } from "../../db/schema/auth";
+import { account, user } from "@schema/auth";
 import {
   auditEntry,
   installation,
@@ -15,7 +10,7 @@ import {
   ownerRecovery,
   type MembershipRole,
   type MembershipStatus,
-} from "../../db/schema/club";
+} from "@schema/club";
 import {
   AuthorizationService,
   type Capability,
@@ -23,7 +18,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { RecoveryService } from "../../src/core/installation/RecoveryService";
 import { OrganizationService } from "../../src/core/organization/OrganizationService";
 import { MembershipService } from "../../src/features/members/MembershipService";
@@ -32,9 +27,15 @@ import { installationEmailChecks } from "./installation-email-cases";
 import { installationTemplateChecks } from "./installation-template-cases";
 import { defaultClubProfile } from "../../src/core/organization/club_profile";
 import { membershipWorkspaceChecks } from "./membership-workspace-cases";
+import {
+  isPrivilegeDenial,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let installationService: InstallationService<Transaction>;
@@ -55,21 +56,6 @@ const identity = {
   timezone: "Europe/Luxembourg",
   accentColor: "#25636b",
 };
-
-function requireTestDatabase(connectionString: string | undefined): string {
-  if (!connectionString)
-    throw new Error("Run pnpm setup to prepare .local/test.env first.");
-  const target = new URL(connectionString);
-  if (
-    !["127.0.0.1", "localhost"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "Critical checks require the explicit disposable local rotapress_test database.",
-    );
-  }
-  return connectionString;
-}
 
 // Service fixtures model trusted server context only. Browser authentication is
 // exercised separately through Better Auth and a real code delivered to Mailpit.
@@ -94,14 +80,12 @@ async function syntheticActor(label: string): Promise<TrustedActor> {
 
 async function prepareClaim(owner: TrustedActor) {
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60_000),
-    ],
-  );
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60_000),
+  });
   return { ...identity, claim };
 }
 
@@ -114,29 +98,19 @@ async function installedClub() {
 }
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: requireTestDatabase(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: requireTestDatabase(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
-  installationService = new InstallationService(new PostgresInstallationStore(db));
+  installationService = new InstallationService(new DatabaseInstallationStore(db));
   members = new MembershipService(db, authorization);
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
 });
 
 describe("C01 protected installation on real PostgreSQL", () => {
@@ -193,9 +167,7 @@ describe("C01 protected installation on real PostgreSQL", () => {
     expect(state).toMatchObject({ claimHash: null, claimExpiresAt: null });
     expect(state?.completedAt).toBeInstanceOf(Date);
     expect(await db.select().from(auditEntry)).toHaveLength(1);
-    await expect(
-      runtimePool.query("DELETE FROM club.audit_entry"),
-    ).rejects.toMatchObject({ code: "42501" });
+    await expect(db.delete(auditEntry)).rejects.toSatisfy(isPrivilegeDenial);
   });
 });
 
@@ -457,17 +429,14 @@ describe("C02 membership authority and current staff policy", () => {
     const service = new RecoveryService(db);
     const claim = randomBytes(32).toString("hex");
     const recoveryId = randomUUID();
-    await migrationPool.query(
-      "INSERT INTO club.owner_recovery (id, organization_id, user_id, nominated_email, claim_hash, expires_at) VALUES ($1, $2, $3, $4, $5, $6)",
-      [
-        recoveryId,
-        access.organizationId,
-        owner.userId,
-        owner.email,
-        createHash("sha256").update(claim).digest("hex"),
-        new Date(Date.now() + 60_000),
-      ],
-    );
+    await migrator.insert(ownerRecovery).values({
+      id: recoveryId,
+      organizationId: access.organizationId,
+      userId: owner.userId,
+      nominatedEmail: owner.email,
+      claimHash: createHash("sha256").update(claim).digest("hex"),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
     await db
       .update(organization)
       .set({ staffAuthPolicy: "google" })

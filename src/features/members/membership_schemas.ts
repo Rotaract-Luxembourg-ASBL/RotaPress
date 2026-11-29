@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { membershipRoles, membershipStatuses } from "../../../db/schema/club";
+import { membershipRoles, membershipStatuses } from "@schema/club";
 
 export const membershipQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),

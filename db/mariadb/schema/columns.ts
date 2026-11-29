@@ -43,3 +43,22 @@ export const json = customType<{ data: unknown; driverData: string }>({
 });
 
 export const emptyJsonObject = sql`('{}')`;
+export const emptyJsonArray = sql`('[]')`;
+
+/*
+ * Better Auth's MySQL adapter serializes JSON and string[] fields itself and parses
+ * them again only when they come back as strings. This JSON column passes its
+ * already-serialized text through on write and parses on read, so Better Auth and
+ * application reads both see the same values as PostgreSQL jsonb and text[].
+ */
+export const authJson = customType<{ data: unknown; driverData: string }>({
+  dataType: () => "json",
+  toDriver: (value) => (typeof value === "string" ? value : JSON.stringify(value)),
+  fromDriver: (value) => (typeof value === "string" ? JSON.parse(value) : value),
+});
+
+/** Status, kind and role values: a bounded VARCHAR keeps them indexable. */
+export const code = (name: string, length = 32) => varchar(name, { length });
+
+/** PostgreSQL text is unbounded; unindexed free-form text keeps that capacity. */
+export { longtext as freeText } from "drizzle-orm/mysql-core";

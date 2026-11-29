@@ -1,20 +1,21 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { membership, organization } from "../../db/schema/club";
-import { eventManager } from "../../db/schema/events";
+import { user } from "@schema/auth";
+import { installation, membership, organization } from "@schema/club";
+import { clubEvent, eventManager } from "@schema/events";
+import {
+  isCheckViolation,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { EventService } from "../../src/features/events";
 import type { EventDraft } from "../../src/features/events/event_schemas";
 import type { Database } from "../../src/infrastructure/database/client";
@@ -48,8 +49,8 @@ import { automationContentPublicationChecks } from "./automation-content-publica
 import { operationalCollectionChecks } from "./operational-collection-cases";
 import { automationRuntimeChecks } from "./automation-runtime-cases";
 
-let runtime: Pool;
-let migration: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let events: EventService;
@@ -88,20 +89,6 @@ lumaJobChecks(() => ({ db, authorization, events, actor, club }));
 guestAccessChecks(() => ({ db, authorization, events, actor, club }));
 purchaseChecks(() => ({ db, authorization, events, actor, club }));
 clubFeatureChecks(() => ({ db, authorization, events, actor, club }));
-function target(connection?: string) {
-  if (!connection) throw new Error("Local test configuration is required.");
-  const url = new URL(connection);
-  if (
-    url.hostname !== "127.0.0.1" ||
-    url.port !== "55432" ||
-    url.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "Event checks require the dedicated disposable rotapress_test database.",
-    );
-  }
-  return connection;
-}
 // Explicit service fixtures; the browser journey still uses real Better Auth OTP.
 async function actor(label: string): Promise<TrustedActor> {
   const userId = randomUUID();
@@ -124,11 +111,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function club() {
   const owner = await actor("event-owner");
   const claim = randomBytes(32).toString("hex");
-  await migration.query(
-    "INSERT INTO club.installation (id,nominated_email,claim_hash,claim_expires_at) VALUES (1,$1,$2,now()+interval '5 minutes')",
-    [owner.email, createHash("sha256").update(claim).digest("hex")],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 5 * 60_000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic event club",
     tagline: "",
@@ -165,23 +154,16 @@ function save(event: EventDraft) {
   };
 }
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtime = new Pool({ connectionString: target(env.DATABASE_URL), max: 5 });
-  migration = new Pool({
-    connectionString: target(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtime, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   events = new EventService(db, authorization);
 });
 beforeEach(async () => {
-  await migration.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 afterAll(async () => {
-  await Promise.all([runtime?.end(), migration?.end()]);
+  await databases?.close();
 });
 
 describe("C06 event drafting and current event scope", () => {
@@ -541,10 +523,11 @@ describe("C06 event drafting and current event scope", () => {
       }),
     ).rejects.toThrow();
     await expect(
-      runtime.query("UPDATE club.event SET ends_at=starts_at WHERE id=$1", [
-        event.id,
-      ]),
-    ).rejects.toMatchObject({ code: "23514" });
+      db
+        .update(clubEvent)
+        .set({ endsAt: sql`${clubEvent.startsAt}` })
+        .where(eq(clubEvent.id, event.id)),
+    ).rejects.toSatisfy(isCheckViolation);
     await expect(
       events.archive(
         {

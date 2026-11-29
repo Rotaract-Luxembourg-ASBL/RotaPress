@@ -1,9 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
-import { user } from "../../../db/schema/auth";
-import { organization } from "../../../db/schema/club";
-import { memberProfile } from "../../../db/schema/member-profile";
-import { formSubmission, formVersion } from "../../../db/schema/forms";
+import { and, count, desc, eq } from "drizzle-orm";
+import { ilike, jsonText, upsert } from "@engine";
+import { user } from "@schema/auth";
+import { organization } from "@schema/club";
+import { memberProfile } from "@schema/member-profile";
+import { formSubmission, formVersion } from "@schema/forms";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,
@@ -127,21 +128,19 @@ export class MemberAccountService {
           "Your profile changed in another tab. Reload it before saving.",
           409,
         );
-      await tx
-        .insert(memberProfile)
-        .values({
-          organizationId,
-          userId: actor.userId,
-          profile: values.profile,
-        })
-        .onConflictDoUpdate({
+      await upsert(
+        tx,
+        memberProfile,
+        { organizationId, userId: actor.userId, profile: values.profile },
+        {
           target: [memberProfile.organizationId, memberProfile.userId],
           set: {
             profile: values.profile,
             version: (current?.version ?? 0) + 1,
             updatedAt: new Date(),
           },
-        });
+        },
+      );
       await new AuditRepository().record(tx, {
         organizationId,
         actorUserId: actor.userId,
@@ -161,7 +160,7 @@ export class MemberAccountService {
           eq(formSubmission.submittedByUserId, actor.userId),
           input.search
             ? ilike(
-                sql`${formVersion.definition}->>'title'`,
+                jsonText(formVersion.definition, "title"),
                 searchPattern(input.search),
               )
             : undefined,
@@ -182,7 +181,7 @@ export class MemberAccountService {
             id: formSubmission.id,
             status: formSubmission.status,
             createdAt: formSubmission.createdAt,
-            title: sql<string>`${formVersion.definition}->>'title'`,
+            title: jsonText<string>(formVersion.definition, "title"),
           })
           .from(formSubmission)
           .innerJoin(formVersion, join)

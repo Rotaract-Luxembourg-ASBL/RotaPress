@@ -1,8 +1,9 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { updateReturning } from "@engine";
 import { z } from "zod";
-import { calendarSubscription } from "../../../db/schema/calendar";
+import { calendarSubscription } from "@schema/calendar";
 import type { Database } from "@/infrastructure/database/client";
 import { DomainError } from "@/core/DomainError";
 
@@ -46,16 +47,16 @@ export class CalendarEmailPreferences {
   }
   async unsubscribe(raw: unknown) {
     const { id, version } = this.validate(raw);
-    const changed = await this.db
-      .update(calendarSubscription)
-      .set({ email: false })
-      .where(
-        and(
-          eq(calendarSubscription.id, id),
-          eq(calendarSubscription.emailVersion, version),
-        ),
-      )
-      .returning({ id: calendarSubscription.id });
+    const changed = await updateReturning(
+      this.db,
+      calendarSubscription,
+      { email: false },
+      and(
+        eq(calendarSubscription.id, id),
+        eq(calendarSubscription.emailVersion, version),
+      ),
+      { id: calendarSubscription.id },
+    );
     if (!changed.length)
       throw new DomainError(
         "UNSUBSCRIBE_LINK_EXPIRED",

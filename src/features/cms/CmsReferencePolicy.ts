@@ -1,7 +1,7 @@
 import "server-only";
 import { AlbumReader } from "../media/AlbumReader";
 import { contentAlbums } from "./cms_albums";
-import type { cmsContent } from "../../../db/schema/cms";
+import type { cmsContent } from "@schema/cms";
 import type { Database } from "../../infrastructure/database/client";
 import {
   DomainError,

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import { CmsService } from "../../src/features/cms/CmsService";
 import { CmsPreviewService } from "../../src/features/cms/CmsPreviewService";
 import type { CmsData, CmsDetail } from "../../src/features/cms/cms_schemas";

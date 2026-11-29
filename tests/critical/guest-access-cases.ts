@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { membership, organization } from "../../db/schema/club";
-import { clubEvent, eventManager } from "../../db/schema/events";
-import { guestAccess } from "../../db/schema/guest-access";
-import { lumaGuestProjection } from "../../db/schema/luma-sync";
+import { membership, organization } from "@schema/club";
+import { clubEvent, eventManager } from "@schema/events";
+import { guestAccess } from "@schema/guest-access";
+import { lumaGuestProjection } from "@schema/luma-sync";
 import { EventModuleService } from "../../src/features/events/EventModuleService";
 import type { EventModuleKey } from "../../src/features/events/event_modules";
 import { RegistrationService } from "../../src/features/events/RegistrationService";

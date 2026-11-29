@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import type { Database } from "../../src/infrastructure/database/client";
-import { installation, organization } from "../../db/schema/club";
+import { installation, organization } from "@schema/club";
 import type {
   AuthorizationService,
   TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { CmsService } from "../../src/features/cms/CmsService";
 import { WebsiteSetupService } from "../../src/features/cms/WebsiteSetupService";
 import { CmsKitService } from "../../src/features/cms/kits/CmsKitService";
@@ -43,7 +43,7 @@ export function installationTemplateChecks(
       kits,
     );
     // Failure must keep both the claim and installation available for a safe retry.
-    const broken = new InstallationService(new PostgresInstallationStore(db), {
+    const broken = new InstallationService(new DatabaseInstallationStore(db), {
       selectTemplate: async () => {
         throw new Error("Synthetic template failure");
       },
@@ -53,7 +53,7 @@ export function installationTemplateChecks(
     ).rejects.toThrow("Synthetic template failure");
     expect(await db.select().from(organization)).toHaveLength(0);
     expect((await db.select().from(installation))[0].completedAt).toBeNull();
-    const result = await new InstallationService(new PostgresInstallationStore(db), website).complete(owner, {
+    const result = await new InstallationService(new DatabaseInstallationStore(db), website).complete(owner, {
       ...claim,
       templateId: "rotaract-action",
       profile: {
@@ -80,7 +80,7 @@ export function installationTemplateChecks(
     );
     expect((await cms.publicHome("en")).page).toBeNull();
     await expect(
-      new InstallationService(new PostgresInstallationStore(db), website).complete(owner, {
+      new InstallationService(new DatabaseInstallationStore(db), website).complete(owner, {
         ...claim,
         templateId: "rotaract-action",
       }),

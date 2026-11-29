@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 import {
   MARIADB_COLLATION,
@@ -9,8 +10,10 @@ import {
   mariaDbAccountPrefix,
   mariaDbConnectionOptions,
 } from "../../db/mariadb/connection.mjs";
-import { root } from "../local_common.mjs";
 import { verifyMariaDbSchema } from "./schema_check.mjs";
+
+// The project or release root; prebuilt releases ship this runner without local tooling.
+const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 /*
  * Forward-only MariaDB migration engine. MariaDB DDL commits implicitly, so the
@@ -187,8 +190,10 @@ async function applyMigration(client, migration, interrupt) {
 /**
  * Applies pending reviewed migrations through one serialized migrator connection.
  * @param {string} connection mariadb:// URL for the dedicated migrator account
- * @param {{ folder?: string, lockTimeoutSeconds?: number,
+ * @param {{ folder?: string, lockTimeoutSeconds?: number, through?: string,
  *   interrupt?: (step: { tag: string, index: number, phase: string }) => unknown }} [options]
+ *   `through` stops after that migration, so a restore loads a backup into the
+ *   schema it was taken from before newer migrations transform its rows.
  */
 export async function applyMariaDbMigrations(connection, options = {}) {
   const target = mariaDbConnectionOptions(connection);
@@ -196,6 +201,10 @@ export async function applyMariaDbMigrations(connection, options = {}) {
   if (prefix === null || !target.database.startsWith(prefix))
     throw new Error("MariaDB migrations require the dedicated RotaPress migrator account.");
   const migrations = readMariaDbMigrations(options.folder);
+  const last = options.through === undefined
+    ? migrations.length - 1
+    : migrations.findIndex((migration) => migration.tag === options.through);
+  if (last < 0 && migrations.length) throw new Error("This release does not contain the requested migration.");
   const client = await mysql.createConnection(target);
   const lock = migrationLockName(target.database);
   let locked = false;
@@ -210,7 +219,10 @@ export async function applyMariaDbMigrations(connection, options = {}) {
     locked = true;
     await prepareDatabase(client, target.database);
     const applied = await migrationLedger(client);
-    const pending = planMariaDbMigrations(migrations, applied);
+    if (options.through !== undefined && applied.length > last + 1)
+      throw new Error("The database is already past the requested migration.");
+    const pending = planMariaDbMigrations(migrations, applied)
+      .filter((migration) => migration.position <= last);
     for (const migration of pending) {
       await applyMigration(client, migration, options.interrupt);
       const problems = await verifyMariaDbSchema(client, migration.snapshot,
@@ -221,9 +233,10 @@ export async function applyMariaDbMigrations(connection, options = {}) {
         `UPDATE \`${ledger}\` SET state = 'applied', finished_at = UTC_TIMESTAMP(3) WHERE tag = ?`,
         [migration.tag]);
     }
-    const latest = migrations.at(-1);
+    const latest = migrations[last];
     if (pending.length === 0 && latest) {
-      const problems = await verifyMariaDbSchema(client, latest.snapshot, declaredTriggers(migrations));
+      const problems = await verifyMariaDbSchema(client, latest.snapshot,
+        declaredTriggers(migrations.slice(0, last + 1)));
       if (problems.length) throw new Error(`Schema check failed for ${latest.tag}: ${problems.join("; ")}.`);
     }
     return pending.map((migration) => migration.tag);

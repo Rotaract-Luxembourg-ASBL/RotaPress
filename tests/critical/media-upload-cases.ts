@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { membership } from "../../db/schema/club";
-import { mediaAsset } from "../../db/schema/media";
-import { mediaUploadSession } from "../../db/schema/media-uploads";
+import { membership } from "@schema/club";
+import { mediaAsset } from "@schema/media";
+import { mediaUploadSession } from "@schema/media-uploads";
 import type {
   AuthorizationService,
   StaffAccess,

@@ -1,8 +1,9 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { eventPackageSource } from "../../../db/schema/event-packages";
-import { lumaEventLink } from "../../../db/schema/integrations";
+import { textOrder } from "@engine";
+import { eventPackageSource } from "@schema/event-packages";
+import { lumaEventLink } from "@schema/integrations";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -26,7 +27,10 @@ export class LumaSourceAccess {
           eq(eventPackageSource.eventId, eventId),
         ),
       )
-      .orderBy(asc(eventPackageSource.label), asc(eventPackageSource.id));
+      .orderBy(
+        asc(textOrder(eventPackageSource.label)),
+        asc(eventPackageSource.id),
+      );
   }
   async selection(
     org: string,

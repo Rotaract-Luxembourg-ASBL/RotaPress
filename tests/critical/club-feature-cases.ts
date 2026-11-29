@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { organization } from "../../db/schema/club";
-import { formNotification, formSubmission } from "../../db/schema/forms";
+import { organization } from "@schema/club";
+import { formNotification, formSubmission } from "@schema/forms";
 import type {
   AuthorizationService,
   StaffAccess,

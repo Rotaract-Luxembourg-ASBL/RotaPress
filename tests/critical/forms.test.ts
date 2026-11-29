@@ -1,20 +1,27 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { membership } from "../../db/schema/club";
-import { formNotification, formSubmission } from "../../db/schema/forms";
+import { user } from "@schema/auth";
+import { installation, membership } from "@schema/club";
+import {
+  form,
+  formNotification,
+  formSubmission,
+  formVersion,
+} from "@schema/forms";
+import {
+  isForeignKeyViolation,
+  isPrivilegeDenial,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import {
   FormNotificationRunner,
   FormService,
@@ -31,27 +38,14 @@ import { formDeletionCases } from "./form-deletion-cases";
 import { formCollectionCases } from "./form-collection-cases";
 import { automationExportCases } from "./automation-export-cases";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let forms: FormService;
 let submissions: SubmissionService;
 let members: MembershipService;
 
-function testConnection(value: string | undefined): string {
-  if (!value) throw new Error("Run setup before critical checks.");
-  const target = new URL(value);
-  if (
-    !["localhost", "127.0.0.1"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "Forms checks require the disposable local rotapress_test database.",
-    );
-  }
-  return value;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   // Service-only trusted actor fixture; browser journeys use real OTP sessions.
@@ -76,15 +70,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function installedClub() {
   const owner = await actor("forms-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Forms Club",
     tagline: "",
@@ -111,16 +103,8 @@ const contactAnswers = {
 };
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: testConnection(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: testConnection(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   forms = new FormService(db, authorization);
   members = new MembershipService(db, authorization);
@@ -128,12 +112,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
 });
 
 describe("C05 forms versions, private responses and durable notifications", () => {
@@ -321,18 +303,18 @@ describe("C05 forms versions, private responses and durable notifications", () =
       true,
     );
     await expect(
-      runtimePool.query(
-        "UPDATE club.form_version SET number = number + 1 WHERE id = $1",
-        [published.versionId],
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
+      db
+        .update(formVersion)
+        .set({ number: sql`${formVersion.number} + 1` })
+        .where(eq(formVersion.id, published.versionId)),
+    ).rejects.toSatisfy(isPrivilegeDenial);
     const other = await contact(owner);
     await expect(
-      runtimePool.query(
-        "UPDATE club.form SET published_version_id = $1 WHERE id = $2",
-        [other.versionId, draft.id],
-      ),
-    ).rejects.toMatchObject({ code: "23503" });
+      db
+        .update(form)
+        .set({ publishedVersionId: other.versionId })
+        .where(eq(form.id, draft.id)),
+    ).rejects.toSatisfy(isForeignKeyViolation);
     await forms.archive(owner, draft.id, {
       expectedRevision: draft.draftRevision,
       archived: true,

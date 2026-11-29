@@ -5,12 +5,20 @@ import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
 import { compose } from "./local_common.mjs";
 
+// DATABASE_ENGINE=mariadb serves a MariaDB build (built with the same variable)
+// against the local MariaDB container from node scripts/pnpm.mjs mariadb:prepare.
+const engine = process.env.DATABASE_ENGINE === "mariadb" ? "mariadb" : "postgresql";
 const test = parseEnv(readFileSync(".local/test.env", "utf8"));
 const local = parseEnv(readFileSync(".env.local", "utf8"));
-const url = new URL(test.DATABASE_URL);
+const databaseUrl =
+  engine === "mariadb"
+    ? parseEnv(readFileSync(".local/mariadb-targets.env", "utf8"))
+        .MARIADB_TEST_DATABASE_URL
+    : test.DATABASE_URL;
+const url = new URL(databaseUrl ?? "invalid:");
 if (
   url.hostname !== "127.0.0.1" ||
-  url.port !== "55432" ||
+  url.port !== (engine === "mariadb" ? "53306" : "55432") ||
   url.pathname !== "/rotapress_test"
 ) {
   throw new Error(
@@ -37,7 +45,8 @@ const child = spawn(
     env: {
       ...process.env,
       ...local,
-      DATABASE_URL: test.DATABASE_URL,
+      DATABASE_ENGINE: engine,
+      DATABASE_URL: databaseUrl,
       APP_URL: smokeOrigin,
       PORT: smokePort,
       INTEGRATION_ENCRYPTION_KEY: process.env.ROTAPRESS_TEST_ENCRYPTION_KEY,

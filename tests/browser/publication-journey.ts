@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import type { Pool } from "pg";
+import { eq } from "drizzle-orm";
+import { affectedRows, type Database } from "@engine";
+import { cmsPublicationJob } from "@schema/publication-jobs";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import type { PublicationScheduleDto } from "../../src/features/cms/publication_schemas";
 import { runLocalTestJobs } from "./local-jobs";
@@ -7,7 +9,7 @@ import { runLocalTestJobs } from "./local-jobs";
 export async function publicationJourney(
   page: Page,
   visitor: Page,
-  database: Pool,
+  database: Database,
   origin: string,
 ) {
   const created = await page.request.post("/api/admin/cms/content", {
@@ -129,11 +131,12 @@ export async function publicationJourney(
     ).status(),
   ).toBe(403);
   // Accelerate only this explicit synthetic job in the already guarded disposable DB.
-  const accelerated = await database.query(
-    "UPDATE club.cms_publication_job SET due_at=now()-interval '1 minute', available_at=now()-interval '1 minute' WHERE id=$1",
-    [state.activeId],
-  );
-  expect(accelerated.rowCount).toBe(1);
+  const past = new Date(Date.now() - 60_000);
+  const accelerated = await database
+    .update(cmsPublicationJob)
+    .set({ dueAt: past, availableAt: past })
+    .where(eq(cmsPublicationJob.id, state.activeId!));
+  expect(affectedRows(accelerated)).toBe(1);
   await dialog
     .getByRole("button", { name: "Refresh publication status", exact: true })
     .click();

@@ -1,5 +1,5 @@
 import "server-only";
-import { auditEntry } from "../../../db/schema/club";
+import { auditEntry } from "@schema/club";
 import type { DatabaseExecutor } from "../authorization/AuthorizationService";
 
 /** Audit only stable identifiers and actions, never credentials or application contents. */

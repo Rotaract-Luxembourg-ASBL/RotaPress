@@ -1,8 +1,10 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { session as sessionTable } from "@schema/auth";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
 import type { RenewalContext } from "./oauth-renewal-cases";
 
-/** Provider-owned consent, real OTP session and isolated PostgreSQL. */
+/** Provider-owned consent, real OTP session and the isolated test database. */
 export function oauthConsentChecks(context: () => RenewalContext) {
   describe("C14 reviewing the registered permissions from a narrower app request", () => {
     it("requires a separate visible review before wider grants reach tokens and AI context", async () => {
@@ -215,8 +217,15 @@ export function oauthConsentChecks(context: () => RenewalContext) {
     });
 
     it("applies the workday policy to the real browser session and detects browser changes", async () => {
-      const { pool, actor, headers, connections, authorize, origin, protocol } =
-        context();
+      const {
+        migrator,
+        actor,
+        headers,
+        connections,
+        authorize,
+        origin,
+        protocol,
+      } = context();
       const callback = `${origin}/synthetic-context-callback`;
       const client = await connections.create(actor, headers, {
         name: "Synthetic session context",
@@ -238,20 +247,26 @@ export function oauthConsentChecks(context: () => RenewalContext) {
         "code_challenge_method",
       ])
         authorization.set(key, original.get(key)!);
-      const snapshot = await pool.query(
-        "SELECT created_at, user_agent FROM club.session WHERE id=$1",
-        [actor.sessionId],
-      );
+      const [snapshot] = await migrator
+        .select({
+          createdAt: sessionTable.createdAt,
+          userAgent: sessionTable.userAgent,
+        })
+        .from(sessionTable)
+        .where(eq(sessionTable.id, actor.sessionId));
       const { getActor } = await import("../../src/core/auth/actor");
       const { requireRecentActor } =
         await import("../../src/core/authorization/AuthorizationService");
       const browserHeaders = new Headers(headers);
       browserHeaders.set("user-agent", "Synthetic stable browser");
       try {
-        await pool.query(
-          "UPDATE club.session SET created_at=NOW()-INTERVAL '2 hours',user_agent=$2 WHERE id=$1",
-          [actor.sessionId, "Synthetic stable browser"],
-        );
+        await migrator
+          .update(sessionTable)
+          .set({
+            createdAt: new Date(Date.now() - 2 * 60 * 60_000),
+            userAgent: "Synthetic stable browser",
+          })
+          .where(eq(sessionTable.id, actor.sessionId));
         const current = await getActor(browserHeaders);
         expect(current?.sessionContextChanged).toBe(false);
         expect(() => requireRecentActor(current!)).not.toThrow();
@@ -272,14 +287,13 @@ export function oauthConsentChecks(context: () => RenewalContext) {
           new URL(response.headers.get("location")!, origin).pathname,
         ).toBe("/api/automation/oauth/sign-in");
       } finally {
-        await pool.query(
-          "UPDATE club.session SET created_at=$2,user_agent=$3 WHERE id=$1",
-          [
-            actor.sessionId,
-            snapshot.rows[0].created_at,
-            snapshot.rows[0].user_agent,
-          ],
-        );
+        await migrator
+          .update(sessionTable)
+          .set({
+            createdAt: snapshot!.createdAt,
+            userAgent: snapshot!.userAgent,
+          })
+          .where(eq(sessionTable.id, actor.sessionId));
         await removeOAuthConnection(
           connections,
           actor,

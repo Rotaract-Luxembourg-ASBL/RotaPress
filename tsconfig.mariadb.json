@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.mariadb.tsbuildinfo",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@schema": [
+        "./db/mariadb/schema/index.ts"
+      ],
+      "@schema/*": [
+        "./db/mariadb/schema/*"
+      ],
+      "@engine": [
+        "./src/infrastructure/database/mariadb/engine.ts"
+      ]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    ".local",
+    "tests/critical/content-reset.test.ts",
+    "tests/critical/hosting.test.ts"
+  ]
+}

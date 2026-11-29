@@ -1,14 +1,17 @@
 import { issueTransportPair } from "./automation-credentials";
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import type { Pool } from "pg";
+import { and, eq } from "drizzle-orm";
+import type { Database } from "@engine";
+import { apikey } from "@schema/auth";
+import { membership as membershipTable } from "@schema/club";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 
 /** Uses library-issued keys and the owner's actual OTP session in the isolated smoke database. */
 export async function automationSecurityJourney(
   owner: Page,
   api: APIRequestContext,
-  database: Pool,
+  database: Database,
   key: string,
   mcpKey: string,
 ) {
@@ -223,22 +226,27 @@ export async function automationSecurityJourney(
         })
       ).status(),
     ).toBe(200);
-    const linked = await database.query(
-      "SELECT reference_id FROM club.apikey WHERE id=$1",
-      [connection.id],
-    );
-    const userId = linked.rows[0].reference_id;
-    const membership = await database.query(
-      "SELECT id, role FROM club.membership WHERE user_id=$1 AND role='owner'",
-      [userId],
-    );
-    expect(membership.rows.length).toBe(1);
-    const current = membership.rows[0];
-    try {
-      await database.query(
-        "UPDATE club.membership SET role='editor' WHERE id=$1",
-        [current.id],
+    const [linked] = await database
+      .select({ referenceId: apikey.referenceId })
+      .from(apikey)
+      .where(eq(apikey.id, connection.id));
+    const userId = linked!.referenceId;
+    const membership = await database
+      .select({ id: membershipTable.id, role: membershipTable.role })
+      .from(membershipTable)
+      .where(
+        and(
+          eq(membershipTable.userId, userId),
+          eq(membershipTable.role, "owner"),
+        ),
       );
+    expect(membership.length).toBe(1);
+    const current = membership[0]!;
+    try {
+      await database
+        .update(membershipTable)
+        .set({ role: "editor" })
+        .where(eq(membershipTable.id, current.id));
       expect((await api.get("/api/v1/events", { headers })).status()).toBe(403);
       const denied = await api.post("/api/mcp", {
         headers: {
@@ -257,10 +265,10 @@ export async function automationSecurityJourney(
         ).status(),
       ).toBe(403);
     } finally {
-      await database.query("UPDATE club.membership SET role=$2 WHERE id=$1", [
-        current.id,
-        current.role,
-      ]);
+      await database
+        .update(membershipTable)
+        .set({ role: current.role })
+        .where(eq(membershipTable.id, current.id));
     }
   } finally {
     await owner.request.delete("/api/admin/integrations/automation", {

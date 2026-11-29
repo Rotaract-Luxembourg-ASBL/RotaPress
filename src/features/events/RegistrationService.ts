@@ -1,12 +1,10 @@
 import "server-only";
 import type { GuestSource } from "./guest_sources";
 import { and, count, desc, eq, sql } from "drizzle-orm";
+import { insertReturning, updateReturning, upsert } from "@engine";
 import { z } from "zod";
-import {
-  eventRegistration,
-  registrationSettings,
-} from "../../../db/schema/registrations";
-import { user } from "../../../db/schema/auth";
+import { eventRegistration, registrationSettings } from "@schema/registrations";
+import { user } from "@schema/auth";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -178,13 +176,15 @@ export class RegistrationService {
       externalLocked: true,
       version: current.version + 1,
     };
-    await tx
-      .insert(registrationSettings)
-      .values({ ...settings, organizationId, eventId })
-      .onConflictDoUpdate({
+    await upsert(
+      tx,
+      registrationSettings,
+      { ...settings, organizationId, eventId },
+      {
         target: registrationSettings.eventId,
         set: settings,
-      });
+      },
+    );
   }
 
   private async settings(
@@ -359,18 +359,20 @@ export class RegistrationService {
         capacity: values.capacity,
         open: values.open,
       };
-      await tx
-        .insert(registrationSettings)
-        .values({
+      await upsert(
+        tx,
+        registrationSettings,
+        {
           ...settings,
           eventId,
           organizationId,
           version: expectedVersion + 1,
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: registrationSettings.eventId,
           set: { ...settings, version: expectedVersion + 1 },
-        });
+        },
+      );
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
@@ -474,17 +476,14 @@ export class RegistrationService {
         settings.confirmedCount >= settings.capacity
       )
         throw new DomainError("EVENT_FULL", "This event is full.", 409);
-      const [row] = await tx
-        .insert(eventRegistration)
-        .values({
-          eventId,
-          organizationId,
-          formId: form.id,
-          submissionId: receipt.id,
-          userId: actor.userId,
-          eventTitle: event.title,
-        })
-        .returning();
+      const [row] = await insertReturning(tx, eventRegistration, {
+        eventId,
+        organizationId,
+        formId: form.id,
+        submissionId: receipt.id,
+        userId: actor.userId,
+        eventTitle: event.title,
+      });
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
@@ -584,11 +583,12 @@ export class RegistrationService {
         this.scope.events.requireCapability(event, "events.responses.manage");
       }
       if (row.status === "cancelled") return this.dto(row);
-      const [cancelled] = await tx
-        .update(eventRegistration)
-        .set({ status: "cancelled", cancelledAt: new Date() })
-        .where(eq(eventRegistration.id, id))
-        .returning();
+      const [cancelled] = await updateReturning(
+        tx,
+        eventRegistration,
+        { status: "cancelled", cancelledAt: new Date() },
+        eq(eventRegistration.id, id),
+      );
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,

@@ -1,21 +1,11 @@
 import "server-only";
-import {
-  and,
-  count,
-  desc,
-  eq,
-  ilike,
-  isNull,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
-import { unionAll } from "drizzle-orm/pg-core";
-import { user } from "../../../db/schema/auth";
-import { guestAccess } from "../../../db/schema/guest-access";
-import { eventRegistration } from "../../../db/schema/registrations";
-import { lumaGuestProjection } from "../../../db/schema/luma-sync";
-import { eventPackageSource } from "../../../db/schema/event-packages";
+import { and, count, desc, eq, isNull, notExists, or, sql } from "drizzle-orm";
+import { ilike, typedNull, unionAll } from "@engine";
+import { user } from "@schema/auth";
+import { guestAccess } from "@schema/guest-access";
+import { eventRegistration } from "@schema/registrations";
+import { lumaGuestProjection } from "@schema/luma-sync";
+import { eventPackageSource } from "@schema/event-packages";
 import type { DatabaseExecutor } from "@/core/authorization/AuthorizationService";
 import { collectionPage, searchPattern } from "@/core/collections";
 import type { GuestCollectionQuery } from "./guest_collection";
@@ -46,8 +36,10 @@ export class GuestCollectionReader {
       .select({
         id: eventRegistration.id,
         source: sql<"native" | "luma">`'native'`.as("source"),
-        sourceId: sql<string | null>`null::uuid`.as("source_id"),
-        sourceLabel: sql<string | null>`null::text`.as("source_label"),
+        sourceId: sql<string | null>`${typedNull("uuid")}`.as("source_id"),
+        sourceLabel: sql<string | null>`${typedNull("text")}`.as(
+          "source_label",
+        ),
         name: sql<string>`coalesce(nullif(${user.name}, ''), ${user.email})`.as(
           "name",
         ),

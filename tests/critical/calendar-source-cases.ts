@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { calendarSource } from "../../db/schema/calendar-sources";
+import { calendarSource } from "@schema/calendar-sources";
 import { CalendarSourceService } from "../../src/features/calendar/CalendarSourceService";
 import { IcalendarAdapter } from "../../src/features/calendar/providers/IcalendarAdapter";
 import {

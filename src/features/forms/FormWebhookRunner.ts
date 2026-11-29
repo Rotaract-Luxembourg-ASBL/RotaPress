@@ -1,6 +1,9 @@
 import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, asc, eq, lt, lte, or, sql } from "drizzle-orm";
+import { alias, sqlNow, sqlNowPlusSeconds } from "@engine";
+import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
+import { form, formSubmission } from "@schema/forms";
 import type { Database } from "../../infrastructure/database/client";
 import type { WebhookSender } from "../../infrastructure/http/WebhookClient";
 import type { CredentialCipher } from "../../infrastructure/security/CredentialCipher";
@@ -9,20 +12,15 @@ import {
   featureDeliveryAllowed,
 } from "./form_delivery_policy";
 
+// Eligibility refers to the delivery row by the `delivery` alias in every query.
+const delivery = alias(formWebhookDelivery, "delivery");
 const eligible = sql`exists (
-  select 1 from club.form_webhook hook join club.form configured
+  select 1 from ${formWebhook} hook join ${form} configured
     on configured.id = hook.form_id and configured.organization_id = hook.organization_id
   where hook.id = delivery.webhook_id and hook.organization_id = delivery.organization_id
     and hook.enabled and hook.revision = delivery.revision
     and ${eventDeliveryAllowed(sql`delivery.reviewed_at`)} and ${featureDeliveryAllowed(sql`delivery.reviewed_at`)}
 )`;
-type Job = {
-  id: string;
-  formId: string;
-  submissionId: string;
-  organizationId: string;
-  webhookId: string;
-};
 
 export class FormWebhookRunner {
   constructor(
@@ -42,44 +40,81 @@ export class FormWebhookRunner {
       deliveryEnabled: this.sender.enabled,
     };
     await this.db
-      .execute(sql`update club.form_webhook_delivery delivery set status = 'cancelled',
+      .execute(sql`update ${formWebhookDelivery} delivery set status = 'cancelled',
       lease_token = null, lease_expires_at = null, last_error_code = 'DELIVERY_NO_LONGER_AUTHORIZED'
       where status in ('pending', 'processing') and not (${eligible})`);
     await this.db
-      .execute(sql`update club.form_webhook_delivery set status = 'failed',
+      .execute(sql`update ${formWebhookDelivery} set status = 'failed',
       lease_token = null, lease_expires_at = null, last_error_code = 'DELIVERY_ATTEMPTS_EXHAUSTED'
-      where attempts >= 5 and (status = 'pending' or (status = 'processing' and lease_expires_at <= now()))`);
+      where attempts >= 5 and (status = 'pending' or (status = 'processing' and lease_expires_at <= ${sqlNow()}))`);
     if (!this.sender.enabled) return result;
     for (let index = 0; index < limit; index++) {
       const token = randomUUID();
-      const claimed = await this.db.execute<Job>(sql`with candidate as (
-        select id from club.form_webhook_delivery delivery where attempts < 5
-          and ((status = 'pending' and available_at <= now()) or (status = 'processing' and lease_expires_at <= now()))
-          and ${eligible} order by created_at for update skip locked limit 1
-      ) update club.form_webhook_delivery delivery set status = 'processing', attempts = attempts + 1,
-        lease_token = ${token}, lease_expires_at = now() + interval '2 minutes'
-        from candidate where delivery.id = candidate.id
-        returning delivery.id, delivery.form_id as "formId", delivery.submission_id as "submissionId",
-          delivery.organization_id as "organizationId", delivery.webhook_id as "webhookId"`);
-      const job = claimed.rows[0];
+      // One locked candidate per transaction; concurrent workers skip it.
+      const job = await this.db.transaction(async (tx) => {
+        const [candidate] = await tx
+          .select({
+            id: delivery.id,
+            formId: delivery.formId,
+            submissionId: delivery.submissionId,
+            organizationId: delivery.organizationId,
+            webhookId: delivery.webhookId,
+          })
+          .from(delivery)
+          .where(
+            and(
+              lt(delivery.attempts, 5),
+              or(
+                and(
+                  eq(delivery.status, "pending"),
+                  lte(delivery.availableAt, sqlNow()),
+                ),
+                and(
+                  eq(delivery.status, "processing"),
+                  lte(delivery.leaseExpiresAt, sqlNow()),
+                ),
+              ),
+              eligible,
+            ),
+          )
+          .orderBy(asc(delivery.createdAt))
+          .limit(1)
+          .for("update", { skipLocked: true });
+        if (!candidate) return null;
+        await tx
+          .update(formWebhookDelivery)
+          .set({
+            status: "processing",
+            attempts: sql`${formWebhookDelivery.attempts} + 1`,
+            leaseToken: token,
+            leaseExpiresAt: sqlNowPlusSeconds(120),
+          })
+          .where(eq(formWebhookDelivery.id, candidate.id));
+        return candidate;
+      });
       if (!job) break;
       result.processed++;
-      const current = await this.db.execute<{
-        endpoint: string;
-        secret: string;
-        kind: string;
-        eventId: string | null;
-        versionId: string;
-        createdAt: string;
-      }>(sql`
-        select hook.endpoint, hook.secret, configured.kind, configured.event_id as "eventId",
-          response.version_id as "versionId", response.created_at::text as "createdAt"
-        from club.form_webhook_delivery delivery
-        join club.form_webhook hook on hook.id = delivery.webhook_id
-        join club.form configured on configured.id = delivery.form_id
-        join club.form_submission response on response.id = delivery.submission_id
-        where delivery.id = ${job.id} and delivery.lease_token = ${token} and delivery.status = 'processing' and ${eligible}`);
-      const target = current.rows[0];
+      const [target] = await this.db
+        .select({
+          endpoint: formWebhook.endpoint,
+          secret: formWebhook.secret,
+          kind: form.kind,
+          eventId: form.eventId,
+          versionId: formSubmission.versionId,
+          createdAt: formSubmission.createdAt,
+        })
+        .from(delivery)
+        .innerJoin(formWebhook, eq(formWebhook.id, delivery.webhookId))
+        .innerJoin(form, eq(form.id, delivery.formId))
+        .innerJoin(formSubmission, eq(formSubmission.id, delivery.submissionId))
+        .where(
+          and(
+            eq(delivery.id, job.id),
+            eq(delivery.leaseToken, token),
+            eq(delivery.status, "processing"),
+            eligible,
+          ),
+        );
       if (!target) {
         await this.finish(
           job.id,
@@ -147,10 +182,29 @@ export class FormWebhookRunner {
     code: string | null,
     cancelled = false,
   ) {
-    await this.db.execute(sql`update club.form_webhook_delivery set
-      status = case when ${cancelled} then 'cancelled' when ${sent} then 'sent' when attempts >= 5 then 'failed' else 'pending' end,
-      sent_at = case when ${sent} then now() else null end, last_error_code = ${code},
-      available_at = now() + least(3600, power(2, attempts) * 30) * interval '1 second',
-      lease_token = null, lease_expires_at = null where id = ${id} and lease_token = ${token} and status = 'processing'`);
+    const attempts = formWebhookDelivery.attempts;
+    await this.db
+      .update(formWebhookDelivery)
+      .set({
+        status: cancelled
+          ? "cancelled"
+          : sent
+            ? "sent"
+            : sql`case when ${attempts} >= 5 then 'failed' else 'pending' end`,
+        sentAt: sent ? sqlNow() : null,
+        lastErrorCode: code,
+        availableAt: sqlNowPlusSeconds(
+          sql`least(3600, power(2, ${attempts}) * 30)`,
+        ),
+        leaseToken: null,
+        leaseExpiresAt: null,
+      })
+      .where(
+        and(
+          eq(formWebhookDelivery.id, id),
+          eq(formWebhookDelivery.leaseToken, token),
+          eq(formWebhookDelivery.status, "processing"),
+        ),
+      );
   }
 }

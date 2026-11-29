@@ -1,12 +1,19 @@
 import "server-only";
-import { alias } from "drizzle-orm/pg-core";
+import {
+  alias,
+  countWhere,
+  ilike,
+  jsonFlag,
+  jsonText,
+  textOrder,
+  upsert,
+} from "@engine";
 import {
   and,
   asc,
   count,
   desc,
   eq,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -15,13 +22,8 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import {
-  cmsContent,
-  cmsRevision,
-  cmsSite,
-  cmsVariant,
-} from "../../../db/schema/cms";
-import { cmsPagePlacement } from "../../../db/schema/cms-workspace";
+import { cmsContent, cmsRevision, cmsSite, cmsVariant } from "@schema/cms";
+import { cmsPagePlacement } from "@schema/cms-workspace";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,
@@ -104,10 +106,18 @@ export class CmsWorkspaceService {
         .find((item) => item.kitId === setup.selectedKitId)
         ?.recipes.map((item) => item.id) ?? [];
     if (settings?.homePageId) selected.push(settings.homePageId);
-    const kit = sql<
-      string | null
-    >`${cmsRevision.data}->'root'->'props'->>'kit'`;
-    const example = sql<boolean>`coalesce((${cmsRevision.data}->'root'->'props'->>'demonstration')::boolean, false)`;
+    const kit = jsonText<string | null>(
+      cmsRevision.data,
+      "root",
+      "props",
+      "kit",
+    );
+    const example = jsonFlag(
+      cmsRevision.data,
+      "root",
+      "props",
+      "demonstration",
+    );
     const collection =
       query.collection === "all"
         ? undefined
@@ -164,12 +174,13 @@ export class CmsWorkspaceService {
           parentTitle: parentRevision.title,
           position: cmsPagePlacement.position,
           placementVersion: cmsPagePlacement.version,
-          childCount: sql<number>`(select count(*)::int from club.cms_page_placement child_placement
-            join club.cms_content child_content on child_content.id = child_placement.content_id
-            join club.cms_variant child_variant on child_variant.content_id = child_content.id
+          childCount:
+            sql<number>`(select count(*) from ${cmsPagePlacement} child_placement
+            join ${cmsContent} child_content on child_content.id = child_placement.content_id
+            join ${cmsVariant} child_variant on child_variant.content_id = child_content.id
             where child_placement.parent_id = ${cmsContent.id} and child_placement.organization_id = ${organizationId}
             and child_content.archived_at is null and child_content.event_id is null and child_content.kind = 'page'
-            and child_variant.locale = ${query.locale})`,
+            and child_variant.locale = ${query.locale})`.mapWith(Number),
         })
         .from(cmsContent)
         .innerJoin(cmsVariant, eq(cmsVariant.contentId, cmsContent.id))
@@ -192,11 +203,11 @@ export class CmsWorkspaceService {
         );
     const grouped = await tx
       .select({
-        all: sql<number>`count(*) filter (where ${stateCondition("all")})::int`,
-        draft: sql<number>`count(*) filter (where ${stateCondition("draft")})::int`,
-        published: sql<number>`count(*) filter (where ${stateCondition("published")})::int`,
-        changes: sql<number>`count(*) filter (where ${stateCondition("changes")})::int`,
-        archived: sql<number>`count(*) filter (where ${stateCondition("archived")})::int`,
+        all: countWhere(stateCondition("all")),
+        draft: countWhere(stateCondition("draft")),
+        published: countWhere(stateCondition("published")),
+        changes: countWhere(stateCondition("changes")),
+        archived: countWhere(stateCondition("archived")),
       })
       .from(cmsContent)
       .innerJoin(cmsVariant, eq(cmsVariant.contentId, cmsContent.id))
@@ -208,7 +219,7 @@ export class CmsWorkspaceService {
         : query.parentId === "root"
           ? or(
               isNull(cmsPagePlacement.parentId),
-              sql`not exists (select 1 from club.cms_variant parent_language where parent_language.content_id = ${cmsPagePlacement.parentId} and parent_language.locale = ${query.locale})`,
+              sql`not exists (select 1 from ${cmsVariant} parent_language where parent_language.content_id = ${cmsPagePlacement.parentId} and parent_language.locale = ${query.locale})`,
             )
           : eq(cmsPagePlacement.parentId, query.parentId);
     const where = and(
@@ -232,7 +243,7 @@ export class CmsWorkspaceService {
     );
     const order =
       query.sort === "title"
-        ? asc(cmsRevision.title)
+        ? asc(textOrder(cmsRevision.title))
         : query.sort === "created"
           ? desc(cmsContent.createdAt)
           : query.sort === "order"
@@ -401,22 +412,24 @@ export class CmsWorkspaceService {
         },
         tx,
       );
-    await tx
-      .insert(cmsPagePlacement)
-      .values({
+    await upsert(
+      tx,
+      cmsPagePlacement,
+      {
         contentId: content.id,
         organizationId,
         parentId: values.parentId,
         position: values.position,
-      })
-      .onConflictDoUpdate({
+      },
+      {
         target: cmsPagePlacement.contentId,
         set: {
           parentId: values.parentId,
           position: values.position,
           version: (placement?.version ?? 0) + 1,
         },
-      });
+      },
+    );
     await new AuditRepository().record(tx, {
       organizationId,
       actorUserId: actor.userId,

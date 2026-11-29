@@ -17,7 +17,8 @@ node scripts/pnpm.mjs build
 node scripts/pnpm.mjs test:smoke
 ```
 
-`check` runs source size, the shared API/MCP contract, strict types and lint.
+`check` runs source size, the shared API/MCP contract, strict types for both
+database engines and lint.
 `browser:install` downloads Chromium into the project's ignored local directory and is needed only once per
 browser version. `test:smoke` expects an existing production build and launches
 its own server on loopback port 3001.
@@ -70,6 +71,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 | C12   | Portable container startup, migration replay, restricted roles, claim expiry, HTTPS, database-plus-files restore and overwrite refusal; public deployment acceptance is separate                      |
 | C13   | Calendar audiences, time zones, recurrence, import safety and owned subscriptions                                                                                                                     |
 | C14   | API/MCP availability, scoped keys and OAuth, current-session revocation, safe source reads, private imports/media/previews, event preparation and direct scoped actions, closed outputs and contract parity |
+| C15   | Cron endpoint of shared Node hosting: key-only access, rate-limited refusals, one bounded batch at a time, no details in responses |
 
 Fix a confirmed authorization bypass, exposure or corruption with a focused
 regression. Do not disable a security assertion to complete a slice.
@@ -95,28 +97,54 @@ the pull request and retain exact command outcomes in local handover notes.
 
 ## MariaDB engine
 
-Ported slices of the opt-in MariaDB engine run against real MariaDB 11.4 in the
-separate `tests/mariadb` group. `mariadb:prepare` starts the loopback-only MariaDB
-service, creates cPanel-shaped accounts (database-level grants) and applies the
-MariaDB migrations to the `rotapress_test` database. The disposable
-`rotapress_rehearsal` database is emptied by the migration recovery checks.
+The critical suite and both browser journeys also run on real MariaDB 11.4.
+`mariadb:prepare` starts the loopback-only MariaDB service, creates cPanel-shaped
+accounts (database-level grants) and applies the MariaDB migrations to the
+`rotapress_test` database. The disposable `rotapress_rehearsal` database is
+emptied by the migration recovery checks. Tests share one harness
+(`tests/support/database.ts`) that opens the build's engine and truncates, checks
+privileges and recognizes constraint errors on either engine.
 
 ```sh
 node scripts/pnpm.mjs mariadb:prepare
 node scripts/pnpm.mjs test:mariadb
+node scripts/pnpm.mjs test:critical:mariadb
+DATABASE_ENGINE=mariadb DATABASE_URL=mariadb://rotapress_app:unused@127.0.0.1:53306/rotapress_test node scripts/pnpm.mjs build
+DATABASE_ENGINE=mariadb node scripts/pnpm.mjs test:smoke
 node scripts/pnpm.mjs mariadb:stop
 ```
+
+The build's `DATABASE_URL` is a placeholder; the smoke server passes the test
+database. The MariaDB critical run leaves out the PostgreSQL Docker hosting stack
+(C12) and the PostgreSQL content reset. CI runs the critical suite and B01/B02 on
+both engines.
 
 | Group | Boundary |
 | ----- | -------- |
 | M01   | Forward migrations: exact schema check, replay, interruption recovery per DDL kind, changed or newer history, serialized migrators, drift |
 | M02   | Runtime account with data privileges only; guard triggers protect history; migrator maintenance path |
 | M03   | Session policy, JSON/UTF-8/UUID/UTC round trips past 2038, exact comparison |
+| M04   | Transaction locks last until commit; a waiter sees committed writes; fixed lock rows are protected; shared row locks |
+| M05   | JSON helpers read booleans and scalar text as the PostgreSQL helpers do |
+| Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
-Run the MariaDB group when a change touches a ported slice, the MariaDB schema or
-the shared connection policy. Schema changes to ported tables need both migration
-streams; see the [portable hosting plan](portable-hosting.md).
+Run the MariaDB group and the MariaDB critical suite when a change touches SQL,
+the schema or the shared connection policy. Schema changes need both schema trees
+and migration streams; see the [portable hosting plan](portable-hosting.md).
+
+### Release rehearsal
+
+`node scripts/pnpm.mjs release:build` builds the prebuilt MariaDB release for
+shared Node hosting into `.local/release/` (archive and checksum), and
+`node scripts/pnpm.mjs release:check` rehearses it on the local
+MariaDB container with cPanel-shaped accounts. The rehearsal covers the key-gated
+installer, website start and `/api/health`, the cron endpoint, status, backup, a
+fresh restore, the refusals and, on Linux or macOS (symlinks), deployment
+activation and its repeat. CI runs it on Linux. It binds to loopback, uses synthetic data, drops
+its databases and accounts afterwards, and writes a receipt to
+`.local/release-check/last.json`. It does not prove a live host, public TLS or
+email delivery.
 
 ## Migrations and generated files
 

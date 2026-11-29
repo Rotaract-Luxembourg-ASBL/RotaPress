@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { cmsContent, cmsRevision, cmsVariant } from "../../../db/schema/cms";
+import { insertReturning } from "@engine";
+import { cmsContent, cmsRevision, cmsVariant } from "@schema/cms";
 import {
   AuthorizationService,
   DomainError,
@@ -168,16 +169,18 @@ export class CmsEventCopyService {
       );
       let id = ids.get(page.sourceId);
       if (!id) {
-        const [content] = await tx
-          .insert(cmsContent)
-          .values({
+        const [content] = await insertReturning(
+          tx,
+          cmsContent,
+          {
             organizationId,
             eventId,
             moduleKey: page.moduleKey,
             kind: "page",
             archivedAt: page.archived ? new Date() : null,
-          })
-          .returning({ id: cmsContent.id });
+          },
+          { id: cmsContent.id },
+        );
         id = content.id;
         ids.set(page.sourceId, id);
       }

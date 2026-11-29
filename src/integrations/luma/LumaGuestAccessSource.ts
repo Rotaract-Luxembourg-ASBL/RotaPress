@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
-import { lumaGuestProjection } from "../../../db/schema/luma-sync";
-import { eventPackageSource } from "../../../db/schema/event-packages";
+import { lumaGuestProjection } from "@schema/luma-sync";
+import { eventPackageSource } from "@schema/event-packages";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import type { GuestSource } from "../../features/events/guest_sources";
 

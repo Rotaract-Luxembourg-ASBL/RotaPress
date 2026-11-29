@@ -1,27 +1,28 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { parseEnv } from "node:util";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { auditEntry, membership } from "../../db/schema/club";
-import { clubEvent } from "../../db/schema/events";
+import { user } from "@schema/auth";
+import { auditEntry, installation, membership } from "@schema/club";
+import {
+  isForeignKeyViolation,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
+import { clubEvent } from "@schema/events";
 import {
   formWebhook,
   formWebhookDelivery,
-} from "../../db/schema/form-webhooks";
-import { formSubmission } from "../../db/schema/forms";
+} from "@schema/form-webhooks";
+import { formSubmission } from "@schema/forms";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { EventModuleService } from "../../src/features/events/EventModuleService";
 import { EventService } from "../../src/features/events/EventService";
 import { FormService } from "../../src/features/forms/FormService";
@@ -39,8 +40,8 @@ import {
 import { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";
 import { registerInboxCollectionCases } from "./inbox-collection-cases";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let forms: FormService;
@@ -83,16 +84,6 @@ const sender: WebhookSender = {
   },
 };
 
-function testConnection(value: string | undefined) {
-  if (!value) throw new Error("Run setup before critical checks.");
-  const target = new URL(value);
-  if (
-    !["localhost", "127.0.0.1"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  )
-    throw new Error("Inbox checks require the disposable local test database.");
-  return value;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   // Service-only synthetic fixture; browser coverage uses real Better Auth OTP.
@@ -117,15 +108,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function club() {
   const owner = await actor("inbox-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Inbox Club",
     tagline: "",
@@ -200,16 +189,8 @@ async function configure(
 }
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: testConnection(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: testConnection(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   forms = new FormService(db, authorization);
   submissions = new SubmissionService(
@@ -241,9 +222,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
   received = [];
   failDelivery = false;
 });
@@ -253,7 +232,7 @@ afterAll(async () => {
     await new Promise<void>((resolve, reject) =>
       receiver.close((error) => (error ? reject(error) : resolve())),
     );
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
 });
 
 describe("C05 inbox and outbound webhook boundaries", () => {
@@ -524,11 +503,14 @@ describe("C05 inbox and outbound webhook boundaries", () => {
     expect(await db.select().from(formWebhookDelivery)).toHaveLength(1);
     const otherReceipt = await submit(other);
     await expect(
-      runtimePool.query(
-        "INSERT INTO club.form_webhook_delivery (organization_id, form_id, submission_id, webhook_id, revision) VALUES ($1, $2, $3, $4, 1)",
-        [scope.organizationId, published.id, otherReceipt.id, stored.id],
-      ),
-    ).rejects.toMatchObject({ code: "23503" });
+      db.insert(formWebhookDelivery).values({
+        organizationId: scope.organizationId,
+        formId: published.id,
+        submissionId: otherReceipt.id,
+        webhookId: stored.id,
+        revision: 1,
+      }),
+    ).rejects.toSatisfy(isForeignKeyViolation);
     const edited = await forms.detail(owner, published.id);
     const updated = await forms.save(owner, published.id, {
       expectedRevision: edited.draftRevision,

@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";
 import { and, eq } from "drizzle-orm";
-import { clubEvent } from "../../db/schema/events";
-import { lumaApiEvent } from "../../db/schema/luma-sync";
+import { clubEvent } from "@schema/events";
+import { lumaApiEvent } from "@schema/luma-sync";
 import type {
   AuthorizationService,
   TrustedActor,

@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { lumaConnection } from "../../../db/schema/integrations";
+import { upsert } from "@engine";
+import { lumaConnection } from "@schema/integrations";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -104,13 +105,15 @@ export class LumaConnectionService {
         checkCode: null,
         checkedAt: null,
       };
-      await tx
-        .insert(lumaConnection)
-        .values({ id, organizationId, ...update })
-        .onConflictDoUpdate({
+      await upsert(
+        tx,
+        lumaConnection,
+        { id, organizationId, ...update },
+        {
           target: lumaConnection.organizationId,
           set: update,
-        });
+        },
+      );
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,

@@ -1,11 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
+import { withTransactionLock } from "@engine";
 import { z } from "zod";
 import {
   automationExport,
   automationReceipt,
-} from "../../../db/schema/automation-runtime";
+} from "@schema/automation-runtime";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,
@@ -106,55 +107,66 @@ export class AutomationRuntime {
         tx,
       );
       await authorize(tx);
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`${principal.organizationId}:${principal.actor.userId}:${input.requestId}`}, 0))`,
+      const locked = await withTransactionLock(
+        tx,
+        `${principal.organizationId}:${principal.actor.userId}:${input.requestId}`,
+        true,
+        async (): Promise<{ found: false } | { found: true; value: T }> => {
+          const [previous] = await tx
+            .select()
+            .from(automationReceipt)
+            .where(
+              and(
+                eq(automationReceipt.organizationId, principal.organizationId),
+                eq(automationReceipt.actorUserId, principal.actor.userId),
+                eq(automationReceipt.requestId, input.requestId),
+              ),
+            );
+          if (previous) {
+            if (
+              previous.generation !== generation.generation ||
+              previous.result === null
+            )
+              throw new DomainError(
+                "AUTOMATION_REQUEST_RESET",
+                "This request belongs to cleared club content. Start a new request after reading capabilities.",
+                410,
+              );
+            if (
+              previous.operation !== operation ||
+              previous.inputHash !== fingerprint ||
+              previous.connectionId !== principal.keyId
+            )
+              throw new DomainError(
+                "AUTOMATION_REQUEST_CHANGED",
+                "This request ID was used for different details or another connection. Retry the original request.",
+                409,
+              );
+            return { found: true, value: output.parse(previous.result) };
+          }
+          if (!apply) return { found: false };
+          const value = output.parse(await apply(tx));
+          await tx.insert(automationReceipt).values({
+            organizationId: principal.organizationId,
+            actorUserId: principal.actor.userId,
+            connectionId: principal.keyId,
+            requestId: input.requestId,
+            taskId: input.taskId,
+            generation: generation.generation,
+            operation,
+            inputHash: fingerprint,
+            result: value,
+          });
+          return { found: true, value };
+        },
       );
-      const [previous] = await tx
-        .select()
-        .from(automationReceipt)
-        .where(
-          and(
-            eq(automationReceipt.organizationId, principal.organizationId),
-            eq(automationReceipt.actorUserId, principal.actor.userId),
-            eq(automationReceipt.requestId, input.requestId),
-          ),
+      if (!locked.acquired)
+        throw new DomainError(
+          "AUTOMATION_REQUEST_BUSY",
+          "This request is still being processed. Retry it shortly.",
+          409,
         );
-      if (previous) {
-        if (
-          previous.generation !== generation.generation ||
-          previous.result === null
-        )
-          throw new DomainError(
-            "AUTOMATION_REQUEST_RESET",
-            "This request belongs to cleared club content. Start a new request after reading capabilities.",
-            410,
-          );
-        if (
-          previous.operation !== operation ||
-          previous.inputHash !== fingerprint ||
-          previous.connectionId !== principal.keyId
-        )
-          throw new DomainError(
-            "AUTOMATION_REQUEST_CHANGED",
-            "This request ID was used for different details or another connection. Retry the original request.",
-            409,
-          );
-        return { found: true as const, value: output.parse(previous.result) };
-      }
-      if (!apply) return { found: false as const };
-      const value = output.parse(await apply(tx));
-      await tx.insert(automationReceipt).values({
-        organizationId: principal.organizationId,
-        actorUserId: principal.actor.userId,
-        connectionId: principal.keyId,
-        requestId: input.requestId,
-        taskId: input.taskId,
-        generation: generation.generation,
-        operation,
-        inputHash: fingerprint,
-        result: value,
-      });
-      return { found: true as const, value };
+      return locked.value;
     });
     await reauthorizeContext(context);
     return result;

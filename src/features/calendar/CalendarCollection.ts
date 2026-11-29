@@ -1,15 +1,7 @@
 import "server-only";
-import {
-  and,
-  count,
-  desc,
-  eq,
-  ilike,
-  isNotNull,
-  isNull,
-  sql,
-} from "drizzle-orm";
-import { calendarSchedule } from "../../../db/schema/calendar";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { countWhere, ilike, jsonText } from "@engine";
+import { calendarSchedule } from "@schema/calendar";
 import { collectionPage, searchPattern } from "@/core/collections";
 import type { Database } from "@/infrastructure/database/client";
 import { scheduleSchema } from "./calendar_schemas";
@@ -40,7 +32,7 @@ export class CalendarCollection {
           predicates[input.status],
           input.search
             ? ilike(
-                sql`${calendarSchedule.draft}->>'title'`,
+                jsonText(calendarSchedule.draft, "title"),
                 searchPattern(input.search),
               )
             : undefined,
@@ -52,21 +44,10 @@ export class CalendarCollection {
         const [counts] = await tx
           .select({
             all: count(),
-            active: sql<number>`count(*) filter (where ${active})`.mapWith(
-              Number,
-            ),
-            published:
-              sql<number>`count(*) filter (where ${predicates.published})`.mapWith(
-                Number,
-              ),
-            draft:
-              sql<number>`count(*) filter (where ${predicates.draft})`.mapWith(
-                Number,
-              ),
-            archived:
-              sql<number>`count(*) filter (where ${predicates.archived})`.mapWith(
-                Number,
-              ),
+            active: countWhere(active),
+            published: countWhere(predicates.published),
+            draft: countWhere(predicates.draft),
+            archived: countWhere(predicates.archived),
           })
           .from(calendarSchedule)
           .where(scope);

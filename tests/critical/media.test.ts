@@ -1,24 +1,25 @@
 import { AutomationRuntime } from "../../src/integrations/automation/receipt_service";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { link, mkdir, readFile, readdir, rm, symlink } from "node:fs/promises";
+import { link, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import path from "node:path";
-import { parseEnv } from "node:util";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { auditEntry, membership } from "../../db/schema/club";
-import { automationMediaUpload, mediaAsset } from "../../db/schema/media";
+import { user } from "@schema/auth";
+import { auditEntry, installation, membership } from "@schema/club";
+import {
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
+import { automationMediaUpload, mediaAsset } from "@schema/media";
 import {
   AuthorizationService,
   DomainError,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { MediaService } from "../../src/features/media/MediaService";
 import { mediaMetadataRevision } from "../../src/features/media/media_automation";
 import type { Database } from "../../src/infrastructure/database/client";
@@ -32,8 +33,8 @@ import { mediaAlbumChecks } from "./media-album-cases";
 import { automationMediaManagementChecks } from "./automation-media-management-cases";
 import { mediaUsageChecks } from "./media-usage-cases";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let media: MediaService;
@@ -41,20 +42,6 @@ let driver: LocalStorageDriver;
 let imageBytes: Buffer;
 const storageBase = path.resolve(".local/test-uploads");
 const storageRoot = path.join(storageBase, `critical-${randomUUID()}`);
-
-function requireTestDatabase(connection: string | undefined): string {
-  if (!connection) throw new Error("Run setup before critical checks.");
-  const target = new URL(connection);
-  if (
-    !["127.0.0.1", "localhost"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "Media checks require the disposable local rotapress_test database.",
-    );
-  }
-  return connection;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   // Service-only trusted-context fixture; browser OTP/session behavior is B01.
@@ -79,15 +66,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function installedClub() {
   const owner = await actor("media-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60_000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60_000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Media Club",
     tagline: "",
@@ -101,16 +86,8 @@ async function installedClub() {
 }
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: requireTestDatabase(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: requireTestDatabase(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   driver = new LocalStorageDriver(storageRoot);
   media = new MediaService(db, authorization, driver);
@@ -122,13 +99,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
   // Only this run's explicit disposable upload subtree is removed.
   if (
     path.dirname(storageRoot) !== storageBase ||

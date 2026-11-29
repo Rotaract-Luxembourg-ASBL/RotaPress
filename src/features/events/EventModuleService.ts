@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
-import { eventModule, clubEvent } from "../../../db/schema/events";
-import { registrationSettings } from "../../../db/schema/registrations";
+import { sqlClock, upsert } from "@engine";
+import { eventModule, clubEvent } from "@schema/events";
+import { registrationSettings } from "@schema/registrations";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,
@@ -248,7 +249,7 @@ export class EventModuleService {
         for (const dependent of dependents) {
           await tx
             .update(eventModule)
-            .set({ state: "suspended", lastDisabledAt: sql`clock_timestamp()` })
+            .set({ state: "suspended", lastDisabledAt: sqlClock() })
             .where(
               and(
                 eq(eventModule.eventId, event.id),
@@ -259,17 +260,18 @@ export class EventModuleService {
       }
       const state = parsed.operation === "enable" ? "enabled" : "disabled";
       const disabled =
-        state === "disabled" ? { lastDisabledAt: sql`clock_timestamp()` } : {};
-      await tx
-        .insert(eventModule)
-        .values({
+        state === "disabled" ? { lastDisabledAt: sqlClock() } : {};
+      await upsert(
+        tx,
+        eventModule,
+        {
           eventId: event.id,
           organizationId,
           key: parsed.key,
           state,
           ...disabled,
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: [eventModule.eventId, eventModule.key],
           set: {
             state,
@@ -277,13 +279,14 @@ export class EventModuleService {
             // fence on reactivation instead of reviving their older queue.
             lastDisabledAt:
               state === "disabled"
-                ? sql`clock_timestamp()`
+                ? sqlClock()
                 : sql`case
               when ${eventModule.state} <> 'enabled'
-              then coalesce(${eventModule.lastDisabledAt}, clock_timestamp())
+              then coalesce(${eventModule.lastDisabledAt}, ${sqlClock()})
               else ${eventModule.lastDisabledAt} end`,
           },
-        });
+        },
+      );
       await tx
         .update(clubEvent)
         .set({

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { oauthClient, oauthConsent } from "../../../../db/schema/oauth";
+import { oauthClient, oauthConsent } from "@schema/oauth";
 import { auth } from "@/core/auth/server";
 import type {
   AuthorizationService,

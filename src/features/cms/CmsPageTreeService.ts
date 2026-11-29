@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
-import { cmsContent } from "../../../db/schema/cms";
-import { cmsPagePlacement } from "../../../db/schema/cms-workspace";
+import { upsert } from "@engine";
+import { cmsContent } from "@schema/cms";
+import { cmsPagePlacement } from "@schema/cms-workspace";
 import {
   AuthorizationService,
   DomainError,
@@ -116,13 +117,10 @@ export class CmsPageTreeService {
       });
       // The organization lock serializes moves, so these versions are the exact current sibling versions.
       for (const row of changed)
-        await tx
-          .insert(cmsPagePlacement)
-          .values(row)
-          .onConflictDoUpdate({
-            target: cmsPagePlacement.contentId,
-            set: { position: row.position, version: row.version },
-          });
+        await upsert(tx, cmsPagePlacement, row, {
+          target: cmsPagePlacement.contentId,
+          set: { position: row.position, version: row.version },
+        });
       return { ...moved, parentId: values.parentId, position: at };
     };
     return executor ? apply(executor) : this.db.transaction(apply);

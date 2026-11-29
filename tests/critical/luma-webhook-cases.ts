@@ -2,9 +2,9 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { FeatureService } from "../../src/core/features/FeatureService";
-import { auditEntry, membership } from "../../db/schema/club";
-import { lumaWebhook, lumaWebhookReceipt } from "../../db/schema/luma-webhooks";
-import { lumaGuestProjection } from "../../db/schema/luma-sync";
+import { auditEntry, membership } from "@schema/club";
+import { lumaWebhook, lumaWebhookReceipt } from "@schema/luma-webhooks";
+import { lumaGuestProjection } from "@schema/luma-sync";
 import type {
   AuthorizationService,
   StaffAccess,

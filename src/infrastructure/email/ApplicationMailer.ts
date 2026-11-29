@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { DomainError } from "@/core/DomainError";
-import { installation, organization } from "../../../db/schema/club";
+import { installation, organization } from "@schema/club";
 import { EmailTemplateReader } from "@/integrations/email/EmailTemplateReader";
 import type { Database } from "../database/client";
 import type { EmailDelivery } from "@/integrations/email/EmailDelivery";

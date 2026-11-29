@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import { CmsService } from "../../src/features/cms/CmsService";
 import type { CmsData, CmsDetail } from "../../src/features/cms/cms_schemas";
 import { FormService } from "../../src/features/forms/FormService";

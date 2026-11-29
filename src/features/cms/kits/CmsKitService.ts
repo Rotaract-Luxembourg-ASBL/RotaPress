@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
-import { cmsContent, cmsVariant } from "../../../../db/schema/cms";
+import { cmsContent, cmsVariant } from "@schema/cms";
 import type { Database } from "@/infrastructure/database/client";
 import {
   AuthorizationService,

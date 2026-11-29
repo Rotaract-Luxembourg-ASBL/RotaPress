@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { cmsPublicationJob } from "../../../db/schema/publication-jobs";
+import { cmsPublicationJob } from "@schema/publication-jobs";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,

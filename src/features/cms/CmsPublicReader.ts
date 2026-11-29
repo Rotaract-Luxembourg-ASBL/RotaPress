@@ -3,7 +3,7 @@ import { AlbumReader } from "../media/AlbumReader";
 import { resolveAlbumGalleries } from "./cms_albums";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import { z } from "zod";
-import { cmsRevision } from "../../../db/schema/cms";
+import { cmsRevision } from "@schema/cms";
 import { DomainError } from "../../core/authorization/AuthorizationService";
 import type { Database } from "../../infrastructure/database/client";
 import type { PageCard } from "./page_collection";

@@ -3,9 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import sharp from "sharp";
-import { session, user } from "../../db/schema/auth";
-import { auditEntry, membership, organization } from "../../db/schema/club";
-import { cmsPublicationJob } from "../../db/schema/publication-jobs";
+import { session, user } from "@schema/auth";
+import { auditEntry, membership, organization } from "@schema/club";
+import { cmsPublicationJob } from "@schema/publication-jobs";
 import type {
   AuthorizationService,
   TrustedActor,

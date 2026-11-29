@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
-import { clubEvent } from "../../db/schema/events";
-import { form } from "../../db/schema/forms";
+import { membership } from "@schema/club";
+import { clubEvent } from "@schema/events";
+import { form } from "@schema/forms";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import type { Database } from "../../src/infrastructure/database/client";
 import type { FormService } from "../../src/features/forms/FormService";

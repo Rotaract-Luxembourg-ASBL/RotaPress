@@ -18,9 +18,9 @@ vi.mock("@/composition/services", () => ({
   },
 }));
 vi.mock("@/core/auth/actor", () => ({ getActor: mocks.actor }));
-vi.mock("@/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("@/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 vi.mock("@/core/content/ContentGeneration", () => ({
   ContentGeneration: {
     installed: mocks.installed,

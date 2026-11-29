@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { form, formSubmission } from "../../db/schema/forms";
+import { form, formSubmission } from "@schema/forms";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import type { InboxService } from "../../src/features/forms/InboxService";
 import type { Database } from "../../src/infrastructure/database/client";

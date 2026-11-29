@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { installation, organization } from "../../../db/schema/club";
+import { installation, organization } from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import { DomainError } from "../DomainError";
 

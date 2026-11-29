@@ -7,8 +7,10 @@ Build your website, welcome members, collect responses and organize events
 from one application. One installation, your club, your identity.
 
 **Status: pre-release, under active development.** Portable Docker hosting includes
-automatic database setup and migrations. Review the
-[roadmap and limitations](docs/development/roadmap.md) before production use.
+automatic database setup and migrations. A prebuilt MariaDB release for shared Node
+hosting such as cPanel has a guided installer; it has not yet been accepted on a
+live host. Review the [roadmap and limitations](docs/development/roadmap.md) before
+production use.
 
 ## What you can do
 
@@ -135,8 +137,9 @@ See [testing](docs/development/testing.md) for focused commands.
 One Next.js App Router application using TypeScript, PostgreSQL 17, Drizzle with
 the `pg` driver, Better Auth and Puck. Local files store uploads; PostgreSQL stores
 durable jobs; a separate optional service captures synthetic development email.
-MariaDB 11.4 support for shared hosting without Docker, such as cPanel, is in
-development; see the [portable hosting plan](docs/development/portable-hosting.md). Exact versions live in
+MariaDB 11.4 with `mysql2` is the opt-in engine for shared hosting without Docker,
+such as cPanel; see [shared hosting](docs/guides/shared-hosting.md) and the
+[portable hosting plan](docs/development/portable-hosting.md). Exact versions live in
 [package.json](package.json), [pnpm-lock.yaml](pnpm-lock.yaml) and
 [compose.yaml](compose.yaml).
 

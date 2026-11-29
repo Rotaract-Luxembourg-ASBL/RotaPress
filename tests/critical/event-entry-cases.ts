@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { hasTruncatePrivilege } from "../support/database";
 import { expect, it } from "vitest";
-import { eventEntry, eventEntryReview } from "../../db/schema/event-entries";
-import { membership } from "../../db/schema/club";
-import { eventManager } from "../../db/schema/events";
+import { eventEntry, eventEntryReview } from "@schema/event-entries";
+import { membership } from "@schema/club";
+import { eventManager } from "@schema/events";
 import { EventEntryService } from "../../src/features/events/EventEntryService";
 import type { EntryRecord } from "../../src/features/events/entry_schemas";
 import { detail, purchaseFixture } from "./purchase-cases";
@@ -134,10 +135,7 @@ export function eventEntryChecks(get: () => Context) {
           .delete(eventEntryReview)
           .where(eq(eventEntryReview.entryId, current.id)),
       ).rejects.toThrow();
-      const privilege = await s.db.execute<{ allowed: boolean }>(
-        sql`select has_table_privilege(current_user, 'club.event_entry_review', 'TRUNCATE') as allowed`,
-      );
-      expect(privilege.rows[0]?.allowed).toBe(false);
+      expect(await hasTruncatePrivilege(s.db, eventEntryReview)).toBe(false);
       await s.entries.review(
         s.manager,
         s.event.id,

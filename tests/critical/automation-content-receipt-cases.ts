@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import sharp from "sharp";
-import { automationReceipt } from "../../db/schema/automation-runtime";
+import { automationReceipt } from "@schema/automation-runtime";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,
@@ -10,7 +10,7 @@ import type {
 } from "../../src/core/authorization/AuthorizationService";
 import type { CmsService } from "../../src/features/cms/CmsService";
 import { MediaService } from "../../src/features/media/MediaService";
-import { mediaAsset } from "../../db/schema/media";
+import { mediaAsset } from "@schema/media";
 import { FormService } from "../../src/features/forms/FormService";
 import { mediaMetadataRevision } from "../../src/features/media/media_automation";
 import { defaultSiteSettings } from "../../src/features/cms/cms_schemas";

@@ -2,12 +2,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import nodemailer from "nodemailer";
-import { membership } from "../../db/schema/club";
-import { calendarSubscription } from "../../db/schema/calendar";
-import { emailConnection } from "../../db/schema/email";
+import { membership } from "@schema/club";
+import { calendarSubscription } from "@schema/calendar";
+import { emailConnection } from "@schema/email";
 import { EmailSettingsService } from "../../src/integrations/email/EmailSettingsService";
 import { EmailDelivery } from "../../src/integrations/email/EmailDelivery";
 import { ApplicationMailer } from "../../src/infrastructure/email/ApplicationMailer";
+import { isUniqueViolation } from "../support/database";
 import {
   EmailTransport,
   type EmailTransportConnection,
@@ -257,7 +258,7 @@ export function emailChecks(get: () => Context) {
         .update(emailConnection)
         .set({ isDefault: true, verifiedAt: new Date() })
         .where(eq(emailConnection.organizationId, scope.organizationId)),
-    ).rejects.toMatchObject({ cause: { code: "23505" } });
+    ).rejects.toSatisfy(isUniqueViolation);
     await s.mailer.sendVerificationCode(manager.email, "123456");
     expect(s.send.mock.calls.at(-1)?.[0].provider).toBe("resend");
     s.send.mockRejectedValueOnce(new Error("synthetic failure"));

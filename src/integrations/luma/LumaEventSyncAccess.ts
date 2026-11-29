@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { lumaEventLink } from "../../../db/schema/integrations";
+import { lumaEventLink } from "@schema/integrations";
 import {
   AuthorizationService,
   DomainError,

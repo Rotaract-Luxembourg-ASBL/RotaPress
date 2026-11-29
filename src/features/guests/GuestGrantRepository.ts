@@ -1,8 +1,9 @@
 import "server-only";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
-import { installation, organization } from "../../../db/schema/club";
-import { clubEvent } from "../../../db/schema/events";
-import { guestAccess } from "../../../db/schema/guest-access";
+import { insertReturning, lockRows, updateReturning } from "@engine";
+import { installation, organization } from "@schema/club";
+import { clubEvent } from "@schema/events";
+import { guestAccess } from "@schema/guest-access";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -21,11 +22,12 @@ export class GuestGrantRepository {
       .where(eq(installation.id, 1));
     if (!installed?.id)
       throw new DomainError("NOT_INSTALLED", "This site is unavailable.", 404);
-    await tx
-      .select({ id: organization.id })
-      .from(organization)
-      .where(eq(organization.id, installed.id))
-      .for(write ? "update" : "share");
+    await lockRows(
+      tx,
+      organization,
+      eq(organization.id, installed.id),
+      write ? "update" : "share",
+    );
     return installed.id;
   }
 
@@ -122,7 +124,7 @@ export class GuestGrantRepository {
   }
 
   async insert(tx: Transaction, values: typeof guestAccess.$inferInsert) {
-    const [row] = await tx.insert(guestAccess).values(values).returning();
+    const [row] = await insertReturning(tx, guestAccess, values);
     return row;
   }
 
@@ -131,18 +133,17 @@ export class GuestGrantRepository {
     row: GuestGrant,
     values: Partial<Pick<GuestGrant, "claimedBy" | "claimedAt" | "revokedAt">>,
   ) {
-    const [updated] = await tx
-      .update(guestAccess)
-      .set({ ...values, version: row.version + 1 })
-      .where(
-        and(
-          eq(guestAccess.id, row.id),
-          eq(guestAccess.organizationId, row.organizationId),
-          eq(guestAccess.eventId, row.eventId),
-          eq(guestAccess.version, row.version),
-        ),
-      )
-      .returning();
+    const [updated] = await updateReturning(
+      tx,
+      guestAccess,
+      { ...values, version: row.version + 1 },
+      and(
+        eq(guestAccess.id, row.id),
+        eq(guestAccess.organizationId, row.organizationId),
+        eq(guestAccess.eventId, row.eventId),
+        eq(guestAccess.version, row.version),
+      ),
+    );
     if (!updated)
       throw new DomainError(
         "GUEST_CONFLICT",

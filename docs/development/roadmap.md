@@ -63,9 +63,11 @@ See [hosting](../guides/hosting.md) for operating instructions and
 [testing](testing.md) for local verification.
 
 The [portable hosting plan](portable-hosting.md) tracks installation on shared Node
-hosting without Docker (cPanel first) and the opt-in MariaDB 11.4 engine. Its
-foundation slice is tested against real MariaDB; the web application stays on
-PostgreSQL until every feature slice has parity.
+hosting without Docker (cPanel first) and the opt-in MariaDB 11.4 engine. MariaDB
+has feature parity: the critical suite and both browser journeys pass on both
+engines in CI. A prebuilt release with a guided installer, cron endpoint, backup,
+restore and gated deployment is described in [shared hosting](../guides/shared-hosting.md);
+live acceptance on the maintainers' `dev` site is next.
 
 ## Release priorities
 
@@ -156,8 +158,8 @@ API/MCP contract review. See [AI & API](../guides/ai-and-api.md) and the
 | Email          | Server SMTP/Resend configuration precedes owner sign-in; development capture is opt-in and prohibited in production mode                                                                                                         |
 | Domains        | Ownership/setup records do not provision DNS, certificates, routing or custom-domain hosting                                                                                                                                     |
 | File storage   | Local JPEG/PNG/WebP images, PDF documents, MP3/AAC-LC audio and supported MP4/WebM video with bounded resumable uploads, authorized ranges and streamed backup/restore; object storage is not implemented                        |
-| Owner recovery | The local `.test` recovery command is not a hosted email-lockout procedure                                                                                                                                                       |
-| Hosting        | One application replica, PostgreSQL 17, persistent uploads, trusted HTTPS proxy and the hosted job supervisor. Shared hosting with MariaDB 11.4 is in development and not yet installable                                     |
+| Owner recovery | The local `.test` recovery command is not a hosted email-lockout procedure; shared-hosting releases include `recover-owner` for an existing verified owner                                                                     |
+| Hosting        | One application replica. Docker: PostgreSQL 17, trusted HTTPS proxy and the hosted job supervisor. Shared Node hosting: MariaDB 11.4 release, cron endpoint; not yet accepted on a live host. Content reset is PostgreSQL-only    |
 
 External provider access defaults to disabled where operator flags apply. Saved
 configuration does not establish a working connection or authorize real mail.

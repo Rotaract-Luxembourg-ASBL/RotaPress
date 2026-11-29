@@ -12,24 +12,16 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { membershipRoles, membershipStatuses } from "../shared/membership";
+
+export {
+  membershipRoles,
+  membershipStatuses,
+  type MembershipRole,
+  type MembershipStatus,
+} from "../shared/membership";
 
 export const club = pgSchema("club");
-
-export const membershipRoles = [
-  "owner",
-  "administrator",
-  "editor",
-  "member",
-] as const;
-export const membershipStatuses = [
-  "pending",
-  "approved",
-  "suspended",
-  "rejected",
-  "former",
-] as const;
-export type MembershipRole = (typeof membershipRoles)[number];
-export type MembershipStatus = (typeof membershipStatuses)[number];
 
 export const organization = club.table(
   "organization",

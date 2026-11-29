@@ -5,8 +5,8 @@ import {
   calendarNotification,
   calendarSchedule,
   calendarSubscription,
-} from "../../db/schema/calendar";
-import { membership } from "../../db/schema/club";
+} from "@schema/calendar";
+import { membership } from "@schema/club";
 import { CalendarReader } from "../../src/features/calendar/CalendarReader";
 import { CalendarService } from "../../src/features/calendar/CalendarService";
 import { CalendarSubscriptionService } from "../../src/features/calendar/CalendarSubscriptionService";

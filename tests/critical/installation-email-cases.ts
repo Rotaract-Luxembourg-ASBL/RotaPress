@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { installation, membership } from "../../db/schema/club";
+import { installation, membership } from "@schema/club";
 import type { Database } from "../../src/infrastructure/database/client";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";

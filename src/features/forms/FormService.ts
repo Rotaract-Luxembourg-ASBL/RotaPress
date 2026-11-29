@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { insertReturning, updateReturning } from "@engine";
 import { z } from "zod";
-import { form, formVersion } from "../../../db/schema/forms";
+import { form, formVersion } from "@schema/forms";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -55,18 +56,15 @@ export class FormService {
       const scope = await this.scope.lock(actor, id, "edit", tx);
       this.expectRevision(scope.current.draftRevision, values.expectedRevision);
       const definition = formDefinitionSchema.parse(scope.current.draft);
-      const [row] = await tx
-        .insert(form)
-        .values({
-          organizationId: scope.organizationId,
-          eventId: scope.current.eventId,
-          kind: scope.current.kind,
-          draft: {
-            ...definition,
-            title: `${definition.title.slice(0, 153)} (copy)`,
-          },
-        })
-        .returning();
+      const [row] = await insertReturning(tx, form, {
+        organizationId: scope.organizationId,
+        eventId: scope.current.eventId,
+        kind: scope.current.kind,
+        draft: {
+          ...definition,
+          title: `${definition.title.slice(0, 153)} (copy)`,
+        },
+      });
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,
@@ -89,17 +87,11 @@ export class FormService {
   ): Promise<FormDto> {
     const values = formCreateSchema.parse(input);
     const scope = await this.authorization.lock(actor, "forms.edit", tx);
-    const [row] = await tx
-      .insert(form)
-      .values({
-        organizationId: scope.organizationId,
-        kind: values.kind,
-        draft: templateDefinition(
-          values.templateId ?? values.kind,
-          values.title,
-        ),
-      })
-      .returning();
+    const [row] = await insertReturning(tx, form, {
+      organizationId: scope.organizationId,
+      kind: values.kind,
+      draft: templateDefinition(values.templateId ?? values.kind, values.title),
+    });
     await this.audit.record(tx, {
       organizationId: scope.organizationId,
       actorUserId: actor.userId,
@@ -165,15 +157,12 @@ export class FormService {
         "forms",
         tx,
       );
-      const [row] = await tx
-        .insert(form)
-        .values({
-          organizationId,
-          eventId,
-          kind: values.kind,
-          draft: starterDefinition(values.kind, values.title),
-        })
-        .returning();
+      const [row] = await insertReturning(tx, form, {
+        organizationId,
+        eventId,
+        kind: values.kind,
+        draft: starterDefinition(values.kind, values.title),
+      });
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
@@ -213,17 +202,16 @@ export class FormService {
           "Restore this form before editing.",
           409,
         );
-      const [row] = await tx
-        .update(form)
-        .set({
+      const [row] = await updateReturning(
+        tx,
+        form,
+        {
           draft: values.definition,
           draftRevision: current.draftRevision + 1,
           updatedAt: new Date(),
-        })
-        .where(
-          and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
-        )
-        .returning();
+        },
+        and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
+      );
       return this.scope.dto(actor, row, tx);
     };
     return executor ? apply(executor) : this.db.transaction(apply);
@@ -260,24 +248,20 @@ export class FormService {
       const version =
         existing ??
         (
-          await tx
-            .insert(formVersion)
-            .values({
-              formId: id,
-              organizationId: scope.organizationId,
-              number: current.draftRevision,
-              definition,
-              createdBy: actor.userId,
-            })
-            .returning()
+          await insertReturning(tx, formVersion, {
+            formId: id,
+            organizationId: scope.organizationId,
+            number: current.draftRevision,
+            definition,
+            createdBy: actor.userId,
+          })
         )[0];
-      const [row] = await tx
-        .update(form)
-        .set({ publishedVersionId: version.id, updatedAt: new Date() })
-        .where(
-          and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
-        )
-        .returning();
+      const [row] = await updateReturning(
+        tx,
+        form,
+        { publishedVersionId: version.id, updatedAt: new Date() },
+        and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
+      );
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,
@@ -301,18 +285,17 @@ export class FormService {
       const scope = await this.scope.lock(actor, id, "publish", tx);
       const current = scope.current;
       this.expectRevision(current.draftRevision, values.expectedRevision);
-      const [row] = await tx
-        .update(form)
-        .set({
+      const [row] = await updateReturning(
+        tx,
+        form,
+        {
           archived: values.archived,
           publishedVersionId: null,
           draftRevision: current.draftRevision + 1,
           updatedAt: new Date(),
-        })
-        .where(
-          and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
-        )
-        .returning();
+        },
+        and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
+      );
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,

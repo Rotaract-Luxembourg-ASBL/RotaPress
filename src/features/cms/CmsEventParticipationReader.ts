@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
-import { cmsContent, cmsVariant } from "../../../db/schema/cms";
+import { cmsContent, cmsVariant } from "@schema/cms";
 import {
   DomainError,
   type DatabaseExecutor,

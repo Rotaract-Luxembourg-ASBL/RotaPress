@@ -1,7 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
-import { Pool } from "pg";
+import { and, count, eq, isNotNull, sql } from "drizzle-orm";
+import { jsonText, upsert, type Database } from "@engine";
+import { apikey, rateLimit, user } from "@schema/auth";
+import { installation, membership, organization } from "@schema/club";
+import {
+  oauthAccessToken,
+  oauthConsent,
+  oauthRefreshToken,
+  oauthResource,
+} from "@schema/oauth";
+import {
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 import {
   afterAll,
   beforeAll,
@@ -30,7 +42,8 @@ vi.mock("@/composition/email", async (original) => ({
 vi.mock("@/core/config", async () => {
   const { runtimeConfiguration } =
     await import("../../src/core/runtime_configuration");
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
+  const { testRuntimeEnvironment } = await import("../support/database");
+  const env = await testRuntimeEnvironment();
   return {
     config: runtimeConfiguration({
       ...env,
@@ -46,8 +59,9 @@ vi.mock("@/core/config", async () => {
   };
 });
 
-let migrationPool: Pool;
-let runtimePool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
+let closeRuntimeDatabase: (() => Promise<void>) | undefined;
 let auth: typeof import("../../src/core/auth/server").auth;
 let connections: typeof import("../../src/composition/automation").oauthConnections;
 let access: typeof import("../../src/composition/automation").oauthAccess;
@@ -59,66 +73,61 @@ let origin: string;
 let resource: string;
 let protocol: typeof import("../../src/integrations/automation/oauth/http").oauthProtocolRequest;
 
-function testConnection(value: string | undefined) {
-  if (!value) throw new Error("Run setup first.");
-  const target = new URL(value);
-  if (
-    !["localhost", "127.0.0.1"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  )
-    throw new Error("OAuth tests require the disposable local test database.");
-  return value;
-}
-
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  migrationPool = new Pool({
-    connectionString: testConnection(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  testConnection(env.DATABASE_URL);
-  await migrationPool.query(
-    "TRUNCATE club.organization, club.user, club.installation, club.rate_limit CASCADE",
-  );
+  databases = await openTestDatabases();
+  migrator = databases.migrator;
+  await truncateCascade(migrator, [
+    organization,
+    user,
+    installation,
+    rateLimit,
+  ]);
   const configuration = await import("../../src/core/config");
   origin = configuration.config.APP_URL;
   resource = `${origin}/api/mcp`;
   // Simulate an installation whose persisted resource predates the new actions.
   // Its unrelated policy must survive the provider's configured resource merge.
-  await migrationPool.query(
-    `INSERT INTO club.oauth_resource
-       (id,identifier,name,allowed_scopes,disabled,access_token_ttl,metadata)
-     VALUES($1,$2,$3,$4,true,180,$5)
-     ON CONFLICT(identifier) DO UPDATE SET
-       allowed_scopes=EXCLUDED.allowed_scopes, disabled=EXCLUDED.disabled,
-       access_token_ttl=EXCLUDED.access_token_ttl, metadata=EXCLUDED.metadata`,
-    [
-      `synthetic-resource-${randomBytes(8).toString("hex")}`,
-      resource,
-      "Synthetic legacy resource",
-      ["website:read", "calendar:read", "offline_access"],
-      { fixture: "oauth-resource-upgrade" },
-    ],
+  const legacy = {
+    allowedScopes: ["website:read", "calendar:read", "offline_access"],
+    disabled: true,
+    accessTokenTtl: 180,
+    metadata: { fixture: "oauth-resource-upgrade" },
+  };
+  await upsert(
+    migrator,
+    oauthResource,
+    {
+      id: `synthetic-resource-${randomBytes(8).toString("hex")}`,
+      identifier: resource,
+      name: "Synthetic legacy resource",
+      ...legacy,
+    },
+    { target: oauthResource.identifier, set: legacy },
   );
   ({ auth } = await import("../../src/core/auth/server"));
   await auth.$context;
   const { oauthOptions } = await import("../../src/core/auth/automation_oauth");
-  const seeded = await migrationPool.query(
-    "SELECT allowed_scopes,disabled,access_token_ttl,metadata FROM club.oauth_resource WHERE identifier=$1",
-    [resource],
-  );
-  expect(seeded.rows[0]).toEqual({
-    allowed_scopes: oauthOptions.scopes,
+  const [seeded] = await migrator
+    .select({
+      allowedScopes: oauthResource.allowedScopes,
+      disabled: oauthResource.disabled,
+      accessTokenTtl: oauthResource.accessTokenTtl,
+      metadata: oauthResource.metadata,
+    })
+    .from(oauthResource)
+    .where(eq(oauthResource.identifier, resource));
+  expect(seeded).toEqual({
+    allowedScopes: oauthOptions.scopes,
     disabled: true,
-    access_token_ttl: 180,
+    accessTokenTtl: 180,
     metadata: { fixture: "oauth-resource-upgrade" },
   });
   // The application preserved disabled=true. Enable only this synthetic fixture.
-  await migrationPool.query(
-    "UPDATE club.oauth_resource SET disabled=false WHERE identifier=$1",
-    [resource],
-  );
-  ({ pool: runtimePool } =
+  await migrator
+    .update(oauthResource)
+    .set({ disabled: false })
+    .where(eq(oauthResource.identifier, resource));
+  ({ closeDatabase: closeRuntimeDatabase } =
     await import("../../src/infrastructure/database/client"));
   ({ oauthConnections: connections, oauthAccess: access } =
     await import("../../src/composition/automation"));
@@ -126,14 +135,12 @@ beforeAll(async () => {
     await import("../../src/integrations/automation/oauth/http"));
   const email = `oauth-owner-${randomBytes(6).toString("hex")}@example.test`;
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id,nominated_email,claim_hash,claim_expires_at) VALUES(1,$1,$2,$3)",
-    [
-      email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60000),
-    ],
-  );
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60000),
+  });
   const { authenticationHandler } = await import("../../src/core/auth/server");
   const delivered = await authenticationHandler(
     new Request(`${origin}/api/auth/email-otp/send-verification-otp`, {
@@ -181,18 +188,23 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await runtimePool?.end();
-  await migrationPool?.query(
-    "UPDATE club.oauth_resource SET disabled=false,access_token_ttl=NULL,metadata=NULL WHERE identifier=$1 AND metadata->>'fixture'='oauth-resource-upgrade'",
-    [resource],
-  );
-  await migrationPool?.end();
+  await closeRuntimeDatabase?.();
+  await migrator
+    ?.update(oauthResource)
+    .set({ disabled: false, accessTokenTtl: null, metadata: null })
+    .where(
+      and(
+        eq(oauthResource.identifier, resource),
+        sql`${jsonText(oauthResource.metadata, "fixture")} = 'oauth-resource-upgrade'`,
+      ),
+    );
+  await databases?.close();
 });
 
 beforeEach(async () => {
   // Independent flows share this suite's guarded disposable database and owner.
   // Preserve production quotas within each test without inheriting another case's traffic.
-  await migrationPool.query("TRUNCATE club.rate_limit");
+  await truncateCascade(migrator, [rateLimit]);
 });
 
 async function authorize(
@@ -255,7 +267,7 @@ async function exchange(input: Record<string, string>) {
 }
 
 oauthExportDownloadChecks(() => ({
-  pool: migrationPool,
+  migrator,
   connections,
   access,
   actor,
@@ -268,7 +280,7 @@ oauthExportDownloadChecks(() => ({
 }));
 
 oauthRenewalChecks(() => ({
-  pool: migrationPool,
+  migrator,
   connections,
   access,
   actor,
@@ -281,7 +293,7 @@ oauthRenewalChecks(() => ({
 }));
 
 oauthConsentChecks(() => ({
-  pool: migrationPool,
+  migrator,
   connections,
   access,
   actor,
@@ -294,7 +306,7 @@ oauthConsentChecks(() => ({
 }));
 
 oauthConnectionChecks(() => ({
-  pool: migrationPool,
+  migrator,
   connections,
   access,
   actor,
@@ -307,7 +319,7 @@ oauthConnectionChecks(() => ({
 }));
 
 oauthLifecycleChecks(() => ({
-  pool: migrationPool,
+  migrator,
   connections,
   access,
   actor,
@@ -385,13 +397,13 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
     const principal = await access.authenticate(token.access_token);
     expect(principal.scopes).toEqual(["website:read"]);
     expect(principal.actor.userId === actor.userId).toBe(true);
-    const stored = await migrationPool.query(
-      "SELECT token FROM club.oauth_access_token WHERE client_id=$1",
-      [issued.clientId],
-    );
+    const stored = await migrator
+      .select({ token: oauthAccessToken.token })
+      .from(oauthAccessToken)
+      .where(eq(oauthAccessToken.clientId, issued.clientId));
     expect(
-      stored.rows.length > 0 &&
-        stored.rows.every(
+      stored.length > 0 &&
+        stored.every(
           (row: { token: string }) => !token.access_token.includes(row.token),
         ),
     ).toBe(true);
@@ -446,34 +458,40 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
       expectedVersion: 2,
       confirmed: true,
     });
-    await migrationPool.query(
-      "UPDATE club.organization SET staff_auth_policy='google'",
-    );
+    await migrator.update(organization).set({ staffAuthPolicy: "google" });
     try {
       // Platform policy now rejects the parent email session before staff authorization.
       await expect(
         access.authenticate(renewed.access_token),
       ).rejects.toMatchObject({ code: "OAUTH_SESSION_EXPIRED", status: 401 });
     } finally {
-      await migrationPool.query(
-        "UPDATE club.organization SET staff_auth_policy='email-or-google'",
-      );
+      await migrator
+        .update(organization)
+        .set({ staffAuthPolicy: "email-or-google" });
     }
-    await migrationPool.query(
-      "UPDATE club.membership SET status='suspended' WHERE user_id=$1",
-      [actor.userId],
-    );
+    await migrator
+      .update(membership)
+      .set({ status: "suspended" })
+      .where(eq(membership.userId, actor.userId));
     await expect(
       access.authenticate(renewed.access_token),
     ).rejects.toMatchObject({ status: 403 });
-    await migrationPool.query(
-      "UPDATE club.membership SET status='approved' WHERE user_id=$1",
-      [actor.userId],
-    );
-    await migrationPool.query(
-      "UPDATE club.oauth_refresh_token SET rotated_at=NOW()-INTERVAL '11 seconds', rotation_replay_expires_at=NOW()-INTERVAL '1 second' WHERE client_id=$1 AND rotated_at IS NOT NULL",
-      [issued.clientId],
-    );
+    await migrator
+      .update(membership)
+      .set({ status: "approved" })
+      .where(eq(membership.userId, actor.userId));
+    await migrator
+      .update(oauthRefreshToken)
+      .set({
+        rotatedAt: new Date(Date.now() - 11_000),
+        rotationReplayExpiresAt: new Date(Date.now() - 1_000),
+      })
+      .where(
+        and(
+          eq(oauthRefreshToken.clientId, issued.clientId),
+          isNotNull(oauthRefreshToken.rotatedAt),
+        ),
+      );
     expect((await exchange(refreshInput)).ok).toBe(false); // Reuse outside the retry window is rejected.
     await removeOAuthConnection(connections, actor, headers, issued.clientId);
     await expect(
@@ -630,11 +648,11 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
       expect(rejected.origin + rejected.pathname).toBe(callback);
       expect(rejected.searchParams.get("error")).toBe("invalid_scope");
       expect(rejected.searchParams.has("code")).toBe(false);
-      const stored = await migrationPool.query(
-        "SELECT count(*)::integer AS count FROM club.oauth_consent WHERE client_id=$1",
-        [client.clientId],
-      );
-      expect(stored.rows[0].count).toBe(0);
+      const [stored] = await migrator
+        .select({ count: count() })
+        .from(oauthConsent)
+        .where(eq(oauthConsent.clientId, client.clientId));
+      expect(stored?.count).toBe(0);
     } finally {
       await removeOAuthConnection(connections, actor, headers, client.clientId);
     }
@@ -694,18 +712,17 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
         false,
       );
       // The previous version's metadata lacked transport: preserve REST without granting MCP.
-      await migrationPool.query(
-        "UPDATE club.apikey SET metadata=$2 WHERE id=$1",
-        [
-          rest.id,
-          JSON.stringify({
+      await migrator
+        .update(apikey)
+        .set({
+          metadata: JSON.stringify({
             purpose: "rotapress-automation-v1",
             sessionId: actor.sessionId,
             organizationId: principal.organizationId,
             sourceOrigins: [],
           }),
-        ],
-      );
+        })
+        .where(eq(apikey.id, rest.id));
       expect(
         (
           await automationAccess.authenticate(request(rest.key), {
