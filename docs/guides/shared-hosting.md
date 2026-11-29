@@ -201,12 +201,25 @@ Paste the two passwords into the installer, which runs the same checks and steps
 2. Apply its database update with the installer account (`node rotapress.mjs
    upgrade` from the new release folder, see [advanced operation](#advanced-operation)),
    or let the [automated deployment](#automated-deployment-from-github) do it.
-3. In Setup Node.js App, change the application root to the new folder and restart.
+   Skip this step when the new `RELEASE.json` lists the same `migrations` as the
+   old one: there is nothing to apply.
+3. In Setup Node.js App, remove the RotaPress application with its trash icon and
+   choose **Agree**. This removes only the panel's entry: the release folders and
+   `rotapress-data` stay. Then [create the application](#2-create-the-nodejs-application)
+   again with the same settings and the new folder as **Application root**. The
+   website is offline for about a minute in between.
+
+Do not edit the application root of the existing application instead. On
+CloudLinux, Setup Node.js App then moves the old folder's files into the new
+folder and stops with `shutil.Error: Destination path … already exists` at the
+first file both contain, which can leave the old folder incomplete.
 
 Until the database matches the release, the website answers with a maintenance
 page and `/api/health` returns 503; an older release also refuses a newer
-database. Migrations are forward-only: to go back after an update, restore the
-backup taken by `upgrade` together with the previous release.
+database. To go back to a previous release that uses the same database, create the
+application again on its folder. Migrations are forward-only: after a database
+update, going back means restoring the backup taken by `upgrade` together with
+the previous release.
 
 ## Automated deployment from GitHub
 
@@ -285,6 +298,7 @@ an experienced operator.
 | HTTPS shows Unavailable | The server could not open its own address (some hosts block this). If the padlock shows in your browser, continue |
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
 | The installer page appears after installing | Another application process is still starting. Wait a moment or restart the application |
+| Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
 
 With Terminal, these read-only commands show what the installer sees. Replace
 `cpuser_rotapress` with your database:

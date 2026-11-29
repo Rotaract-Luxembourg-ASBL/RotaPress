@@ -18,7 +18,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 90_000,
-  use: { baseURL: smokeOrigin, browserName: "chromium", trace: "off", screenshot: "off", video: "off" },
+  use: {
+    baseURL: smokeOrigin,
+    browserName: "chromium",
+    trace: "off",
+    // CI uses synthetic data only; keep the failing page for the uploaded test-results.
+    screenshot: process.env.CI ? "only-on-failure" : "off",
+    video: "off",
+  },
   webServer: {
     command: "node scripts/smoke_server.mjs",
     url: `${smokeOrigin}/api/health`,
