@@ -3,7 +3,7 @@
   "contract": "d93a3657f8fe79de08abbf4c52b98d86b6a1080ad489a0701bdf98df51d07d97",
   "domains": {
     "../db/schema": "d0eccd0605e6923993b30f1c0f29a155f17dcbdab94800c9592b1c9a884a8b8c",
-    "app/api": "648b543fc31227390592fabb9b3e4ad4baa912367cd60af5c39f4e95649ed9a7",
+    "app/api": "82a43e0dfc482731155146c67de5cb61dae1c78a77d40373ef7fd38ba672bd9f",
     "app/automation-preview": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876",
     "composition": "f73062cd33321f1a0e6f57640e86da9bf796ef496a45b0f480b15065a78ddf7c",
     "core": "83151d59c59a6883bb4dc278c955c4b7b35ca93cad8056af74feab9f8a4a337c",
@@ -16,7 +16,7 @@
     "features/members": "648c9f9d1cc641c657af5c89eb2a04de380d7b8dfca7012e433b16517f7d17d8",
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
-    "infrastructure": "1c0f695b8181807e51b3e108de508c192c6256506c3d957fe5d398a0ebf398fe",
+    "infrastructure": "3d9574e4cb404744ba915745edb33c4700226327849f742c1c7823afc91e77c7",
     "integrations/automation": "44207d86d182d2c59651a0b0f258f29732d9a55334b0110af71bccbe2563fa2b",
     "integrations/email": "e79d29d0ab5a8ea94cfc303e9386dc4c8a3116b5117ea81ddebe90626f903342",
     "integrations/google": "83884a2f24ac605854937a659cee7f6bc789db93ef46f7b19d9c9fbc2a66e8f8",

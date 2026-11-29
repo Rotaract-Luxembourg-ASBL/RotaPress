@@ -85,6 +85,14 @@ regressions, dependency checks and evidence needed for an assessment.
 - **B02**, `tests/browser/cms.spec.ts`: visual editing, publication, media, forms,
   website templates and calendar interactions.
 
+- **B03**, `tests/installer/installer.spec.ts`: the shared-hosting installer on
+  MariaDB at desktop and phone widths: "Check your hosting", the install key, club
+  details, the reviewed database, progress and the finished status, with missing
+  cPanel tools, a refused cPanel step and retry, existing resources and an
+  interrupted installation. It runs the installer from the source checkout with
+  the `uapi` stand-in (`node scripts/pnpm.mjs mariadb:prepare`, then
+  `node scripts/pnpm.mjs test:installer`); screenshots stay in `test-results/`.
+
 Helpers extend these journeys rather than creating a browser matrix. Check
 changed workflows at desktop and phone widths, including keyboard navigation,
 errors, persisted values and draft/public boundaries. Screenshots use synthetic
@@ -127,6 +135,7 @@ both engines.
 | M04   | Transaction locks last until commit; a waiter sees committed writes; fixed lock rows are protected; shared row locks |
 | M05   | JSON helpers read booleans and scalar text as the PostgreSQL helpers do |
 | M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration |
+| M07   | Installer hosting checks: MariaDB version from the server greeting, storage and quota, process isolation, HTTPS proof without private addresses, cPanel prefix, limits, quotas and conflicts, no account details before the key; installation progress with sanitized failures, one job at a time and interruption |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
@@ -145,8 +154,10 @@ installer with automatic database setup through `tests/release/fake-uapi.mjs`
 endpoint, status, backup, a fresh restore, the refusals and, on Linux or macOS
 (symlinks), deployment activation and its repeat. CI runs it on Linux. It binds to
 loopback, uses synthetic data, drops its databases and accounts afterwards, and
-writes a receipt to `.local/release-check/last.json`. It does not prove a live
-host, cPanel's real `uapi`, public TLS or email delivery.
+writes a receipt to `.local/release-check/last.json`. It also checks the hosting
+checks before and after the key, that progress records hold no secrets, and the
+website's `/install` status page before and after a cron run. It does not prove a
+live host, cPanel's real `uapi`, public TLS or email delivery.
 
 ## Migrations and generated files
 

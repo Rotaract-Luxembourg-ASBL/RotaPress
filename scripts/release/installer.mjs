@@ -1,7 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, unlinkSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { createServer } from "node:http";
-import { CpanelError, cpanelClient, findUapi, processesArePrivate } from "./cpanel.mjs";
+import { cpanelClient, findUapi, processesArePrivate } from "./cpanel.mjs";
+import { httpsToken, runHostingChecks } from "./hosting_checks.mjs";
+import { failureMessage, InstallBusy, InstallFailure, readJob, startJob } from "./install_job.mjs";
 import {
   clearPending,
   completeInstallation,
@@ -11,15 +13,9 @@ import {
   validateDatabaseAccess,
   validateSite,
 } from "./install_steps.mjs";
-import {
-  closedPage,
-  donePage,
-  keyPage,
-  manualPage,
-  page,
-  reviewPage,
-  settingsPage,
-} from "./installer_pages.mjs";
+import { insecureForm, pageHeaders, readForm, sameOrigin, sessions } from "./installer_http.mjs";
+import { detailsPage, manualPage, messagePage, reviewPage } from "./installer_pages.mjs";
+import { checksPage, closedPage, donePage, progressPage } from "./installer_status_pages.mjs";
 import { applyProvisioning, finishProvisioning, planProvisioning } from "./provisioning.mjs";
 import {
   dataDirectory,
@@ -33,53 +29,21 @@ import {
 
 /*
  * Guided installer for a prebuilt release, served by server.js until private
- * settings exist. It accepts no settings before the one-time install key, which
- * only someone with access to the hosting account's files can read. Sessions are
- * signed with a per-installation secret, so several application processes agree.
- * On cPanel it creates the database and both accounts itself after the owner
- * reviews them; elsewhere the operator enters accounts they created.
+ * settings exist. It opens with "Check your hosting", run on the server; account
+ * details and settings need the one-time install key, which only someone with
+ * access to the hosting account's files can read. On cPanel it creates the
+ * database and both accounts after the owner reviews them; elsewhere the owner
+ * enters accounts they created. Installation runs as a background job whose
+ * progress every application process can show.
  */
 
-const sessionSeconds = 30 * 60;
 const maximumKeyFailures = 10;
 const provisionWindowMs = 15 * 60_000;
 const maximumProvisionAttempts = 6;
-const pageHeaders = {
-  "Content-Type": "text/html; charset=utf-8",
-  "Cache-Control": "no-store",
-  "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  // same-origin, not no-referrer: with no-referrer, browsers send `Origin: null` on
-  // form posts, which the same-origin check below must otherwise refuse.
-  "Referrer-Policy": "same-origin",
-};
-
-async function readForm(request, limit) {
-  if (!/^application\/x-www-form-urlencoded\b/u.test(request.headers["content-type"] ?? ""))
-    throw Object.assign(new Error("form"), { status: 415 });
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > limit) throw Object.assign(new Error("form"), { status: 413 });
-    chunks.push(chunk);
-  }
-  return Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString("utf8")));
-}
-
-/**
- * A message the operator can act on. RotaPress refusals and cPanel refusals
- * (redacted) are shown; driver and system errors can quote account names, so only
- * their code is shown.
- */
-function failureMessage(error) {
-  if (error instanceof CpanelError || (error instanceof Error && !("code" in error) && !("errno" in error)))
-    return error.message;
-  const code = /^[A-Z][A-Z0-9_]{2,40}$/u.test(error?.code ?? "") ? error.code : "INSTALL_STEP_FAILED";
-  return `The installation stopped (${code}). Check the database and try again.`;
-}
+const freshness = { server: 60_000, full: 120_000 };
+// "Check again" waits this long after the last start: before the key, longer, as a rate limit.
+const recheckGapMs = { server: 10_000, full: 2_000 };
+const serverRunGapMs = 3_000;
 
 /** Whether cPanel can create the database here, with the plan or the reason why not. */
 async function automaticSetup(files, env) {
@@ -90,11 +54,34 @@ async function automaticSetup(files, env) {
     return { reason: "Other hosting accounts on this server can see running programs, so RotaPress will not pass generated passwords to cPanel here. Create the database yourself." };
   const cpanel = cpanelClient(command);
   try {
-    return { cpanel, plan: await planProvisioning(cpanel, files) };
+    const plan = await planProvisioning(cpanel, files);
+    if (plan.database.action === "create") {
+      const quota = await cpanel.databaseQuota();
+      if (quota?.max && quota.count >= quota.max)
+        return { reason: `Your plan allows ${quota.max} databases and all of them are in use. Delete one you no longer need in cPanel → MySQL Databases, or ask your host to raise the limit, then check again.` };
+    }
+    return { cpanel, plan };
   } catch (error) {
     return { reason: `${failureMessage(error)} Create the database yourself.` };
   }
 }
+
+/** Step names that say what this attempt will actually do. */
+const labelsFor = (plan) => ({
+  database: {
+    create: `Create the database ${plan.names.database}`,
+    resume: `Continue with the database ${plan.names.database}`,
+    reuse: `Use the existing empty database ${plan.names.database}`,
+  }[plan.database.action],
+  accounts: Object.values(plan.accounts).every((account) => account.exists)
+    ? "Continue with the two database accounts"
+    : "Create the two database accounts",
+});
+
+const hostOf = (request) => {
+  const host = String(request.headers.host ?? "").toLowerCase();
+  return /^[a-z0-9.:[\]-]{1,260}$/u.test(host) ? host : "";
+};
 
 export function startInstaller({ env = process.env, listen = true, exitAfterInstall = true } = {}) {
   const files = dataFiles(dataDirectory(env));
@@ -106,164 +93,214 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const address = /^[A-Za-z0-9.-]{1,253}:\d{1,5}$/u.test(env.ROTAPRESS_DATABASE_ADDRESS ?? "")
     ? env.ROTAPRESS_DATABASE_ADDRESS
     : "localhost:3306";
-  let failures = 0;
-  let busy = false;
+  const session = sessions(signing);
+  const runs = { server: null, full: null };
   const attempts = [];
+  let failures = 0;
+  let exiting = false;
 
-  const sign = (value) => createHmac("sha256", signing).update(value).digest("base64url");
-  const same = (left, right) => {
-    const a = Buffer.from(String(left));
-    const b = Buffer.from(String(right));
-    return a.length === b.length && timingSafeEqual(a, b);
-  };
-  const session = (request) => {
-    const cookie = /(?:^|;\s*)rotapress_install=([A-Za-z0-9_.-]{1,200})/u.exec(request.headers.cookie ?? "")?.[1];
-    const [expires, nonce, signature] = cookie?.split(".") ?? [];
-    if (!signature || !same(signature, sign(`${expires}.${nonce}`))) return null;
-    return Number(expires) > Date.now() / 1000 ? { nonce } : null;
-  };
   const send = (response, status, html, extra = {}) => {
     response.writeHead(status, { ...pageHeaders, ...extra });
     response.end(html);
   };
-  const sameOrigin = (request) => {
-    const origin = request.headers.origin;
-    if (!origin) return request.headers["sec-fetch-site"] !== "cross-site";
-    // A privacy-restricted origin counts only when the browser states same-origin.
-    if (origin === "null") return request.headers["sec-fetch-site"] === "same-origin";
-    try {
-      return new URL(origin).host === request.headers.host;
-    } catch {
-      return false;
-    }
-  };
-  const csrfFor = (current) => sign(`csrf:${current.nonce}`);
+  const redirect = (response, location, extra = {}) => send(response, 303, "", { ...extra, Location: location });
   const publicValues = (form) =>
     Object.fromEntries(Object.entries(form).filter(([name]) => !secretFields.has(name) && name !== "csrf"));
   const manualDefaults = { databaseHost: "localhost", databasePort: "3306" };
-  const finish = (response, current, result, names) => {
+  // The next process serves the website with the restricted account only.
+  const exitSoon = (response) => {
+    if (!exitAfterInstall || exiting) return;
+    exiting = true;
+    response.once("finish", () => setTimeout(() => process.exit(0), 500));
+  };
+
+  /** The latest check run of a scope, started or restarted when needed. */
+  function checks(scope, host, restart = false) {
+    const now = Date.now();
+    const current = runs[scope];
+    if (current) {
+      if (!current.finishedAt) return current;
+      if (scope === "server" && now - current.startedAt < serverRunGapMs) return current;
+      if (current.host === host && (restart ? now - current.startedAt < recheckGapMs[scope] : now - current.finishedAt < freshness[scope]))
+        return current;
+    }
+    const run = { host, startedAt: now, finishedAt: null, results: {}, mode: null, plan: null };
+    runs[scope] = run;
+    runHostingChecks(scope, { files, env, address, host, signing }, (id, result) => {
+      run.results[id] = result;
+    })
+      .then((outcome) => Object.assign(run, outcome))
+      .catch(() => undefined) // A check that could not finish is shown as unavailable.
+      .finally(() => {
+        run.finishedAt = Date.now();
+      });
+    return run;
+  }
+  const publicChecks = (request, errors) =>
+    checksPage({ run: checks("server", hostOf(request)), full: false, keyFile, errors });
+
+  async function finishInstall(step, site, access, names) {
+    const { failed, result } = await completeInstallation(files, site, access, step);
+    if (failed.length) throw new InstallFailure(failed);
     clearPending(files);
     finishProvisioning(files);
-    send(response, 200, donePage({ ...result, files, names }));
-    // The next process serves the website with the restricted account only.
-    if (exitAfterInstall) response.once("finish", () => setTimeout(() => process.exit(0), 500));
+    // Leave room to show the result; then the next process serves the website.
+    if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();
+    return { names, cron: result.cron, health: result.health, appUrl: site.appUrl };
+  }
+  const begin = (kind, labels, work) => {
+    try {
+      startJob(files, { kind, labels }, work);
+    } catch (error) {
+      if (!(error instanceof InstallBusy)) throw error; // Already running: show its progress.
+    }
   };
 
   async function key_(request, response) {
     const form = await readForm(request, 4096);
+    if (insecureForm(request))
+      return send(response, 400, publicChecks(request, [`Open https://${hostOf(request)}/install: the installer works only over HTTPS. Your key has not been used.`]));
     if (failures >= maximumKeyFailures || !existsSync(files.installKey) || key.expiresAt <= Date.now()) {
       // Used, expired or attacked: a restart issues a new key in the private folder.
       if (existsSync(files.installKey) && failures >= maximumKeyFailures) unlinkSync(files.installKey);
-      return send(response, 429, keyPage({ keyFile, errors: ["This install key can no longer be used. Restart the Node.js application to issue a new key."] }));
+      return send(response, 429, publicChecks(request, ["This install key can no longer be used. Open Setup Node.js App and restart the application to issue a new key."]));
     }
     if (!/^[A-Za-z0-9_-]{43}$/u.test(form.key ?? "") || !sameSecret(form.key, key.hash)) {
       failures += 1;
-      return send(response, 401, keyPage({ keyFile, errors: ["That install key is not valid."] }));
+      return send(response, 401, publicChecks(request, ["That install key is not valid. Copy the whole first line of the file."]));
     }
     unlinkSync(files.installKey);
-    const expires = Math.floor(Date.now() / 1000) + sessionSeconds;
-    const nonce = randomBytes(16).toString("base64url");
-    return send(response, 303, "", {
-      Location: "/install",
-      "Set-Cookie": `rotapress_install=${expires}.${nonce}.${sign(`${expires}.${nonce}`)}; Path=/install; Max-Age=${sessionSeconds}; HttpOnly; Secure; SameSite=Strict`,
-    });
+    return redirect(response, "/install", { "Set-Cookie": session.cookie(randomBytes(16).toString("base64url")) });
   }
 
-  async function settings(request, response, current, form) {
-    const { errors, site } = validateSite(form);
-    if (errors.length) return send(response, 400, settingsPage({ values: publicValues(form), errors, csrf: csrfFor(current) }));
-    savePending(files, current.nonce, site, publicValues(form));
+  async function review(response, current, pending, extra = {}) {
+    const csrf = session.csrf(current);
     const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf: csrfFor(current) }));
-    return send(response, 200, reviewPage({ plan: setup.plan, csrf: csrfFor(current) }));
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf }), extra);
+    return send(response, 200, reviewPage({ plan: setup.plan, values: pending.values, csrf }), extra);
   }
 
-  async function provision(request, response, current, form, pending) {
+  async function provision(response, current, form, pending) {
+    const csrf = session.csrf(current);
+    if (readJob(files)?.state === "running") return redirect(response, "/install/progress");
     const now = Date.now();
     while (attempts.length && attempts[0] < now - provisionWindowMs) attempts.shift();
     if (attempts.length >= maximumProvisionAttempts)
-      return send(response, 429, page("Install", "<h1>Too many attempts</h1><p>Wait 15 minutes, then reload the installer.</p>"));
+      return send(response, 429, messagePage("Install", "Too many attempts", "Wait 15 minutes, then open the installer again. Nothing else was changed."));
     attempts.push(now);
     const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf: csrfFor(current) }));
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf }));
     const { cpanel, plan } = setup;
-    const review = (status, errors, shown = plan) =>
-      send(response, status, reviewPage({ plan: shown, errors, csrf: csrfFor(current) }));
-    // After an attempt, show what exists now, so a retry is reviewed as it will run.
-    const reviewAgain = async (errors) => review(422, errors, await planProvisioning(cpanel, files).catch(() => plan));
-    if (plan.problems.length) return review(409, []);
+    const again = (status, errors) => send(response, status, reviewPage({ plan, values: pending.values, errors, csrf }));
+    if (plan.problems.length) return again(409, []);
     if (plan.database.action === "reuse" && form.reuse !== "yes")
-      return review(400, [`Confirm that RotaPress may use the existing empty database ${plan.names.database}.`]);
-    try {
-      const access = await applyProvisioning(cpanel, files, plan, { reuseApproved: form.reuse === "yes", address });
-      const { failed, result } = await completeInstallation(files, pending.site, access);
-      if (failed.length) return reviewAgain(failed);
-      return finish(response, current, result, plan.names);
-    } catch (error) {
-      return reviewAgain([`${failureMessage(error)} Anything already created is kept; trying again continues from there.`]);
-    }
+      return again(400, [`Confirm that RotaPress may use the existing empty database ${plan.names.database}.`]);
+    begin("automatic", labelsFor(plan), async (step) => {
+      const access = await applyProvisioning(cpanel, files, plan, { reuseApproved: form.reuse === "yes", address, step });
+      return finishInstall(step, pending.site, access, plan.names);
+    });
+    return redirect(response, "/install/progress");
   }
 
-  async function manual(request, response, current, form, pending) {
+  function manual(response, current, form, pending) {
     const values = { ...manualDefaults, ...publicValues(form) };
     const { errors, access } = validateDatabaseAccess(form);
-    if (errors.length) return send(response, 400, manualPage({ values, errors, csrf: csrfFor(current) }));
-    try {
-      const { failed, result } = await completeInstallation(files, pending.site, access);
-      if (failed.length) return send(response, 422, manualPage({ values, errors: failed, csrf: csrfFor(current) }));
-      return finish(response, current, result, null);
-    } catch (error) {
-      return send(response, 422, manualPage({ values, errors: [failureMessage(error)], csrf: csrfFor(current) }));
+    if (errors.length) return send(response, 400, manualPage({ values, errors, csrf: session.csrf(current) }));
+    begin("manual", {}, (step) => finishInstall(step, pending.site, access, null));
+    return redirect(response, "/install/progress");
+  }
+
+  async function show(request, response, current, url) {
+    const path = url.pathname;
+    const host = hostOf(request);
+    if (path === "/install" && url.searchParams.get("again") === "1") {
+      checks(current ? "full" : "server", host, true);
+      return redirect(response, "/install");
     }
+    if (!current) return path === "/install" ? send(response, 200, publicChecks(request)) : redirect(response, "/install");
+    // Activity keeps the session for another 30 minutes.
+    const extra = { "Set-Cookie": session.cookie(current.nonce) };
+    const csrf = session.csrf(current);
+    const job = readJob(files);
+    if (path === "/install/progress")
+      return job ? send(response, 200, progressPage({ job, csrf }), extra) : redirect(response, "/install/review", extra);
+    if (job?.state === "running") return redirect(response, "/install/progress", extra);
+    const pending = readPending(files, current.nonce);
+    if (path === "/install/details")
+      return send(response, 200, detailsPage({ values: pending?.values ?? { siteUrl: `https://${host}`, emailProvider: "smtp" }, csrf }), extra);
+    if (path === "/install/review" || path === "/install/manual") {
+      if (!pending) return redirect(response, "/install/details", extra);
+      if (path === "/install/manual") return send(response, 200, manualPage({ values: manualDefaults, csrf }), extra);
+      return review(response, current, pending, extra);
+    }
+    if (path !== "/install") return redirect(response, "/install", extra);
+    return send(response, 200, checksPage({ run: checks("full", host), full: true, keyFile, csrf }), extra);
+  }
+
+  /** After the settings exist: the result once, then the website takes over. */
+  function installed(request, response, current, path) {
+    const job = readJob(files);
+    if (job?.state === "running") // The last step is still finishing.
+      return send(response, 200, current ? progressPage({ job, csrf: session.csrf(current) }) : closedPage());
+    exitSoon(response);
+    if (request.method === "GET" && path === "/api/health")
+      return send(response, 503, JSON.stringify({ status: "starting" }), { "Content-Type": "application/json" });
+    if (current && job?.state === "succeeded" && request.method === "GET" && job.result) {
+      let setupLink = "";
+      try {
+        setupLink = readFileSync(files.setupLink, "utf8").trim();
+      } catch {
+        // Shown from the private file instead.
+      }
+      return send(response, 200, donePage({ result: job.result, setupLink, files, displayPath }));
+    }
+    return send(response, 200, closedPage());
   }
 
   async function route(request, response) {
     const url = new URL(request.url ?? "/", "http://installer");
     const path = url.pathname;
-    if (existsSync(files.runtime)) return send(response, 200, closedPage());
+    const current = session.read(request);
+    if (existsSync(files.runtime)) return installed(request, response, current, path);
     if (request.method === "GET" && path === "/api/health")
       return send(response, 503, JSON.stringify({ status: "installing" }), { "Content-Type": "application/json" });
-    if (request.method === "GET") {
-      if (path !== "/install") return send(response, 303, "", { Location: "/install" });
-      const current = session(request);
-      if (!current) return send(response, 200, keyPage({ keyFile }));
-      const pending = readPending(files, current.nonce);
-      if (url.searchParams.get("manual") === "1" && pending)
-        return send(response, 200, manualPage({ values: manualDefaults, csrf: csrfFor(current) }));
-      return send(response, 200, settingsPage({
-        values: pending?.values ?? { siteUrl: `https://${request.headers.host ?? ""}`, emailProvider: "smtp" },
-        csrf: csrfFor(current),
-      }));
+    if (request.method === "GET" && path === "/install/https-check") {
+      const nonce = url.searchParams.get("n") ?? "";
+      if (!/^[A-Za-z0-9_-]{22}$/u.test(nonce)) return send(response, 400, "", { "Content-Type": "text/plain" });
+      return send(response, 200, httpsToken(signing, nonce), { "Content-Type": "text/plain; charset=utf-8" });
     }
-    const steps = ["/install/key", "/install/settings", "/install/provision", "/install/manual"];
-    if (request.method !== "POST" || !steps.includes(path))
-      return send(response, 404, page("Not found", "<h1>Not found</h1><p>Open /install to continue.</p>"));
-    if (!sameOrigin(request)) return send(response, 403, keyPage({ keyFile, errors: ["Open the installer directly in your browser."] }));
+    if (request.method === "GET") return show(request, response, current, url);
+    const posts = ["/install/key", "/install/again", "/install/settings", "/install/provision", "/install/manual"];
+    if (request.method !== "POST" || !posts.includes(path))
+      return send(response, 404, messagePage("Not found", "Not found", "This address is not part of the installer."));
+    if (!sameOrigin(request))
+      return send(response, 403, messagePage("Install", "Open the installer directly", "Open the installer directly in your browser, then try again."));
     if (path === "/install/key") return key_(request, response);
-    const current = session(request);
-    if (!current) return send(response, 401, keyPage({ keyFile, errors: ["Your installer session ended. Restart the Node.js application to issue a new key."] }));
+    if (!current)
+      return send(response, 401, publicChecks(request, ["Your installer session ended. Enter the install key again; if it was already used, restart the application in Setup Node.js App to issue a new key."]));
     const form = await readForm(request, 16_384);
-    if (!same(form.csrf ?? "", csrfFor(current)))
-      return send(response, 403, keyPage({ keyFile, errors: ["Open the installer directly in your browser."] }));
-    if (busy) return send(response, 409, page("Install", "<h1>Installation in progress</h1><p>Wait a minute, then reload the installer.</p>"));
-    busy = true;
-    try {
-      if (path === "/install/settings") return await settings(request, response, current, form);
-      const pending = readPending(files, current.nonce);
-      if (!pending)
-        return send(response, 400, settingsPage({ values: {}, errors: ["Enter the website details again."], csrf: csrfFor(current) }));
-      if (path === "/install/provision") return await provision(request, response, current, form, pending);
-      return await manual(request, response, current, form, pending);
-    } finally {
-      busy = false;
+    if (!session.same(form.csrf ?? "", session.csrf(current)))
+      return send(response, 403, messagePage("Install", "Open the installer directly", "Open the installer directly in your browser, then try again."));
+    if (path === "/install/again") {
+      checks("full", hostOf(request), true);
+      return redirect(response, "/install");
     }
+    if (path === "/install/settings") {
+      const { errors, site } = validateSite(form);
+      if (errors.length) return send(response, 400, detailsPage({ values: publicValues(form), errors, csrf: session.csrf(current) }));
+      savePending(files, current.nonce, site, publicValues(form));
+      return redirect(response, "/install/review");
+    }
+    const pending = readPending(files, current.nonce);
+    if (!pending) return redirect(response, "/install/details");
+    if (path === "/install/provision") return provision(response, current, form, pending);
+    return manual(response, current, form, pending);
   }
 
   const server = createServer((request, response) => {
     route(request, response).catch((error) => {
       if (!response.headersSent)
-        send(response, Number.isInteger(error?.status) ? error.status : 500,
-          keyPage({ keyFile, errors: ["The request could not be read. Open the installer directly in your browser."] }));
+        send(response, Number.isInteger(error?.status) ? error.status : 500, messagePage("Install", "Something went wrong", "The request could not be completed. Open the installer again; nothing was lost."));
       else response.destroy();
     });
   });

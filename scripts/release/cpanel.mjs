@@ -22,22 +22,29 @@ export function findUapi(env = process.env) {
   return installedPaths.find((path) => existsSync(path)) ?? null;
 }
 
-/** Whether processes of other hosting accounts are hidden from this one. */
-export function processesArePrivate() {
+/**
+ * Whether processes of other hosting accounts are hidden from this one. The
+ * options exist for tests; the installer always reads the host's own /proc.
+ */
+export function processesArePrivate({
+  platform = process.platform,
+  uid = typeof process.getuid === "function" ? process.getuid() : null,
+  proc = "/proc",
+  loginDefs = "/etc/login.defs",
+} = {}) {
   // cPanel runs only on Linux; elsewhere no other hosting account shares /proc.
-  if (process.platform !== "linux" || typeof process.getuid !== "function") return true;
-  const uid = process.getuid();
+  if (platform !== "linux" || uid === null) return true;
   let minimum = 1000;
   try {
-    minimum = Number(/^UID_MIN\s+(\d+)/mu.exec(readFileSync("/etc/login.defs", "utf8"))?.[1] ?? 1000);
+    minimum = Number(/^UID_MIN\s+(\d+)/mu.exec(readFileSync(loginDefs, "utf8"))?.[1] ?? 1000);
   } catch {
     // The default for current Linux distributions.
   }
-  for (const entry of readdirSync("/proc")) {
+  for (const entry of readdirSync(proc)) {
     if (!/^\d+$/u.test(entry)) continue;
     let owner;
     try {
-      owner = statSync(`/proc/${entry}`).uid;
+      owner = statSync(`${proc}/${entry}`).uid;
     } catch {
       continue;
     }
@@ -122,6 +129,32 @@ export function cpanelClient(command) {
         return await call("Mysql", "get_server_information");
       } catch {
         return null; // Older cPanel versions lack this function.
+      }
+    },
+    /** The account's disk quota in megabytes (limit null when unlimited), or null when cPanel cannot tell. */
+    async diskQuota() {
+      try {
+        const data = await call("Quota", "get_quota_info");
+        const used = Number(data?.megabytes_used);
+        const limit = Number(data?.megabyte_limit);
+        if (!Number.isFinite(used) || !Number.isFinite(limit)) return null;
+        return { usedMb: used, limitMb: limit > 0 ? limit : null };
+      } catch {
+        return null;
+      }
+    },
+    /** How many databases the account has and may have (max null when unlimited), or null. */
+    async databaseQuota() {
+      try {
+        const data = await call("StatsBar", "get_stats", { display: "sqldatabases" });
+        const item = (Array.isArray(data) ? data : []).find((entry) => /sqldatabases/u.test(String(entry?.name ?? entry?.id ?? "")));
+        const count = Number(item?._count ?? item?.count);
+        if (!item || !Number.isFinite(count)) return null;
+        const raw = item._max ?? item.max;
+        const max = /^\d+$/u.test(String(raw)) ? Number(raw) : null; // "unlimited" or absent
+        return { count, max: max && max > 0 ? max : null };
+      } catch {
+        return null;
       }
     },
     createDatabase: (name) => call("Mysql", "create_database", { name }),

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/foundation.css";
+@import "./styles/install-status.css";
 @import "./styles/calendar.css";
 @import "./styles/calendar-editor.css";
 @import "./styles/time-zone-picker.css";

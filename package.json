@@ -36,6 +36,7 @@
     "build": "next build",
     "release:build": "node scripts/release/build.mjs",
     "release:check": "node scripts/release/check.mjs",
+    "test:installer": "playwright test --config playwright.installer.config.ts",
     "check:files": "node scripts/check_source_size.mjs",
     "check:types": "tsc --noEmit",
     "check:types:mariadb": "tsc -p tsconfig.mariadb.json --noEmit",

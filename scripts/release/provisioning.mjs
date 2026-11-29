@@ -49,11 +49,12 @@ const saveRecord = (files, record) =>
 export async function planProvisioning(cpanel, files) {
   const { prefix, maxDatabaseName, maxUsername } = await cpanel.restrictions();
   const names = resourceNames(prefix);
-  const problems = [];
+  const limitProblems = [];
+  const conflictProblems = [];
   if (prefix && !/^[a-z0-9]{1,16}_$/u.test(prefix))
-    problems.push(`This account's database prefix (${prefix}) is not supported for automatic setup.`);
+    limitProblems.push(`This account's database prefix (${prefix}) is not supported for automatic setup.`);
   if (names.database.length > maxDatabaseName || names.migrator.length > maxUsername)
-    problems.push(`cPanel limits database account names to ${maxUsername} characters, shorter than ${names.migrator}.`);
+    limitProblems.push(`cPanel limits database account names to ${maxUsername} characters, shorter than ${names.migrator}.`);
   const record = readRecord(files, names);
   const [databases, users] = await Promise.all([cpanel.databases(), cpanel.users()]);
   const existingUsers = new Set(users.map((user) => user.name));
@@ -65,7 +66,7 @@ export async function planProvisioning(cpanel, files) {
   const accounts = { migrator: account("migrator"), runtime: account("runtime") };
   for (const { name, exists, ours } of Object.values(accounts)) {
     if (exists && !ours)
-      problems.push(
+      conflictProblems.push(
         `A database account named ${name} already exists, and RotaPress does not know its password. ` +
           "If you created it for RotaPress and nothing else uses it, delete it in cPanel → MySQL Databases, " +
           "then check again. Otherwise enter its details yourself.",
@@ -81,17 +82,21 @@ export async function planProvisioning(cpanel, files) {
     database = { action: "reuse", inspected: objects !== null };
     const others = found.users.filter((user) => user !== names.migrator && user !== names.runtime);
     if (others.length)
-      problems.push(
+      conflictProblems.push(
         `The database ${names.database} already gives access to ${others.join(", ")}. ` +
           "RotaPress will not use a database that another account can open.",
       );
     if (objects)
-      problems.push(
+      conflictProblems.push(
         `The database ${names.database} already holds ${objects} tables or other objects. ` +
           "RotaPress only uses an empty database and has not changed it.",
       );
   }
-  return { prefix, names, database, accounts, problems };
+  const problems = [...limitProblems, ...conflictProblems];
+  return {
+    prefix, names, database, accounts, problems, limitProblems, conflictProblems,
+    limits: { maxDatabaseName, maxUsername },
+  };
 }
 
 async function databaseObjects(url) {
@@ -112,50 +117,59 @@ async function databaseObjects(url) {
 /**
  * Creates (or resumes) the resources of a plan without problems and returns the
  * two database URLs. `address` is the database server as cPanel accounts reach it.
+ * `step` reports progress: "database", "accounts", then "permissions".
  */
-export async function applyProvisioning(cpanel, files, plan, { reuseApproved = false, address = "localhost:3306" } = {}) {
+export async function applyProvisioning(cpanel, files, plan, {
+  reuseApproved = false, address = "localhost:3306", step = (_id, work) => work(),
+} = {}) {
   if (plan.problems.length) throw new Error(plan.problems[0]);
   const { names } = plan;
   if (plan.database.action === "reuse" && !reuseApproved)
     throw new Error(`Confirm that RotaPress may use the existing database ${names.database}.`);
   const record = readRecord(files, names) ?? { version: 1, names, database: {}, accounts: {} };
   const save = () => saveRecord(files, record);
-  if (plan.database.action === "create") {
-    record.database.creating = true; // Recorded first: a retry knows the database is ours.
-    save();
-    await cpanel.createDatabase(names.database);
-    record.database.created = true;
-    save();
-  } else if (plan.database.action === "reuse") {
-    record.database.reuseApproved = true;
-    save();
-  }
-  for (const role of roles) {
-    const account = (record.accounts[role] ??= {});
-    if (!account.password) {
-      account.password = generatedPassword(); // Saved before creation, never changed later.
+  await step("database", async () => {
+    if (plan.database.action === "create") {
+      record.database.creating = true; // Recorded first: a retry knows the database is ours.
+      save();
+      await cpanel.createDatabase(names.database);
+      record.database.created = true;
+      save();
+    } else if (plan.database.action === "reuse") {
+      record.database.reuseApproved = true;
       save();
     }
-    if (!plan.accounts[role].exists) await cpanel.createUser(names[role], account.password);
-    account.created = true;
-    save();
-  }
-  await cpanel.grant(names.migrator, names.database, "ALL PRIVILEGES");
-  await cpanel.grant(names.runtime, names.database, websitePrivileges);
+  });
+  await step("accounts", async () => {
+    for (const role of roles) {
+      const account = (record.accounts[role] ??= {});
+      if (!account.password) {
+        account.password = generatedPassword(); // Saved before creation, never changed later.
+        save();
+      }
+      if (!plan.accounts[role].exists) await cpanel.createUser(names[role], account.password);
+      account.created = true;
+      save();
+    }
+  });
   const url = (role) =>
     `mariadb://${encodeURIComponent(names[role])}:${encodeURIComponent(record.accounts[role].password)}@${address}/${names.database}`;
   const urls = { migratorUrl: url("migrator"), runtimeUrl: url("runtime") };
-  if (record.database.reuseApproved && !record.database.verifiedEmpty) {
-    const objects = await databaseObjects(urls.migratorUrl);
-    if (objects) {
-      for (const role of roles) await cpanel.revoke(names[role], names.database).catch(() => undefined);
-      delete record.database.reuseApproved;
+  await step("permissions", async () => {
+    await cpanel.grant(names.migrator, names.database, "ALL PRIVILEGES");
+    await cpanel.grant(names.runtime, names.database, websitePrivileges);
+    if (record.database.reuseApproved && !record.database.verifiedEmpty) {
+      const objects = await databaseObjects(urls.migratorUrl);
+      if (objects) {
+        for (const role of roles) await cpanel.revoke(names[role], names.database).catch(() => undefined);
+        delete record.database.reuseApproved;
+        save();
+        throw new Error(`The database ${names.database} is not empty (${objects} objects). RotaPress did not change it.`);
+      }
+      record.database.verifiedEmpty = true;
       save();
-      throw new Error(`The database ${names.database} is not empty (${objects} objects). RotaPress did not change it.`);
     }
-    record.database.verifiedEmpty = true;
-    save();
-  }
+  });
   return urls;
 }
 

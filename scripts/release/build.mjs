@@ -73,7 +73,8 @@ const copy = (path, target = join("app", path)) => {
 copy("scripts/release/server.cjs", "server.js");
 writeFileSync(join(out, "rotapress.mjs"), `import "./app/scripts/release/cli.mjs";\n`);
 mkdirSync(join(out, "tmp"));
-for (const file of ["settings", "installer", "installer_pages", "install_steps", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy"])
+for (const file of ["settings", "installer", "installer_http", "installer_pages", "installer_status_pages", "install_steps",
+  "install_job", "hosting_checks", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy"])
   copy(`scripts/release/${file}.mjs`);
 copy("scripts/mariadb/migrations.mjs");
 copy("scripts/mariadb/schema_check.mjs");

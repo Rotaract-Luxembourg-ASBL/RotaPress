@@ -12,8 +12,9 @@ application: the critical suite and both principal browser journeys pass on real
 databases of both engines, and CI runs them on every change. Shared Node hosting
 uses a prebuilt release with a guided installer, a cron endpoint, backup and
 restore, and a gated deployment workflow ([operator guide](../guides/shared-hosting.md)).
-On cPanel the installer creates the database and both accounts through the panel's
-`uapi`; that path is rehearsed against a local stand-in only.
+On cPanel the installer checks the hosting in the browser, then creates the
+database and both accounts through the panel's `uapi`; that path is rehearsed
+against a local stand-in only.
 No live host has been accepted yet: Phase 1's live proofs and Phase 4 remain.
 Docker hosting with PostgreSQL 17 stays the default path.
 
@@ -71,18 +72,24 @@ the live rollout.
 
 ## Target shared-hosting installation
 
-With phases 2 and 3 implemented, an operator ([full guide](../guides/shared-hosting.md)):
+With phases 2 and 3 implemented, an operator needs only the hosting panel's pages
+and a browser, never Terminal, SSH or SQL ([full guide](../guides/shared-hosting.md)):
 
 1. In the hosting panel, create the domain or subdomain.
-2. Download the release archive and extract it outside `public_html`, or let the
-   deployment workflow upload it. The archive is already built, so nothing compiles
-   on the host.
-3. Create the Node.js application in the panel: Node 24, the release folder as the
-   application root, and `server.js` as the startup file.
-4. Open `https://your-domain/install` and enter the one-time install key. RotaPress
-   writes this key to a private file in its data folder on first start, so only
-   someone with access to the hosting account can continue.
-5. Enter the site address, club name, owner's email address and email sender,
+2. Upload the release archive with File Manager and extract it outside
+   `public_html`, or let the deployment workflow upload it. The archive is already
+   built, so nothing compiles on the host.
+3. Create the Node.js application in Setup Node.js App: Node 24, the release folder
+   as the application root, and `server.js` as the startup file.
+4. Open `https://your-domain/install`. "Check your hosting" runs on the server and
+   shows Node.js, MariaDB 11.4, private storage and space, HTTPS, cPanel's database
+   tools and process isolation as Passed, Needs attention or Unavailable, with an
+   action in the panel where needed.
+5. Enter the one-time install key. RotaPress writes it to a private file in its
+   data folder on first start, so only someone with access to the hosting account
+   can continue. Only then does the installer show account details: prefix, name
+   limits, quotas and existing RotaPress resources.
+6. Enter the site address, club name, owner's email address and email sender,
    then review the database and two accounts the installer will create. The
    installer:
    - creates the database, an installation account with all privileges on it and a
@@ -92,8 +99,12 @@ With phases 2 and 3 implemented, an operator ([full guide](../guides/shared-host
    - runs the same checks as the host probe;
    - saves private settings outside the web root;
    - applies migrations with the installer account;
-   - shows the cron line to add.
-6. Continue with the existing owner email verification and club setup.
+   - shows each step's progress, and on failure a sanitized reason and whether
+     trying again resumes safely;
+   - finishes with the installation, database health and the scheduled task's
+     Cron Jobs instructions. The website's `/install` page then shows when the task
+     last ran.
+7. Continue with the existing owner email verification and club setup.
 
 The installer must follow these rules:
 
@@ -276,9 +287,9 @@ The probe can't show these, so they still need manual proof on the real account:
 - the SSH or Git deployment channel;
 - a backup and restore rehearsal;
 - cPanel UAPI from the application's environment, before automatic database setup
-  is called supported: the read-only `Mysql` calls in the
-  [guide](../guides/shared-hosting.md#check-a-host-before-installing), and that
-  other accounts' processes are hidden.
+  is called supported: the installer's "Check your hosting" page shows the
+  read-only `Mysql`, `Quota` and `StatsBar` results and process isolation (the
+  same calls are listed under [troubleshooting](../guides/shared-hosting.md#troubleshooting)).
 
 Record each result, operator action and feature limit in this guide. Keep
 account-specific receipts in `.local/STATUS.md`.
@@ -311,6 +322,11 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 - **Installer** (`installer.mjs`, `install_steps.mjs`): the rules above, a signed
   installer session shared by every process, CSRF and same-origin checks, the
   probe's database checks, migrations, the setup claim and mode-0600 settings.
+- **Hosting checks and progress** (`hosting_checks.mjs`, `install_job.mjs`): the
+  server checks before the key and account checks after it; one background
+  installation job whose progress file (heartbeat, sanitized messages, no
+  secrets) every process can show, with interruption detected and resumed.
+  Pages are server-rendered with one hashed inline script for live progress.
 - **Database setup** (`cpanel.mjs`, `provisioning.mjs`): plans from cPanel's
   prefix, name limits, databases, accounts and schema dump; records each step in
   `provisioning.json` before it runs. `tests/release/fake-uapi.mjs` stands in for
@@ -356,3 +372,5 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 | JSON flags and titles read alike | `->>` text | `JSON_UNQUOTE`/`JSON_VALUE` with pinned collation | `engine-dialect.test.ts` M05 |
 | Installed releases serve only a matching schema | Docker supervisor migrates first | Release schema gate | `scripts/release/check.mjs` |
 | Installer database setup leaves other resources unchanged and resumes without new accounts or passwords | Not applicable (operator-created roles) | cPanel plan checks and the `provisioning.json` record | `tests/mariadb/provisioning.test.ts` M06, `release:check` |
+| Installer shows no account details before the key and never fetches private addresses for its HTTPS check | Not applicable (Docker hosting assistant) | Server and account check scopes; public-address lookup | `hosting-checks.test.ts` M07, B03 |
+| One installation job at a time; an interrupted job resumes without duplicates | Not applicable | Lock file, heartbeat and process check, then the `provisioning.json` record | M07, B03 |

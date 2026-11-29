@@ -1,57 +1,90 @@
+import { createHash } from "node:crypto";
+
 /*
- * Server-rendered installer pages. No scripts or external resources: the server
- * sends a strict Content-Security-Policy, and every value is HTML-escaped.
+ * Server-rendered installer pages. Every value is HTML-escaped and nothing loads
+ * from elsewhere. One small inline script, allowed by its hash in the
+ * Content-Security-Policy, refreshes progress in place and adds copy buttons;
+ * without scripts the pages refresh themselves and remain fully usable.
  */
 
-const escape = (value) =>
+export const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/gu, (c) => `&#${c.charCodeAt(0)};`);
+
+const script = `(function(){
+var shown=function(root){root.querySelectorAll("[data-copy]").forEach(function(b){b.hidden=!navigator.clipboard})};
+shown(document);
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-copy]");var t=b&&document.getElementById(b.getAttribute("data-copy"));
+if(t)navigator.clipboard.writeText(t.textContent.trim()).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},2000)})});
+var region=document.querySelector("[data-poll]");if(!region)return;
+var poll=function(){fetch(location.href,{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.text()}).then(function(html){
+var next=new DOMParser().parseFromString(html,"text/html");var fresh=next.querySelector("[data-poll]");
+if(fresh){region.innerHTML=fresh.innerHTML;var a=document.querySelector("[data-poll-status]"),b=next.querySelector("[data-poll-status]");
+if(a&&b&&a.textContent!==b.textContent)a.textContent=b.textContent;setTimeout(poll,1500);return}
+var main=next.querySelector("main");if(!main){setTimeout(poll,3000);return}
+document.querySelector("main").replaceWith(main);document.title=next.title;shown(main);
+var h=main.querySelector("h1");if(h){h.tabIndex=-1;h.focus()}}).catch(function(){setTimeout(poll,3000)})};
+setTimeout(poll,1500)})();`;
+export const scriptHash = `sha256-${createHash("sha256").update(script).digest("base64")}`;
 
 const style = `
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#1d2433;background:#f4f5f7}
-main{max-width:40rem;margin:0 auto;padding:2rem 1rem}h1{font-size:1.6rem;margin:0 0 .5rem}
-h2{font-size:1.1rem;margin:1.75rem 0 .5rem}p{margin:.5rem 0}
-form,section{background:#fff;border:1px solid #d8dbe2;border-radius:.5rem;padding:1.25rem}
+main{max-width:44rem;margin:0 auto;padding:2rem 1rem 3rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 .5rem}
+h2{font-size:1.15rem;margin:1.75rem 0 .5rem}h3{font-size:1rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0}
+form,section{background:#fff;border:1px solid #d8dbe2;border-radius:.5rem;padding:1.25rem;margin-top:1rem}
+form.inline{display:inline;background:none;border:0;padding:0;margin:0}
+section>h2:first-child,form>h2:first-child{margin-top:0}main>.hint:first-child{margin-bottom:.25rem}
 label{display:block;font-weight:600;margin:1rem 0 .25rem}
-input,select{width:100%;padding:.6rem;border:1px solid #9aa1ae;border-radius:.375rem;font:inherit}
-input:focus,select:focus,button:focus{outline:3px solid #2457c5;outline-offset:2px}
+input,select{width:100%;padding:.6rem;border:1px solid #9aa1ae;border-radius:.375rem;font:inherit;background:#fff}
+input:focus,select:focus,button:focus,a:focus,h1:focus{outline:3px solid #2457c5;outline-offset:2px}
 .hint{color:#4a5263;font-size:.9rem;margin:.25rem 0 0}
-button{margin-top:1.5rem;padding:.7rem 1.2rem;border:0;border-radius:.375rem;background:#2457c5;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-.errors{border:1px solid #b42318;background:#fef3f2;color:#7a1a12;border-radius:.375rem;padding:.75rem 1rem;margin-bottom:1rem}
-code,pre{font:14px/1.4 ui-monospace,monospace;background:#eef0f4;border-radius:.25rem}
-pre{padding:.75rem;white-space:pre-wrap;word-break:break-all}fieldset{border:0;padding:0;margin:0}
-h3{font-size:1rem;margin:1.25rem 0 .25rem}.actions{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:1.5rem}
-.actions button{margin-top:0}.resources{margin:0}.resource{padding:.75rem 0;border-bottom:1px solid #e4e6eb}
-.resource:last-child{border-bottom:0}.resource dt{font-weight:600}.resource dd{margin:.25rem 0 0;overflow-wrap:anywhere}
-.status{display:inline-block;margin-left:.25rem;color:#4a5263;font-size:.9rem}
-.check{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check input{width:auto;margin-top:.3rem}
-a{color:#2457c5}
+button,.button{display:inline-block;margin-top:1.5rem;padding:.7rem 1.2rem;border:0;border-radius:.375rem;background:#2457c5;color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;min-height:2.75rem}
+.secondary{background:#fff;color:#2457c5;border:1px solid #2457c5}
+.errors{border:1px solid #b42318;background:#fef3f2;color:#7a1a12;border-radius:.375rem;padding:.75rem 1rem;margin:1rem 0}
+.errors ul{margin:.25rem 0 0;padding-left:1.25rem}
+code,pre{font:14px/1.45 ui-monospace,monospace;background:#eef0f4;border-radius:.25rem;overflow-wrap:anywhere}
+pre{padding:.75rem;white-space:pre-wrap;word-break:break-all;margin:.5rem 0}fieldset{border:0;padding:0;margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:1.5rem}.actions button,.actions .button{margin-top:0}
+.resources,.checks,.steps{margin:0;padding:0;list-style:none}
+.resource,.check,.step{padding:.85rem 0;border-bottom:1px solid #e4e6eb}.resource:last-child,.check:last-child,.step:last-child{border-bottom:0}
+.resource dt{font-weight:600}.resource dd{margin:.25rem 0 0;overflow-wrap:anywhere}
+.check-head{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:baseline;justify-content:space-between}
+.check-title{font-weight:600}.check p{margin:.35rem 0 0}.check .todo{color:#1d2433}
+.badge{display:inline-flex;gap:.35rem;align-items:center;padding:.1rem .6rem;border-radius:1rem;font-size:.85rem;font-weight:600;border:1px solid;white-space:nowrap}
+.badge-pass{color:#1f5130;background:#ecf7ef;border-color:#a9d6b5}.badge-attention{color:#7a2e0b;background:#fff4e5;border-color:#f0b97a}
+.badge-unavailable{color:#3e4554;background:#f0f1f4;border-color:#c5c9d2}.badge-running,.badge-waiting{color:#1d3f8a;background:#eef3fd;border-color:#b3c6ef}
+.badge-failed{color:#7a1a12;background:#fef3f2;border-color:#f1aaa3}
+.tag{font-size:.8rem;font-weight:600;color:#7a2e0b}
+.summary{border-radius:.5rem;padding:1rem 1.25rem;margin:1rem 0;border:1px solid #c5c9d2;background:#fff}
+.summary-pass{border-color:#a9d6b5;background:#ecf7ef}.summary-attention{border-color:#f0b97a;background:#fff4e5}
+progress{width:100%;height:.6rem;margin-top:.5rem}
+.check-label{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check-label input{width:auto;margin-top:.3rem;min-width:1.1rem;min-height:1.1rem}
+ol.instructions{padding-left:1.25rem}ol.instructions li{margin:.35rem 0}
+.copy-row{display:flex;gap:.5rem;align-items:flex-start}.copy-row pre{flex:1;margin:0}.copy-row button{margin:0;padding:.45rem .8rem;min-height:2.25rem}
+a{color:#2457c5}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:30rem){main{padding:1.25rem .75rem 2rem}form,section{padding:1rem}.copy-row{flex-direction:column}.actions button,.actions .button{width:100%;text-align:center}}
 `;
 
-export function page(title, body) {
+/** Content-Security-Policy of every installer page. */
+export const contentSecurityPolicy =
+  `default-src 'none'; style-src 'unsafe-inline'; script-src '${scriptHash}'; connect-src 'self'; ` +
+  "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
+export function page(title, body, { poll = false } = {}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${escape(title)} · RotaPress</title><style>${style}</style></head>
-<body><main>${body}</main></body></html>`;
+<meta name="robots" content="noindex">${poll ? '<noscript><meta http-equiv="refresh" content="3"></noscript>' : ""}
+<title>${escape(title)} · RotaPress</title><style>${style}</style></head>
+<body><main>${body}</main><script>${script}</script></body></html>`;
 }
 
-const errorList = (errors) =>
+export const errorList = (errors, heading = "Check these details:") =>
   errors?.length
-    ? `<div class="errors" role="alert"><p><strong>Check these details:</strong></p><ul>${errors
+    ? `<div class="errors" role="alert"><p><strong>${escape(heading)}</strong></p><ul>${errors
         .map((error) => `<li>${escape(error)}</li>`)
         .join("")}</ul></div>`
     : "";
 
-export function keyPage({ errors, keyFile }) {
-  return page("Install", `<h1>Install RotaPress</h1>
-<p>Only someone who can open this hosting account's files can continue.</p>
-${errorList(errors)}
-<form method="post" action="/install/key">
-<label for="key">Install key</label>
-<input id="key" name="key" autocomplete="off" spellcheck="false" required minlength="43" maxlength="43">
-<p class="hint">Open <code>${escape(keyFile)}</code> in the hosting panel's File Manager and copy the first line. The key works once and expires after a day.</p>
-<button type="submit">Continue</button>
-</form>`);
-}
+export const csrfField = (csrf) => `<input type="hidden" name="csrf" value="${escape(csrf)}">`;
 
 const field = (name, label, values, { type = "text", hint = "", required = true, autocomplete = "off", ...rest } = {}) => `
 <label for="${name}">${escape(label)}</label>
@@ -70,6 +103,7 @@ const emailFields = (values) => {
 </select>
 ${field("senderEmail", "Sender email", values, { type: "email", hint: "An address your email service is allowed to send from." })}
 <fieldset><h3>SMTP</h3>
+<p class="hint">In cPanel, Email Accounts → Connect Devices shows these details for a hosting mailbox.</p>
 ${field("smtpHost", "SMTP server", values, { required: false, hint: "For example mail.your-club.org." })}
 ${field("smtpPort", "SMTP port", values, { required: false, inputmode: "numeric", hint: "465 or 587." })}
 ${field("smtpUsername", "SMTP username", values, { required: false })}
@@ -80,70 +114,96 @@ ${field("resendKey", "Resend API key", values, { type: "password", required: fal
 </fieldset>`;
 };
 
-export function settingsPage({ values, errors, csrf }) {
-  return page("Install", `<h1>Set up your club website</h1>
-<p>Tell RotaPress about your website, club and email. Next, it shows the database it will create in your hosting account before changing anything.</p>
+/** Step 2: club details, owner email and email sender. */
+export function detailsPage({ values, errors, csrf }) {
+  return page("Your club", `<p class="hint">Step 2 of 4</p>
+<h1>Tell RotaPress about your club</h1>
+<p>Next you review the database RotaPress will create. Nothing is created until you choose <strong>Create and install</strong>.</p>
 ${errorList(errors)}
 <form method="post" action="/install/settings">
-<input type="hidden" name="csrf" value="${escape(csrf)}">
+${csrfField(csrf)}
 <h2>Website and club</h2>
 ${field("siteUrl", "Website address", values, { type: "url", hint: "For example https://club.example.org. HTTPS must already work for this address." })}
 ${field("clubName", "Club name", values, { autocomplete: "organization", maxlength: "100", hint: "Shown as the sender of club emails. You complete the club profile after signing in." })}
 ${field("ownerEmail", "Owner email", values, { type: "email", autocomplete: "email", hint: "The owner confirms this address with an emailed code before managing the club." })}
 ${emailFields(values)}
-<button type="submit">Continue</button>
+<div class="actions"><button type="submit">Continue to review</button><a href="/install">Back to the checks</a></div>
 <p class="hint">Passwords and keys you enter here are kept only in the private settings folder.</p>
 </form>`);
 }
 
 const resourceRow = (label, name, status) =>
-  `<div class="resource"><dt>${escape(label)}</dt><dd><code>${escape(name)}</code> <span class="status">${escape(status)}</span></dd></div>`;
+  `<div class="resource"><dt>${escape(label)}</dt><dd><code>${escape(name)}</code> · ${escape(status)}</dd></div>`;
 
-/** What automatic setup will create or reuse, shown before anything changes. */
-export function reviewPage({ plan, errors, csrf }) {
+const clubSummary = (values) => `<section aria-labelledby="club-heading">
+<h2 id="club-heading">Your club</h2>
+<dl class="resources">
+${[["Website address", values.siteUrl], ["Club name", values.clubName], ["Owner email", values.ownerEmail], ["Sender email", values.senderEmail]]
+    .map(([label, value]) => `<div class="resource"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join("")}
+</dl>
+<p><a href="/install/details">Change these details</a></p>
+</section>`;
+
+/** Step 3: what automatic setup will create or reuse, shown before anything changes. */
+export function reviewPage({ plan, values, errors, csrf }) {
   const { names, database, accounts, problems } = plan;
-  const status = { create: "New", resume: "Prepared earlier by this installer", reuse: "Already exists" }[database.action];
+  const status = {
+    create: "New",
+    resume: "Prepared earlier by this installer",
+    reuse: "Already exists and will be reused after your confirmation",
+  }[database.action];
   const account = (role, purpose) =>
     resourceRow(purpose, names[role], accounts[role].ours && accounts[role].exists ? "Prepared earlier by this installer" : "New");
-  const blocked = problems.length > 0;
   const contents = database.inspected
     ? "It holds no tables, and no other account can open it."
     : "No other account can open it. cPanel could not show what it holds.";
   const reuse = database.action === "reuse"
     ? `<p class="hint">The database ${escape(names.database)} already exists in your account. ${contents} RotaPress checks again that it is empty before installing, and stops without changing it otherwise.</p>
-<label class="check"><input type="checkbox" name="reuse" value="yes" required> <span>Use the existing empty database ${escape(names.database)}</span></label>`
+<label class="check-label"><input type="checkbox" name="reuse" value="yes" required> <span>Use the existing empty database ${escape(names.database)}</span></label>`
     : "";
-  const action = blocked
-    ? `<p><a href="/install?manual=1">Enter database details myself</a></p>`
+  const action = problems.length
+    ? `<p><a class="button" href="/install/manual">Enter database details myself</a></p>`
     : `<form method="post" action="/install/provision">
-<input type="hidden" name="csrf" value="${escape(csrf)}">
+${csrfField(csrf)}
 ${reuse}
-<div class="actions"><button type="submit">Create and install</button>
-<a href="/install">Back</a></div>
-<p class="hint">Creating the database and preparing its tables can take a minute.</p>
+<div class="actions"><button type="submit">Create and install</button><a href="/install/details">Back</a></div>
+<p class="hint">Only this button creates anything in your hosting account. Creating the database and preparing its tables can take a minute.</p>
 </form>
-<p class="hint">Already created a database for RotaPress? <a href="/install?manual=1">Enter its details yourself</a>.</p>`;
-  return page("Install", `<h1>Review your database</h1>
-<p>RotaPress sets these up in your hosting account. It generates both passwords and keeps them in the private settings folder; you do not need to note them.</p>
+<p class="hint">Already created a database for RotaPress? <a href="/install/manual">Enter its details yourself</a>.</p>`;
+  return page("Review", `<p class="hint">Step 3 of 4</p>
+<h1>Review and install</h1>
 ${errorList([...problems, ...(errors ?? [])])}
-<section>
+${values ? clubSummary(values) : ""}
+<section aria-labelledby="database-heading">
+<h2 id="database-heading">Database RotaPress will set up</h2>
+<p>RotaPress generates both passwords and keeps them in the private settings folder; you never need to note them.</p>
 <dl class="resources">
 ${resourceRow("Database", names.database, status)}
-${account("migrator", "Account for installation and updates")}
+${account("migrator", "Account for installation and updates (all privileges on this database only)")}
 ${account("runtime", "Account for the website (reads and changes club data only)")}
 </dl>
 </section>
 ${action}`);
 }
 
-/** For hosts without automatic setup, or when the operator prefers it. */
+/** For hosts without automatic setup, or when the owner prefers it. */
 export function manualPage({ values, errors, csrf, reason }) {
-  return page("Install", `<h1>Connect your database</h1>
+  return page("Database", `<p class="hint">Step 3 of 4</p>
+<h1>Connect your database</h1>
 ${reason ? `<p>${escape(reason)}</p>` : ""}
-<p>In the hosting panel, create a database named <code>rotapress</code> with your account prefix and two database users with the same prefix: <code>rotapressmigrator</code> with all privileges on that database, and <code>rotapressapp</code> with only SELECT, INSERT, UPDATE and DELETE.</p>
 ${errorList(errors)}
+<section aria-labelledby="create-heading">
+<h2 id="create-heading">Create it in cPanel</h2>
+<ol class="instructions">
+<li>In cPanel, open <strong>MySQL Databases</strong> (or <strong>Manage My Databases</strong>).</li>
+<li>Create a database named <code>rotapress</code>. cPanel adds your account prefix, for example <code>cpuser_rotapress</code>.</li>
+<li>Create two users with strong passwords: <code>rotapressmigrator</code> and <code>rotapressapp</code>.</li>
+<li>Add <code>rotapressmigrator</code> to the database with <strong>All privileges</strong>.</li>
+<li>Add <code>rotapressapp</code> to the database with only <strong>SELECT, INSERT, UPDATE and DELETE</strong>.</li>
+</ol>
+</section>
 <form method="post" action="/install/manual">
-<input type="hidden" name="csrf" value="${escape(csrf)}">
+${csrfField(csrf)}
 ${field("databaseHost", "Database server", values, { hint: "Usually localhost." })}
 ${field("databasePort", "Port", values, { inputmode: "numeric", pattern: "[0-9]{1,5}" })}
 ${field("databaseName", "Database name", values, { hint: "With the hosting prefix, for example cpuser_rotapress." })}
@@ -151,28 +211,10 @@ ${field("migratorUser", "Installation account", values, { hint: "All privileges 
 ${field("migratorPassword", "Installation account password", values, { type: "password", autocomplete: "new-password" })}
 ${field("runtimeUser", "Website account", values, { hint: "Only SELECT, INSERT, UPDATE and DELETE, for example cpuser_rotapressapp." })}
 ${field("runtimePassword", "Website account password", values, { type: "password", autocomplete: "new-password" })}
-<div class="actions"><button type="submit">Check and install</button>
-<a href="/install">Back</a></div>
+<div class="actions"><button type="submit">Check and install</button><a href="/install/review">Back</a></div>
 </form>`);
 }
 
-export function donePage({ setupLink, cron, files, names }) {
-  return page("Installed", `<h1>RotaPress is installed</h1>
-<section>
-${names ? `<p>Database <code>${escape(names.database)}</code> is ready, with its installation and website accounts. Their passwords are in the private settings folder.</p>` : ""}
-<h2>1. Add the scheduled task</h2>
-<p>In the hosting panel's Cron Jobs page, add this command to run every 5 minutes:</p>
-<pre>${escape(cron)}</pre>
-<h2>2. Restart the application</h2>
-<p>Restart the Node.js application in the hosting panel. The installer has closed; the website starts on its next request.</p>
-<h2>3. Set up your club</h2>
-<p>Open this private link within one hour, sign in with the owner email and enter the emailed code:</p>
-<pre>${escape(setupLink)}</pre>
-<p class="hint">The link is also saved in <code>${escape(files.setupLink)}</code>. Private settings are in <code>${escape(files.directory)}</code>; include that folder in your backups and never put it inside public_html.</p>
-</section>`);
-}
-
-export function closedPage() {
-  return page("Install", `<h1>Installer closed</h1>
-<p>RotaPress is installed. Restart the Node.js application in the hosting panel.</p>`);
+export function messagePage(title, heading, text) {
+  return page(title, `<h1>${escape(heading)}</h1><p>${escape(text)}</p><p><a href="/install">Open the installer</a></p>`);
 }
