@@ -42,7 +42,8 @@ The installer checks all of these for you before it changes anything.
 ### 2. Create the Node.js application
 
 1. In cPanel, open **Setup Node.js App** and choose **Create Application**.
-2. Choose **Node.js version 24** and **Production** mode.
+2. Choose **Node.js version 24** (cPanel may suggest a newer "recommended" version;
+   RotaPress needs 24) and **Production** mode.
 3. **Application root:** the release folder, for example
    `rotapress/rotapress-0.1.0-e62047b1917c-mariadb`.
 4. **Application URL:** your domain or subdomain.
@@ -93,8 +94,11 @@ same file.
 ### 5. Describe your club
 
 Enter the website address, the club's name, the owner's email and your email
-service with its sender address. For a hosting mailbox, cPanel's **Email
-Accounts → Connect Devices** shows the SMTP server, port and username.
+service with its sender address. The form shows only the chosen service's
+fields: an API key for Resend (for a domain verified in Resend), or server, port,
+username and password for SMTP. For a hosting mailbox, cPanel's **Email Accounts →
+Connect Devices** shows them. **Send test email** sends one message to the owner
+email with these settings before anything is installed.
 
 ### 6. Review and install
 
@@ -110,7 +114,8 @@ your account prefix. Nothing is created until you choose **Create and install**:
 RotaPress then shows each step as it runs: create the database, create the two
 accounts, set permissions, check the database (MariaDB version, InnoDB, triggers,
 generated keys, the website account's limited privileges and protected records),
-prepare the tables, and save settings. It generates both 40-character passwords
+prepare the tables, save settings and email the setup link to the owner. It
+generates both 40-character passwords
 and keeps them in `rotapress-data` (mode 0600); you never see or type them, and
 the website only ever receives the restricted account. It uses cPanel's own
 `uapi` command as your hosting account, so it needs no cPanel password or API
@@ -151,9 +156,11 @@ task, which is not set up yet:
    setup and when the scheduled task last ran. It names no accounts or paths.
    If a run fails, cPanel emails the error to the Cron Email address at the top
    of the Cron Jobs page.
-3. **Set up your club within one hour.** Open the private setup link shown on the
-   last page (also in `rotapress-data/setup-link.txt`), sign in with the owner
-   email and enter the emailed code.
+3. **Set up your club within one hour.** The installer emails the private setup
+   link to the owner email through the email service you chose. Open it, sign in
+   with that address and enter the code RotaPress sends. If the email does not
+   arrive, the last page shows the same link, and it is saved in
+   `rotapress-data/setup-link.txt` as a backup.
 
 The installer closes once the last page is shown, and the website starts on the
 next visit. It never replaces the owner claim or the verified-email requirement.
@@ -173,17 +180,20 @@ next visit. It never replaces the owner claim or the verified-email requirement.
 
 ## Without cPanel's database tools
 
-When automatic setup is not possible (no MySQL Databases feature, other accounts
-can see running programs, or you prefer it), the installer shows **Connect your
-database** with these steps. In cPanel's **MySQL Databases**:
+When automatic setup is not possible (no MySQL Databases feature, cPanel's tools
+cannot run from applications as on Krystal, other accounts can see running
+programs, or you prefer it), the installer shows **Connect your database** with
+these steps, using the exact names for your account and filling them in for you.
+In cPanel's **MySQL Databases**:
 
 1. Create a database named `rotapress` (cPanel adds your prefix, for example
    `cpuser_rotapress`).
-2. Create two users with strong passwords: `rotapressmigrator` and `rotapressapp`.
+2. Create two users, `rotapressmigrator` and `rotapressapp`, each with a password
+   from **Password Generator** that you copy somewhere safe.
 3. Add `rotapressmigrator` to the database with **All privileges**.
 4. Add `rotapressapp` with only **SELECT, INSERT, UPDATE and DELETE**.
 
-Enter them in the installer, which runs the same checks and steps.
+Paste the two passwords into the installer, which runs the same checks and steps.
 
 ## Update
 

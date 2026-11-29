@@ -74,14 +74,14 @@ copy("scripts/release/server.cjs", "server.js");
 writeFileSync(join(out, "rotapress.mjs"), `import "./app/scripts/release/cli.mjs";\n`);
 mkdirSync(join(out, "tmp"));
 for (const file of ["settings", "installer", "installer_http", "installer_pages", "installer_status_pages", "install_steps",
-  "install_job", "hosting_checks", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy"])
+  "install_job", "hosting_checks", "owner_email", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy"])
   copy(`scripts/release/${file}.mjs`);
 copy("scripts/mariadb/migrations.mjs");
 copy("scripts/mariadb/schema_check.mjs");
 copy("scripts/hosting/probe_database.mjs");
 copy("db/mariadb/connection.mjs");
 copy("db/mariadb/migrations");
-// The installer and operator commands import mysql2 by name: expose the traced
+// The installer and operator commands import mysql2 and nodemailer by name: expose the traced
 // package and its transitive dependencies beside next. pnpm keeps each package's
 // dependencies as siblings in its store folder, so walk those siblings.
 const store = join(app, "node_modules", ".pnpm");
@@ -90,14 +90,14 @@ const packagesIn = (folder) =>
   readdirSync(folder).flatMap((entry) =>
     entry.startsWith("@") ? readdirSync(join(folder, entry)).map((name) => `${entry}/${name}`) : [entry]);
 const exposed = new Set();
-for (const queue = ["mysql2"]; queue.length; ) {
+for (const queue = ["mysql2", "nodemailer"]; queue.length; ) {
   const name = queue.shift();
   if (exposed.has(name)) continue;
   exposed.add(name);
   const entry = storeEntries.find((candidate) =>
     candidate.startsWith(`${name.replace("/", "+")}@`) && existsSync(join(store, candidate, "node_modules", name)));
   if (!entry) {
-    if (name === "mysql2") throw new Error("The traced release lacks mysql2.");
+    if (name === "mysql2" || name === "nodemailer") throw new Error(`The traced release lacks ${name}.`);
     continue; // Type-only peers (such as @types/node) are not traced.
   }
   const target = join(app, "node_modules", name);
@@ -105,7 +105,7 @@ for (const queue = ["mysql2"]; queue.length; ) {
     cpSync(join(store, entry, "node_modules", name), target, { recursive: true, dereference: true });
   for (const sibling of packagesIn(join(store, entry, "node_modules"))) if (sibling !== name) queue.push(sibling);
 }
-for (const dependency of ["mysql2", "next"])
+for (const dependency of ["mysql2", "nodemailer", "next"])
   if (!existsSync(join(app, "node_modules", dependency)))
     throw new Error(`The traced release lacks ${dependency}.`);
 if (existsSync(join(out, "node_modules"))) throw new Error("The release root must not contain node_modules.");

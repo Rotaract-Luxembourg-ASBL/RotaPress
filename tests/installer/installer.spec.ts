@@ -60,9 +60,21 @@ async function enterKey(page: Page, current: Installer) {
   await expect(row(page, "conflicts")).toBeVisible();
 }
 
-async function enterDetails(page: Page) {
+async function enterDetails(page: Page, checkEmailForm = false) {
   await page.getByRole("link", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tell RotaPress about your club" })).toBeVisible();
+  if (checkEmailForm) {
+    // Only the chosen email service's fields show; the test email reports in place.
+    await expect(page.getByLabel("SMTP server", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Resend API key")).toBeHidden();
+    await page.getByLabel("Email service").selectOption("resend");
+    await expect(page.getByLabel("SMTP server", { exact: true })).toBeHidden();
+    await page.getByLabel("Resend API key").fill("re_bad");
+    await page.getByRole("button", { name: "Send test email" }).click();
+    await expect(page.locator("#email-test-result")).toContainText("Enter a Resend API key.");
+    await expect(page).toHaveURL(/\/install\/details$/u);
+    await page.getByLabel("Email service").selectOption("smtp");
+  }
   for (const [label, value] of Object.entries(club)) await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole("button", { name: "Continue to review" }).click();
 }
@@ -73,6 +85,9 @@ async function installed(page: Page, current: Installer) {
   await expect(page.locator("#cron-command")).toContainText("cron.curl");
   await expect(page.locator("#setup-link")).toContainText("https://club.rotapress-example.org/setup#setup=");
   await expect(page.locator("main")).toContainText("The website account can only read and change club data");
+  // The synthetic SMTP server does not exist: the link stays on the page and in the private file.
+  await expect(page.locator("main")).toContainText("The setup email could not be sent.");
+  await expect(page.locator("main")).toContainText("The SMTP server name could not be found.");
   // The installer hands over to the website once the result has been shown.
   expect(await current.exited()).toBe(0);
 }
@@ -117,7 +132,7 @@ test("reports a refused cPanel step, then retries and installs", async ({ page }
   await expect(row(page, "account")).toContainText("Databases:");
   await expect(row(page, "conflicts")).toHaveAttribute("data-status", "pass");
   await shot(page, info, "1-checks-ready");
-  await enterDetails(page);
+  await enterDetails(page, true);
   await expect(page.getByRole("heading", { name: "Review and install" })).toBeVisible();
   await expect(page.locator("main")).toContainText(installer.names.migrator);
   await shot(page, info, "2-review");
@@ -195,4 +210,21 @@ test("resumes safely after the installer is interrupted", async ({ page }, info)
   const calls = installer.calls();
   expect(calls.filter((call) => call === "create_database")).toHaveLength(1);
   expect(calls.filter((call) => call === "create_user")).toHaveLength(2);
+});
+
+test("explains cPanel tools that cannot run from the application, with technical details", async ({ page }, info) => {
+  // As on Krystal: uapi exists inside CageFS but cannot reach the cPanel program.
+  installer = await startInstaller({ FAKE_UAPI_CRASH: "get_restrictions" });
+  await enterKey(page, installer);
+  await expect(row(page, "cpanel")).toHaveAttribute("data-status", "attention");
+  await expect(row(page, "cpanel")).toContainText("cannot run from Node.js applications here");
+  await expect(row(page, "cpanel").getByText("Technical details")).toBeVisible();
+  await expect(row(page, "cpanel").getByText("synthetic failure before answering")).toBeHidden();
+  await shot(page, info, "1-cpanel-cannot-run");
+  await enterDetails(page);
+  await expect(page.getByRole("heading", { name: "Connect your database" })).toBeVisible();
+  await expect(page.locator("main")).toContainText("cannot run from Node.js applications on this hosting");
+  await page.getByText("Technical details").click();
+  await expect(page.locator("main")).toContainText("synthetic failure before answering");
+  await shot(page, info, "2-manual-with-details");
 });

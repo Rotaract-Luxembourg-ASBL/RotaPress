@@ -73,7 +73,7 @@ export default async function InstallationStatusPage() {
           status: "attention",
           summary: "Waiting for the owner to finish setup.",
           action:
-            "Open the private setup link from the installer's last page within one hour of installing. It is also saved in rotapress-data/setup-link.txt (open it in File Manager).",
+            "Open the private setup link that the installer emailed to the owner, within one hour of installing. If it did not arrive, the installer's last page showed it, and it is saved in rotapress-data/setup-link.txt (File Manager).",
         },
     { title: "Scheduled task", ...task },
   ];

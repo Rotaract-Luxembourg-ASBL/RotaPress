@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { createServer } from "node:http";
+import { userInfo } from "node:os";
 import { cpanelClient, findUapi, processesArePrivate } from "./cpanel.mjs";
+import { sendSetupEmail, sendTestEmail } from "./owner_email.mjs";
 import { httpsToken, runHostingChecks } from "./hosting_checks.mjs";
 import { failureMessage, InstallBusy, InstallFailure, readJob, startJob } from "./install_job.mjs";
 import {
@@ -40,6 +42,7 @@ import {
 const maximumKeyFailures = 10;
 const provisionWindowMs = 15 * 60_000;
 const maximumProvisionAttempts = 6;
+const maximumEmailTests = 10;
 const freshness = { server: 60_000, full: 120_000 };
 // "Check again" waits this long after the last start: before the key, longer, as a rate limit.
 const recheckGapMs = { server: 10_000, full: 2_000 };
@@ -62,7 +65,13 @@ async function automaticSetup(files, env) {
     }
     return { cpanel, plan };
   } catch (error) {
-    return { reason: `${failureMessage(error)} Create the database yourself.` };
+    const message = failureMessage(error);
+    // Plain words first; cPanel's own text stays behind "Technical details" for the host.
+    if (/^cPanel did not answer/u.test(message))
+      return { detail: message, reason: "cPanel's database tools cannot run from Node.js applications on this hosting, so RotaPress cannot create the database for you. Create it in cPanel and connect it here." };
+    if (/^cPanel refused/u.test(message))
+      return { detail: message, reason: "cPanel refused RotaPress's request for your database settings. Create the database in cPanel and connect it here, or ask your host to turn on MySQL Databases." };
+    return { reason: `${message} Create the database yourself.` };
   }
 }
 
@@ -77,6 +86,26 @@ const labelsFor = (plan) => ({
     ? "Continue with the two database accounts"
     : "Create the two database accounts",
 });
+
+/**
+ * The names the owner creates by hand, from the hosting account's name: cPanel's
+ * database prefix is the account name and an underscore (for example rotaract_).
+ * Without a usable account name the form shows examples instead.
+ */
+export function manualNames(account = (() => {
+  try {
+    return userInfo().username;
+  } catch {
+    return "";
+  }
+})()) {
+  if (!/^[a-z][a-z0-9]{0,15}$/u.test(account)) return {};
+  return {
+    databaseName: `${account}_rotapress`,
+    migratorUser: `${account}_rotapressmigrator`,
+    runtimeUser: `${account}_rotapressapp`,
+  };
+}
 
 const hostOf = (request) => {
   const host = String(request.headers.host ?? "").toLowerCase();
@@ -96,6 +125,7 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const session = sessions(signing);
   const runs = { server: null, full: null };
   const attempts = [];
+  const emailTests = [];
   let failures = 0;
   let exiting = false;
 
@@ -106,7 +136,12 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const redirect = (response, location, extra = {}) => send(response, 303, "", { ...extra, Location: location });
   const publicValues = (form) =>
     Object.fromEntries(Object.entries(form).filter(([name]) => !secretFields.has(name) && name !== "csrf"));
-  const manualDefaults = { databaseHost: "localhost", databasePort: "3306" };
+  const [databaseHost, databasePort] = address.split(":");
+  const manualDefaults = {
+    databaseHost,
+    databasePort,
+    ...(process.platform === "linux" ? manualNames() : {}),
+  };
   // The next process serves the website with the restricted account only.
   const exitSoon = (response) => {
     if (!exitAfterInstall || exiting) return;
@@ -144,9 +179,14 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     if (failed.length) throw new InstallFailure(failed);
     clearPending(files);
     finishProvisioning(files);
+    // Never fails the installation: the link is also shown once and saved privately.
+    const setupEmail = await step("email", () => sendSetupEmail(site, result.setupLink));
     // Leave room to show the result; then the next process serves the website.
     if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();
-    return { names, cron: result.cron, health: result.health, appUrl: site.appUrl };
+    return {
+      names, cron: result.cron, health: result.health, appUrl: site.appUrl,
+      setupEmail: { sent: setupEmail.ok, message: setupEmail.message, to: site.ownerEmail },
+    };
   }
   const begin = (kind, labels, work) => {
     try {
@@ -173,10 +213,29 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     return redirect(response, "/install", { "Set-Cookie": session.cookie(randomBytes(16).toString("base64url")) });
   }
 
+  /** "Send test email": the entered provider sends one message to the owner email. */
+  async function emailTest(request, response, current, form) {
+    const scripted = request.headers["x-installer-fetch"] === "1";
+    const now = Date.now();
+    while (emailTests.length && emailTests[0] < now - provisionWindowMs) emailTests.shift();
+    const { errors, site } = validateSite(form);
+    let outcome;
+    if (errors.length) outcome = { ok: false, message: errors.join(" ") };
+    else if (emailTests.length >= maximumEmailTests)
+      outcome = { ok: false, message: "Too many test emails. Wait 15 minutes, then try again." };
+    else {
+      emailTests.push(now);
+      outcome = await sendTestEmail(site);
+    }
+    if (scripted)
+      return send(response, 200, JSON.stringify(outcome), { "Content-Type": "application/json; charset=utf-8" });
+    return send(response, 200, detailsPage({ values: publicValues(form), csrf: session.csrf(current), emailTest: outcome }));
+  }
+
   async function review(response, current, pending, extra = {}) {
     const csrf = session.csrf(current);
     const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf }), extra);
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf }), extra);
     return send(response, 200, reviewPage({ plan: setup.plan, values: pending.values, csrf }), extra);
   }
 
@@ -189,7 +248,7 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return send(response, 429, messagePage("Install", "Too many attempts", "Wait 15 minutes, then open the installer again. Nothing else was changed."));
     attempts.push(now);
     const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, csrf }));
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf }));
     const { cpanel, plan } = setup;
     const again = (status, errors) => send(response, status, reviewPage({ plan, values: pending.values, errors, csrf }));
     if (plan.problems.length) return again(409, []);
@@ -270,7 +329,7 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return send(response, 200, httpsToken(signing, nonce), { "Content-Type": "text/plain; charset=utf-8" });
     }
     if (request.method === "GET") return show(request, response, current, url);
-    const posts = ["/install/key", "/install/again", "/install/settings", "/install/provision", "/install/manual"];
+    const posts = ["/install/key", "/install/again", "/install/settings", "/install/test-email", "/install/provision", "/install/manual"];
     if (request.method !== "POST" || !posts.includes(path))
       return send(response, 404, messagePage("Not found", "Not found", "This address is not part of the installer."));
     if (!sameOrigin(request))
@@ -285,6 +344,7 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       checks("full", hostOf(request), true);
       return redirect(response, "/install");
     }
+    if (path === "/install/test-email") return emailTest(request, response, current, form);
     if (path === "/install/settings") {
       const { errors, site } = validateSite(form);
       if (errors.length) return send(response, 400, detailsPage({ values: publicValues(form), errors, csrf: session.csrf(current) }));

@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 /*
  * Server-rendered installer pages. Every value is HTML-escaped and nothing loads
  * from elsewhere. One small inline script, allowed by its hash in the
- * Content-Security-Policy, refreshes progress in place and adds copy buttons;
+ * Content-Security-Policy, refreshes progress in place, adds copy buttons, shows
+ * only the chosen email service's fields and runs the email test in place;
  * without scripts the pages refresh themselves and remain fully usable.
  */
 
@@ -15,6 +16,14 @@ var shown=function(root){root.querySelectorAll("[data-copy]").forEach(function(b
 shown(document);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-copy]");var t=b&&document.getElementById(b.getAttribute("data-copy"));
 if(t)navigator.clipboard.writeText(t.textContent.trim()).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},2000)})});
+var provider=document.getElementById("emailProvider");
+var sync=function(){document.querySelectorAll("[data-provider]").forEach(function(f){f.hidden=f.getAttribute("data-provider")!==provider.value})};
+if(provider){provider.addEventListener("change",sync);sync()}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-email-test]");if(!b)return;e.preventDefault();
+var out=document.getElementById("email-test-result");out.className="test-result";out.textContent="Sending a test email…";b.disabled=true;
+fetch("/install/test-email",{method:"POST",credentials:"same-origin",headers:{"X-Installer-Fetch":"1"},body:new URLSearchParams(new FormData(b.form))})
+.then(function(r){return r.json()}).then(function(j){out.textContent=j.message;out.className="test-result "+(j.ok?"test-pass":"test-fail")})
+.catch(function(){out.textContent="The test could not run. Try again.";out.className="test-result test-fail"}).finally(function(){b.disabled=false})});
 var region=document.querySelector("[data-poll]");if(!region)return;
 var poll=function(){fetch(location.href,{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.text()}).then(function(html){
 var next=new DOMParser().parseFromString(html,"text/html");var fresh=next.querySelector("[data-poll]");
@@ -60,6 +69,8 @@ progress{width:100%;height:.6rem;margin-top:.5rem}
 .check-label{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check-label input{width:auto;margin-top:.3rem;min-width:1.1rem;min-height:1.1rem}
 ol.instructions{padding-left:1.25rem}ol.instructions li{margin:.35rem 0}
 .copy-row{display:flex;gap:.5rem;align-items:flex-start}.copy-row pre{flex:1;margin:0}.copy-row button{margin:0;padding:.45rem .8rem;min-height:2.25rem}
+details{margin:.5rem 0 0}details summary{cursor:pointer;color:#2457c5;font-size:.9rem}details p{font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;color:#3e4554}
+.test-result{margin:.75rem 0 0;font-weight:600}.test-pass{color:#1f5130}.test-fail{color:#7a1a12}.email-test{margin-top:1rem}.email-test button{margin-top:0}
 a{color:#2457c5}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:30rem){main{padding:1.25rem .75rem 2rem}form,section{padding:1rem}.copy-row{flex-direction:column}.actions button,.actions .button{width:100%;text-align:center}}
 `;
@@ -92,7 +103,7 @@ const field = (name, label, values, { type = "text", hint = "", required = true,
  autocomplete="${autocomplete}"${required ? " required" : ""}${Object.entries(rest).map(([k, v]) => ` ${k}="${escape(v)}"`).join("")}>
 ${hint ? `<p class="hint">${escape(hint)}</p>` : ""}`;
 
-const emailFields = (values) => {
+const emailFields = (values, emailTest) => {
   const provider = values.emailProvider || "smtp";
   return `<h2>Email</h2>
 <p class="hint">RotaPress sends sign-in codes and notifications through your email service.</p>
@@ -102,20 +113,26 @@ const emailFields = (values) => {
 <option value="resend"${provider === "resend" ? " selected" : ""}>Resend</option>
 </select>
 ${field("senderEmail", "Sender email", values, { type: "email", hint: "An address your email service is allowed to send from." })}
-<fieldset><h3>SMTP</h3>
+<fieldset data-provider="smtp"><h3>SMTP</h3>
 <p class="hint">In cPanel, Email Accounts → Connect Devices shows these details for a hosting mailbox.</p>
 ${field("smtpHost", "SMTP server", values, { required: false, hint: "For example mail.your-club.org." })}
 ${field("smtpPort", "SMTP port", values, { required: false, inputmode: "numeric", hint: "465 or 587." })}
 ${field("smtpUsername", "SMTP username", values, { required: false })}
 ${field("smtpPassword", "SMTP password", values, { type: "password", required: false, autocomplete: "new-password" })}
 </fieldset>
-<fieldset><h3>Resend</h3>
+<fieldset data-provider="resend"><h3>Resend</h3>
+<p class="hint">Create a key with sending access at resend.com → API Keys, for a domain verified in Resend.</p>
 ${field("resendKey", "Resend API key", values, { type: "password", required: false, autocomplete: "new-password" })}
-</fieldset>`;
+</fieldset>
+<div class="email-test">
+<button type="submit" class="secondary" formaction="/install/test-email" formnovalidate data-email-test>Send test email</button>
+<p class="hint">Sends a short message to the owner email with these settings, before anything is installed.</p>
+${emailTest ? `<p id="email-test-result" role="status" class="test-result ${emailTest.ok ? "test-pass" : "test-fail"}">${escape(emailTest.message)}</p>` : '<p id="email-test-result" role="status" class="test-result"></p>'}
+</div>`;
 };
 
 /** Step 2: club details, owner email and email sender. */
-export function detailsPage({ values, errors, csrf }) {
+export function detailsPage({ values, errors, csrf, emailTest }) {
   return page("Your club", `<p class="hint">Step 2 of 4</p>
 <h1>Tell RotaPress about your club</h1>
 <p>Next you review the database RotaPress will create. Nothing is created until you choose <strong>Create and install</strong>.</p>
@@ -126,7 +143,7 @@ ${csrfField(csrf)}
 ${field("siteUrl", "Website address", values, { type: "url", hint: "For example https://club.example.org. HTTPS must already work for this address." })}
 ${field("clubName", "Club name", values, { autocomplete: "organization", maxlength: "100", hint: "Shown as the sender of club emails. You complete the club profile after signing in." })}
 ${field("ownerEmail", "Owner email", values, { type: "email", autocomplete: "email", hint: "The owner confirms this address with an emailed code before managing the club." })}
-${emailFields(values)}
+${emailFields(values, emailTest)}
 <div class="actions"><button type="submit">Continue to review</button><a href="/install">Back to the checks</a></div>
 <p class="hint">Passwords and keys you enter here are kept only in the private settings folder.</p>
 </form>`);
@@ -186,31 +203,49 @@ ${account("runtime", "Account for the website (reads and changes club data only)
 ${action}`);
 }
 
-/** For hosts without automatic setup, or when the owner prefers it. */
-export function manualPage({ values, errors, csrf, reason }) {
+/** Technical text behind a plain explanation, for the owner's host if needed. */
+export const technicalDetails = (detail) =>
+  detail ? `<details><summary>Technical details</summary><p>${escape(detail)}</p></details>` : "";
+
+/**
+ * For hosts without automatic setup, or when the owner prefers it. `values` carries
+ * the names for this hosting account when its cPanel prefix is known, so each step
+ * shows exactly what to type.
+ */
+export function manualPage({ values, errors, csrf, reason, detail }) {
+  const names = {
+    database: values.databaseName || "cpuser_rotapress",
+    migrator: values.migratorUser || "cpuser_rotapressmigrator",
+    runtime: values.runtimeUser || "cpuser_rotapressapp",
+  };
+  const short = (name) => name.replace(/^[a-z0-9]{1,16}_/u, "");
+  const known = Boolean(values.databaseName);
+  const user = (name) => `<li>Under <strong>Add New User</strong>, type <code>${escape(short(name))}</code>${known ? ` (cPanel shows <code>${escape(name)}</code>)` : ""}. Choose <strong>Password Generator</strong>, copy the password into a safe place, tick that you copied it, choose <strong>Use Password</strong>, then <strong>Create User</strong>.</li>`;
   return page("Database", `<p class="hint">Step 3 of 4</p>
 <h1>Connect your database</h1>
-${reason ? `<p>${escape(reason)}</p>` : ""}
+${reason ? `<p>${escape(reason)}</p>${technicalDetails(detail)}` : ""}
 ${errorList(errors)}
 <section aria-labelledby="create-heading">
 <h2 id="create-heading">Create it in cPanel</h2>
+<p>In cPanel, open <strong>MySQL Databases</strong> (or <strong>Manage My Databases</strong>), then:</p>
 <ol class="instructions">
-<li>In cPanel, open <strong>MySQL Databases</strong> (or <strong>Manage My Databases</strong>).</li>
-<li>Create a database named <code>rotapress</code>. cPanel adds your account prefix, for example <code>cpuser_rotapress</code>.</li>
-<li>Create two users with strong passwords: <code>rotapressmigrator</code> and <code>rotapressapp</code>.</li>
-<li>Add <code>rotapressmigrator</code> to the database with <strong>All privileges</strong>.</li>
-<li>Add <code>rotapressapp</code> to the database with only <strong>SELECT, INSERT, UPDATE and DELETE</strong>.</li>
+<li>Under <strong>Create New Database</strong>, type <code>${escape(short(names.database))}</code>${known ? ` (cPanel shows <code>${escape(names.database)}</code>)` : "; cPanel adds your account prefix"} and choose <strong>Create Database</strong>.</li>
+${user(names.migrator)}
+${user(names.runtime)}
+<li>Under <strong>Add User To Database</strong>, choose <code>${escape(names.migrator)}</code> and <code>${escape(names.database)}</code>, choose <strong>Add</strong>, tick <strong>ALL PRIVILEGES</strong> and choose <strong>Make Changes</strong>.</li>
+<li>Do the same for <code>${escape(names.runtime)}</code>, but tick only <strong>SELECT, INSERT, UPDATE and DELETE</strong>.</li>
 </ol>
+<details><summary>Why two accounts?</summary><p>The installation account creates and updates RotaPress's tables. The website uses the second account, which can only read and change club data, so a fault in the website cannot change the tables or the club's protected history.</p></details>
 </section>
 <form method="post" action="/install/manual">
 ${csrfField(csrf)}
 ${field("databaseHost", "Database server", values, { hint: "Usually localhost." })}
 ${field("databasePort", "Port", values, { inputmode: "numeric", pattern: "[0-9]{1,5}" })}
-${field("databaseName", "Database name", values, { hint: "With the hosting prefix, for example cpuser_rotapress." })}
-${field("migratorUser", "Installation account", values, { hint: "All privileges on this database, for example cpuser_rotapressmigrator." })}
-${field("migratorPassword", "Installation account password", values, { type: "password", autocomplete: "new-password" })}
-${field("runtimeUser", "Website account", values, { hint: "Only SELECT, INSERT, UPDATE and DELETE, for example cpuser_rotapressapp." })}
-${field("runtimePassword", "Website account password", values, { type: "password", autocomplete: "new-password" })}
+${field("databaseName", "Database name", values, { hint: known ? "Filled in for your account." : "With the hosting prefix, for example cpuser_rotapress." })}
+${field("migratorUser", "Installation account", values, { hint: known ? "Filled in for your account." : "All privileges on this database, for example cpuser_rotapressmigrator." })}
+${field("migratorPassword", "Installation account password", values, { type: "password", autocomplete: "new-password", hint: `The password you generated for ${short(names.migrator)}.` })}
+${field("runtimeUser", "Website account", values, { hint: known ? "Filled in for your account." : "Only SELECT, INSERT, UPDATE and DELETE, for example cpuser_rotapressapp." })}
+${field("runtimePassword", "Website account password", values, { type: "password", autocomplete: "new-password", hint: `The password you generated for ${short(names.runtime)}.` })}
 <div class="actions"><button type="submit">Check and install</button><a href="/install/review">Back</a></div>
 </form>`);
 }

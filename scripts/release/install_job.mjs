@@ -19,10 +19,11 @@ export const stepLabels = {
   check: "Check the database",
   migrate: "Prepare the tables",
   save: "Save settings",
+  email: "Email the setup link to the owner",
 };
 const steps = {
-  automatic: ["database", "accounts", "permissions", "check", "migrate", "save"],
-  manual: ["check", "migrate", "save"],
+  automatic: ["database", "accounts", "permissions", "check", "migrate", "save", "email"],
+  manual: ["check", "migrate", "save", "email"],
 };
 const heartbeatMs = 5_000;
 export const staleMs = 45_000;

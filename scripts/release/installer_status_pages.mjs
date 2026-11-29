@@ -1,5 +1,5 @@
 import { accountChecks, serverChecks } from "./hosting_checks.mjs";
-import { csrfField, errorList, escape, page } from "./installer_pages.mjs";
+import { csrfField, errorList, escape, page, technicalDetails } from "./installer_pages.mjs";
 
 /*
  * Pages that show state: the hosting checks (step 1), installation progress
@@ -31,7 +31,7 @@ function checkRow(id, title, result, finished) {
     : "";
   return `<li class="check" data-check="${escape(id)}" data-status="${escape(shown.status)}">
 <div class="check-head"><span class="check-title">${escape(title)}</span>${badge(shown.status)}</div>
-<p>${escape(shown.summary)}</p>${tag ? `<p>${tag}</p>` : ""}
+<p>${escape(shown.summary)}</p>${technicalDetails(shown.detail)}${tag ? `<p>${tag}</p>` : ""}
 ${shown.action ? `<p class="todo"><strong>What to do:</strong> ${escape(shown.action)}</p>` : ""}
 </li>`;
 }
@@ -132,6 +132,7 @@ ${failure}`, { poll: running });
 export function donePage({ result, setupLink, files, displayPath }) {
   const health = (result.health ?? []).map((item) => `<li>${escape(item)}</li>`).join("");
   const statusUrl = `${result.appUrl}/install`;
+  const mail = result.setupEmail;
   return page("Installed", `<h1>RotaPress is installed</h1>
 <section aria-labelledby="status-heading">
 <h2 id="status-heading">Status</h2>
@@ -157,9 +158,13 @@ export function donePage({ result, setupLink, files, displayPath }) {
 </section>
 <section aria-labelledby="setup-heading">
 <h2 id="setup-heading">2. Set up your club within one hour</h2>
-<p>Open this private link, sign in with the owner email and enter the code that RotaPress emails you:</p>
+${mail?.sent
+    ? `<p>RotaPress emailed the private setup link to <strong>${escape(mail.to)}</strong>. Open it within one hour, sign in with that address and enter the code RotaPress sends you.</p>
+<p class="hint">No email after a few minutes? Check the spam folder, or use the same link here:</p>`
+    : `<div class="errors" role="alert"><p><strong>The setup email could not be sent.</strong> ${escape(mail?.message ?? "")}</p></div>
+<p>Open this private link within one hour, sign in with the owner email and enter the code RotaPress sends you:</p>`}
 <div class="copy-row"><pre id="setup-link">${escape(setupLink)}</pre><button type="button" class="secondary" data-copy="setup-link" hidden>Copy</button></div>
-<p class="hint">Do not share it. It is also saved in <code>${escape(displayPath(files.setupLink))}</code>.</p>
+<p class="hint">Do not share it. It is also saved in <code>${escape(displayPath(files.setupLink))}</code> as a backup.</p>
 </section>
 <p class="hint">The installer has closed, and the website starts on your next visit. If it shows an error, open Setup Node.js App and select Restart.</p>`);
 }

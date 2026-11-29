@@ -16,10 +16,18 @@ import mysql from "mysql2/promise";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const { values } = parseArgs({ options: { keep: { type: "boolean", default: false } } });
+// The most recently built release (names carry a commit hash, which does not sort by time).
+const builtAt = (folder) => {
+  try {
+    return Date.parse(JSON.parse(readFileSync(join(folder, "RELEASE.json"), "utf8")).builtAt) || 0;
+  } catch {
+    return 0;
+  }
+};
 const release = readdirSync(join(root, ".local", "release"))
   .filter((name) => /^rotapress-.+-mariadb$/u.test(name))
   .map((name) => join(root, ".local", "release", name))
-  .sort()
+  .sort((a, b) => builtAt(a) - builtAt(b))
   .at(-1);
 if (!release) throw new Error("Build a release first: node scripts/release/build.mjs");
 const work = join(root, ".local", "release-check", randomBytes(4).toString("hex"));
