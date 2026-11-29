@@ -38,6 +38,11 @@ for (const pair of (process.env.FAKE_UAPI_SLOW ?? "").split(",")) {
   const [name, delay] = pair.split(":");
   if (name?.trim() === func && Number(delay) > 0) await new Promise((done) => setTimeout(done, Number(delay)));
 }
+// A command that fails before answering, as a host might report on stderr.
+if (process.env.FAKE_UAPI_CRASH === func) {
+  process.stderr.write("uapi: synthetic failure before answering\n");
+  process.exit(2);
+}
 const denied = [
   process.env.FAKE_UAPI_DENY ?? "",
   process.env.FAKE_UAPI_DENY_FILE && existsSync(process.env.FAKE_UAPI_DENY_FILE) ? readFileSync(process.env.FAKE_UAPI_DENY_FILE, "utf8") : "",

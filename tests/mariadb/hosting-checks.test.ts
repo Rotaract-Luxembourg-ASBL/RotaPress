@@ -139,6 +139,11 @@ describe("M07 hosting checks", () => {
     result = await accountResults(cpanel, files);
     expect(result.account).toMatchObject({ status: "unavailable" });
     expect(result.refused).toContain("cPanel refused Mysql::get_restrictions");
+    process.env.FAKE_UAPI_DENY = "";
+    process.env.FAKE_UAPI_CRASH = "get_restrictions";
+    result = await accountResults(cpanel, files);
+    expect(result.refused).toBe("cPanel did not answer Mysql::get_restrictions (2: uapi: synthetic failure before answering).");
+    process.env.FAKE_UAPI_CRASH = "";
     expect((await accountResults(null, files)).account).toMatchObject({ status: "unavailable" });
   });
 
@@ -157,6 +162,14 @@ describe("M07 hosting checks", () => {
     expect(refused.mode).toBe("manual");
     expect(seen.cpanel).toMatchObject({ status: "attention", blocks: "automatic" });
     expect(seen.cpanel?.summary).toContain("refused RotaPress's request");
+    // As on Krystal: uapi exists but cannot run from the application's sandbox.
+    process.env.FAKE_UAPI_DENY = "";
+    process.env.FAKE_UAPI_CRASH = "get_restrictions";
+    await runHostingChecks("full", context, (id: string, result: { summary: string }) => { seen[id] = result; });
+    process.env.FAKE_UAPI_CRASH = "";
+    expect(seen.cpanel).toMatchObject({ status: "attention", blocks: "automatic" });
+    expect(seen.cpanel?.summary).toContain("cannot run from Node.js applications here");
+    expect(seen.cpanel?.summary).toContain("synthetic failure before answering");
   });
 });
 

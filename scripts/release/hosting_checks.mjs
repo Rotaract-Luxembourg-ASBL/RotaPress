@@ -302,10 +302,14 @@ export async function runHostingChecks(scope, { files, env, address, host, signi
   record("https", https);
   record("storage", storageCheck(files, { quota: account?.diskQuota }));
   if (!account) return { plan: null, mode: null };
-  record("cpanel", account.refused
-    ? attention("automatic", `cPanel's database tools are on this server, but they refused RotaPress's request (${account.refused})`,
-      "Ask your host to turn on MySQL Databases for your account and check again, or continue and create the database yourself.")
-    : cpanelCheck(command));
+  // A refusal is an account setting; no answer means the tools cannot run from applications here
+  // (for example cPanel's uapi inside CloudLinux CageFS, which cannot reach the cPanel program).
+  const noAnswer = /^cPanel did not answer/u.test(account.refused ?? "");
+  record("cpanel", !account.refused ? cpanelCheck(command) : noAnswer
+    ? attention("automatic", `cPanel's database tools are on this server, but they cannot run from Node.js applications here, so RotaPress cannot create the database for you. (${account.refused})`,
+      "Continue and create the database yourself in cPanel → MySQL Databases; the installer shows how. Your host may be able to let applications use cPanel's uapi.")
+    : attention("automatic", `cPanel's database tools are on this server, but they refused RotaPress's request (${account.refused})`,
+      "Ask your host to turn on MySQL Databases for your account and check again, or continue and create the database yourself."));
   record("account", account.account);
   record("conflicts", account.conflicts);
   const automatic = Boolean(cpanel && isolated && account.plan) &&

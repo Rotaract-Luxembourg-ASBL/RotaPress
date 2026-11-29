@@ -295,9 +295,11 @@ setup links or email codes.
 
 ## Limits
 
-- Automatic database setup and the hosting checks are rehearsed against a local
-  stand-in for cPanel's `uapi`; they have not yet run on a live cPanel account.
-  RotaPress does not accept cPanel passwords or API tokens.
+- Automatic database setup needs cPanel's `uapi` to run from the Node.js
+  application. On Krystal (CloudLinux CageFS) it cannot: `uapi` starts but cannot
+  reach the cPanel program, so the installer says so and you create the database
+  in MySQL Databases ([Without cPanel's database tools](#without-cpanels-database-tools)).
+  RotaPress does not accept cPanel passwords or API tokens instead.
 - Updates, backups, restores and owner recovery still need Terminal or SSH (or
   the deployment workflow for updates).
 - One application process with bounded memory; no Redis, workers or extra

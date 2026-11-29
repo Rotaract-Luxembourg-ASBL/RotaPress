@@ -70,6 +70,15 @@ hosting. On 28 November 2026 the maintainer reported Node.js 24.22.3, MariaDB 11
 phpMyAdmin, Cron Jobs and Git Version Control on that account. Recheck these before
 the live rollout.
 
+On 29 November 2026 the PR #17 release was uploaded with File Manager, run through
+Setup Node.js App (Node 24.22.3, Production) on `dev.rotaract.lu`, and its
+"Check your hosting" page passed Node.js, MariaDB 11.4.13, private storage, HTTPS
+(its own certificate and routing) and process isolation (CageFS). cPanel's `uapi`
+exists inside the application's CageFS but fails with "Failed to execute
+/usr/local/cpanel/cpanel", so automatic database setup is unavailable on this host
+and the installer switches to the MySQL Databases path. The session survived two
+application restarts.
+
 ## Target shared-hosting installation
 
 With phases 2 and 3 implemented, an operator needs only the hosting panel's pages

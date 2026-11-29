@@ -68,7 +68,7 @@ function run(command, module, func, args, secrets) {
   const [file, parameters] = /\.m?js$/u.test(command) ? [process.execPath, [command, ...argv]] : [command, argv];
   const redact = (text) => secrets.reduce((clean, value) => clean.split(value).join("[hidden]"), String(text));
   return new Promise((resolve, reject) => {
-    execFile(file, parameters, { timeout: 60_000, maxBuffer: 4 << 20, windowsHide: true }, (error, stdout) => {
+    execFile(file, parameters, { timeout: 60_000, maxBuffer: 4 << 20, windowsHide: true }, (error, stdout, stderr) => {
       const text = String(stdout);
       let result;
       try {
@@ -77,8 +77,13 @@ function run(command, module, func, args, secrets) {
       } catch {
         result = null;
       }
-      if (!result)
-        return reject(new CpanelError(`cPanel did not answer ${module}::${func}${error ? ` (${redact(error.code ?? "error")})` : ""}.`));
+      if (!result) {
+        // The command's own reason, redacted and shortened, so the owner (and their host) can act on it.
+        const reason = redact(String(stderr ?? "")).replace(/[^\x20-\x7e]+/gu, " ").trim().slice(0, 240);
+        const code = error ? redact(error.code ?? "error") : "";
+        const detail = [code, reason].filter(Boolean).join(": ");
+        return reject(new CpanelError(`cPanel did not answer ${module}::${func}${detail ? ` (${detail})` : ""}.`));
+      }
       if (Number(result.status) !== 1) {
         const reason = [...(result.errors ?? []), ...(result.messages ?? [])].join(" ").trim() || "the request was refused";
         return reject(new CpanelError(redact(`cPanel refused ${module}::${func}: ${reason}`).slice(0, 400)));
