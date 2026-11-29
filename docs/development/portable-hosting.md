@@ -134,7 +134,7 @@ The maintainer accepted these on 28 November 2026.
 | --- | --- |
 | `club` schema | The selected database, which may carry a cPanel account prefix (`cpuser_rotapress`) |
 | Exact `text` comparison | `utf8mb4_nopad_bin`: case, accent and trailing-space sensitive. Shared hosts often default to case-insensitive collations |
-| `timestamptz` | `DATETIME(3)` in UTC. Every connection sets `time_zone = '+00:00'`. `TIMESTAMP` would stop at 2038 |
+| `timestamptz` | `DATETIME(3)` in UTC. Every connection sets `time_zone = '+00:00'`. `TIMESTAMP` would stop at 2038. Creation defaults use the database clock (`CURRENT_TIMESTAMP(3)`), as PostgreSQL's `now()` does |
 | `uuid` | `VARCHAR(36)` with random v4 values from Node; triggers use `RANDOM_BYTES` |
 | `jsonb` | MariaDB `JSON`, which is `LONGTEXT` with `JSON_VALID`, parsed on read by a custom column type |
 | `text[]` | JSON array through a custom column type |
@@ -327,5 +327,6 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 | Request replay and OAuth consent serialize until commit | `pg_advisory_xact_lock` | `transaction_lock` row `FOR UPDATE` | `engine-locks.test.ts` M04 |
 | Guest grants read under a shared organization lock | `FOR SHARE` | `LOCK IN SHARE MODE` | `engine-locks.test.ts` M04, C10 |
 | One job claim per runner | `FOR UPDATE SKIP LOCKED` | Same | C08, C09, C13 |
+| Work queued before a feature disable never replays after re-enable, even with clock drift | Disable time from the database clock | Same | `inbox-webhooks.test.ts` C05 (application clock ten minutes behind) |
 | JSON flags and titles read alike | `->>` text | `JSON_UNQUOTE`/`JSON_VALUE` with pinned collation | `engine-dialect.test.ts` M05 |
 | Installed releases serve only a matching schema | Docker supervisor migrates first | Release schema gate | `scripts/release/check.mjs` |

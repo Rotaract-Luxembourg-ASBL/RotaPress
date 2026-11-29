@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { user } from "@schema/auth";
 import { auditEntry, installation, membership } from "@schema/club";
 import {
@@ -745,5 +745,28 @@ describe("C05 inbox and outbound webhook boundaries", () => {
       }).send(endpoint, "{}", {}),
     ).rejects.toThrow("WEBHOOK_DELIVERY_DISABLED");
     expect(received.length).toBe(0);
+  });
+
+  it("orders a feature disable by the database clock when the application clock lags", async () => {
+    const { owner } = await club();
+    const published = await contact(owner);
+    await configure(owner, published.id);
+    const queued = await submit(published);
+    // Only Date is faked: this server's clock runs ten minutes behind the database.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() - 10 * 60_000);
+    try {
+      // The owner signed in a minute ago by this server's clock.
+      const signedIn = { ...owner, authenticatedAt: new Date(Date.now() - 60_000) };
+      await features.configure(signedIn, { key: "forms", expectedVersion: 0, enabled: false, confirmed: true });
+      await features.configure(signedIn, { key: "forms", expectedVersion: 1, enabled: true, confirmed: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    const runner = new FormWebhookRunner(db, cipher, sender, appUrl);
+    expect(await runner.runBatch()).toMatchObject({ processed: 0 });
+    expect(
+      (await hooks.settings(owner, published.id)).deliveries.find((item) => item.submissionId === queued.id),
+    ).toMatchObject({ status: "cancelled", errorCode: "DELIVERY_NO_LONGER_AUTHORIZED" });
   });
 });

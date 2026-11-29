@@ -18,12 +18,13 @@ import { customType, datetime, varchar } from "drizzle-orm/mysql-core";
 export const instant = (name: string) =>
   datetime(name, { mode: "date", fsp: 3 });
 
-/** Creation/update instants default in the database and are supplied in UTC by the application. */
+/**
+ * Creation instants default to the database clock (CURRENT_TIMESTAMP(3) in the UTC
+ * session), like PostgreSQL's now(): queued work, reviews and feature disables are
+ * then ordered by one clock even when the application server's clock drifts.
+ */
 export const recordedAt = (name: string) =>
-  instant(name)
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP(3)`)
-    .$defaultFn(() => new Date());
+  instant(name).notNull().default(sql`CURRENT_TIMESTAMP(3)`);
 
 export const uuid = (name: string) => varchar(name, { length: 36 });
 
