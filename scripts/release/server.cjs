@@ -9,6 +9,7 @@
  * root's node_modules for its own virtual environment.
  */
 const { existsSync, readFileSync } = require("node:fs");
+const { join } = require("node:path");
 const { parseEnv } = require("node:util");
 
 const websiteSettings = new Set([
@@ -63,6 +64,17 @@ async function main() {
     startMaintenance(state);
     return;
   }
+  // An automatic update waits for this record to know that its release started.
+  try {
+    const { writePrivate } = await import("./app/scripts/release/settings.mjs");
+    const { name } = JSON.parse(readFileSync(join(__dirname, "RELEASE.json"), "utf8"));
+    writePrivate(files.releaseStarted, `${JSON.stringify({ release: name, pid: process.pid, startedAt: new Date().toISOString() })}
+`);
+  } catch {
+    // Never keep the website from starting.
+  }
+  // The administration shows this release's version and the update task's command.
+  process.env.ROTAPRESS_RELEASE_ROOT = __dirname;
   require("./app/next-server.js");
 }
 

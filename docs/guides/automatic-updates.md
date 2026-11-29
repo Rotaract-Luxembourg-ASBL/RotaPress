@@ -1,0 +1,223 @@
+# Automatic updates on shared hosting
+
+RotaPress installed on shared Node hosting ([cPanel guide](shared-hosting.md))
+can update itself, like WordPress: it installs new versions on its own, or when
+you choose **Update now**, and emails the club's owner after each update. You
+never need Terminal or SSH, and you never change Setup Node.js App again.
+
+Docker installations update with a new image instead ([Host your club](hosting.md)).
+
+## How it works
+
+- **Where new versions come from.** The RotaPress maintainers publish each
+  version on the project's GitHub Releases page. Every version is signed with
+  the project's signing key. Your installation checks the signature with the
+  public key that came with it, and refuses anything unsigned, changed, older
+  than what you run, for another database engine or for another Node.js version.
+- **Who installs them.** A scheduled task (a second line in cPanel's Cron Jobs)
+  runs the updater every five minutes, separately from the website. Only the
+  updater can read the database account that changes tables; the website keeps
+  its restricted account, as during installation.
+- **What it does.** Every six hours the updater looks for a new version. When
+  one is available and automatic updates are on (the default), it:
+  1. checks that the website answers and that there is enough free disk space;
+  2. downloads the new version and checks its size and signed checksum;
+  3. backs up the database, uploaded files and keys to `rotapress-data/backups`;
+  4. applies the new version's database changes;
+  5. switches the website to the new version and restarts it;
+  6. checks that the new version answers within three minutes.
+
+  The website keeps working during steps 1–3. It shows a short maintenance page
+  while the database changes and the website restarts.
+- **If the new version does not start.** When the database was not changed, the
+  updater goes back to the version you had, which keeps working, and does not
+  try that version again on its own. When the database was already changed, it
+  cannot go back automatically (database changes only go forward); it keeps
+  checking and emails the owner. See [When an update fails](#when-an-update-fails).
+- **Your files.** Updates never touch `rotapress-data`: settings, uploads and
+  backups stay where they are. The updater keeps the current and the previous
+  version in `rotapress/releases` and the three newest update backups.
+
+## The application folder
+
+Updates need the RotaPress application folder, which new installations get from
+the archive. In your home folder it looks like this:
+
+| Item | What it is |
+| --- | --- |
+| `rotapress/server.js` | The startup file Setup Node.js App runs. It starts the current version |
+| `rotapress/current.json` | Names the current version. Updates change only this file |
+| `rotapress/releases/` | The current and previous versions |
+| `rotapress/rotapress.mjs` | The updater and operator commands |
+| `rotapress/tmp/restart.txt` | Changed by updates to restart the application |
+
+Setup Node.js App points at `rotapress` once and never needs changing. Older
+installations that point at a version folder such as
+`rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb` move once:
+[Move to automatic updates](#move-to-automatic-updates).
+
+## Add the update task
+
+After the owner has set up the club, open **Settings → Updates** in the
+administration. Until the task runs, it shows **Add the update task** with the
+exact command for your hosting account and a **Copy command** button:
+
+1. In cPanel, open **Cron Jobs**.
+2. Under **Add New Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)**.
+3. Paste the command and choose **Add New Cron Job**.
+4. After five minutes, reload **Settings → Updates**: the box disappears and
+   **Last check** shows the result.
+
+The command looks like this (your Node.js path and home folder appear instead):
+
+```sh
+"/opt/alt/alt-nodejs24/root/usr/bin/node" "/home/cpuser/rotapress/rotapress.mjs" update --scheduled --data "/home/cpuser/rotapress-data"
+```
+
+It holds no password. Keep the existing RotaPress task (`curl … cron.curl`): it
+runs the website's scheduled jobs, such as emails and scheduled publication.
+The update task prints nothing when it works, so cPanel's Cron Email stays quiet;
+results reach the owner by email and appear in Settings.
+
+## Settings → Updates
+
+The club's owner and administrators see:
+
+- **Installed version** and whether RotaPress is up to date, or which version is
+  available, with a link to its release notes;
+- **Last check** and **Last update**, with what happened and whether the owner
+  was emailed;
+- the progress of a running update (it refreshes on its own).
+
+Only the owner can change anything:
+
+- **Update to … now** asks the update task to install the available version. It
+  starts within five minutes; you can leave the page. Without an available
+  version the button reads **Check for updates**.
+- **Install new versions automatically** switches automatic updates on or off.
+  When off, RotaPress still checks and shows new versions, and installs one only
+  when you choose **Update now**. Each change is recorded in the audit log.
+
+## Emails to the owner
+
+The updater emails every approved owner with a verified address, through the
+email service chosen in the installer:
+
+| Email | When |
+| --- | --- |
+| Your website now runs RotaPress … | An update finished and the website answers |
+| RotaPress could not update your website | An update stopped before changing anything, or went back to the previous version |
+| Action may be needed: … | The database changed but the website did not answer afterwards |
+| Your website works again | After such a problem, once the website answers |
+
+Emails never contain passwords, keys or links that sign you in.
+
+## When an update fails
+
+| What the email or Settings says | What happened | What to do |
+| --- | --- | --- |
+| Nothing was changed | The check, download or backup stopped (for example no connection to GitHub or not enough disk space) | Usually nothing: RotaPress tries again the next day. For disk space, delete old files or backups in File Manager |
+| Went back to the previous version | The new version did not start, and the database was not changed | Nothing: your website works as before. RotaPress tries the next published version, or choose **Update now** later |
+| The update did not finish | The database changed, but the switch stopped | Visitors see a maintenance page. RotaPress tries again every 15 minutes; if the website is not back within an hour, ask your hosting support or the maintainers |
+| The website did not answer after the update | The new version runs on the changed database but does not answer | Wait for the next email; if the website is not back within an hour, ask for help and mention the backup named in the email |
+
+A backup can only be restored with Terminal or SSH (see
+[advanced operation](shared-hosting.md#advanced-operation)); ask your hosting
+support if your plan has neither.
+
+## Update by uploading a version
+
+Without the update task, or to install a version yourself:
+
+1. Download the new `rotapress-<version>-<commit>-mariadb.tar.gz` from the
+   project's GitHub Releases page.
+2. In File Manager, upload it to your **home folder** (the folder that contains
+   `rotapress`) and choose **Extract**. It adds the version to
+   `rotapress/releases` and points `rotapress/current.json` at it.
+3. In Setup Node.js App, choose **Restart** for the application.
+
+If the new version changes the database, the website shows "RotaPress is
+finishing an update" until the update task applies the change, with a backup
+first, within five minutes. Without the update task, run
+`node rotapress.mjs upgrade` from the `rotapress` folder in Terminal.
+
+## Move to automatic updates
+
+For installations created before automatic updates, whose Setup Node.js App
+points at a version folder (for example `dev.rotaract.lu` on Krystal, at
+`rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb`). It takes a few minutes, in
+File Manager and Setup Node.js App only:
+
+1. Download the newest `rotapress-<version>-<commit>-mariadb.tar.gz`.
+2. In File Manager, open your **home folder**, upload the archive and choose
+   **Extract**. It adds `server.js`, `rotapress.mjs`, `current.json` and
+   `releases/` inside your existing `rotapress` folder. Your current version
+   folder and `rotapress-data` stay untouched.
+3. In cPanel, open **Setup Node.js App**, choose the edit (pencil) button of the
+   RotaPress application, change **Application root** to `rotapress`, choose
+   **Save**, then **Restart**. Keep the startup file `server.js`.
+4. Open your website. If it shows "RotaPress is finishing an update", add the
+   update task first (step 5) and wait five minutes.
+5. Add the update task: sign in, open **Settings → Updates** and follow
+   [Add the update task](#add-the-update-task). If the website still shows the
+   maintenance page, use the command above with your own account name in place
+   of `cpuser` (the Node.js path is the one Setup Node.js App names for Node 24).
+6. Once **Settings → Updates** shows a check, delete the old version folder (for
+   example `rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb`) in File Manager.
+
+To undo before step 6, set the application root back to the old version folder
+and restart.
+
+## Publish releases (maintainers)
+
+Installations update only from releases signed with a key they trust. Creating
+the key and publishing need a maintainer's own action and approval; nothing
+publishes until both are set up.
+
+**Once: create the signing key.** On your own computer, from the repository:
+
+```sh
+node scripts/release/signing.mjs keygen --out /path/outside/the/repository
+```
+
+It writes the private key file there (keep an offline copy, then delete the
+file) and prints a public entry. Add that entry to the `keys` list in
+[`scripts/release/update-keys.json`](../../scripts/release/update-keys.json) and
+merge it to `main`: releases built from then on trust the key. Never commit the
+private key.
+
+**Once: configure GitHub.**
+
+| Setting | Where | Value |
+| --- | --- | --- |
+| Environment `release` | Settings → Environments | Add yourself as a **required reviewer**, so every publication waits for your approval |
+| `RELEASE_SIGNING_KEY` | Secret of the `release` environment | The whole private key file (PEM) |
+| `RELEASE_PUBLISHING_ENABLED` | Repository variable | `true` |
+
+**Each release.** Raise `version` in `package.json` (for example `0.2.0` to
+`0.2.1`) in a pull request and merge it. After CI passes on `main`, the **Publish
+release** workflow waits for your approval, then builds the archive of that
+exact commit, signs `rotapress-mariadb-update.json` and publishes GitHub release
+`v0.2.1` with the archive and its `.sha256`. Installations check within six
+hours. Versions with a suffix such as `0.3.0-beta.1` are not published. A
+version that was already published is never replaced; publish a new version
+instead.
+
+**Changing keys.** Add the new public entry next to the old one and publish a
+release signed with the old key. Installations that updated to it trust both;
+publish with the new key afterwards and remove the old entry later.
+
+## Limits
+
+- Only signed releases from the project's GitHub repository (or the fork that
+  built the release) are installed. The first version with automatic updates is
+  uploaded by hand ([Move to automatic updates](#move-to-automatic-updates)).
+- Going back is automatic only when the database was not changed. Recovery after
+  a database change is a restore, which needs Terminal, SSH or hosting support.
+- The updater checks the website through its public address. Hosts that block a
+  server from opening its own address cannot use automatic updates; the
+  installer's HTTPS check shows this as Unavailable.
+- The bootstrap files in the application folder stay the same across updates.
+- Not yet proven on a live host: the move of `dev.rotaract.lu`, cron's Node.js
+  path on Krystal and a published signed release remain to be accepted
+  ([portable hosting plan](../development/portable-hosting.md)).

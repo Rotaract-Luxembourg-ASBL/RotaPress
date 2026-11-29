@@ -33,6 +33,12 @@ const schema = z.object({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
+  // Set by a prebuilt release's startup file: the folder holding its RELEASE.json.
+  // With a data folder, Settings shows Updates (shared Node hosting only).
+  ROTAPRESS_RELEASE_ROOT: z
+    .string()
+    .refine((value) => isAbsolute(value), "Use an absolute release folder path.")
+    .optional(),
 });
 
 /** Startup policy is explicit; hosting never relaxes development/test targeting. */

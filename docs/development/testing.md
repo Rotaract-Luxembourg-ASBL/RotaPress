@@ -71,7 +71,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 | C12   | Portable container startup, migration replay, restricted roles, claim expiry, HTTPS, database-plus-files restore and overwrite refusal; public deployment acceptance is separate                      |
 | C13   | Calendar audiences, time zones, recurrence, import safety and owned subscriptions                                                                                                                     |
 | C14   | API/MCP availability, scoped keys and OAuth, current-session revocation, safe source reads, private imports/media/previews, event preparation and direct scoped actions, closed outputs and contract parity |
-| C15   | Cron endpoint of shared Node hosting: key-only access, rate-limited refusals, one bounded batch at a time, no details in responses |
+| C15   | Shared Node hosting: cron endpoint with key-only access, rate-limited refusals, one bounded batch at a time and no details in responses; Settings → Updates requests and switches by owners only, status without owner addresses or backup paths |
 
 Fix a confirmed authorization bypass, exposure or corruption with a focused
 regression. Do not disable a security assertion to complete a slice.
@@ -136,6 +136,7 @@ both engines.
 | M05   | JSON helpers read booleans and scalar text as the PostgreSQL helpers do |
 | M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration |
 | M07   | Installer hosting checks: MariaDB version from the server greeting, storage and quota, process isolation, HTTPS proof without private addresses, cPanel prefix, limits, quotas and conflicts, no account details before the key; installation progress with sanitized failures, one job at a time and interruption |
+| M08   | Automatic updates with a local release feed (`tests/release/release-feed.mjs`): Ed25519 manifest signatures and trusted keys, refusal of older versions, other builds, pre-releases, Node mismatches and changed history, signed checksum, GitHub-only redirects, installation and owner email, return to the previous release when no migration ran, no return after migrations, retry after a stopped activation, automatic updates off with Update now, finishing a pending database update, one updater at a time |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
@@ -148,16 +149,22 @@ and migration streams; see the [portable hosting plan](portable-hosting.md).
 `node scripts/pnpm.mjs release:build` builds the prebuilt MariaDB release for
 shared Node hosting into `.local/release/` (archive and checksum), and
 `node scripts/pnpm.mjs release:check` rehearses it on the local
-MariaDB container with cPanel-shaped accounts. The rehearsal covers the key-gated
-installer with automatic database setup through `tests/release/fake-uapi.mjs`
-(a refused cPanel step, then a retry), website start and `/api/health`, the cron
-endpoint, status, backup, a fresh restore, the refusals and, on Linux or macOS
-(symlinks), deployment activation and its repeat. CI runs it on Linux. It binds to
-loopback, uses synthetic data, drops its databases and accounts afterwards, and
-writes a receipt to `.local/release-check/last.json`. It also checks the hosting
+MariaDB container with cPanel-shaped accounts. It extracts the archive as the
+stable application folder and covers the key-gated installer with automatic
+database setup through `tests/release/fake-uapi.mjs` (a refused cPanel step, then
+a retry), website start and `/api/health`, the cron endpoint, status, backup, a
+fresh restore and the refusals. It then rehearses automatic updates
+(`scripts/release/check_updates.mjs`) with a throwaway signing key, the local
+release feed and a Passenger stand-in that restarts on `tmp/restart.txt`: a newer
+signed release is installed through the real `update` command (backup,
+migrations, switch, restart, health check), and a newer release that never answers
+is rolled back. CI runs it on Linux. It binds to loopback, uses synthetic data,
+drops its databases and accounts afterwards, and writes a receipt to
+`.local/release-check/last.json`. It also checks the hosting
 checks before and after the key, that progress records hold no secrets, and the
 website's `/install` status page before and after a cron run. It does not prove a
-live host, cPanel's real `uapi`, public TLS or email delivery.
+live host, cPanel's real `uapi`, Passenger, cron, GitHub Releases, public TLS or
+email delivery.
 
 ## Migrations and generated files
 

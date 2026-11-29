@@ -14,7 +14,9 @@ uses a prebuilt release with a guided installer, a cron endpoint, backup and
 restore, and a gated deployment workflow ([operator guide](../guides/shared-hosting.md)).
 On cPanel the installer checks the hosting in the browser, then creates the
 database and both accounts through the panel's `uapi`; that path is rehearsed
-against a local stand-in only.
+against a local stand-in only. Installations update themselves from signed GitHub
+releases through a second cron task that runs outside the website (rehearsed
+locally; no signed release has been published yet).
 No live host has been accepted yet: Phase 1's live proofs and Phase 4 remain.
 Docker hosting with PostgreSQL 17 stays the default path.
 
@@ -31,7 +33,8 @@ Docker hosting with PostgreSQL 17 stays the default path.
    and accounts through the panel's API as the hosting account; elsewhere the
    hosting panel does. RotaPress checks requirements and applies its own migrations.
 4. **Safe updates.** Back up, migrate, switch, then verify, with a documented
-   recovery path. Automatic deployment from `main` for the maintainers' `dev` site.
+   recovery path. Shared hosting installs signed releases automatically, like
+   WordPress, without Terminal; the maintainers' `dev` site can also deploy `main`.
 5. **Fit shared hosting.** One process with bounded memory, scheduled work through
    cron, no Redis, workers or extra services.
 6. **Keep the security model.** Restricted runtime credentials, protected history,
@@ -85,11 +88,13 @@ With phases 2 and 3 implemented, an operator needs only the hosting panel's page
 and a browser, never Terminal, SSH or SQL ([full guide](../guides/shared-hosting.md)):
 
 1. In the hosting panel, create the domain or subdomain.
-2. Upload the release archive with File Manager and extract it outside
-   `public_html`, or let the deployment workflow upload it. The archive is already
-   built, so nothing compiles on the host.
-3. Create the Node.js application in Setup Node.js App: Node 24, the release folder
-   as the application root, and `server.js` as the startup file.
+2. Upload the release archive with File Manager and extract it in the home folder
+   (outside `public_html`). It creates the application folder `rotapress/`, which
+   starts the release named in its `current.json`. The archive is already built,
+   so nothing compiles on the host.
+3. Create the Node.js application in Setup Node.js App: Node 24, `rotapress` as
+   the application root, and `server.js` as the startup file. Updates never change
+   these settings.
 4. Open `https://your-domain/install`. "Check your hosting" runs on the server and
    shows Node.js, MariaDB 11.4, private storage and space, HTTPS, cPanel's database
    tools and process isolation as Passed, Needs attention or Unavailable, with an
@@ -114,6 +119,9 @@ and a browser, never Terminal, SSH or SQL ([full guide](../guides/shared-hosting
      Cron Jobs instructions. The website's `/install` page then shows when the task
      last ran.
 7. Continue with the existing owner email verification and club setup.
+8. Add the update task that Settings → Updates shows (a second Cron Jobs line).
+   From then on RotaPress installs signed releases automatically, or when the
+   owner chooses Update now, and emails the owner each result.
 
 The installer must follow these rules:
 
@@ -328,6 +336,10 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   `public` and `.next/static` in `app/`, the CommonJS startup file `server.js`, the
   operator CLI `rotapress.mjs` and `RELEASE.json`. `node_modules` stays inside
   `app/` because CloudLinux's Node.js Selector reserves the application root's.
+  The archive holds the stable application folder (`layout.mjs`): `rotapress/`
+  with a bootstrap `server.js` and `rotapress.mjs`, `current.json` and
+  `releases/<name>/`. Updates add a release and replace `current.json`
+  atomically; a plain file instead of a symlink works with File Manager.
 - **Installer** (`installer.mjs`, `install_steps.mjs`): the rules above, a signed
   installer session shared by every process, CSRF and same-origin checks, the
   probe's database checks, migrations, the setup claim and mode-0600 settings.
@@ -346,11 +358,33 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   bounded jobs in the website process with the cron key (stored hashed).
 - **Backup and restore** (`backup.mjs`): one consistent snapshot of every table,
   uploads and keys; restore into an empty database only.
-- **Deployment** (`.github/workflows/deploy-dev.yml`, `deploy.mjs`): after CI on
-  `main`, builds that commit, refuses stale or out-of-order revisions, never runs
-  twice at once, backs up, migrates, switches `current`, restarts and verifies
-  HTTPS and `/api/health`. It returns to the previous release only when no migration
-  ran. Off until the `dev` environment enables it.
+- **Activation** (`deploy.mjs`), run from the new release: backs up (a retry keeps
+  the first backup), applies its migrations with the installer account, moves the
+  release into `releases/`, switches `current.json`, writes `tmp/restart.txt` and
+  keeps only the active and previous releases. The maintainers' **Deploy dev**
+  workflow (`.github/workflows/deploy-dev.yml`) runs it over SSH after CI on `main`,
+  refuses stale or out-of-order revisions and verifies HTTPS and `/api/health`;
+  it is off until the `dev` environment enables it.
+- **Signed releases** (`.github/workflows/release.yml`, `signing.mjs`,
+  `update_manifest.mjs`): after CI on `main`, when `package.json` has a stable
+  version without a release, the workflow builds the archive and publishes it to
+  GitHub Releases with its `.sha256` and `rotapress-mariadb-update.json`, an
+  Ed25519-signed manifest (name, version, commit, engine, size, SHA-256, Node range,
+  migrations). The private key lives only in the `release` environment's secret;
+  releases ship the trusted public keys in `update-keys.json`. Off until a
+  maintainer enables it.
+- **Automatic updates** (`updater.mjs`, `update_*.mjs`): a second cron task runs
+  `rotapress.mjs update --scheduled` outside the website, so only it reads
+  `migrator.env`. It finishes a release's pending database update (manual uploads),
+  checks the signed manifest every six hours or on the owner's request, refuses
+  other engines, older versions, other builds, Node mismatches and changed
+  history, checks the website and disk space, downloads through GitHub hosts only,
+  verifies size and checksum, unpacks, runs the new release's activation, waits
+  until the new release reports its start and `/api/health` answers, and returns to
+  the previous release when it does not and no migration ran. One updater runs at
+  a time; results go to `update-status.json` and to the owners by email. The
+  website writes only `update-settings.json` (automatic on or off) and
+  `update-request.json` (Update now), from Settings → Updates (owners only).
 
 ### Phase 4: acceptance on `dev`
 
@@ -358,6 +392,8 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   principal workflows.
 - Repeat deployments that preserve data.
 - A failed deployment with recovery, on isolated synthetic data.
+- The move of the existing `dev` installation to the application folder, then an
+  automatic update from a published signed release, with the owner email.
 - A published operator guide.
 
 ## Invariant ledger
@@ -383,3 +419,5 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 | Installer database setup leaves other resources unchanged and resumes without new accounts or passwords | Not applicable (operator-created roles) | cPanel plan checks and the `provisioning.json` record | `tests/mariadb/provisioning.test.ts` M06, `release:check` |
 | Installer shows no account details before the key and never fetches private addresses for its HTTPS check | Not applicable (Docker hosting assistant) | Server and account check scopes; public-address lookup | `hosting-checks.test.ts` M07, B03 |
 | One installation job at a time; an interrupted job resumes without duplicates | Not applicable | Lock file, heartbeat and process check, then the `provisioning.json` record | M07, B03 |
+| Updates install only signed, newer releases of the same engine; the website never receives installer credentials | Not applicable (Docker image updates) | Ed25519 manifest, signed checksum, version and history checks; updater outside the website, which writes only the owner's request | M08, C15, `release:check` |
+| An update returns to the previous release only when no migration ran | Not applicable | Ledger compared before and after activation; `deploy-state.json` | M08, `release:check` |

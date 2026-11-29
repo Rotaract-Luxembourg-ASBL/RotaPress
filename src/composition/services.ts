@@ -8,6 +8,8 @@ import { CalendarSourceService } from "@/features/calendar/CalendarSourceService
 import { CalendarFeedClient } from "@/features/calendar/providers/CalendarFeedClient";
 import { MemberAccountService } from "@/features/members/MemberAccountService";
 import { DomainService } from "@/core/organization/DomainService";
+import { UpdateService } from "@/core/installation/UpdateService";
+import { UpdateFiles } from "@/infrastructure/hosting/update_files";
 import { db } from "@/infrastructure/database/client";
 import { AuthorizationService } from "@/core/authorization/AuthorizationService";
 import { FeatureService } from "@/core/features/FeatureService";
@@ -247,6 +249,14 @@ export const services = {
   eventDirectory,
   account: new MemberAccountService(db),
   domains: new DomainService(db, authorization, config.APP_URL),
+  // Automatic updates exist only for prebuilt releases on shared Node hosting.
+  updates: new UpdateService(
+    db,
+    authorization,
+    config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
+      ? new UpdateFiles(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT)
+      : null,
+  ),
   purchases,
   eventEntries,
   eventDraws: new EventDrawService(db, events, eventModules, eventEntries),

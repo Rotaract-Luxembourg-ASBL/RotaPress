@@ -4,8 +4,9 @@ RotaPress can run on ordinary shared hosting that offers Node.js and MariaDB,
 such as cPanel with **Setup Node.js App** (CloudLinux Node.js Selector). You upload
 a prebuilt release with File Manager and finish in your browser, like a WordPress
 installer: nothing compiles on the host, there is no Docker, and you never need
-Terminal, SSH or database commands. Docker hosting with PostgreSQL stays
-available ([Host your club](hosting.md)).
+Terminal, SSH or database commands. Afterwards RotaPress updates itself from
+signed releases ([automatic updates](automatic-updates.md)). Docker hosting with
+PostgreSQL stays available ([Host your club](hosting.md)).
 
 The first target is the maintainers' `dev` site on Krystal. The
 [portable hosting plan](../development/portable-hosting.md) records what has and
@@ -33,19 +34,18 @@ The installer checks all of these for you before it changes anything.
    artifact. Its `.sha256` file holds the checksum; on Windows,
    `Get-FileHash <archive>` in PowerShell shows the same value.
 2. In cPanel, open **File Manager** and your home folder (not `public_html`).
-   Create a folder named `rotapress` and open it.
 3. Choose **Upload**, select the archive and wait until it finishes.
 4. Back in File Manager, select the archive and choose **Extract**. This creates
-   the release folder, for example `rotapress/rotapress-0.1.0-e62047b1917c-mariadb`.
-   You can delete the archive afterwards.
+   the application folder `rotapress`, with the startup file `server.js`,
+   `current.json` and the release in `rotapress/releases`. You can delete the
+   archive afterwards.
 
 ### 2. Create the Node.js application
 
 1. In cPanel, open **Setup Node.js App** and choose **Create Application**.
 2. Choose **Node.js version 24** (cPanel may suggest a newer "recommended" version;
    RotaPress needs 24) and **Production** mode.
-3. **Application root:** the release folder, for example
-   `rotapress/rotapress-0.1.0-e62047b1917c-mariadb`.
+3. **Application root:** `rotapress`. Updates never change it.
 4. **Application URL:** your domain or subdomain.
 5. **Application startup file:** `server.js`.
 6. Choose **Create**. Do not run "NPM install": the release already contains
@@ -161,6 +161,9 @@ task, which is not set up yet:
    with that address and enter the code RotaPress sends. If the email does not
    arrive, the last page shows the same link, and it is saved in
    `rotapress-data/setup-link.txt` as a backup.
+4. **Turn on automatic updates.** After setting up the club, open **Settings →
+   Updates** and add the update task it shows, a second line in Cron Jobs
+   ([automatic updates](automatic-updates.md#add-the-update-task)).
 
 The installer closes once the last page is shown, and the website starts on the
 next visit. It never replaces the owner claim or the verified-email requirement.
@@ -197,16 +200,17 @@ Paste the two passwords into the installer, which runs the same checks and steps
 
 ## Update
 
-1. Upload and extract the new release beside the old one with File Manager.
-2. Apply its database update with the installer account (`node rotapress.mjs
-   upgrade` from the new release folder, see [advanced operation](#advanced-operation)),
-   or let the [automated deployment](#automated-deployment-from-github) do it.
-3. In Setup Node.js App, change the application root to the new folder and restart.
+Once the update task is added, RotaPress installs new signed releases itself, or
+when the owner chooses **Update now**, and emails the owner each result. See
+[automatic updates](automatic-updates.md), which also covers updating by uploading
+a version and moving installations from before automatic updates (whose
+application root is a version folder) to the `rotapress` folder.
 
 Until the database matches the release, the website answers with a maintenance
 page and `/api/health` returns 503; an older release also refuses a newer
-database. Migrations are forward-only: to go back after an update, restore the
-backup taken by `upgrade` together with the previous release.
+database. Migrations are forward-only: to go back after an update that changed
+the database, restore the backup taken before it together with the previous
+release.
 
 ## Automated deployment from GitHub
 
@@ -218,7 +222,7 @@ environment:
 | --- | --- | --- |
 | `DEV_DEPLOY_ENABLED` | variable | `true` to enable |
 | `DEV_SITE_URL` | variable | `https://dev.example.org` |
-| `DEV_APP_PATH` | variable | Folder holding `releases/` and `current`, for example `/home/cpuser/rotapress` |
+| `DEV_APP_PATH` | variable | The application folder (Setup Node.js App's root) holding `current.json` and `releases/`, for example `/home/cpuser/rotapress` |
 | `DEV_DATA_DIR` | variable | Optional absolute data folder |
 | `DEV_NODE_PATH` | variable | Optional Node 24 binary, for example `/opt/alt/alt-nodejs24/root/usr/bin/node` |
 | `DEV_SSH_PORT` | variable | Optional, default 22 |
@@ -228,8 +232,8 @@ environment:
 
 Each run builds the release of the tested commit and refuses a stale revision
 or an out-of-order deployment. Runs never overlap. It then uploads the archive and,
-on the host, backs up, migrates with the installer account, switches `current`
-and restarts Passenger (`tmp/restart.txt`), then checks HTTPS and
+on the host, backs up, migrates with the installer account, switches
+`current.json` and restarts Passenger (`tmp/restart.txt`), then checks HTTPS and
 `/api/health`. If the check fails and no migration ran, it switches back; after a
 migration, recovery is a restore of the backup taken by that run. It needs SSH;
 install the site through `/install` once before enabling it.
@@ -237,14 +241,15 @@ install the site through `/install` once before enabling it.
 ## Advanced operation
 
 These commands need Terminal or SSH, which some hosting plans do not offer. Run
-them from the release folder (use the panel's Node 24 binary if `node` is not on
-your path):
+them from the `rotapress` application folder (use the panel's Node 24 binary if
+`node` is not on your path):
 
 ```sh
 node rotapress.mjs status                 # release, data folder and database state
 node rotapress.mjs backup                 # database, uploads and keys to rotapress-data/backups
 node rotapress.mjs upgrade                # back up, then apply this release's database update
-node rotapress.mjs cron                   # print the cron command again
+node rotapress.mjs update                 # install the latest signed release now
+node rotapress.mjs cron                   # print both scheduled task commands again
 node rotapress.mjs recover-owner owner@your-club.org
 ```
 
@@ -285,6 +290,8 @@ an experienced operator.
 | HTTPS shows Unavailable | The server could not open its own address (some hosts block this). If the padlock shows in your browser, continue |
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
 | The installer page appears after installing | Another application process is still starting. Wait a moment or restart the application |
+| "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
+| Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
 
 With Terminal, these read-only commands show what the installer sees. Replace
 `cpuser_rotapress` with your database:
@@ -310,8 +317,8 @@ setup links or email codes.
   reach the cPanel program, so the installer says so and you create the database
   in MySQL Databases ([Without cPanel's database tools](#without-cpanels-database-tools)).
   RotaPress does not accept cPanel passwords or API tokens instead.
-- Updates, backups, restores and owner recovery still need Terminal or SSH (or
-  the deployment workflow for updates).
+- Backups on demand, restores and owner recovery still need Terminal or SSH.
+  Updates run from the update task ([automatic updates](automatic-updates.md)).
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
 - Client addresses: behind the host's proxy, RotaPress counts sign-in and form

@@ -8,6 +8,7 @@ Start with the [project overview](../README.md) and review the
 
 - [Host your club](guides/hosting.md): server requirements, installation, updates and recovery.
 - [Shared hosting](guides/shared-hosting.md): cPanel and other Node hosting with MariaDB, without Docker.
+- [Automatic updates](guides/automatic-updates.md): signed releases that shared-hosting installations install themselves.
 - [Run locally](development/local-development.md): development setup, services and owner recovery.
 - [Set up the first email sender](guides/email-setup.md): deliver owner verification before administration is available.
 - [Report a vulnerability](../SECURITY.md): private reporting and supported versions.
