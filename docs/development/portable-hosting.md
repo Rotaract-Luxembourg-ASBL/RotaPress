@@ -366,13 +366,15 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   refuses stale or out-of-order revisions and verifies HTTPS and `/api/health`;
   it is off until the `dev` environment enables it.
 - **Signed releases** (`.github/workflows/release.yml`, `signing.mjs`,
-  `update_manifest.mjs`): after CI on `main`, when `package.json` has a stable
-  version without a release, the workflow builds the archive and publishes it to
-  GitHub Releases with its `.sha256` and `rotapress-mariadb-update.json`, an
-  Ed25519-signed manifest (name, version, commit, engine, size, SHA-256, Node range,
-  migrations). The private key lives only in the `release` environment's secret;
-  releases ship the trusted public keys in `update-keys.json`. Off until a
-  maintainer enables it.
+  `update_manifest.mjs`): every merge to `main` that passes CI is published,
+  numbered automatically (`package.json`'s major and minor version, then the
+  number of commits on `main`). The workflow builds the archive of that commit and
+  publishes it to GitHub Releases with its `.sha256` and
+  `rotapress-mariadb-update.json`, an Ed25519-signed manifest (name, version,
+  commit, engine, size, SHA-256, Node range, migrations). The private key lives
+  only in the `release` environment's secret; releases ship the trusted public
+  keys in `update-keys.json`. Off until a maintainer runs
+  `signing.mjs setup` once and merges the pull request it opens.
 - **Automatic updates** (`updater.mjs`, `update_*.mjs`): a second cron task runs
   `rotapress.mjs update --scheduled` outside the website, so only it reads
   `migrator.env`. It finishes a release's pending database update (manual uploads),

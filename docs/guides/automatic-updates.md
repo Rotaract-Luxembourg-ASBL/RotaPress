@@ -170,42 +170,54 @@ and restart.
 
 ## Publish releases (maintainers)
 
-Installations update only from releases signed with a key they trust. Creating
-the key and publishing need a maintainer's own action and approval; nothing
-publishes until both are set up.
+Every change merged to `main` reaches the clubs on its own: once CI passes for
+it, the **Publish release** workflow builds the archive of that exact commit,
+signs `rotapress-mariadb-update.json` and publishes it on GitHub Releases with the
+archive and its `.sha256`. Installations check within six hours. Versions are
+numbered automatically: the major and minor version from `package.json`, then
+the number of commits on `main` (for example `0.1.214`, then `0.1.215`). Raise
+the minor version in `package.json` (for example to `0.2.0`) only to mark a
+larger change; the numbering continues from there.
 
-**Once: create the signing key.** On your own computer, from the repository:
+Installations trust only releases signed with the project's key, so publishing
+stays off until a maintainer sets up that key once.
+
+**Once: set up signing.** It needs the GitHub CLI signed in as a maintainer with
+admin rights on the repository (`gh auth login`), and this change on `main`.
+From the repository on your own computer:
 
 ```sh
-node scripts/release/signing.mjs keygen --out /path/outside/the/repository
+node scripts/release/signing.mjs setup --backup /path/outside/the/repository
 ```
 
-It writes the private key file there (keep an offline copy, then delete the
-file) and prints a public entry. Add that entry to the `keys` list in
-[`scripts/release/update-keys.json`](../../scripts/release/update-keys.json) and
-merge it to `main`: releases built from then on trust the key. Never commit the
-private key.
+The command:
 
-**Once: configure GitHub.**
+1. creates the project's signing key and saves a backup copy in the folder you
+   name (keep it offline, for example in a password manager or on a USB key, then
+   delete it from the computer);
+2. stores the key as the secret `RELEASE_SIGNING_KEY` of a GitHub environment
+   named `release`;
+3. opens a pull request that adds the matching public key to
+   [`scripts/release/update-keys.json`](../../scripts/release/update-keys.json);
+4. switches publishing on (repository variable `RELEASE_PUBLISHING_ENABLED`).
 
-| Setting | Where | Value |
-| --- | --- | --- |
-| Environment `release` | Settings → Environments | Add yourself as a **required reviewer**, so every publication waits for your approval |
-| `RELEASE_SIGNING_KEY` | Secret of the `release` environment | The whole private key file (PEM) |
-| `RELEASE_PUBLISHING_ENABLED` | Repository variable | `true` |
+Merge that pull request. From then on every merge to `main` that passes CI is
+published. The private key never enters the repository, and it reaches GitHub
+only as a secret. To review each publication before it goes out, add yourself as
+a required reviewer of the `release` environment (Settings → Environments).
 
-**Each release.** Raise `version` in `package.json` (for example `0.2.0` to
-`0.2.1`) in a pull request and merge it. After CI passes on `main`, the **Publish
-release** workflow waits for your approval, then builds the archive of that
-exact commit, signs `rotapress-mariadb-update.json` and publishes GitHub release
-`v0.2.1` with the archive and its `.sha256`. Installations check within six
-hours. Versions with a suffix such as `0.3.0-beta.1` are not published. A
-version that was already published is never replaced; publish a new version
-instead.
+**When something goes wrong.** A bad change reaches clubs within six hours.
+Installations back up before each update and go back to the previous version
+when the new one does not start, unless its database changes already ran. Fix
+forward: merge the correction, which is published as the next version. A
+published version is never replaced. To pause publishing, set
+`RELEASE_PUBLISHING_ENABLED` to `false` under Settings → Secrets and variables →
+Actions → Variables.
 
-**Changing keys.** Add the new public entry next to the old one and publish a
-release signed with the old key. Installations that updated to it trust both;
-publish with the new key afterwards and remove the old entry later.
+**Changing keys.** Add the new public entry next to the old one in
+`update-keys.json` and let that change publish, still signed with the old key.
+Installations that updated to it trust both; then replace the secret
+`RELEASE_SIGNING_KEY` with the new key and remove the old entry later.
 
 ## Limits
 

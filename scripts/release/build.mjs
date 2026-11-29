@@ -26,7 +26,12 @@ const repository = process.env.GITHUB_REPOSITORY ??
   /github\.com[/:]([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/u.exec(git("remote", "get-url", "origin"))?.[1] ?? null;
 if (git("status", "--porcelain") && !values["allow-dirty"])
   throw new Error("Commit or stash changes first: a release must match one tested commit.");
-const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+// The Publish release workflow numbers every merge to main (ROTAPRESS_RELEASE_VERSION,
+// for example 0.1.214); local builds use package.json's version.
+const version = process.env.ROTAPRESS_RELEASE_VERSION ||
+  JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+if (!/^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,40})?$/u.test(version))
+  throw new Error("Use a release version such as 0.1.214.");
 const name = `rotapress-${version}-${commit.slice(0, 12)}-mariadb`;
 const releases = join(root, ".local", "release");
 const out = join(releases, name);

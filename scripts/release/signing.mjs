@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -8,11 +9,14 @@ import { feedAsset, readTrustedKeys, signManifest, verifyManifest } from "./upda
 
 /*
  * Release signing for automatic updates. Maintainers only.
- *   keygen --out <folder> [--id rotapress-2026-1]
- *       Creates an Ed25519 key pair. The private key is written outside the
- *       repository (mode 0600) and belongs in the GitHub secret RELEASE_SIGNING_KEY
- *       of the `release` environment; the printed public entry goes into
- *       scripts/release/update-keys.json.
+ *   setup --backup <folder outside the repository> [--repo owner/name]
+ *       Once per project, with the maintainer's own `gh` login (admin rights):
+ *       creates an Ed25519 key pair, writes the private key to the backup folder
+ *       (mode 0600), stores it as RELEASE_SIGNING_KEY in the `release` environment,
+ *       opens a pull request that adds the public key to update-keys.json, and
+ *       switches publishing on (RELEASE_PUBLISHING_ENABLED). The private key goes
+ *       to GitHub on standard input, never on a command line, and never into the
+ *       repository. Merging that pull request publishes the first signed release.
  *   sign --release <built release folder> --archive <archive>
  *       Reads the private key from RELEASE_SIGNING_KEY and writes the signed
  *       manifest rotapress-mariadb-update.json beside the archive. The key must be
@@ -23,29 +27,73 @@ const repository = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   strict: false,
-  options: { out: { type: "string" }, id: { type: "string" }, release: { type: "string" }, archive: { type: "string" } },
+  options: { backup: { type: "string" }, repo: { type: "string" }, release: { type: "string" }, archive: { type: "string" } },
 });
+const keysPath = "scripts/release/update-keys.json";
+const branch = "rotapress-signing-key";
 
-function keygen() {
-  if (!values.out) throw new Error("Pass --out with a private folder outside the repository.");
-  const out = resolve(values.out);
+/**
+ * Runs the GitHub CLI (ROTAPRESS_GH selects a stand-in in tests); input goes to stdin.
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {(args: string[], input?: string) => string}
+ */
+export function githubCli(env = process.env) {
+  const command = env.ROTAPRESS_GH || "gh";
+  return (args, input) => {
+    const [file, argv] = /\.m?js$/u.test(command) ? [process.execPath, [command, ...args]] : [command, args];
+    try {
+      return execFileSync(file, argv, { input, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }).trim();
+    } catch {
+      throw new Error(`GitHub refused \`gh ${args.slice(0, 2).join(" ")}\`. Check that \`gh auth status\` shows an account with admin rights on the repository.`);
+    }
+  };
+}
+
+/**
+ * One-time signing setup for publishing (see the header).
+ * @param {{ backup: string, repo?: string, gh?: (args: string[], input?: string) => string, now?: Date }} options
+ */
+export function setupSigning({ backup, repo, gh = githubCli(), now = new Date() }) {
+  if (!backup) throw new Error("Pass --backup with a private folder outside the repository, for example on a USB key.");
+  const out = resolve(backup);
   const inside = relative(repository, out);
   if (inside === "" || (!inside.startsWith("..") && !isAbsolute(inside)))
     throw new Error("Keep the private signing key outside the repository.");
-  const id = values.id ?? `rotapress-${new Date().getUTCFullYear()}-1`;
+  const name = repo ?? gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
+  if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/u.test(name)) throw new Error("Pass --repo owner/name.");
+  const onMain = JSON.parse(gh(["api", `repos/${name}/contents/${keysPath}?ref=main`]));
+  const keys = JSON.parse(Buffer.from(onMain.content, "base64").toString("utf8"));
+  if (keys.keys.length)
+    throw new Error("Signing is already set up: update-keys.json on main holds a key. Changing keys is described in the automatic updates guide.");
+  const id = `rotapress-${now.getUTCFullYear()}-1`;
   const target = join(out, `${id}.private.pem`);
-  if (existsSync(target)) throw new Error(`${target} already exists; choose another --id.`);
+  if (existsSync(target)) throw new Error(`${target} already exists; move it away first.`);
   mkdirSync(out, { recursive: true, mode: 0o700 });
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  writeFileSync(target, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600, flag: "wx" });
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  // The backup comes first: a key that exists only in GitHub could never be recovered.
+  writeFileSync(target, pem, { mode: 0o600, flag: "wx" });
+  gh(["api", "--method", "PUT", `repos/${name}/environments/release`]);
+  gh(["secret", "set", "RELEASE_SIGNING_KEY", "--env", "release", "--repo", name], pem);
   const entry = { id, publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64") };
+  const content = `${JSON.stringify({ ...keys, keys: [entry] }, null, 2)}\n`;
+  const base = gh(["api", `repos/${name}/git/ref/heads/main`, "--jq", ".object.sha"]);
+  gh(["api", "--method", "POST", `repos/${name}/git/refs`, "-f", `ref=refs/heads/${branch}`, "-f", `sha=${base}`]);
+  gh(["api", "--method", "PUT", `repos/${name}/contents/${keysPath}`, "-f", "message=Trust the project's release signing key",
+    "-f", `content=${Buffer.from(content).toString("base64")}`, "-f", `sha=${onMain.sha}`, "-f", `branch=${branch}`]);
+  const pullRequest = gh(["pr", "create", "--repo", name, "--base", "main", "--head", branch,
+    "--title", "Trust the project's release signing key",
+    "--body", "Adds the public key created by `signing.mjs setup` to update-keys.json. Installations trust releases signed with it. After this merges, every merge to main that passes CI is published as a signed release."]);
+  // Publishing is switched on last, once everything it needs exists.
+  gh(["variable", "set", "RELEASE_PUBLISHING_ENABLED", "--body", "true", "--repo", name]);
   return {
-    privateKeyFile: target,
-    publicKeyEntry: entry,
+    backupFile: target,
+    repository: name,
+    keyId: id,
+    pullRequest,
     next: [
-      "Add publicKeyEntry to the keys list in scripts/release/update-keys.json and commit it.",
-      "Paste the private key file's whole content into the GitHub secret RELEASE_SIGNING_KEY of the release environment.",
-      "Keep an offline copy of the private key, then delete this file from the computer.",
+      "Merge the pull request above. From then on, every merge to main that passes CI is published as a signed release.",
+      "Keep the backup file offline (for example in your password manager or on a USB key), then delete it from this computer.",
     ],
   };
 }
@@ -110,8 +158,9 @@ function sign() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    const result = positionals[0] === "keygen" ? keygen() : positionals[0] === "sign" ? sign() : null;
-    if (!result) throw new Error("Use keygen or sign.");
+    const result = positionals[0] === "setup" ? setupSigning({ backup: values.backup, repo: values.repo })
+      : positionals[0] === "sign" ? sign() : null;
+    if (!result) throw new Error("Use setup or sign.");
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : "Signing stopped."}\n`);
