@@ -145,17 +145,26 @@ the runner works as follows:
 
 - **One migrator at a time.** A `GET_LOCK` scoped to the database serializes migrators.
 - **Ledger.** `rotapress_migration` records each migration's checksum and
-  per-statement progress. Guard triggers protect the ledger itself.
+  per-statement progress. Guard triggers protect the ledger itself. A completed
+  record is valid only when its statement count and progress match the release.
 - **Data statements** commit together with their progress record.
 - **Interruptions.** After an interruption, only the one in-flight DDL statement may
   report that its object already exists. MariaDB 10.6+ DDL is atomic. Foreign keys
   are confirmed by name, because InnoDB reports them with a generic error.
 - **Schema check.** Before a migration is marked applied, the live schema must match
-  that migration's Drizzle snapshot: tables, columns, types, nullability, collations,
-  indexes, foreign keys, checks and declared triggers.
+  that migration's Drizzle snapshot and reviewed trigger definitions. The migrator
+  also checks this on an update with no pending migrations. It verifies defaults,
+  generated expressions, index prefixes, foreign-key targets and actions, check
+  expressions, and trigger bodies and definers. Run migrations and restore triggers
+  as the dedicated migrator so their definer matches the target installation.
 - **Refusals.** It refuses changed history and databases migrated by a newer release.
 - **Runtime gate.** `mariaDbSchemaIsCurrent` lets the runtime serve only against a
   current schema.
+
+The guard bodies identify the migrator by login name. Provision a unique migrator
+username for the installation and give each runtime account a distinct username.
+The server can report a login host and a matched privilege host differently, so
+use the probe to test the actual two accounts before installation.
 
 **Adding a schema change** to a ported table:
 1. Update both schema trees.
@@ -201,10 +210,15 @@ removes again. It never prints credentials. Run it on the Krystal account with
 dedicated synthetic database accounts:
 
 ```sh
-PROBE_MIGRATOR_URL='mariadb://cpuser_rotapress_migrator:…@localhost:3306/cpuser_rotapress' \
-PROBE_RUNTIME_URL='mariadb://cpuser_rotapress_app:…@localhost:3306/cpuser_rotapress' \
+PROBE_MIGRATOR_URL='mariadb://cpuser_rotapressmigrator:…@localhost:3306/cpuser_rotapress' \
+PROBE_RUNTIME_URL='mariadb://cpuser_rotapressapp:…@localhost:3306/cpuser_rotapress' \
 node scripts/hosting/probe.mjs --chromium
 ```
+
+The `rotapressmigrator` and `rotapressapp` suffixes fit panels that require
+alphanumeric usernames. The runtime also accepts the `rotapress_migrator` and
+`rotapress_app` naming convention for the corresponding accounts. Use the same
+hosting prefix on the database and both accounts.
 
 It checks:
 
@@ -216,6 +230,11 @@ It checks:
 - the MariaDB version, engine, defaults, binary logging and connection limits;
 - named locks, trigger creation, generated unique keys;
 - runtime grants, protected updates and `READ COMMITTED` writes.
+
+Use `--json` for machine-readable output. A failed synthetic cleanup is reported
+with the temporary table name. For Krystal, server metadata confirmed InnoDB,
+`MIXED` binlog format and binary logging off. The scoped account probe and the
+manual live checks below are still required.
 
 The probe can't show these, so they still need manual proof on the real account:
 

@@ -24,12 +24,15 @@ describe("C12 explicit database engine selection", () => {
       .toEqual({ engine: "mariadb", database: "rotapress", loopback: true });
     expect(databaseTarget("mariadb", "mariadb://rotapress_app:s@db.internal:3306/rotapress"))
       .toEqual({ engine: "mariadb", database: "rotapress", loopback: false });
+    expect(databaseTarget("mariadb", "mariadb://cpuser_rotapressapp:s@localhost/cpuser_rotapress"))
+      .toEqual({ engine: "mariadb", database: "rotapress", loopback: true });
     for (const connection of [
       "postgresql://rotapress_app:s@127.0.0.1:55432/rotapress",
       "mysql://rotapress_app:s@127.0.0.1:3306/rotapress",
       "mariadb://cpuser_rotapress_migrator:s@localhost/cpuser_rotapress",
       "mariadb://root:s@localhost/rotapress",
       "mariadb://cpuser_rotapress_app:s@localhost/other_rotapress",
+      "mariadb://cpuser_rotapressapp:s@localhost/other_rotapress",
       "mariadb://CPUSER_rotapress_app:s@localhost/CPUSER_rotapress",
       "mariadb://rotapress_app:s@localhost/rotapress?ssl=false",
     ])

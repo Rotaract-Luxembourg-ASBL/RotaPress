@@ -14,6 +14,22 @@ export const MARIADB_SESSION_STATEMENTS = Object.freeze([
   "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
 ]);
 
+/** @param {{ query: (statement: string) => Promise<unknown> }} connection */
+export async function configureMariaDbSession(connection) {
+  for (const statement of MARIADB_SESSION_STATEMENTS) await connection.query(statement);
+}
+
+/**
+ * cPanel can require alphanumeric suffixes after the hosting account prefix.
+ * @param {string} user
+ * @param {"app" | "migrator"} role
+ */
+export function mariaDbAccountPrefix(user, role) {
+  const account = /^(?:([a-z0-9]{1,16})_)?rotapress_?(app|migrator)$/u.exec(user);
+  if (account?.[2] !== role) return null;
+  return account[1] ? `${account[1]}_` : "";
+}
+
 /**
  * Parses a `mariadb://user:password@host:port/database` URL into mysql2 options.
  * @param {string} connection
