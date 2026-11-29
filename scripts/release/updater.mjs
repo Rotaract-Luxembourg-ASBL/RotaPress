@@ -158,7 +158,7 @@ async function check({ o, lock, files, releaseRoot, forced }) {
   }
   const refuse = (message) => checked(c, "refused", message);
   if (!layout.stable)
-    return refuse("Automatic updates need the RotaPress application folder. Follow “Move to automatic updates” in the shared hosting guide.");
+    return refuse("Automatic updates need the RotaPress application folder. Follow “Move to automatic updates” in the automatic updates guide.");
   if (!feed) return refuse("This release does not say where updates are published.");
   if (!o.keys.size) return refuse("This release has no update signing key yet. Automatic updates start with a release that includes one.");
 

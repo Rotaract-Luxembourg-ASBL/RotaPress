@@ -65,7 +65,7 @@ async function main() {
     });
   }
   if (command === "cron")
-    return process.stdout.write(`${cronCommand(files)}\n${updateCommand(files) ?? "Automatic updates: see the shared hosting guide."}\n`);
+    return process.stdout.write(`${cronCommand(files)}\n${updateCommand(files) ?? "Automatic updates: see the automatic updates guide."}\n`);
   if (command === "update") {
     const result = await runUpdater({ files, releaseRoot, request: values.scheduled ? undefined : { action: "update" } });
     // The scheduled task stays quiet: owners receive results by email and in Settings, Updates.

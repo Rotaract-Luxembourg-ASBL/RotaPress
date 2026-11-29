@@ -153,9 +153,21 @@ File Manager and Setup Node.js App only:
    **Extract**. It adds `server.js`, `rotapress.mjs`, `current.json` and
    `releases/` inside your existing `rotapress` folder. Your current version
    folder and `rotapress-data` stay untouched.
-3. In cPanel, open **Setup Node.js App**, choose the edit (pencil) button of the
-   RotaPress application, change **Application root** to `rotapress`, choose
-   **Save**, then **Restart**. Keep the startup file `server.js`.
+3. In cPanel, open **Setup Node.js App** and write down the RotaPress
+   application's settings: Node.js version, mode, Application URL and any
+   environment variables. Do not edit its Application root: CloudLinux then moves
+   the old folder's files into the new one and stops halfway, which can break the
+   website. Instead:
+   1. Choose the trash (remove) button of the RotaPress application and
+      **Agree**. This removes only the panel entry; your version folders and
+      `rotapress-data` stay. The website is offline until the next step.
+   2. Choose **Create Application** with the same settings: **Node.js version
+      24**, **Production**, **Application root** `rotapress`, the same
+      **Application URL** and **Application startup file** `server.js`. Add the
+      environment variables again if there were any, then choose **Create**. Do
+      not run "NPM install".
+
+   The website is back within about a minute.
 4. Open your website. If it shows "RotaPress is finishing an update", add the
    update task first (step 5) and wait five minutes.
 5. Add the update task: sign in, open **Settings → Updates** and follow
@@ -165,8 +177,8 @@ File Manager and Setup Node.js App only:
 6. Once **Settings → Updates** shows a check, delete the old version folder (for
    example `rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb`) in File Manager.
 
-To undo before step 6, set the application root back to the old version folder
-and restart.
+To undo before step 6, remove the application again and create it with the old
+version folder as its Application root (same settings and variables).
 
 ## Publish releases (maintainers)
 

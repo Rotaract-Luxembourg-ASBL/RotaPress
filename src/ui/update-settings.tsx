@@ -87,7 +87,7 @@ function TaskSetup({ data, now }: { data: Workspace; now: number }) {
           This website runs from a release folder chosen in Setup Node.js App.
           Automatic updates need the RotaPress application folder, which never
           changes when RotaPress updates. Follow “Move to automatic updates” in
-          the shared hosting guide once; it takes a few minutes in File Manager
+          the automatic updates guide once; it takes a few minutes in File Manager
           and Setup Node.js App.
         </p>
       </section>
@@ -145,7 +145,7 @@ function TaskSetup({ data, now }: { data: Workspace; now: number }) {
       ) : (
         <p className="field-help">
           {data.canManage
-            ? "Follow “Automatic updates” in the shared hosting guide for the command."
+            ? "Follow “Add the update task” in the automatic updates guide for the command."
             : "The club's owner adds this task in the hosting panel."}
         </p>
       )}
