@@ -56,17 +56,19 @@ async function activate() {
   const files = dataFiles(dataDirectory());
   if (!existsSync(files.runtime) || !existsSync(files.migrator))
     throw new Error("Install RotaPress through /install before automated deployments.");
-  // Not live: a leftover folder of this name (an earlier failed run) is replaced.
-  mkdirSync(join(appPath, "releases"), { recursive: true });
-  rmSync(release, { recursive: true, force: true });
-  renameSync(staged, release);
-  discardStaging();
   const migratorUrl = readSettings(files.migrator).MIGRATION_DATABASE_URL;
   const backup = await createBackup({ files, migratorUrl, release: manifest });
   const state = { previous, release, commit: manifest.commit, backup: backup.folder, applied: [], switched: false };
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
   state.applied = await applyMariaDbMigrations(migratorUrl);
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+  // Move the staged release into place only now: this process runs from it, and the
+  // database driver loads modules lazily. Only Node built-ins are used after this.
+  // A leftover folder of this name (an earlier failed run) is not live; replace it.
+  mkdirSync(join(appPath, "releases"), { recursive: true });
+  rmSync(release, { recursive: true, force: true });
+  renameSync(staged, release);
+  discardStaging();
   switchTo(release);
   state.switched = true;
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);

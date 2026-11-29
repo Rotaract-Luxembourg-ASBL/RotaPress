@@ -37,6 +37,9 @@ jobs:
         with:
           node-version: 24.21.0
       - run: node scripts/pnpm.mjs install --frozen-lockfile
+      # The private visual review (C14) renders with Playwright's default Chromium.
+      - run: sudo "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium
+      - run: node node_modules/@playwright/test/cli.js install chromium
       # Disposable local services on the runner, bound to loopback.
       - run: node scripts/pnpm.mjs setup
       - if: matrix.engine == 'postgresql'
