@@ -100,18 +100,8 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
         "Development providers and fixtures cannot run in a hosted installation.",
       );
   }
-  // Installations stay on PostgreSQL until MariaDB parity is proven. Only the local
-  // disposable test database may run MariaDB, to run that proof (critical tests and
-  // browser journeys); see docs/development/portable-hosting.md.
-  if (
-    config.DATABASE_ENGINE !== "postgresql" &&
-    !(
-      config.ROTAPRESS_DEPLOYMENT === "local" &&
-      database.database === "rotapress_test"
-    )
-  )
-    throw new Error(
-      "The MariaDB engine is not yet available to installations. Use PostgreSQL 17 for now.",
-    );
+  // Both engines follow the same rules above. MariaDB parity is proven by the
+  // critical suite and both browser journeys on each engine (CI matrix); see
+  // docs/development/portable-hosting.md.
   return { ...config, APP_URL: origin.origin };
 }
