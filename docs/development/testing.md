@@ -126,6 +126,7 @@ both engines.
 | M03   | Session policy, JSON/UTF-8/UUID/UTC round trips past 2038, exact comparison |
 | M04   | Transaction locks last until commit; a waiter sees committed writes; fixed lock rows are protected; shared row locks |
 | M05   | JSON helpers read booleans and scalar text as the PostgreSQL helpers do |
+| M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
@@ -139,12 +140,13 @@ and migration streams; see the [portable hosting plan](portable-hosting.md).
 shared Node hosting into `.local/release/` (archive and checksum), and
 `node scripts/pnpm.mjs release:check` rehearses it on the local
 MariaDB container with cPanel-shaped accounts. The rehearsal covers the key-gated
-installer, website start and `/api/health`, the cron endpoint, status, backup, a
-fresh restore, the refusals and, on Linux or macOS (symlinks), deployment
-activation and its repeat. CI runs it on Linux. It binds to loopback, uses synthetic data, drops
-its databases and accounts afterwards, and writes a receipt to
-`.local/release-check/last.json`. It does not prove a live host, public TLS or
-email delivery.
+installer with automatic database setup through `tests/release/fake-uapi.mjs`
+(a refused cPanel step, then a retry), website start and `/api/health`, the cron
+endpoint, status, backup, a fresh restore, the refusals and, on Linux or macOS
+(symlinks), deployment activation and its repeat. CI runs it on Linux. It binds to
+loopback, uses synthetic data, drops its databases and accounts afterwards, and
+writes a receipt to `.local/release-check/last.json`. It does not prove a live
+host, cPanel's real `uapi`, public TLS or email delivery.
 
 ## Migrations and generated files
 

@@ -65,9 +65,10 @@ See [hosting](../guides/hosting.md) for operating instructions and
 The [portable hosting plan](portable-hosting.md) tracks installation on shared Node
 hosting without Docker (cPanel first) and the opt-in MariaDB 11.4 engine. MariaDB
 has feature parity: the critical suite and both browser journeys pass on both
-engines in CI. A prebuilt release with a guided installer, cron endpoint, backup,
-restore and gated deployment is described in [shared hosting](../guides/shared-hosting.md);
-live acceptance on the maintainers' `dev` site is next.
+engines in CI. A prebuilt release with a guided installer that creates its database
+and accounts through cPanel, a cron endpoint, backup, restore and gated deployment
+is described in [shared hosting](../guides/shared-hosting.md); live acceptance on
+the maintainers' `dev` site, starting with cPanel database setup, is next.
 
 ## Release priorities
 

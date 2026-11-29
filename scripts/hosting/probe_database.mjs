@@ -87,8 +87,9 @@ async function synthetic(record, migrator, runtime, table, created) {
   const broad = grants.some((grant) => {
     if (/\bWITH GRANT OPTION\b/u.test(grant)) return true;
     if (/^GRANT USAGE ON \*\.\* TO /u.test(grant)) return false;
-    const match = /^GRANT ([A-Z, ]+) ON `([A-Za-z0-9_]+)`\.\* TO /u.exec(grant);
-    if (!match || match[2] !== database) return true;
+    // cPanel grants on `cpuser\_db`: an escaped underscore matches only itself.
+    const match = /^GRANT ([A-Z, ]+) ON `((?:[A-Za-z0-9]|\\?_)+)`\.\* TO /u.exec(grant);
+    if (!match || match[2].replaceAll("\\_", "_") !== database) return true;
     const privileges = match[1].split(/,\s*/u);
     for (const privilege of privileges) missing.delete(privilege);
     return privileges.some((privilege) => !allowed.has(privilege));

@@ -4,13 +4,16 @@ RotaPress should install on the hosting a club already has. That includes a VPS 
 container platform with Docker, and ordinary shared Node hosting such as cPanel,
 which has no Docker and only a hosting control panel. Each installation chooses
 PostgreSQL or MariaDB. Installing should feel like WordPress: download a release,
-create a database in the hosting panel, open the website and follow the installer.
+open the website and follow the installer, which sets up the database through the
+hosting panel where it can.
 
 **Status:** MariaDB 11.4 has feature parity with PostgreSQL 17 for the web
 application: the critical suite and both principal browser journeys pass on real
 databases of both engines, and CI runs them on every change. Shared Node hosting
 uses a prebuilt release with a guided installer, a cron endpoint, backup and
 restore, and a gated deployment workflow ([operator guide](../guides/shared-hosting.md)).
+On cPanel the installer creates the database and both accounts through the panel's
+`uapi`; that path is rehearsed against a local stand-in only.
 No live host has been accepted yet: Phase 1's live proofs and Phase 4 remain.
 Docker hosting with PostgreSQL 17 stays the default path.
 
@@ -23,8 +26,9 @@ Docker hosting with PostgreSQL 17 stays the default path.
    MariaDB 11.4 is the opt-in engine for hosts that offer it. Both engines get the
    same features, permissions and data protection.
 3. **Guided installation without Docker.** No build on the host, no database
-   commands and no manual migrations. The hosting panel creates the database and
-   accounts; RotaPress checks requirements and applies its own migrations.
+   commands and no manual migrations. On cPanel the installer creates the database
+   and accounts through the panel's API as the hosting account; elsewhere the
+   hosting panel does. RotaPress checks requirements and applies its own migrations.
 4. **Safe updates.** Back up, migrate, switch, then verify, with a documented
    recovery path. Automatic deployment from `main` for the maintainers' `dev` site.
 5. **Fit shared hosting.** One process with bounded memory, scheduled work through
@@ -69,9 +73,7 @@ the live rollout.
 
 With phases 2 and 3 implemented, an operator ([full guide](../guides/shared-hosting.md)):
 
-1. In the hosting panel, create the domain or subdomain, one database and two
-   database users. Give the installer user all privileges, and give the website user
-   `SELECT, INSERT, UPDATE, DELETE` only.
+1. In the hosting panel, create the domain or subdomain.
 2. Download the release archive and extract it outside `public_html`, or let the
    deployment workflow upload it. The archive is already built, so nothing compiles
    on the host.
@@ -80,8 +82,13 @@ With phases 2 and 3 implemented, an operator ([full guide](../guides/shared-host
 4. Open `https://your-domain/install` and enter the one-time install key. RotaPress
    writes this key to a private file in its data folder on first start, so only
    someone with access to the hosting account can continue.
-5. Enter both database accounts, the email sender and the owner's email address.
-   The installer:
+5. Enter the site address, club name, owner's email address and email sender,
+   then review the database and two accounts the installer will create. The
+   installer:
+   - creates the database, an installation account with all privileges on it and a
+     website account with `SELECT, INSERT, UPDATE, DELETE` only, with generated
+     passwords. Without cPanel's database tools, the operator creates them in the
+     panel and enters them instead;
    - runs the same checks as the host probe;
    - saves private settings outside the web root;
    - applies migrations with the installer account;
@@ -96,6 +103,15 @@ The installer must follow these rules:
 - The website process receives only the restricted runtime account.
 - The installer closes once installation completes.
 - It never replaces the owner claim or the verified-email requirement.
+- Database setup is a privileged installation step: same-origin, CSRF-protected,
+  rate limited and bounded. It runs cPanel's `uapi` as the hosting account, never
+  stores a cPanel credential, and runs only where other accounts cannot see its
+  processes, because `uapi` receives passwords as arguments.
+- It shows what it will create before changing anything. It never changes an
+  account or database it did not create. It reuses an existing database only when
+  the database is empty, no other account can open it and the operator confirmed.
+- Each step is recorded before it runs, so a retry continues without duplicate
+  accounts or changed passwords.
 
 ## Architecture decisions
 
@@ -258,7 +274,11 @@ The probe can't show these, so they still need manual proof on the real account:
   restart, HTTPS, secure cookies, headers, static assets and upload size;
 - cron frequency and timeouts;
 - the SSH or Git deployment channel;
-- a backup and restore rehearsal.
+- a backup and restore rehearsal;
+- cPanel UAPI from the application's environment, before automatic database setup
+  is called supported: the read-only `Mysql` calls in the
+  [guide](../guides/shared-hosting.md#check-a-host-before-installing), and that
+  other accounts' processes are hidden.
 
 Record each result, operator action and feature limit in this guide. Keep
 account-specific receipts in `.local/STATUS.md`.
@@ -291,6 +311,10 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 - **Installer** (`installer.mjs`, `install_steps.mjs`): the rules above, a signed
   installer session shared by every process, CSRF and same-origin checks, the
   probe's database checks, migrations, the setup claim and mode-0600 settings.
+- **Database setup** (`cpanel.mjs`, `provisioning.mjs`): plans from cPanel's
+  prefix, name limits, databases, accounts and schema dump; records each step in
+  `provisioning.json` before it runs. `tests/release/fake-uapi.mjs` stands in for
+  `uapi` on the local MariaDB container in M06 and `release:check`.
 - **Schema gate** (`gate.mjs`): the website serves only a database that matches
   the release; otherwise a 503 maintenance page.
 - **Cron**: `curl --config <data>/cron.curl` calls `/api/jobs`, which runs the
@@ -305,7 +329,8 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 
 ### Phase 4: acceptance on `dev`
 
-- A fresh install, owner verification and the principal workflows.
+- A fresh install with automatic database setup, owner verification and the
+  principal workflows.
 - Repeat deployments that preserve data.
 - A failed deployment with recovery, on isolated synthetic data.
 - A published operator guide.
@@ -330,3 +355,4 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 | Work queued before a feature disable never replays after re-enable, even with clock drift | Disable time from the database clock | Same | `inbox-webhooks.test.ts` C05 (application clock ten minutes behind) |
 | JSON flags and titles read alike | `->>` text | `JSON_UNQUOTE`/`JSON_VALUE` with pinned collation | `engine-dialect.test.ts` M05 |
 | Installed releases serve only a matching schema | Docker supervisor migrates first | Release schema gate | `scripts/release/check.mjs` |
+| Installer database setup leaves other resources unchanged and resumes without new accounts or passwords | Not applicable (operator-created roles) | cPanel plan checks and the `provisioning.json` record | `tests/mariadb/provisioning.test.ts` M06, `release:check` |

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import mysql from "mysql2/promise";
 import {
   configureMariaDbSession,
@@ -33,14 +34,15 @@ const publicHost = (host) =>
   !/^\d+(\.\d+){3}$/u.test(host) &&
   !/(^|\.)(local|localhost|internal|test|invalid|example)$/u.test(host);
 
-/** Field names of the installer form. Passwords are never echoed back. */
+/** Field names of the installer forms. Passwords and keys are never echoed back. */
 export const secretFields = new Set(["migratorPassword", "runtimePassword", "smtpPassword", "resendKey"]);
 
 /**
- * @param {Record<string, string>} input installer form values
- * @returns {{ errors: string[], settings?: object }}
+ * The website, club and email details of the installer's first form.
+ * @param {Record<string, string>} input
+ * @returns {{ errors: string[], site?: { appUrl: string, ownerEmail: string, emailSettings: object } }}
  */
-export function validateInstallation(input) {
+export function validateSite(input) {
   const errors = [];
   const value = (name) => String(input[name] ?? "").trim();
   let appUrl = "";
@@ -53,31 +55,16 @@ export function validateInstallation(input) {
   } catch {
     errors.push("Enter the website address as https://your-domain, without a path.");
   }
-  const host = value("databaseHost") || "localhost";
-  const port = Number(value("databasePort") || 3306);
-  if (!/^[A-Za-z0-9.-]{1,253}$/u.test(host) || !Number.isInteger(port) || port < 1 || port > 65535)
-    errors.push("Enter the database server name and port from the hosting panel.");
-  const database = value("databaseName");
-  const migratorUser = value("migratorUser");
-  const runtimeUser = value("runtimeUser");
-  const migratorPrefix = mariaDbAccountPrefix(migratorUser, "migrator");
-  const runtimePrefix = mariaDbAccountPrefix(runtimeUser, "app");
-  if (migratorPrefix === null || runtimePrefix === null)
-    errors.push("Name the installer account …rotapressmigrator (or …rotapress_migrator) and the website account …rotapressapp (or …rotapress_app).");
-  else if (migratorPrefix !== runtimePrefix || database !== `${migratorPrefix}rotapress`)
-    errors.push(`Use the same hosting prefix for both accounts and name the database ${migratorPrefix ?? ""}rotapress.`);
-  for (const name of ["migratorPassword", "runtimePassword"])
-    if (!singleLine(String(input[name] ?? ""), 200)) errors.push("Enter both database account passwords.");
+  const clubName = value("clubName");
   const provider = value("emailProvider");
   const senderEmail = value("senderEmail").toLowerCase();
-  const senderName = value("senderName") || "RotaPress";
   const ownerEmail = value("ownerEmail").toLowerCase();
-  if (!email.test(senderEmail) || senderEmail.length > 254)
-    errors.push("Enter the verified sender email address of your email service.");
-  if (!singleLine(senderName, 100)) errors.push("Enter a sender name of up to 100 characters.");
+  if (!singleLine(clubName, 100)) errors.push("Enter the club's name (up to 100 characters).");
   if (!email.test(ownerEmail) || ownerEmail.length > 254 || ownerEmail.endsWith(".test"))
     errors.push("Enter the owner's email address.");
-  const emailSettings = { EMAIL_PROVIDER: provider, EMAIL_FROM_NAME: senderName, EMAIL_FROM_ADDRESS: senderEmail };
+  if (!email.test(senderEmail) || senderEmail.length > 254)
+    errors.push("Enter the verified sender email address of your email service.");
+  const emailSettings = { EMAIL_PROVIDER: provider, EMAIL_FROM_NAME: clubName, EMAIL_FROM_ADDRESS: senderEmail };
   if (provider === "smtp") {
     const smtpHost = value("smtpHost").toLowerCase();
     const smtpPort = Number(value("smtpPort"));
@@ -96,19 +83,55 @@ export function validateInstallation(input) {
     emailSettings.RESEND_API_KEY = String(input.resendKey ?? "");
   } else errors.push("Choose SMTP or Resend for email.");
   if (errors.length) return { errors: [...new Set(errors)] };
+  return { errors, site: { appUrl, ownerEmail, emailSettings } };
+}
+
+/**
+ * The database and two accounts that the operator created themselves (the manual
+ * path, for hosts without automatic setup).
+ * @param {Record<string, string>} input
+ * @returns {{ errors: string[], access?: { migratorUrl: string, runtimeUrl: string } }}
+ */
+export function validateDatabaseAccess(input) {
+  const errors = [];
+  const value = (name) => String(input[name] ?? "").trim();
+  const host = value("databaseHost") || "localhost";
+  const port = Number(value("databasePort") || 3306);
+  if (!/^[A-Za-z0-9.-]{1,253}$/u.test(host) || !Number.isInteger(port) || port < 1 || port > 65535)
+    errors.push("Enter the database server name and port from the hosting panel.");
+  const database = value("databaseName");
+  const migratorUser = value("migratorUser");
+  const runtimeUser = value("runtimeUser");
+  const migratorPrefix = mariaDbAccountPrefix(migratorUser, "migrator");
+  const runtimePrefix = mariaDbAccountPrefix(runtimeUser, "app");
+  if (migratorPrefix === null || runtimePrefix === null)
+    errors.push("Name the installation account …rotapressmigrator (or …rotapress_migrator) and the website account …rotapressapp (or …rotapress_app).");
+  else if (migratorPrefix !== runtimePrefix || database !== `${migratorPrefix}rotapress`)
+    errors.push(`Use the same hosting prefix for both accounts and name the database ${migratorPrefix ?? ""}rotapress.`);
+  for (const name of ["migratorPassword", "runtimePassword"])
+    if (!singleLine(String(input[name] ?? ""), 200)) errors.push("Enter both database account passwords.");
+  if (errors.length) return { errors: [...new Set(errors)] };
   const url = (user, password) =>
     `mariadb://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
   return {
     errors,
-    settings: {
-      appUrl,
-      ownerEmail,
+    access: {
       migratorUrl: url(migratorUser, String(input.migratorPassword)),
       runtimeUrl: url(runtimeUser, String(input.runtimePassword)),
-      emailSettings,
     },
   };
 }
+
+/** Settings entered before the database step, bound to one installer session. */
+export function savePending(files, nonce, site, values) {
+  writePrivate(files.pending, `${JSON.stringify({ nonce, site, values, savedAt: new Date().toISOString() })}\n`);
+}
+export function readPending(files, nonce) {
+  if (!existsSync(files.pending)) return null;
+  const pending = JSON.parse(readFileSync(files.pending, "utf8"));
+  return pending?.nonce === nonce ? pending : null;
+}
+export const clearPending = (files) => rmSync(files.pending, { force: true });
 
 /** Node and database checks; returns failed check details, never credentials. */
 export async function installationChecks(settings, probe = probeDatabase) {
@@ -190,4 +213,18 @@ export function saveSettings(files, settings, claim) {
     ...settings.emailSettings,
   }));
   return { setupLink, cron: cronCommand(files) };
+}
+
+/**
+ * The installation after the database accounts exist (created by the installer or
+ * entered by the operator): host checks, a fresh database, migrations, the owner
+ * claim and private settings. Returns failed checks instead of continuing.
+ */
+export async function completeInstallation(files, site, access) {
+  const settings = { ...site, ...access };
+  const failed = await installationChecks(settings);
+  if (failed.length) return { failed };
+  await assertFreshDatabase(settings);
+  const claim = await prepareDatabase(settings);
+  return { failed, result: saveSettings(files, settings, claim) };
 }

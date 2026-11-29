@@ -69,8 +69,8 @@ const environment = (dataDir, extra = {}) => ({
   ...extra,
 });
 const servers = new Set();
-function start(dataDir) {
-  const child = spawn(process.execPath, ["server.js"], { cwd: site, env: environment(dataDir), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+function start(dataDir, extra = {}) {
+  const child = spawn(process.execPath, ["server.js"], { cwd: site, env: environment(dataDir, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const output = [];
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => output.push(String(chunk)));
   const exited = new Promise((done) => child.once("exit", (code) => { servers.delete(child); done(code); }));
@@ -107,10 +107,21 @@ try {
   mkdirSync(work, { recursive: true });
   cpSync(release, site, { recursive: true, verbatimSymlinks: true });
   check(!existsSync(join(site, "node_modules")) && existsSync(join(site, "app", "next-server.js")), "release layout", "no root node_modules");
-  const first = await provision("rpcheck1_");
+  // The first installation creates its database through a local stand-in for
+  // cPanel's uapi (tests/release/fake-uapi.mjs), with the account prefix rpcheck1_.
+  await drop("rpcheck1_");
+  accounts.rpcheck1_ = { database: "rpcheck1_rotapress" };
+  const standIn = {
+    ROTAPRESS_UAPI: join(root, "tests", "release", "fake-uapi.mjs"),
+    ROTAPRESS_DATABASE_ADDRESS: "127.0.0.1:53306",
+    FAKE_UAPI_ROOT_URL: `mysql://root:${encodeURIComponent(secrets.MARIADB_ROOT_PASSWORD)}@127.0.0.1:53306`,
+    FAKE_UAPI_PREFIX: "rpcheck1_",
+    FAKE_UAPI_DENY_FILE: join(work, "uapi-deny.txt"),
+    FAKE_UAPI_LOG: join(work, "uapi.log"),
+  };
   const data = join(work, "data");
 
-  let server = start(data);
+  let server = start(data, standIn);
   await waitFor("/install", (response) => response.status === 200);
   const key = readFileSync(join(data, "install-key.txt"), "utf8").split(/\r?\n/u)[0];
   const wrong = await fetch(`${origin}/install/key`, { method: "POST", headers: form({}), body: form({ key: randomBytes(32).toString("base64url") }).body });
@@ -123,19 +134,49 @@ try {
   const csrf = /name="csrf" value="([^"]+)"/u.exec(formPage)?.[1];
   check(Boolean(csrf), "installer shows the settings form");
   const fields = {
-    csrf, siteUrl, ownerEmail: "owner@rotapress-example.org", databaseHost: "127.0.0.1", databasePort: "53306",
-    databaseName: first.database, migratorUser: first.migrator.user, migratorPassword: first.migrator.password,
-    runtimeUser: first.app.user, runtimePassword: first.app.password, emailProvider: "smtp", senderName: "Release check",
+    csrf, siteUrl, clubName: "Release Check Club", ownerEmail: "owner@rotapress-example.org", emailProvider: "smtp",
     senderEmail: "club@rotapress-example.org", smtpHost: "smtp.rotapress-example.org", smtpPort: "587",
     smtpUsername: "release-check", smtpPassword: randomBytes(12).toString("hex"),
   };
-  const installed = await fetch(`${origin}/install/settings`, { method: "POST", headers: { ...form({}), cookie }, body: form(fields).body });
+  const reviewed = await fetch(`${origin}/install/settings`, { method: "POST", headers: { ...form({}), cookie }, body: form(fields).body });
+  const review = await reviewed.text();
+  const firstError = (html) => (/<li>([^<]+)<\/li>/u.exec(html) ?? [])[1] ?? "";
+  check(reviewed.status === 200 && review.includes("Review your database") && review.includes("rpcheck1_rotapressapp"),
+    "installer shows the database and accounts it will create", reviewed.status === 200 ? firstError(review) : `status ${reviewed.status}`);
+  const manualView = await (await fetch(`${origin}/install?manual=1`, { headers: { cookie } })).text();
+  check(manualView.includes("Connect your database"), "installer keeps the manual database option");
+  const confirmCsrf = /name="csrf" value="([^"]+)"/u.exec(review)?.[1];
+  const submitSetup = () => fetch(`${origin}/install/provision`, { method: "POST", headers: { ...form({}), cookie }, body: form({ csrf: confirmCsrf }).body });
+  // cPanel refuses to create accounts (as without the feature); the retry continues.
+  writeFileSync(standIn.FAKE_UAPI_DENY_FILE, "create_user");
+  const denied = await submitSetup();
+  const deniedPage = await denied.text();
+  const saved = JSON.parse(readFileSync(join(data, "provisioning.json"), "utf8"));
+  check(denied.status === 422 && deniedPage.includes("cPanel refused Mysql::create_user") && deniedPage.includes("trying again continues") &&
+    deniedPage.includes("Prepared earlier by this installer") && !deniedPage.includes(saved.accounts.migrator.password),
+    "installer reports a refused cPanel step without secrets", `status ${denied.status}: ${firstError(deniedPage)}`);
+  writeFileSync(standIn.FAKE_UAPI_DENY_FILE, "");
+  const installed = await submitSetup();
   const done = await installed.text();
-  check(installed.status === 200 && done.includes("RotaPress is installed"), "installer checks, migrates and saves settings",
-    installed.status === 200 ? "" : `status ${installed.status}: ${(/<li>([^<]+)<\/li>/u.exec(done) ?? [])[1] ?? ""}`);
-  check(!done.includes(first.migrator.password) && !done.includes(first.app.password), "installer page shows no database passwords");
+  check(installed.status === 200 && done.includes("RotaPress is installed"), "installer creates the database and accounts, migrates and saves settings",
+    installed.status === 200 ? "" : `status ${installed.status}: ${firstError(done)}`);
   const settings = parseEnv(readFileSync(join(data, "rotapress.env"), "utf8"));
-  check(!JSON.stringify(settings).includes(first.migrator.user), "website settings hold only the restricted account");
+  const runtimeUrl = new URL(settings.DATABASE_URL);
+  const migratorUrl = new URL(parseEnv(readFileSync(join(data, "migrator.env"), "utf8")).MIGRATION_DATABASE_URL);
+  check(runtimeUrl.username === "rpcheck1_rotapressapp" && migratorUrl.username === "rpcheck1_rotapressmigrator",
+    "generated accounts carry the hosting prefix");
+  const created = readFileSync(standIn.FAKE_UAPI_LOG, "utf8").split("\n").filter((line) => line.includes('"func":"create_database"'));
+  check(created.length === 1 && decodeURIComponent(migratorUrl.password) === saved.accounts.migrator.password,
+    "retry keeps the database and the password saved before the refusal");
+  const passwords = [decodeURIComponent(runtimeUrl.password), decodeURIComponent(migratorUrl.password)];
+  check(passwords.every((password) => password.length >= 40 && !done.includes(password) && !review.includes(password)),
+    "installer pages show no generated passwords");
+  check(!JSON.stringify(settings).includes("rotapressmigrator"), "website settings hold only the restricted account");
+  const grants = (await admin.query("SHOW GRANTS FOR ?@'%'", ["rpcheck1_rotapressapp"]))[0].map((row) => String(Object.values(row)[0]));
+  check(grants.some((grant) => grant.startsWith("GRANT SELECT, INSERT, UPDATE, DELETE ON `rpcheck1\\_rotapress`.*")) &&
+    !grants.some((grant) => grant.includes("ALL PRIVILEGES")), "website account holds data access only");
+  const provisioning = readFileSync(join(data, "provisioning.json"), "utf8");
+  check(passwords.every((password) => !provisioning.includes(password)), "provisioning record keeps no passwords after installation");
   await server.exited;
   pass("installer closes after installation");
 
@@ -163,7 +204,7 @@ try {
     ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl,
   }));
   check(restore.tables === backup.tables, "restore loads every table into a fresh database");
-  const [original, copy] = [await counts(first.database), await counts(second.database)];
+  const [original, copy] = [await counts("rpcheck1_rotapress"), await counts(second.database)];
   check(JSON.stringify(original) === JSON.stringify(copy), "restored row counts match the original");
   let refusal = "";
   try {

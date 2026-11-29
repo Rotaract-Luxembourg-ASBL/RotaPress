@@ -50,6 +50,10 @@ export function dataFiles(directory) {
     installerSecret: join(directory, "installer.secret"),
     setupLink: join(directory, "setup-link.txt"),
     recoveryClaim: join(directory, "recovery-claim.txt"),
+    // Database resources the installer created or was allowed to reuse.
+    provisioning: join(directory, "provisioning.json"),
+    // Settings entered in the installer, kept until the installation completes.
+    pending: join(directory, "install-pending.json"),
     uploads: join(directory, "uploads"),
     backups: join(directory, "backups"),
   };
