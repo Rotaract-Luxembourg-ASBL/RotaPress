@@ -82,6 +82,13 @@ exists inside the application's CageFS but fails with "Failed to execute
 and the installer switches to the MySQL Databases path. The session survived two
 application restarts.
 
+On 30 November 2026 the same site was updated to a release without database
+changes, using File Manager and Setup Node.js App only. Editing the application
+root of the existing application failed: CloudLinux moves the old root's files
+into the new root and stops at the first name both contain (`shutil.Error`).
+Removing the application and creating it again on the new folder worked; the
+website was back within a minute with its settings, data and scheduled task.
+
 ## Target shared-hosting installation
 
 With phases 2 and 3 implemented, an operator needs only the hosting panel's pages

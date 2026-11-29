@@ -88,6 +88,14 @@ jobs:
       - run: node scripts/pnpm.mjs test:smoke
         env:
           DATABASE_ENGINE: ${{ matrix.engine }}
+      # The failing page's snapshot and screenshot (synthetic data only).
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-${{ matrix.engine }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   release:
     name: MariaDB release archive and rehearsal

@@ -206,6 +206,14 @@ when the owner chooses **Update now**, and emails the owner each result. See
 a version and moving installations from before automatic updates (whose
 application root is a version folder) to the `rotapress` folder.
 
+Do not edit the application root of an existing application. On CloudLinux,
+Setup Node.js App then moves the old folder's files into the new folder and stops
+with `shutil.Error: Destination path … already exists` at the first file both
+contain, which can leave the old folder incomplete. To change the folder, remove
+the application with its trash icon (**Agree** removes only the panel's entry;
+release folders and `rotapress-data` stay) and
+[create it again](#2-create-the-nodejs-application) with the same settings.
+
 Until the database matches the release, the website answers with a maintenance
 page and `/api/health` returns 503; an older release also refuses a newer
 database. Migrations are forward-only: to go back after an update that changed
@@ -292,6 +300,7 @@ an experienced operator.
 | The installer page appears after installing | Another application process is still starting. Wait a moment or restart the application |
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
 | Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
+| Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
 
 With Terminal, these read-only commands show what the installer sees. Replace
 `cpuser_rotapress` with your database:
