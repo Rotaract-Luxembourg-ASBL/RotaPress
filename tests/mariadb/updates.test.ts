@@ -101,6 +101,7 @@ beforeEach(async () => {
     DATABASE_URL: "mariadb://cpuser_rotapressapp:synthetic@127.0.0.1:3306/cpuser_rotapress",
     APP_URL: "https://club.example.org", EMAIL_PROVIDER: "smtp", EMAIL_FROM_ADDRESS: "club@example.org",
     SMTP_HOST: "smtp.example.org", SMTP_PORT: "587", SMTP_USERNAME: "club", SMTP_PASSWORD: "synthetic",
+    EMAIL_FROM_NAME: "Synthetic Club",
   }));
   writeFileSync(files.migrator, envText({ MIGRATION_DATABASE_URL: "mariadb://cpuser_rotapressmigrator:synthetic@127.0.0.1:3306/cpuser_rotapress" }));
   feedFolder = join(work, "feed");
@@ -175,7 +176,7 @@ describe("M08 automatic updates", () => {
     expect(status.lastResult).toMatchObject({ kind: "updated", from: "0.2.0", to: "0.3.0", notified: "sent" });
     expect(status.available).toBeNull();
     expect(options.send).toHaveBeenCalledWith(expect.objectContaining({ ownerEmail: "owner@club.example.org" }),
-      expect.objectContaining({ subject: "Your website now runs RotaPress 0.3.0" }));
+      expect.objectContaining({ subject: "Synthetic Club: Your website now runs RotaPress 0.3.0" }));
     // Only the email service's settings reach the mailer: no database or website secrets.
     expect(JSON.stringify(options.send.mock.calls)).not.toContain("synthetic@");
     expect(JSON.stringify(options.send.mock.calls)).toContain("smtp.example.org");

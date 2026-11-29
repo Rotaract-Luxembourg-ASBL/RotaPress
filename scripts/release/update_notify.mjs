@@ -64,7 +64,9 @@ const messages = {
 /** The email for an update outcome; exported for tests. */
 export function updateEmail(kind, details) {
   const { subject, lines } = messages[kind]({ ...details, backup: details.backup ? displayPath(details.backup) : "" });
-  return { subject, text: `${lines.filter(Boolean).join("\n\n")}\n` };
+  // Subjects start with the club's sender name, like the installer's emails.
+  const club = String(details.clubName ?? "").replace(/["<>\\\r\n]/gu, "").trim();
+  return { subject: club ? `${club}: ${subject}` : subject, text: `${lines.filter(Boolean).join("\n\n")}\n` };
 }
 
 /**
@@ -88,7 +90,7 @@ export async function notifyOwners({ files, kind, details, cached = [], ownerEma
   if (!recipients.length) return { notified: "skipped", recipients };
   const sendEmail = send ?? (await import("./owner_email.mjs").catch(() => null))?.sendOwnerEmail;
   if (!sendEmail) return { notified: "failed", recipients };
-  const message = updateEmail(kind, { ...details, appUrl: settings.APP_URL });
+  const message = updateEmail(kind, { ...details, appUrl: settings.APP_URL, clubName: settings.EMAIL_FROM_NAME });
   // Only the email service's own settings leave this module.
   const emailSettings = Object.fromEntries(Object.entries(settings).filter(([key]) => emailKeys.has(key)));
   let sent = 0;
