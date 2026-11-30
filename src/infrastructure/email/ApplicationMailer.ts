@@ -11,6 +11,7 @@ import {
   emailTemplateCatalogue,
   renderEmail,
 } from "@/integrations/email/email_templates";
+import { setupLinkMessage } from "@/integrations/email/setup_link_email";
 import type {
   EmailTemplateKey,
   EmailTemplateTarget,
@@ -74,6 +75,18 @@ export class ApplicationMailer {
       "verification",
       `<signin-${randomUUID()}@rotapress.local>`,
       { code },
+    );
+  }
+  /** A new owner setup link, from the installer's sender (shared hosting, before setup). */
+  async sendSetupLink(email: string, link: string) {
+    const server = this.delivery.requireServerConnection();
+    await this.delivery.send(
+      {
+        to: email,
+        messageId: `<setup-${randomUUID()}@rotapress.local>`,
+        ...setupLinkMessage({ clubName: server.from.name, link }),
+      },
+      null,
     );
   }
   sendSubmissionNotification(

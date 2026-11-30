@@ -116,8 +116,9 @@ so hourly and daily application windows hold; the limiter refuses longer ones.
 
 Other visitor limits keep one key in both modes: public form submissions (120 a
 minute for the installation), anonymous calendar reads (240) and feeds (120),
-Luma webhooks (120), refused cron calls (20), the setup link exchange (10) and
-unsubscribe links (20 per link). Signed-in requests are keyed by the trusted
+Luma webhooks (120), refused cron calls (20), the setup link exchange (10), setup
+link requests (60 for the installation, 5 per entered address) and unsubscribe
+links (20 per link). Signed-in requests are keyed by the trusted
 user, key or connection and do not depend on the proxy. Regressions:
 `visitor-limits.test.ts` (rules, trusted-mode keys, aliases, identical refusals,
 the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`

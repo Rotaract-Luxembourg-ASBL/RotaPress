@@ -9,6 +9,7 @@ import {
   ScheduledRunLog,
   scheduledTaskStatus,
 } from "@/infrastructure/hosting/scheduled_runs";
+import { SetupLinkRequest } from "@/ui/setup-link-request";
 
 export const metadata: Metadata = {
   title: "Installation status",
@@ -26,7 +27,8 @@ type Row = {
  * After a shared-hosting installation, /install (and any old installer address)
  * shows whether the website, its database and the scheduled task work. It names
  * no accounts, paths or versions, and holds no links or keys: those stay in the
- * private data folder. Docker installations have no installer, so no page.
+ * private data folder. Until the owner sets up the club, it can email the owner a
+ * new setup link. Docker installations have no installer, so no page.
  */
 export default async function InstallationStatusPage() {
   await connection();
@@ -72,8 +74,9 @@ export default async function InstallationStatusPage() {
           title: "Club setup",
           status: "attention",
           summary: "Waiting for the owner to finish setup.",
-          action:
-            "Open the private setup link that the installer emailed to the owner, within one hour of installing. If it did not arrive, the installer's last page showed it, and it is saved in rotapress-data/setup-link.txt (File Manager).",
+          action: database
+            ? "Open the private setup link that the installer emailed to the owner (also saved in rotapress-data/setup-link.txt). A link works for one hour; if it expired or never arrived, email a new one below."
+            : "Open the private setup link that the installer emailed to the owner (also saved in rotapress-data/setup-link.txt). A link works for one hour; once the database is reachable, you can email a new one from this page.",
         },
     { title: "Scheduled task", ...task },
   ];
@@ -105,6 +108,7 @@ export default async function InstallationStatusPage() {
           </li>
         ))}
       </ul>
+      {database && !club ? <SetupLinkRequest /> : null}
       <p className="install-status-links">
         <Link href="/">Open the website</Link>
         {club ? <Link href="/sign-in">Sign in</Link> : null}
