@@ -6,13 +6,15 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import mysql from "mysql2/promise";
+import { crontabStandIn } from "../../tests/release/crontab-stand-in.mjs";
 import { backupArchive, listBackups, withheldTables } from "./backup_archive.mjs";
 import { rehearseUpdates } from "./check_updates.mjs";
 
 /*
  * Rehearses a shared-hosting installation of a built release on the local MariaDB
  * container (node scripts/pnpm.mjs mariadb:prepare), with cPanel-shaped database
- * accounts: installer, website start, health, cron, status, backup, a backup
+ * accounts: installer (adding the scheduled tasks to a stand-in crontab after the
+ * owner's consent), website start, health, cron, status, backup, a backup
  * requested in Settings and made by the scheduled task, a fresh restore of its
  * download, refusals and automatic updates (check_updates.mjs). The site is the
  * release archive extracted as the stable application folder. Synthetic data only;
@@ -74,7 +76,11 @@ async function drop(prefix) {
   for (const user of [`${prefix}rotapressmigrator`, `${prefix}rotapressapp`]) await admin.query("DROP USER IF EXISTS ?@'%'", [user]);
 }
 
+// The installer adds the scheduled tasks to this stand-in crontab, never a real one.
+const existingCrontab = 'MAILTO="club@rotapress-example.org"\n15 3 * * * /usr/local/bin/other-task\n';
+const crontab = crontabStandIn(join(work, "crontab"), { content: existingCrontab });
 const environment = (dataDir, extra = {}) => ({
+  ROTAPRESS_CRONTAB: crontab.command,
   PATH: process.env.PATH,
   SystemRoot: process.env.SystemRoot,
   HOME: work,
@@ -185,22 +191,35 @@ try {
   reviewed.status === 200 ? firstError(review) : `status ${reviewed.status}`);
   const manualView = await (await fetch(`${origin}/install/manual`, { headers: { cookie } })).text();
   check(manualView.includes("Connect your database"), "installer keeps the manual database option");
-  const submitSetup = () => fetch(`${origin}/install/provision`, { method: "POST", headers: { ...form({}), cookie }, body: form({ csrf }).body, redirect: "manual" });
+  // The owner agrees to the exact Cron Jobs lines the review shows.
+  const scheduleTasks = /name="scheduleTasks" value="([a-z,]+)"/u.exec(review)?.[1];
+  const scheduleFingerprint = /name="scheduleFingerprint" value="([a-f0-9]{64})"/u.exec(review)?.[1];
+  check(review.includes("Add these lines to Cron Jobs") && review.includes(`${join(site, "rotapress.mjs")}&#34; update --scheduled`) &&
+    scheduleTasks === "jobs,update" && Boolean(scheduleFingerprint), "installer shows the exact Cron Jobs lines before offering to add them");
+  const consent = { scheduleOffered: "1", schedule: "yes", scheduleTasks, scheduleFingerprint };
+  // Try again sends no consent field: the first attempt's consent applies.
+  const submitSetup = (extra = {}) => fetch(`${origin}/install/provision`, { method: "POST", headers: { ...form({}), cookie }, body: form({ csrf, ...extra }).body, redirect: "manual" });
   const progress = () => waitForPage("/install/progress", { cookie }, (html) => !/ data-poll>/u.test(html), 480);
   // cPanel refuses to create accounts (as without the feature); the retry continues.
   writeFileSync(standIn.FAKE_UAPI_DENY_FILE, "create_user");
-  const denied = await submitSetup();
+  const denied = await submitSetup(consent);
   const deniedPage = await progress();
   const saved = JSON.parse(readFileSync(join(data, "provisioning.json"), "utf8"));
   check(denied.status === 303 && deniedPage.includes("Installation stopped") && deniedPage.includes("cPanel refused Mysql::create_user") &&
     deniedPage.includes("Anything already created is kept") && !deniedPage.includes(saved.accounts.migrator.password) &&
     !readFileSync(join(data, "install-progress.json"), "utf8").includes(saved.accounts.migrator.password),
   "installer reports a refused cPanel step without secrets", `status ${denied.status}: ${firstError(deniedPage)}`);
+  check(crontab.read()?.toString() === existingCrontab, "a stopped installation adds nothing to Cron Jobs");
   writeFileSync(standIn.FAKE_UAPI_DENY_FILE, "");
   const installed = await submitSetup();
   const done = await progress();
-  check(installed.status === 303 && done.includes("RotaPress is installed") && done.includes("Once Per Five Minutes"),
+  check(installed.status === 303 && done.includes("RotaPress is installed") && done.includes("Added, not run yet"),
     "installer creates the database and accounts, migrates and saves settings", firstError(done));
+  const crontabAfter = crontab.read()?.toString() ?? "";
+  check(crontabAfter.startsWith(existingCrontab) && crontabAfter.includes(`# BEGIN RotaPress scheduled tasks for ${data}`) &&
+    (crontabAfter.match(/cron\.curl/gu) ?? []).length === 1 &&
+    crontabAfter.includes(`*/5 * * * * "${process.execPath}" "${join(site, "rotapress.mjs")}" update --scheduled --data "${data}"`),
+  "installer adds both scheduled tasks after the owner's consent, once, keeping every other line");
   const settings = parseEnv(readFileSync(join(data, "rotapress.env"), "utf8"));
   const runtimeUrl = new URL(settings.DATABASE_URL);
   const migratorUrl = new URL(parseEnv(readFileSync(join(data, "migrator.env"), "utf8")).MIGRATION_DATABASE_URL);
@@ -232,6 +251,8 @@ try {
   check(before.includes("Installation status") && before.includes("Waiting for the scheduled task") &&
     before.includes("Waiting for the owner to finish setup") && !before.includes("rpcheck1_") && !before.includes(setupClaim),
   "status page shows the installation and a waiting scheduled task without account details");
+  check(before.includes("RotaPress added it to Cron Jobs") && !before.includes("add the command shown at the end of the installer"),
+    "status page says the installer added the task, without asking for it again or claiming it runs");
   // "Email a new setup link": the same answer for any address and the work after
   // the answer. The installer's link is minutes old, so it is kept; once older, a
   // link that cannot be emailed (no such SMTP server) still replaces nothing.

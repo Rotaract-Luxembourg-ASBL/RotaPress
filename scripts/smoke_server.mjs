@@ -4,6 +4,7 @@ import { parseEnv } from "node:util";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
+import { crontabStandIn } from "../tests/release/crontab-stand-in.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
 import { compose } from "./local_common.mjs";
 
@@ -37,6 +38,10 @@ mkdirSync(releaseRoot, { recursive: true });
 mkdirSync(join(updates, "rotapress-data"), { mode: 0o700 });
 writeFileSync(join(updates, "rotapress", "current.json"), `${JSON.stringify({ release: releaseName })}\n`);
 writeFileSync(join(releaseRoot, "RELEASE.json"), `${JSON.stringify({ name: releaseName, version: "0.1.0" })}\n`);
+// Settings → Updates adds the scheduled tasks to a stand-in crontab, never a real one.
+const crontab = crontabStandIn(join(updates, "crontab"), {
+  content: 'MAILTO=""\n15 3 * * * /usr/local/bin/other-task\n',
+});
 const fixture = await startLumaFixture();
 compose(["--profile", "development", "up", "--detach", "--wait", "mailpit"]);
 if (!/^[a-f0-9]{64}$/.test(process.env.ROTAPRESS_TEST_ENCRYPTION_KEY ?? ""))
@@ -74,6 +79,7 @@ const child = spawn(
       LUMA_FIXTURE_ORIGIN: fixture.origin,
       ROTAPRESS_RELEASE_ROOT: releaseRoot,
       ROTAPRESS_DATA_DIR: join(updates, "rotapress-data"),
+      ROTAPRESS_CRONTAB: crontab.command,
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

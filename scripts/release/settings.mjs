@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { jobsCommand } from "./crontab.mjs";
 import { layoutOf } from "./layout.mjs";
 
 /*
@@ -54,6 +55,11 @@ export function dataFiles(directory) {
     installerSecret: join(directory, "installer.secret"),
     setupLink: join(directory, "setup-link.txt"),
     recoveryClaim: join(directory, "recovery-claim.txt"),
+    // Owner recovery started on /recovery: the website's emailed-link records and
+    // confirmed request, and the update task's result (owner_recovery_task.mjs).
+    recoveryLinks: join(directory, "owner-recovery-links.json"),
+    recoveryRequest: join(directory, "owner-recovery-request.json"),
+    recoveryStatus: join(directory, "owner-recovery-status.json"),
     // Database resources the installer created or was allowed to reuse.
     provisioning: join(directory, "provisioning.json"),
     // Settings entered in the installer, kept until the installation completes.
@@ -160,8 +166,7 @@ export function installerSecret(files) {
 }
 
 /** The cron command for the hosting panel; the key stays in the private file. */
-export const cronCommand = (files) =>
-  `curl --silent --show-error --fail --max-time 240 --config "${files.cron}"`;
+export const cronCommand = (files) => jobsCommand(files.directory);
 
 /**
  * The second scheduled task, which runs automatic updates outside the website. It

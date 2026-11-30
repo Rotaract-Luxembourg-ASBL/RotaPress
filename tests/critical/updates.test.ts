@@ -95,13 +95,11 @@ describe("C15 update controls for shared Node hosting", () => {
     expect(JSON.stringify(await service(owner).workspace(actor))).not.toContain("javascript:");
   });
 
-  it("shows the update task's command to owners only while the task is missing", async () => {
+  it("reports a missing update task without its command (Settings → Updates shows it to owners)", async () => {
     writeFileSync(join(data, "update-status.json"), JSON.stringify({ format: 1 }));
     const missing = await service(owner).workspace(actor);
-    expect(missing).toMatchObject({ task: { state: "missing" }, layout: "stable" });
-    if (missing.supported) expect(missing.task.command).toContain("update --scheduled --data");
-    const forAdmin = await service(administrator).workspace(actor);
-    if (forAdmin.supported) expect(forAdmin.task.command).toBeNull();
+    expect(missing).toMatchObject({ task: { state: "missing", lastRunAt: null }, layout: "stable" });
+    expect(JSON.stringify(missing)).not.toContain("--scheduled");
   });
 
   it("does not exist outside prebuilt releases", async () => {

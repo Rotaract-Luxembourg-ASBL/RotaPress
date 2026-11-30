@@ -28,10 +28,10 @@ export type UpdateWorkspace =
       version: string;
       automatic: boolean;
       layout: "stable" | "single";
+      /** The update task; Settings → Updates shows both scheduled tasks (ScheduledTaskService). */
       task: {
         state: "ok" | "missing" | "late";
         lastRunAt: string | null;
-        command: string | null;
       };
       signing: boolean | null;
       lastCheck: NonNullable<UpdateStatus["lastCheck"]> | null;
@@ -72,12 +72,7 @@ export class UpdateService {
       version: this.files.version(),
       automatic,
       layout: this.files.layout(),
-      task: {
-        state,
-        lastRunAt: status?.taskSeenAt ?? null,
-        // The command names the hosting account's folders: owners only.
-        command: canManage && state !== "ok" ? this.files.command() : null,
-      },
+      task: { state, lastRunAt: status?.taskSeenAt ?? null },
       signing: status?.signing ?? null,
       lastCheck: status?.lastCheck ?? null,
       available: status?.available ?? null,

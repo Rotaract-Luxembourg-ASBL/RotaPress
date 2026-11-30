@@ -12,6 +12,7 @@ import {
   renderEmail,
 } from "@/integrations/email/email_templates";
 import { setupLinkMessage } from "@/integrations/email/setup_link_email";
+import { ownerRecoveryMessage } from "@/integrations/email/owner_recovery_email";
 import type {
   EmailTemplateKey,
   EmailTemplateTarget,
@@ -87,6 +88,25 @@ export class ApplicationMailer {
         ...setupLinkMessage({ clubName: server.from.name, link }),
       },
       null,
+    );
+  }
+  /**
+   * An owner recovery link (shared hosting). It goes through the club's email
+   * connection, like sign-in codes, so it arrives wherever those arrive.
+   */
+  async sendOwnerRecoveryLink(email: string, link: string) {
+    const [club] = await this.db
+      .select({ id: organization.id, name: organization.name })
+      .from(installation)
+      .innerJoin(organization, eq(organization.id, installation.organizationId))
+      .where(eq(installation.id, 1));
+    await this.delivery.send(
+      {
+        to: email,
+        messageId: `<recovery-${randomUUID()}@rotapress.local>`,
+        ...ownerRecoveryMessage({ clubName: club?.name ?? "RotaPress", link }),
+      },
+      club?.id ?? null,
     );
   }
   sendSubmissionNotification(

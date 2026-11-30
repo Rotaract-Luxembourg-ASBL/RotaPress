@@ -40,10 +40,8 @@ export default async function InstallationStatusPage() {
   const club = database
     ? await services.organization.publicIdentity().catch(() => null)
     : null;
-  const task = scheduledTaskStatus(
-    await new ScheduledRunLog(config.ROTAPRESS_DATA_DIR).read(),
-    new Date(),
-  );
+  const runs = new ScheduledRunLog(config.ROTAPRESS_DATA_DIR);
+  const task = scheduledTaskStatus(await runs.read(), new Date(), runs.addedAt());
   const rows: Row[] = [
     {
       title: "Installation",

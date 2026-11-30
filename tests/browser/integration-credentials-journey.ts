@@ -110,7 +110,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   });
   await tokenSearch.fill("No such credential");
   await expect(
-    owner.getByText("No credentials match your search.", { exact: true }),
+    owner.getByText("No access keys match your search.", { exact: true }),
   ).toBeVisible();
   await owner.reload();
   await expect(tokenSearch).toHaveValue("No such credential");
