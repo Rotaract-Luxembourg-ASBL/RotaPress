@@ -331,7 +331,7 @@ export async function eventLumaJourney(
   await expect(
     link.getByRole("textbox", { name: "Luma event URL", exact: true }),
   ).not.toBeVisible();
-  await link.getByText("Saved Luma link (disabled)", { exact: true }).click();
+  await link.getByText("Saved Luma link (Luma is turned off)", { exact: true }).click();
   await expect(
     link.getByRole("textbox", { name: "Luma event URL", exact: true }),
   ).toHaveValue("https://lu.ma/rotapress-synthetic-private-draft");
