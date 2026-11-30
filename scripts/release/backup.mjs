@@ -5,6 +5,7 @@ import {
   createWriteStream,
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -87,16 +88,35 @@ function uploadsIn(directory) {
 }
 
 /**
+ * Creates the backup folder for this second: rotapress-<stamp>, or the next free
+ * rotapress-<stamp>-02 … -99 when backups start in the same second (an update,
+ * Back up now and Terminal). Creating the folder claims its name, so two processes
+ * never share one. The suffix keeps names in time order when sorted as text.
+ */
+export function reserveBackupFolder(backups, now = new Date()) {
+  ensurePrivateDirectory(backups);
+  const stamp = now.toISOString().replace(/[-:]/gu, "").replace(/\.\d+Z$/u, "Z");
+  for (let attempt = 1; attempt < 100; attempt += 1) {
+    const folder = join(backups, `rotapress-${stamp}${attempt === 1 ? "" : `-${String(attempt).padStart(2, "0")}`}`);
+    try {
+      mkdirSync(folder, { mode: 0o700 });
+    } catch (error) {
+      if (error?.code === "EEXIST") continue;
+      throw error;
+    }
+    ensurePrivateDirectory(folder);
+    return folder;
+  }
+  throw new Error("Too many backups started in the same second; try again.");
+}
+
+/**
  * Writes a complete backup folder; the manifest is written last. `progress` hears
  * "database", "uploads" and "settings" as each part starts, with the folder. A
  * backup that stops removes its unfinished folder.
  */
 export async function createBackup({ files, migratorUrl, release = {}, reason = "operator", progress = () => undefined }) {
-  ensurePrivateDirectory(files.backups);
-  const stamp = new Date().toISOString().replace(/[-:]/gu, "").replace(/\.\d+Z$/u, "Z");
-  const folder = join(files.backups, `rotapress-${stamp}`);
-  if (existsSync(folder)) throw new Error("A backup with this timestamp already exists; try again.");
-  ensurePrivateDirectory(folder);
+  const folder = reserveBackupFolder(files.backups);
   try {
     return await writeBackup({ files, migratorUrl, release, reason, progress, folder });
   } catch (error) {
