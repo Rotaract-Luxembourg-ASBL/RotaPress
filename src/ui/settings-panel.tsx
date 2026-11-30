@@ -40,7 +40,11 @@ function SettingsForm({
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const dirty = JSON.stringify(settings) !== JSON.stringify(baseline);
-  useEffect(() => onDirty(dirty || busy), [dirty, busy, onDirty]);
+  useEffect(() => {
+    onDirty(dirty || busy);
+    // A form that has closed has nothing left to save.
+    return () => onDirty(false);
+  }, [dirty, busy, onDirty]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -130,13 +134,15 @@ function SettingsForm({
                   : "Set up Google sign-in"}
               </Link>
             </div>
-            <StaffLoginFields
-              value={settings.staffLogin}
-              onChange={(staffLogin) => {
-                setSettings({ ...settings, staffLogin });
-                setSaved(false);
-              }}
-            />
+            {me.googleConfigured && (
+              <StaffLoginFields
+                value={settings.staffLogin}
+                onChange={(staffLogin) => {
+                  setSettings({ ...settings, staffLogin });
+                  setSaved(false);
+                }}
+              />
+            )}
           </>
         )}
       </fieldset>

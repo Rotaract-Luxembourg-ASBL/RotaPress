@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Dialog, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import {
@@ -42,29 +42,44 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
       mask: [owner.locator(".admin-account")],
     });
   }
-  await owner
+  const back = owner
     .getByRole("main")
-    .getByRole("link", { name: "Settings", exact: true })
-    .click();
+    .getByRole("link", { name: "Settings", exact: true });
+  // Leaving a changed form asks once. A closed form no longer counts as unsaved.
+  await owner.getByLabel("City", { exact: true }).fill("Unsaved town");
+  owner.once("dialog", (dialog) => void dialog.accept());
+  await back.click();
   await owner.getByRole("link", { name: /^Sign-in options/ }).click();
-  await owner.getByLabel("Google button color").selectOption("dark");
-  await owner.getByLabel("Google button shape").selectOption("pill");
-  await owner
-    .getByRole("button", { name: "Save changes", exact: true })
-    .click();
   await expect(
-    owner.getByText("All changes saved", { exact: true }),
+    owner.getByRole("radio", { name: /^Email code or Google/ }),
+  ).toBeChecked();
+  let asked = 0;
+  const count = (dialog: Dialog) => {
+    asked += 1;
+    void dialog.accept();
+  };
+  owner.on("dialog", count);
+  await back.click();
+  await expect(
+    owner.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  const loginSettings = await owner.request
-    .get("/api/admin/settings")
-    .then((response) => response.json());
-  expect(loginSettings.staffLogin).toMatchObject({
-    buttonTheme: "dark",
-    buttonShape: "pill",
-  });
+  owner.off("dialog", count);
+  expect(asked).toBe(0);
+  expect(
+    (
+      await owner.request
+        .get("/api/admin/settings")
+        .then((response) => response.json())
+    ).profile.city,
+  ).toBe("Example town");
+  // Google sign-in is not set up here, so its sign-in page fields stay out of the way.
+  await owner.getByRole("link", { name: /^Sign-in options/ }).click();
   await expect(
-    owner.locator(".staff-login-preview .google-sign-in"),
-  ).toHaveClass(/google-theme-dark google-shape-pill/);
+    owner.getByText(/^Google sign-in is not set up yet/),
+  ).toBeVisible();
+  await expect(
+    owner.getByRole("group", { name: "Google button color", exact: true }),
+  ).toHaveCount(0);
   const post = async (path: string, data: unknown) => {
     const response = await owner.request.post(path, {
       headers: { origin: smokeOrigin },

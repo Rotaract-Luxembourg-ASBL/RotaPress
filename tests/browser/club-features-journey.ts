@@ -74,7 +74,7 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   expect((await page.request.get("/api/admin/forms")).status()).toBe(409);
   await page.goto("/admin/forms");
   await expect(
-    page.getByRole("heading", { name: "Forms is disabled" }),
+    page.getByRole("heading", { name: "Forms is turned off" }),
   ).toBeVisible();
   await page
     .getByRole("link", { name: "Manage features", exact: true })

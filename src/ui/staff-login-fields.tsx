@@ -2,6 +2,7 @@
 
 import type { StaffLogin } from "@/core/organization/club_profile";
 import { GoogleSignInButton } from "./google-sign-in-button";
+import { ChoiceCards } from "./settings-widgets";
 
 export function StaffLoginFields({
   value,
@@ -12,11 +13,10 @@ export function StaffLoginFields({
 }) {
   return (
     <div className="form-stack">
-      <h2>Sign-in page with Google only</h2>
+      <h2>Sign-in page with Google</h2>
       <p className="field-help">
-        Shown on the sign-in page when Google only is chosen, with your
-        published club logo. Which Google accounts may sign in is set under
-        Google sign-in.
+        The button appears wherever people can sign in with Google. The
+        welcome text is shown when Google only is chosen.
       </p>
       <label>
         Sign-in label
@@ -51,40 +51,36 @@ export function StaffLoginFields({
           }
         />
       </label>
-      <div className="form-columns">
-        <label>
-          Google button color
-          <select
-            value={value.buttonTheme}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                buttonTheme: event.target.value as StaffLogin["buttonTheme"],
-              })
-            }
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-            <option value="neutral">Neutral</option>
-          </select>
-        </label>
-        <label>
-          Google button shape
-          <select
-            value={value.buttonShape}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                buttonShape: event.target.value as StaffLogin["buttonShape"],
-              })
-            }
-          >
-            <option value="rounded">Rounded</option>
-            <option value="pill">Pill</option>
-            <option value="square">Square</option>
-          </select>
-        </label>
-      </div>
+      <ChoiceCards
+        legend="Google button color"
+        name="google-button-color"
+        value={value.buttonTheme}
+        onChange={(buttonTheme) => onChange({ ...value, buttonTheme })}
+        options={[
+          { value: "light", label: "Light", description: "White button." },
+          { value: "dark", label: "Dark", description: "Dark button." },
+          {
+            value: "neutral",
+            label: "Neutral",
+            description: "Grey button.",
+          },
+        ]}
+      />
+      <ChoiceCards
+        legend="Google button shape"
+        name="google-button-shape"
+        value={value.buttonShape}
+        onChange={(buttonShape) => onChange({ ...value, buttonShape })}
+        options={[
+          {
+            value: "rounded",
+            label: "Rounded",
+            description: "Slightly rounded corners.",
+          },
+          { value: "pill", label: "Pill", description: "Fully rounded ends." },
+          { value: "square", label: "Square", description: "Square corners." },
+        ]}
+      />
       <div className="staff-login-preview" aria-label="Google button preview">
         <GoogleSignInButton
           theme={value.buttonTheme}
