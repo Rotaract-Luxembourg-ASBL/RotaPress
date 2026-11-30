@@ -1,4 +1,5 @@
 "use client";
+import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { useEffect, useState } from "react";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { Dialog } from "@/ui/dialog";
@@ -31,10 +32,10 @@ export function LumaConnectionPanel() {
   return (
     <section className="panel form-stack" aria-label="Luma API connection">
       <div>
-        <h2>Luma API connection</h2>
+        <h2>Guests from Luma (optional)</h2>
         <p>
-          Store one calendar key for the club and check its access separately.
-          Registration links work without an API connection.
+          Save your Luma calendar&apos;s API key so event managers can bring
+          guests from Luma into an event. Registration links work without it.
         </p>
       </div>
       {error && <Notice>{error}</Notice>}
@@ -51,14 +52,13 @@ export function LumaConnectionPanel() {
           )}
           {data.mode === "blocked" && (
             <Notice kind="info">
-              Live API checks are blocked on this installation until separately
-              authorized and configured.
+              Checking the key with Luma is switched off on this installation.
             </Notice>
           )}
           {!data.encryptionReady && (
             <Notice kind="info">
-              Credential storage is unavailable until local setup provides the
-              installation encryption key.
+              The key cannot be saved yet. Whoever installed RotaPress needs
+              to finish its setup first.
             </Notice>
           )}
           {data.message && <Notice>{data.message}</Notice>}
@@ -68,7 +68,7 @@ export function LumaConnectionPanel() {
               <dt>API key</dt>
               <dd>
                 {data.hasCredential
-                  ? "•••••••• · stored securely"
+                  ? "Saved, never shown"
                   : "Not saved"}
               </dd>
             </div>
@@ -94,12 +94,15 @@ export function LumaConnectionPanel() {
               </div>
             )}
           </dl>
-          <p>
-            Saving or replacing a key makes no provider request and enables no
-            event feature. The first successful check selects the calendar;
-            later keys must match it. Event managers explicitly link and
-            reconcile guests from their own event workspace.
-          </p>
+          <Disclosure summary="How the key is used">
+            <CheckList
+              items={[
+                "Saving a key contacts nobody and turns nothing on.",
+                "The first successful check chooses your Luma calendar. A later key must belong to the same calendar.",
+                "Guests arrive only when an event manager links an event and asks for them.",
+              ]}
+            />
+          </Disclosure>
           <label className="field">
             <span>
               {data.hasCredential ? "Replacement API key" : "Calendar API key"}

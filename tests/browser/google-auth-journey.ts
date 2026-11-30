@@ -132,8 +132,8 @@ export async function googleAuthJourney(
     if (viewport) await owner.setViewportSize(viewport);
     await card.click();
     await expect(owner).toHaveURL(/\/admin\/integrations\/google$/);
-    await expect(connection.locator(".status-badge")).toHaveText(
-      "Not configured",
+    await expect(connection.locator(".admin-status")).toHaveText(
+      "Not set up",
     );
     await owner.getByLabel("Google client ID", { exact: true }).fill(clientId);
     // Generate and enter the synthetic secret inside the browser, outside Playwright arguments.
@@ -155,16 +155,16 @@ export async function googleAuthJourney(
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await owner
-      .getByRole("button", { name: "Review and save credentials", exact: true })
+      .getByRole("button", { name: "Save Google keys", exact: true })
       .click();
-    await confirm("Save credentials disabled");
+    await confirm("Save Google keys");
     expect((await secret.inputValue()) === "").toBe(true);
     await settings(true, false);
     await publicAvailability(false);
     await owner
-      .getByRole("button", { name: "Review enabling Google", exact: true })
+      .getByRole("button", { name: "Turn on Google sign-in", exact: true })
       .click();
-    await confirm("Enable Google sign-in");
+    await confirm("Turn on Google sign-in");
     await settings(true, true);
     await publicAvailability(true);
     await signInGooglePendingJourney(visitor);
@@ -247,7 +247,7 @@ export async function googleAuthJourney(
     await settings(true, true);
     expect((await visitor.request.get(endpoint)).status()).toBe(401);
     await expect(
-      connection.getByText("Not yet verified", { exact: true }),
+      connection.getByText("Not checked yet", { exact: true }),
     ).toBeVisible();
     for (const [device, width] of [
       ["desktop", 1440],
@@ -477,9 +477,9 @@ export async function googleAuthJourney(
     // The existing email owner page lost access while Google-only was active.
     await owner.goto("/admin/integrations/google");
     await owner
-      .getByRole("button", { name: "Review disabling Google", exact: true })
+      .getByRole("button", { name: "Turn off Google sign-in", exact: true })
       .click();
-    await confirm("Disable Google sign-in");
+    await confirm("Turn off Google sign-in");
     await settings(true, false);
     await publicAvailability(false);
     const disabled = await visitor.request.post("/api/auth/sign-in/social", {
@@ -489,12 +489,12 @@ export async function googleAuthJourney(
     expect(disabled.status() >= 400 && disabled.status() < 500).toBe(true);
     await owner
       .locator("summary")
-      .filter({ hasText: /^Connection actions$/ })
+      .filter({ hasText: /^Remove Google sign-in$/ })
       .click();
     await owner
-      .getByRole("button", { name: "Review removing credentials", exact: true })
+      .getByRole("button", { name: "Remove Google keys", exact: true })
       .click();
-    await confirm("Remove Google credentials");
+    await confirm("Remove Google keys");
     await settings(false, false);
     await publicAvailability(false);
     const disconnected = await visitor.request.post(

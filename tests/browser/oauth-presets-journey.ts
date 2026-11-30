@@ -5,7 +5,7 @@ import { removeOAuthConnection } from "./oauth-connections-journey";
 /** Registers local clients only. No browser is sent to a real provider callback. */
 export async function oauthPresetsJourney(owner: Page) {
   const endpoint = "/api/admin/integrations/automation/oauth";
-  const panel = owner.getByRole("region", { name: "Connect with OAuth" });
+  const panel = owner.getByRole("region", { name: "Connect an AI app" });
   const app = panel.getByRole("combobox", { name: "AI app", exact: true });
   const callbacks = panel.getByRole("textbox", {
     name: "OAuth callback URLs",

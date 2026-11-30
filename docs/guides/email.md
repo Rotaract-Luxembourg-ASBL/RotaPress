@@ -6,26 +6,27 @@ alerts and Calendar notifications all use the same application mailer.
 
 ## Choose a sender
 
-First installation uses the **Server sender**, configured by the operator before
+First installation uses the **Sender set during installation**, configured by the operator before
 owner sign-in. Follow [Email before the first sign-in](email-setup.md) to configure
 SMTP or Resend securely. Administration manages later connections and templates.
 The server sender remains selected until the owner explicitly chooses a replacement.
 
 Email settings reflect the selected environment provider automatically after an
-application and job runner restart. Its card is labeled **Managed by server
-environment** and shows the sender, reply-to and SMTP connection details, with
-credentials shown only as **Configured**. It stays visible when delivery is
-disabled. These settings are read-only here; admin connections do not rewrite
-the environment. **Current sender** or **Not selected** identifies which
-connection is in use, separately from the server's delivery permission.
+application and job runner restart. Its card is titled **Sender set during
+installation**; **Technical details** shows the sender, reply-to and SMTP
+details, with credentials shown only as **Configured**. It stays visible when
+sending is off. These settings are read-only here; email accounts added in
+administration do not rewrite the environment. **In use** or **Not in use**
+identifies which account sends, separately from the server's permission to send.
 
-1. Choose **Add connection**, name it and select **Resend** or **SMTP provider**.
+1. Choose **Add email account**, name it and select **Resend** or **Your email
+   provider (SMTP)**.
 2. Enter your sender name and verified sender address. Add an optional reply-to
    address, and the provider credential. SMTP also needs a hostname and username.
 3. Save. This does not change the current sender.
-4. With external delivery deliberately enabled by the operator, choose **Send
-   test**. The test goes only to the signed-in owner's verified account.
-5. Check the receiving mailbox, then choose **Use as sender**. A successful test
+4. With external delivery deliberately enabled by the operator, choose **Send a
+   test email**. The test goes only to the signed-in owner's verified account.
+5. Check the receiving mailbox, then choose **Send with this**. A successful test
    means the provider accepted the message; check the inbox and sending domain
    separately.
 
@@ -45,7 +46,7 @@ test state. Choose another sender before editing or deleting the selected one.
 
 ## Design emails
 
-The **Templates** tab includes:
+The **Email designs** tab includes:
 
 | Email               | Recipient                               | Protected content                                          |
 | ------------------- | --------------------------------------- | ---------------------------------------------------------- |

@@ -136,16 +136,15 @@ export function TokenSettings({
         className="panel"
         aria-label={rest ? "API tokens" : "MCP access keys"}
       >
-        <h2>{rest ? "Create an API token" : "Create an MCP access key"}</h2>
+        <h2>Create an access key</h2>
         <p>
           {rest
-            ? "Give a script or application access to selected REST endpoints."
-            : "For clients that support a bearer credential or the local stdio bridge."}
+            ? "Give a script or another app access to the parts of RotaPress you choose."
+            : "Give an assistant that asks for a key access to the parts of RotaPress you choose."}
         </p>
         <p className="small muted">
-          Credentials expire within eight hours and stop when the staff session
-          ends. Identity confirmation for creating keys lasts 12 hours in the
-          same browser and network.
+          A key works for at most eight hours and stops when you sign out.
+          Creating one needs a sign-in from the last 12 hours.
         </p>
         <Link href={`/sign-in?reauth=1&next=/admin/integrations/${transport}`}>
           Sign in again
@@ -158,7 +157,7 @@ export function TokenSettings({
             aria-labelledby="credential-issued-title"
           >
             <h3 id="credential-issued-title">
-              {rest ? "Save your API token" : "Save your MCP access key"}
+              Save your access key
             </h3>
             <p>
               Shown once. Store it in protected client settings, outside prompts
@@ -251,7 +250,7 @@ export function TokenSettings({
         className="panel"
         aria-label={rest ? "Your API tokens" : "Your MCP access keys"}
       >
-        <h2>{rest ? "Your API tokens" : "Your MCP access keys"}</h2>
+        <h2>Your access keys</h2>
         <p className="small muted">
           Issued by your account. Revocation stops future requests; create a new
           credential to reconnect.

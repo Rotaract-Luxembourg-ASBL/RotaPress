@@ -5,13 +5,15 @@ import { request, useResource, errorMessage } from "@/ui/api";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
-import { SettingsBack } from "@/ui/settings-widgets";
+import {
+  CheckList,
+  Disclosure,
+  SettingsBack,
+  StatusHeader,
+} from "@/ui/settings-widgets";
 import { EmailConnectionDialog } from "./email-connection-dialog";
 import { EmailTemplateEditor } from "./email-template-editor";
-import {
-  EmailServerConnection,
-  emailProviderLabel,
-} from "./email-server-connection";
+import { EmailServerConnection } from "./email-server-connection";
 import { emailTemplateCatalogue } from "../email_templates";
 import type {
   EmailConnectionView,
@@ -25,6 +27,61 @@ function closeConnectionMenu(event: MouseEvent<HTMLButtonElement>) {
   menu?.removeAttribute("open");
   menu?.querySelector("summary")?.focus();
 }
+/** Whether emails leave this website, and from which address. */
+function EmailStatus({ data }: { data: EmailWorkspace }) {
+  const selected = data.connections.find((c) => c.isDefault);
+  if (
+    (selected && !data.remoteEnabled) ||
+    (!selected && data.server.provider && !data.server.ready)
+  )
+    return (
+      <StatusHeader
+        tone="warning"
+        title="Email sending is turned off"
+        detail="No emails leave this website. Whoever installed RotaPress can turn sending on."
+        badge="Off"
+      />
+    );
+  if (selected)
+    return (
+      <StatusHeader
+        tone="success"
+        icon="mail"
+        title={`Emails are sent from ${selected.senderEmail}`}
+        detail={`As “${selected.senderName}”, using ${selected.name}.`}
+        badge="Ready"
+      />
+    );
+  if (!data.server.ready)
+    return (
+      <StatusHeader
+        tone="warning"
+        title="Email is not set up yet"
+        detail="Add an email account below so the website can send sign-in codes and notifications."
+        badge="Needs setup"
+      />
+    );
+  if (data.server.provider === "development")
+    return (
+      <StatusHeader
+        tone="neutral"
+        icon="mail"
+        title="Test mode: emails are not delivered"
+        detail="Messages are kept on this computer for testing and reach no real inbox."
+        badge="Test mode"
+      />
+    );
+  return (
+    <StatusHeader
+      tone="success"
+      icon="mail"
+      title={`Emails are sent from ${data.server.senderEmail}`}
+      detail={`As “${data.server.senderName}”, using the sender set during installation.`}
+      badge="Ready"
+    />
+  );
+}
+
 export function EmailSettings() {
   const resource = useResource<EmailWorkspace>(endpoint);
   const [saved, setSaved] = useState<EmailWorkspace>();
@@ -53,16 +110,16 @@ export function EmailSettings() {
       );
       setReceipt(
         operation === "testConnection"
-          ? "Test submitted to the sender for your signed-in email address. Check your inbox to confirm delivery."
+          ? "Test email sent to your own address. Check your inbox to confirm it arrived."
           : operation === "publishTemplate"
-            ? "Template published. Future emails use this design."
+            ? "Design published. Emails use it from now on."
             : operation === "saveTemplate"
-              ? "Draft saved. Sending still uses the published template."
+              ? "Draft saved. Emails still use the published design."
               : operation === "useConnection"
-                ? "Sending connection updated."
+                ? "Emails are now sent with this account."
                 : operation === "deleteConnection"
-                  ? "Connection deleted."
-                  : "Connection saved. Send a test before choosing it as your sender.",
+                  ? "Email account deleted."
+                  : "Email account saved. Send a test email before sending with it.",
       );
       return true;
     } catch (cause) {
@@ -88,7 +145,6 @@ export function EmailSettings() {
     id: c?.id ?? null,
     expectedVersion: c?.version ?? 0,
   });
-  const selected = data.connections.find((c) => c.isDefault);
   const row = data.templates.find((t) => t.key === template)!;
   return (
     <div className="email-workspace">
@@ -97,32 +153,7 @@ export function EmailSettings() {
         title="Email sending"
         description="Choose who your emails come from and how they look."
       />
-      <div className="email-sending-summary">
-        <Icon name="mail" />
-        <div>
-          <strong>
-            {(selected && !data.remoteEnabled) ||
-            (!selected && data.server.provider && !data.server.ready)
-              ? "Email sending is disabled"
-              : selected
-                ? `Sending with ${selected.name}`
-                : !data.server.ready
-                  ? "Email delivery is unavailable"
-                  : data.server.provider === "development"
-                    ? "Development email capture"
-                    : "Sending with the server sender"}
-          </strong>
-          <p>
-            {selected
-              ? `${selected.senderName} · ${selected.senderEmail}`
-              : data.server.provider === "development"
-                ? "Development only. Messages do not reach a real inbox."
-                : data.server.provider
-                  ? `${emailProviderLabel(data.server.provider)} · ${data.server.senderName} · ${data.server.senderEmail}`
-                  : "Ask the server administrator to configure a sender, or add a connection below."}
-          </p>
-        </div>
-      </div>
+      <EmailStatus data={data} />
       <div className="email-tabs" role="tablist" aria-label="Email settings">
         <button
           role="tab"
@@ -131,7 +162,7 @@ export function EmailSettings() {
           aria-selected={tab === "connections"}
           onClick={() => setTab("connections")}
         >
-          Connections
+          Sending
         </button>
         <button
           role="tab"
@@ -140,7 +171,7 @@ export function EmailSettings() {
           aria-selected={tab === "templates"}
           onClick={() => setTab("templates")}
         >
-          Templates
+          Email designs
         </button>
       </div>
       {error && !connection && <Notice>{error}</Notice>}
@@ -153,10 +184,10 @@ export function EmailSettings() {
       >
         <div className="email-section-heading">
           <div>
-            <h2>Delivery connections</h2>
+            <h2>Email accounts</h2>
             <p>
-              Keep several connections and choose one sender for sign-in codes,
-              form alerts and calendar emails.
+              The account in use sends your sign-in codes, form alerts and
+              calendar emails.
             </p>
           </div>
           {data.canManageConnections && (
@@ -169,26 +200,26 @@ export function EmailSettings() {
               }}
             >
               <Icon name="plus" />
-              Add connection
+              Add email account
             </button>
           )}
         </div>
         {!data.encryptionReady && (
           <Notice kind="info">
-            Your server administrator needs to configure credential encryption
-            before you can save a connection.
+            Email accounts cannot be saved yet. Whoever installed RotaPress
+            needs to finish its setup first.
           </Notice>
         )}
         {!data.remoteEnabled && (
           <p className="email-local-note">
-            Resend and SMTP connections can be saved now. Sending through an
-            external provider is disabled on this server.
+            You can save email accounts now. Sending through them is turned
+            off on this server.
           </p>
         )}
         {!data.canManageConnections && (
           <Notice kind="info">
-            Only the club owner can change delivery connections, because they
-            also deliver sign-in codes. You can edit email templates.
+            Only the club&apos;s owner can change email accounts, because
+            they also send sign-in codes. You can edit email designs.
           </Notice>
         )}
         <div className="email-connection-list">
@@ -216,9 +247,9 @@ export function EmailSettings() {
                 </p>
                 <span className="status-badge">
                   {c.isDefault
-                    ? "Current sender"
+                    ? "In use"
                     : c.verifiedAt
-                      ? "Test sent"
+                      ? "Tested"
                       : "Not tested"}
                 </span>
               </div>
@@ -229,7 +260,7 @@ export function EmailSettings() {
                     disabled={busy || !data.remoteEnabled}
                     onClick={() => void act("testConnection", actionValues(c))}
                   >
-                    Send test
+                    Send a test email
                   </button>
                   {!c.isDefault && (
                     <button
@@ -237,11 +268,11 @@ export function EmailSettings() {
                       disabled={busy || !c.verifiedAt || !data.remoteEnabled}
                       onClick={() => void act("useConnection", actionValues(c))}
                     >
-                      Use as sender
+                      Send with this
                     </button>
                   )}
                   <ActionsMenu
-                    label={`Connection actions for ${c.name}`}
+                    label={`More actions for ${c.name}`}
                     disabled={busy}
                   >
                     <button
@@ -252,7 +283,7 @@ export function EmailSettings() {
                         setConnection(c);
                       }}
                     >
-                      Edit connection
+                      Edit
                     </button>
                     <button
                       disabled={c.isDefault}
@@ -261,25 +292,29 @@ export function EmailSettings() {
                         setDeletion(c);
                       }}
                     >
-                      Delete connection
+                      Delete
                     </button>
                   </ActionsMenu>
                 </div>
               )}
               {c.isDefault && (
                 <p className="muted email-connection-help">
-                  Choose another sender before editing credentials or deleting
-                  this connection.
+                  To edit or delete this account, first send with another
+                  one.
                 </p>
               )}
             </article>
           ))}
         </div>
-        <p className="muted">
-          Each test sends only to your own verified account. A provider
-          accepting a test does not prove inbox delivery; check your mailbox.
-          Failed sends remain in their existing notification queues.
-        </p>
+        <Disclosure summary="About test emails">
+          <CheckList
+            items={[
+              "A test email goes only to your own address.",
+              "An accepted test does not prove it arrived. Check your inbox.",
+              "Emails that could not be sent stay waiting and are tried again.",
+            ]}
+          />
+        </Disclosure>
       </section>
       <section
         id="email-templates"
@@ -296,7 +331,7 @@ export function EmailSettings() {
               if (
                 !dirty ||
                 window.confirm(
-                  "Discard the unsaved changes to this email template?",
+                  "Discard the unsaved changes to this email design?",
                 )
               )
                 setTemplate(e.target.value as EmailTemplateKey);
@@ -329,14 +364,13 @@ export function EmailSettings() {
       )}
       {deletion && (
         <Dialog
-          title="Delete email connection?"
+          title="Delete this email account?"
           onClose={() => setDeletion(undefined)}
           canClose={() => !busy}
         >
           <p>
-            Delete {deletion.name} and its saved credential. Templates and past
-            notifications are kept. You will need to enter the credential again
-            to reconnect.
+            {deletion.name} and its saved password or key are removed. Your
+            email designs and past notifications are kept.
           </p>
           <div className="email-actions">
             <button
@@ -354,7 +388,7 @@ export function EmailSettings() {
                   setDeletion(undefined);
               }}
             >
-              Delete connection
+              Delete email account
             </button>
           </div>
         </Dialog>

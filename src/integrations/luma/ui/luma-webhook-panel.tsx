@@ -1,4 +1,5 @@
 "use client";
+import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
@@ -13,9 +14,9 @@ import {
 const endpoint = "/api/admin/integrations/luma/webhook";
 type Operation = "generate" | "save" | "pause" | "remove";
 const actionLabels: Record<Operation, string> = {
-  generate: "Generate callback URL",
-  save: "Save and enable reception",
-  pause: "Pause reception",
+  generate: "Create the address for Luma",
+  save: "Save and start receiving updates",
+  pause: "Pause updates",
   remove: "Remove signing secret",
 };
 
@@ -29,16 +30,16 @@ export function LumaWebhookPanel() {
   return (
     <section className="panel form-stack" aria-label="Luma webhooks">
       <div>
-        <h2>Webhooks</h2>
+        <h2>Updates from Luma (optional)</h2>
         <p>
-          Receive signed notifications when Luma events or registrations change.
+          Luma can tell RotaPress when an event or a registration changes.
         </p>
       </div>
       {error && (
         <Notice>
           {error}{" "}
           <button className="inline-button" onClick={refresh}>
-            Reload webhooks
+            Try again
           </button>
         </Notice>
       )}
@@ -104,10 +105,10 @@ function WebhookSettings({
         className={`status-badge ${data.enabled && data.allowed ? "status-approved" : ""}`}
       >
         {!data.callbackUrl
-          ? "Not configured"
+          ? "Not set up"
           : data.enabled && data.allowed
-            ? "Reception enabled"
-            : "Reception paused"}
+            ? "Receiving updates"
+            : "Paused"}
       </p>
       {data.localOnly && (
         <Notice kind="info">
@@ -115,24 +116,28 @@ function WebhookSettings({
           setup needs an authorized public HTTPS installation.
         </Notice>
       )}
-      <p>
-        Notifications appear below for review. They do not automatically import
-        guests, publish events or change booking access. Use the event’s
-        existing reconciliation controls to refresh its records.
-      </p>
+      <Disclosure summary="What updates do">
+        <CheckList
+          items={[
+            "Updates are listed below so you can see what changed in Luma.",
+            "They never bring in guests, publish events or change bookings by themselves.",
+            "To refresh an event's guests, use the Luma controls inside that event.",
+          ]}
+        />
+      </Disclosure>
       {!data.callbackUrl ? (
         <div>
           <button
             className="button button-outline"
             onClick={() => open("generate")}
           >
-            Generate callback URL
+            Create the address for Luma
           </button>
         </div>
       ) : (
         <>
           <label>
-            Callback URL
+            Address to paste into Luma
             <input
               readOnly
               value={data.callbackUrl}
@@ -147,26 +152,25 @@ function WebhookSettings({
                   await navigator.clipboard.writeText(data.callbackUrl!);
                   setCopied(true);
                 } catch {
-                  setProblem("Copy the address from the Callback URL field.");
+                  setProblem("Select the address in the field above and copy it.");
                 }
               }}
             >
-              Copy callback URL
+              Copy address
             </button>{" "}
             {copied && <span role="status">Copied</span>}
           </div>
-          <ol className="webhook-setup-steps">
+          <ol className="settings-steps">
             <li>
               In Luma, open your calendar’s Settings → Developer → Webhooks.
               Luma Plus is required.
             </li>
             <li>
-              Create a webhook with the callback URL and the same event types
-              selected here.
+              Create a webhook there with the address above and the same
+              kinds of update you tick below.
             </li>
             <li>
-              Copy Luma’s signing secret into the field below, then review and
-              enable reception.
+              Copy Luma’s signing secret into the field below, then save.
             </li>
           </ol>
           <p>
@@ -177,10 +181,10 @@ function WebhookSettings({
             >
               Luma webhook setup guide
             </a>
-            . Generating this URL does not register anything with Luma.
+            . Creating the address changes nothing in Luma.
           </p>
           <fieldset>
-            <legend>Event notifications</legend>
+            <legend>Which updates to receive</legend>
             <div className="webhook-event-options">
               {webhookEventTypes.map((type) => (
                 <label className="forms-check" key={type}>
@@ -242,14 +246,14 @@ function WebhookSettings({
               }
               onClick={() => open("save")}
             >
-              Review webhook settings
+              Save and start receiving updates
             </button>
             {data.enabled && (
               <button
                 className="button button-outline"
                 onClick={() => open("pause")}
               >
-                Pause reception
+                Pause updates
               </button>
             )}
             {data.hasSecret && (
@@ -266,17 +270,17 @@ function WebhookSettings({
       {problem && !review && <Notice>{problem}</Notice>}
       <div className="form-stack">
         <div className="webhook-actions">
-          <h3>Recent verified notifications</h3>
+          <h3>Recent updates from Luma</h3>
           <button
             className="button button-outline button-small"
             onClick={refresh}
           >
-            Refresh notifications
+            Refresh
           </button>
         </div>
         <p className="muted">
-          Latest 10 notifications from the last 30 days. Identical payloads are
-          combined. Guest details and payment data are not stored here.
+          The latest 10 from the last 30 days. Guest details and payment
+          data are not kept here.
         </p>
         {data.receipts.length ? (
           <ul className="webhook-receipts">
@@ -313,7 +317,7 @@ function WebhookSettings({
       </div>
       {review && (
         <Dialog
-          title="Review Luma webhook change"
+          title="Updates from Luma"
           onClose={() => setReview(undefined)}
           canClose={() => !busy}
         >
@@ -360,7 +364,7 @@ function WebhookSettings({
               disabled={busy || !confirmed}
               onClick={save}
             >
-              {busy ? "Saving…" : "Confirm webhook change"}
+              {busy ? "Saving…" : "Confirm"}
             </button>
           </div>
         </Dialog>

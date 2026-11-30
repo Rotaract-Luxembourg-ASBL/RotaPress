@@ -2,7 +2,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
-import { SettingsBack } from "@/ui/settings-widgets";
+import { CheckList, Disclosure, SettingsBack } from "@/ui/settings-widgets";
 import type { operationCatalogue } from "../catalogue";
 import type {
   AutomationAvailabilityState,
@@ -43,12 +43,12 @@ export function AutomationWorkspace({
   }>("/api/admin/integrations/automation/availability");
   const state = data?.items.find((item) => item.kind === transport);
   const tabs = [
-    { id: "connections", label: rest ? "API tokens" : "Connections" },
+    { id: "connections", label: rest ? "Access keys" : "Connections" },
     ...(!rest ? [{ id: "existing", label: "Existing connections" }] : []),
     ...(!rest ? [{ id: "guide", label: "Setup guide" }] : []),
     {
       id: "docs",
-      label: rest ? "Documentation & tester" : "Tools & connection test",
+      label: rest ? "Reference and tester" : "Tools and test",
     },
   ];
   const endpoint = `${origin}${rest ? "/api/v1" : "/api/mcp"}`;
@@ -103,35 +103,42 @@ export function AutomationWorkspace({
       )}
       {!rest && (
         <section
-          className="panel"
-          aria-label="Connect and verify your assistant"
+          className="panel form-stack"
+          aria-label="How to connect an assistant"
         >
-          <h2>Connect and verify your assistant</h2>
-          <ol>
+          <h2>How to connect an assistant</h2>
+          <ol className="settings-steps">
             <li>
-              Create a connection below and choose only the content and
-              operational permissions you want.
+              Create a connection below and choose what the assistant may do.
             </li>
             <li>
-              Open your AI app, add this MCP server URL and complete RotaPress
-              consent. Saved setup alone does not prove the app connected.
+              In your AI app, add RotaPress with the address below, then sign
+              in and approve.
             </li>
             <li>
-              Ask the app to read RotaPress capabilities. Compare the returned
-              grants with your request, then use the tools test for local
-              troubleshooting.
+              Ask the assistant what it can do in RotaPress and compare that
+              with what you chose.
             </li>
           </ol>
-          <p className="small muted">
-            Requested actions execute directly within chosen grants. New
-            private-data, file and operational permissions require explicit
-            opt-in; existing grants stay unchanged.
-          </p>
+          <Disclosure summary="Good to know">
+            <CheckList
+              items={[
+                "The assistant acts straight away, within the permissions you chose.",
+                "Private data, files and club operations stay off unless you tick them.",
+                "Connections you made earlier keep the permissions they had.",
+                "Saving a connection here does not prove the app connected. Step 3 does.",
+              ]}
+            />
+          </Disclosure>
         </section>
       )}
       <div className="panel integration-endpoint">
         <div>
-          <strong>{rest ? "API base URL" : "MCP server URL"}</strong>
+          <strong>
+            {rest
+              ? "Address for other apps (API base URL)"
+              : "Address to give your assistant (MCP server URL)"}
+          </strong>
           <code>{endpoint}</code>
         </div>
         <button
@@ -139,13 +146,13 @@ export function AutomationWorkspace({
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(endpoint);
-              setCopied("URL copied.");
+              setCopied("Copied.");
             } catch {
-              setCopied("Select the URL and copy it manually.");
+              setCopied("Select the address and copy it.");
             }
           }}
         >
-          Copy URL
+          Copy address
         </button>
         {copied && (
           <span role="status" className="small">
@@ -192,8 +199,11 @@ export function AutomationWorkspace({
                 onChange={() => setMethod("oauth")}
               />
               <span>
-                <strong>OAuth · recommended</strong>
-                <span>Sign in and approve access in RotaPress.</span>
+                <strong>Sign in and approve · recommended</strong>
+                <span>
+                  You approve the assistant in RotaPress. Works with ChatGPT
+                  and Claude (OAuth).
+                </span>
               </span>
             </label>
             <label>
@@ -205,9 +215,9 @@ export function AutomationWorkspace({
                 onChange={() => setMethod("key")}
               />
               <span>
-                <strong>MCP access key</strong>
+                <strong>Access key</strong>
                 <span>
-                  For bearer-authenticated clients and the local bridge.
+                  For assistants that ask for a key instead of a sign-in.
                 </span>
               </span>
             </label>

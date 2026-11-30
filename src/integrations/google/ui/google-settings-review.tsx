@@ -6,10 +6,10 @@ import { Notice } from "@/ui/primitives";
 
 export type GoogleReview = "save" | "enable" | "disable" | "disconnect";
 export const googleActionLabels: Record<GoogleReview, string> = {
-  save: "Save credentials disabled",
-  enable: "Enable Google sign-in",
-  disable: "Disable Google sign-in",
-  disconnect: "Remove Google credentials",
+  save: "Save Google keys",
+  enable: "Turn on Google sign-in",
+  disable: "Turn off Google sign-in",
+  disconnect: "Remove Google keys",
 };
 
 export function GoogleSettingsReview({
@@ -37,16 +37,16 @@ export function GoogleSettingsReview({
       <div className="form-stack">
         <p>
           {action === "save"
-            ? "Save these credentials securely and keep Google sign-in disabled. This replaces the current configuration and resets its verification. Enable and verify the saved connection in the following steps."
+            ? "The keys are saved and Google sign-in stays off until you turn it on. Keys saved earlier are replaced, and the check in step 5 starts again."
             : action === "enable"
-              ? "Make the saved Google connection available on sign-in pages. This does not verify the credentials; complete a Google sign-in after enabling."
+              ? "The Google button appears on your sign-in pages. Afterwards, sign in with Google once to check it works."
               : action === "disable"
-                ? "Stop new Google sign-ins. The saved credentials remain available to enable again later."
-                : "Remove the saved Google credentials and disable Google sign-in. RotaPress will not fall back to credentials in the installation environment. This does not delete the client in Google Cloud."}
+                ? "Nobody can sign in with Google until you turn it on again. The saved keys are kept."
+                : "The saved keys are removed and Google sign-in is turned off. Nothing is deleted in your Google account."}
         </p>
         <p>
-          Previous Google sessions will be signed out. People using Google,
-          including you if applicable, must sign in again.
+          Everyone who signed in with Google is signed out and signs in
+          again, including you.
         </p>
         {error && (
           <Notice>
@@ -57,7 +57,7 @@ export function GoogleSettingsReview({
               disabled={busy}
               onClick={onReload}
             >
-              Reload saved settings
+              Reload this page
             </button>
           </Notice>
         )}
@@ -79,7 +79,7 @@ export function GoogleSettingsReview({
             disabled={busy}
             onClick={onClose}
           >
-            Keep current settings
+            Cancel
           </button>
           <button
             type="button"

@@ -22,7 +22,7 @@ export async function emailJourney(page: Page, anonymous: Page) {
     page.getByRole("heading", { name: "Email sending", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Development email capture", { exact: true }),
+    page.getByText("Test mode: emails are not delivered", { exact: true }),
   ).toBeVisible();
   const server = page.getByRole("article", {
     name: "Server email connection",
@@ -30,9 +30,9 @@ export async function emailJourney(page: Page, anonymous: Page) {
   });
   await expect(server).toContainText("Managed by server environment");
   await expect(server).toContainText((await workspace()).server.senderEmail!);
-  await expect(server).toContainText("Current sender");
+  await expect(server).toContainText("In use");
   await expect(server.getByRole("textbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Send test", exact: true }).click();
+  await page.getByRole("button", { name: "Send a test email", exact: true }).click();
   await expect(
     page.getByText(
       /Test submitted to the sender for your signed-in email address/,
@@ -55,11 +55,11 @@ export async function emailJourney(page: Page, anonymous: Page) {
   ).toBe(true);
 
   await page
-    .getByRole("button", { name: "Add connection", exact: true })
+    .getByRole("button", { name: "Add email account", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Add email connection" });
+  const dialog = page.getByRole("dialog", { name: "Add email account" });
   await dialog
-    .getByLabel("Connection name", { exact: true })
+    .getByLabel("Name for this account", { exact: true })
     .fill("Synthetic Resend");
   await dialog
     .getByLabel("Sender name", { exact: true })
@@ -70,7 +70,7 @@ export async function emailJourney(page: Page, anonymous: Page) {
   const secret = `re_${randomBytes(24).toString("hex")}`;
   await dialog.getByLabel("Resend API key", { exact: true }).fill(secret);
   await dialog
-    .getByRole("button", { name: "Save connection", exact: true })
+    .getByRole("button", { name: "Save email account", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
   const resend = page.getByRole("article", {
@@ -79,29 +79,29 @@ export async function emailJourney(page: Page, anonymous: Page) {
   });
   await expect(resend.getByText("Not tested", { exact: true })).toBeVisible();
   await expect(
-    resend.getByRole("button", { name: "Send test", exact: true }),
+    resend.getByRole("button", { name: "Send a test email", exact: true }),
   ).toBeDisabled();
   expect(JSON.stringify(await workspace()).includes(secret)).toBe(false);
   await resend
-    .getByLabel("Connection actions for Synthetic Resend", { exact: true })
+    .getByLabel("More actions for Synthetic Resend", { exact: true })
     .click();
   await page.keyboard.press("Escape");
   await expect(
-    resend.getByRole("button", { name: "Edit connection" }),
+    resend.getByRole("button", { name: "Edit", exact: true }),
   ).not.toBeVisible();
   await resend
-    .getByLabel("Connection actions for Synthetic Resend", { exact: true })
+    .getByLabel("More actions for Synthetic Resend", { exact: true })
     .click();
-  await resend.getByRole("button", { name: "Edit connection" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit email connection" });
+  await resend.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit email account" });
   await expect(edit.getByLabel("Resend API key", { exact: true })).toHaveValue(
     "",
   );
   await edit
-    .getByLabel("Connection name", { exact: true })
+    .getByLabel("Name for this account", { exact: true })
     .fill("Synthetic Resend saved");
   await edit
-    .getByRole("button", { name: "Save connection", exact: true })
+    .getByRole("button", { name: "Save email account", exact: true })
     .click();
   await expect(edit).not.toBeVisible();
   const updated = page.getByRole("article", {
@@ -110,24 +110,24 @@ export async function emailJourney(page: Page, anonymous: Page) {
   });
   await expect(updated).toBeVisible();
   await updated
-    .getByLabel("Connection actions for Synthetic Resend saved", {
+    .getByLabel("More actions for Synthetic Resend saved", {
       exact: true,
     })
     .click();
-  await updated.getByRole("button", { name: "Delete connection" }).click();
+  await updated.getByRole("button", { name: "Delete", exact: true }).click();
   const deletion = page.getByRole("dialog", {
-    name: "Delete email connection?",
+    name: "Delete this email account?",
     exact: true,
   });
   await deletion
-    .getByRole("button", { name: "Delete connection", exact: true })
+    .getByRole("button", { name: "Delete email account", exact: true })
     .click();
   await expect(updated).not.toBeVisible();
   expect((await workspace()).connections).toHaveLength(0);
 
   await disabledEnvironmentJourney(page);
 
-  await page.getByRole("tab", { name: "Templates", exact: true }).click();
+  await page.getByRole("tab", { name: "Email designs", exact: true }).click();
   await page
     .getByLabel("Heading", { exact: true })
     .fill("Community calendar news");
@@ -144,14 +144,14 @@ export async function emailJourney(page: Page, anonymous: Page) {
       .frameLocator('iframe[title="Email design preview"]')
       .getByRole("link", { name: /Unsubscribe/ }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Connections", exact: true }).click();
-  await page.getByRole("tab", { name: "Templates", exact: true }).click();
+  await page.getByRole("tab", { name: "Sending", exact: true }).click();
+  await page.getByRole("tab", { name: "Email designs", exact: true }).click();
   await expect(page.getByLabel("Heading", { exact: true })).toHaveValue(
     "Community calendar news",
   );
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
-    page.getByText("Draft saved. Sending still uses the published template.", {
+    page.getByText("Draft saved. Emails still use the published design.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -160,7 +160,7 @@ export async function emailJourney(page: Page, anonymous: Page) {
       ?.published,
   ).toBeNull();
   await page.reload();
-  await page.getByRole("tab", { name: "Templates", exact: true }).click();
+  await page.getByRole("tab", { name: "Email designs", exact: true }).click();
   await expect(page.getByLabel("Heading", { exact: true })).toHaveValue(
     "Community calendar news",
   );
@@ -168,7 +168,7 @@ export async function emailJourney(page: Page, anonymous: Page) {
     .getByRole("button", { name: "Publish template", exact: true })
     .click();
   await expect(
-    page.getByText("Template published. Future emails use this design.", {
+    page.getByText("Design published. Emails use it from now on.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -246,11 +246,11 @@ async function disabledEnvironmentJourney(page: Page) {
       exact: true,
     });
     await expect(server).toContainText("Managed by server environment");
-    await expect(server).toContainText("Delivery disabled");
+    await expect(server).toContainText("Sending is off");
     await expect(server).toContainText("smtp.example.org");
     await expect(server).toContainText("587 · STARTTLS required");
     await expect(
-      server.getByRole("button", { name: "Send test", exact: true }),
+      server.getByRole("button", { name: "Send a test email", exact: true }),
     ).toBeDisabled();
     await expect(server.getByRole("textbox")).toHaveCount(0);
     for (const width of [1440, 390]) {
@@ -272,6 +272,6 @@ async function disabledEnvironmentJourney(page: Page) {
     await page.reload();
   }
   await expect(
-    page.getByText("Development email capture", { exact: true }),
+    page.getByText("Test mode: emails are not delivered", { exact: true }),
   ).toBeVisible();
 }

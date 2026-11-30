@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Dialog } from "@/ui/dialog";
 import { Notice } from "@/ui/primitives";
+import { ChoiceCards } from "@/ui/settings-widgets";
 import {
   connectionSaveSchema,
   type EmailConnectionView,
@@ -52,7 +53,7 @@ export function EmailConnectionDialog({
   }
   return (
     <Dialog
-      title={current ? "Edit email connection" : "Add email connection"}
+      title={current ? "Edit email account" : "Add email account"}
       onClose={close}
       canClose={() => !busy}
     >
@@ -61,12 +62,12 @@ export function EmailConnectionDialog({
         onSubmit={(event) => void submit(event)}
       >
         <p>
-          Save a connection, send a test to your own account, then choose it as
-          your sender.
+          Save the account, send yourself a test email, then choose Send
+          with this.
         </p>
         <fieldset disabled={busy}>
           <label>
-            Connection name
+            Name for this account
             <input
               required
               maxLength={80}
@@ -75,27 +76,35 @@ export function EmailConnectionDialog({
               onChange={(e) => change("name", e.target.value)}
             />
           </label>
-          <label>
-            Delivery provider
-            <select
-              value={value.provider}
-              onChange={(e) => {
-                const provider = e.target.value as "smtp" | "resend";
-                setValue({
-                  ...value,
-                  provider,
-                  smtp:
-                    provider === "smtp"
-                      ? { host: "", port: 587, username: "" }
-                      : null,
-                });
-                setSecret("");
-              }}
-            >
-              <option value="resend">Resend</option>
-              <option value="smtp">SMTP provider</option>
-            </select>
-          </label>
+          <ChoiceCards
+            legend="How this account sends email"
+            name="email-provider"
+            value={value.provider}
+            onChange={(provider) => {
+              setValue({
+                ...value,
+                provider,
+                smtp:
+                  provider === "smtp"
+                    ? { host: "", port: 587, username: "" }
+                    : null,
+              });
+              setSecret("");
+            }}
+            options={[
+              {
+                value: "resend",
+                label: "Resend",
+                description: "An email sending service. You need a key from resend.com.",
+              },
+              {
+                value: "smtp",
+                label: "Your email provider (SMTP)",
+                description:
+                  "Any mailbox, such as the one from your web hosting. You need its server name, username and password.",
+              },
+            ]}
+          />
           <div className="email-field-pair">
             <label>
               Sender name
@@ -119,12 +128,12 @@ export function EmailConnectionDialog({
             </label>
           </div>
           <p className="muted">
-            Use a sender address verified with your email provider.
+            Use an address your email provider lets you send from.
           </p>
           {value.smtp && (
             <>
               <label>
-                SMTP hostname
+                Outgoing mail server (SMTP)
                 <input
                   required
                   value={value.smtp.host}
@@ -150,7 +159,7 @@ export function EmailConnectionDialog({
                 </select>
               </label>
               <label>
-                SMTP username
+                Username
                 <input
                   required
                   autoComplete="off"
@@ -163,7 +172,7 @@ export function EmailConnectionDialog({
             </>
           )}
           <label>
-            {value.provider === "resend" ? "Resend API key" : "SMTP password"}
+            {value.provider === "resend" ? "Resend API key" : "Password"}
             <input
               type="password"
               autoComplete="new-password"
@@ -175,9 +184,9 @@ export function EmailConnectionDialog({
           </label>
           <p className="muted">
             {current
-              ? "Leave empty to keep the saved credential for the same account. "
+              ? "Leave empty to keep the saved one. "
               : ""}
-            Credentials are encrypted and never shown again.
+            It is stored encrypted and never shown again.
           </p>
           <details>
             <summary>Reply address (optional)</summary>
@@ -202,7 +211,7 @@ export function EmailConnectionDialog({
             Cancel
           </button>
           <button className="button button-accent" disabled={busy}>
-            {busy ? "Saving…" : "Save connection"}
+            {busy ? "Saving…" : "Save email account"}
           </button>
         </div>
       </form>

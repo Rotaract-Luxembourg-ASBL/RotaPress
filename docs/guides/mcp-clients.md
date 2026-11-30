@@ -17,7 +17,7 @@ There is no AI model or model-provider key in RotaPress.
    Choose the AI app in RotaPress to fill its callback automatically, create the
    connection, then copy its details into the client and approve access.
    Other apps and account-specific callbacks use **Advanced connection settings**.
-3. For clients using bearer credentials, select **Connections → MCP access key**
+3. For clients using bearer credentials, select **Connections → Access key**
    and generate a scoped key. For reference content, choose **Website recreation**
    under **Recreate an existing website** and grant each reference domain.
    Domain rules cover HTTPS on the root, `www` and subdomains; saved HTTPS origins
@@ -25,7 +25,7 @@ There is no AI model or model-provider key in RotaPress.
    pages, settings, images and Projects when enabled. Add **Publish
    reviewed images** only if you want requested image publication through the client;
    page publication needs its own permission.
-4. Open **Setup guide** for client examples and **Tools & connection test** for
+4. Open **Setup guide** for client examples and **Tools and test** for
    schemas and real tool requests. **Use in connection test** transfers a newly
    generated key directly to the tester. Keep credentials in protected settings.
 5. Give the assistant your source URL, required pages and verified club facts,

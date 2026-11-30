@@ -1,12 +1,12 @@
 # REST API reference and live tester
 
 Open **Settings → Other apps (API)**. This page
-has two sections: **API tokens** and **Documentation & tester**. The direct path
+has two sections: **Access keys** and **Reference and tester**. The direct path
 is `/admin/integrations/rest`; append `?tab=docs` to open the reference.
 
 1. Choose **Turn on API access** at the top of the page. It starts turned off. A current owner
    or administrator can generate a token even while access is disabled.
-2. In **API tokens**, enter a recognizable name and expiry. Choose actions by
+2. In **Access keys**, enter a recognizable name and expiry. Choose actions by
    group, or use **Select all**, **Clear all**, **Read only** or **Website drafts**.
    Reference reading and image imports require approved source rules: a bare domain
    covers its HTTPS/default-port host and subdomains; saved HTTPS origins remain

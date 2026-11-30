@@ -75,13 +75,13 @@ export async function automationDocsJourney(
       .getByRole("region", { name: "Try a request", exact: true })
       .getByRole("alert"),
   ).toHaveText("Enter valid JSON.");
-  await owner.getByRole("tab", { name: "API tokens", exact: true }).click();
+  await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
   // Keyboard tab navigation keeps entered work intact and restores focus.
   await owner
-    .getByRole("tab", { name: "API tokens", exact: true })
+    .getByRole("tab", { name: "Access keys", exact: true })
     .press("ArrowRight");
   await expect(
-    owner.getByRole("tab", { name: "Documentation & tester", exact: true }),
+    owner.getByRole("tab", { name: "Reference and tester", exact: true }),
   ).toBeFocused();
   await expect(jsonField).toHaveValue("{");
   const stored = await owner.evaluate(() =>
@@ -107,7 +107,7 @@ export async function automationDocsJourney(
   ).toHaveCount(0);
   await capture(owner, "mcp-guide");
   await owner
-    .getByRole("tab", { name: "Tools & connection test", exact: true })
+    .getByRole("tab", { name: "Tools and test", exact: true })
     .click();
   await expect(
     owner.getByRole("button", { name: "Download OpenAPI", exact: true }),

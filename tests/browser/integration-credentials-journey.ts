@@ -11,7 +11,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("heading", { name: "Other apps (API)", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect with OAuth" }),
+    owner.getByRole("heading", { name: "Connect an AI app" }),
   ).toHaveCount(0);
   const scopes = owner.getByRole("group", {
     name: "Allowed actions",
@@ -62,12 +62,12 @@ export async function integrationCredentialsJourney(owner: Page) {
     .getByLabel("Token name", { exact: true })
     .fill("Synthetic REST script");
   await owner
-    .getByRole("tab", { name: "Documentation & tester", exact: true })
+    .getByRole("tab", { name: "Reference and tester", exact: true })
     .click();
   await expect(
     owner.getByRole("button", { name: "Test MCP connection", exact: true }),
   ).toHaveCount(0);
-  await owner.getByRole("tab", { name: "API tokens", exact: true }).click();
+  await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
   await expect(owner.getByLabel("Token name", { exact: true })).toHaveValue(
     "Synthetic REST script",
   );
@@ -82,7 +82,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   const rest = (await response.json()) as Issued;
   expect(rest.key.startsWith("rp_rest_")).toBe(true);
   await expect(
-    owner.getByRole("heading", { name: "Save your API token", exact: true }),
+    owner.getByRole("heading", { name: "Save your access key", exact: true }),
   ).toBeVisible();
   expect(
     await owner
@@ -100,7 +100,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toHaveText("Request succeeded · HTTP 200");
   // REST token issuance and live requests work while MCP remains disabled.
   expect((await owner.request.get("/api/mcp")).status()).toBe(409);
-  await owner.getByRole("tab", { name: "API tokens", exact: true }).click();
+  await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
   await owner
     .getByRole("button", { name: "I saved the token", exact: true })
     .click();
@@ -163,9 +163,9 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Turn off AI assistants", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect with OAuth", exact: true }),
+    owner.getByRole("heading", { name: "Connect an AI app", exact: true }),
   ).toBeVisible();
-  await owner.getByRole("radio", { name: /^MCP access key/ }).check();
+  await owner.getByRole("radio", { name: /^Access key/ }).check();
   await owner
     .getByLabel("MCP key name", { exact: true })
     .fill("Synthetic MCP assistant");
