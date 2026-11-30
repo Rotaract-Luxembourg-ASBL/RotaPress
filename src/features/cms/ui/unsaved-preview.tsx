@@ -15,6 +15,7 @@ export function UnsavedPreview({
   onFullScreenChange,
   compositionEndpoint,
   refreshVersion = 0,
+  triggerId,
 }: {
   endpoint: string;
   payload: object;
@@ -25,6 +26,8 @@ export function UnsavedPreview({
   onFullScreenChange?: (open: boolean) => void;
   compositionEndpoint?: string;
   refreshVersion?: number;
+  /** Lets another control (the publish review) open this preview. */
+  triggerId?: string;
 }) {
   const [mode, setMode] = useState<"closed" | "side" | "full">("closed");
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
@@ -230,6 +233,7 @@ export function UnsavedPreview({
     <>
       <button
         ref={trigger}
+        id={triggerId}
         type="button"
         className="button button-outline button-small"
         disabled={disabled}

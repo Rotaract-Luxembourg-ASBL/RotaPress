@@ -10,6 +10,7 @@ import { isSitePart } from "../cms_schemas";
 import { UnsavedPreview } from "./unsaved-preview";
 import { editorEventTarget, observeEditorDocuments } from "./editor-documents";
 import { useCollectionReturn } from "@/ui/collection-return";
+import { editorPreviewTriggerId } from "./editor-publish-review";
 
 export function EditorToolbar({
   document: doc,
@@ -186,6 +187,7 @@ export function EditorToolbar({
       </div>
       <div className="editor-toolbar-actions">
         <UnsavedPreview
+          triggerId={editorPreviewTriggerId}
           compositionEndpoint={
             !doc.detail.event
               ? `/api/admin/cms/content/${doc.detail.id}/preview-composition`
@@ -216,17 +218,18 @@ export function EditorToolbar({
         </button>
         {canPublish && (
           <button
-            className="button button-accent button-small"
-            aria-label="Publish saved draft"
+            className="button button-accent button-small editor-publish"
             title={
-              doc.dirty
-                ? "Save your changes before publishing"
-                : "Publish the saved revision"
+              !doc.dirty && currentIsPublished
+                ? "Visitors already see this version"
+                : doc.detail.publishedRevisionId
+                  ? "Update what visitors see"
+                  : "Make this visible to visitors"
             }
             disabled={
-              doc.busy || doc.dirty || doc.readOnly || currentIsPublished
+              doc.busy || doc.readOnly || (!doc.dirty && currentIsPublished)
             }
-            onClick={() => doc.operation("publish")}
+            onClick={() => dialog("publish")}
           >
             {doc.detail.publishedRevisionId ? "Update" : "Publish"}
           </button>

@@ -17,6 +17,7 @@ import { editorRootZone, editorBlockCount } from "./editor-selection";
 import { EditorRecovery } from "./editor-recovery";
 import { EditorOutline } from "./editor-outline";
 import { editorEventTarget } from "./editor-documents";
+import { EditorPublishReview } from "./editor-publish-review";
 
 export function EditorWorkspace({
   document: doc,
@@ -353,7 +354,9 @@ export function EditorWorkspace({
         </span>
         <button onClick={() => setDialog("help")}>Editing help</button>
       </footer>
-      {dialog === "schedule" ? (
+      {dialog === "publish" ? (
+        <EditorPublishReview document={doc} close={() => setDialog(null)} />
+      ) : dialog === "schedule" ? (
         <PublicationDialog
           document={doc}
           canPublish={canPublish}

@@ -8,6 +8,11 @@ included.
 You can reopen the review when only a related form has saved changes; no page or
 menu edit is needed.
 
+To publish one page on its own, use **Publish** or **Update** in the page editor,
+or **Publish** in the page's menu under **Website → Pages**. See
+[editing pages](page-editor.md#publish-or-update). After the website is published,
+the page list shows each page's new status straight away.
+
 **Website → Menus** owns the homepage choice, Events landing-page choice and
 navigation links. Once the website has been published, opening its publication
 review from Menus defaults to **Menu only**.

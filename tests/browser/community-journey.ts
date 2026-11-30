@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import type { EventDraft } from "../../src/features/events/event_schemas";
@@ -92,14 +93,7 @@ export async function communityJourney(
     path: ".local/community-editor-mobile-preview.png",
     fullPage: true,
   });
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.goto("/pages/en/community-showcase");
   const carousel = visitor.getByRole("region", {
     name: "Community stories",

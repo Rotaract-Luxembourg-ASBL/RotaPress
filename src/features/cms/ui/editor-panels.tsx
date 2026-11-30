@@ -12,7 +12,7 @@ import { clubPageTitle } from "../page_title";
 import { EditorRevisionHistory } from "./editor-revision-history";
 
 export type EditorDialogName =
-  "revisions" | "duplicate" | "locale" | "help" | "schedule";
+  "revisions" | "duplicate" | "locale" | "help" | "schedule" | "publish";
 
 export function PageSettings({ document: doc }: { document: EditorDocument }) {
   const { metadata, detail, setMetadata } = doc;
@@ -185,7 +185,7 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
   );
 }
 
-function EditorDialog({
+export function EditorDialog({
   title,
   close,
   children,
@@ -225,7 +225,7 @@ export function DocumentDialog({
   document: doc,
   close,
 }: {
-  name: Exclude<EditorDialogName, "schedule">;
+  name: Exclude<EditorDialogName, "schedule" | "publish">;
   document: EditorDocument;
   close: () => void;
 }) {

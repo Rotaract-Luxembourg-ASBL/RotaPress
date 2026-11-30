@@ -149,11 +149,13 @@ export function WebsiteContentList({
   locale,
   kitId,
   canLeave,
+  menuPageIds,
 }: {
   kind: "page" | "section";
   locale: CmsLocale;
   kitId?: KitId;
   canLeave: () => boolean;
+  menuPageIds?: string[];
 }) {
   const [creating, setCreating] = useState(false);
   return (
@@ -163,6 +165,7 @@ export function WebsiteContentList({
         locale={locale}
         create={() => setCreating(true)}
         canLeave={canLeave}
+        menuPageIds={menuPageIds}
       />
       {creating && (
         <NewContent

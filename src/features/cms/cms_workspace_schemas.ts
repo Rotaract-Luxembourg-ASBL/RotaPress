@@ -29,6 +29,8 @@ export type PageRow = CmsSummary & {
   position: number;
   placementVersion: number;
   childCount: number;
+  /** Who saved the latest draft; present only in the administration list. */
+  updatedBy?: string | null;
 };
 export type PageCollection = {
   items: PageRow[];

@@ -16,7 +16,7 @@ import { useEditorHistory } from "./use-editor-history";
 import { useEditorCheckpoint } from "./use-editor-checkpoint";
 import { observeEditorDocuments } from "./editor-documents";
 
-export type DocumentOperation = "publish" | "unpublish" | "archive" | "restore";
+export type DocumentOperation = "unpublish" | "archive" | "restore";
 
 export function useEditorDocument(initial: CmsDetail) {
   const router = useRouter();
@@ -91,6 +91,44 @@ export function useEditorDocument(initial: CmsDetail) {
     [resetHistory],
   );
 
+  /** Saves the open content as the draft. Throws; the caller reports the error. */
+  const saveDraft = useCallback(async () => {
+    await checkpoint.settle();
+    const next = await request<CmsDetail>(`${base}/save`, {
+      method: "POST",
+      body: JSON.stringify({
+        locale: detail.locale,
+        expectedRevisionId: detail.draft.id,
+        title: metadata.title,
+        slug: metadata.slug,
+        description: metadata.description,
+        socialImageId: metadata.socialImageId,
+        data: { root: metadata.data.root, content: data.content },
+      }),
+    });
+    // Preserve selection and undo history unless server normalization changed the blocks.
+    apply(
+      next,
+      JSON.stringify(next.draft.data.content) !== JSON.stringify(data.content),
+    );
+    setConflicted(false);
+    let recoveryCleared = true;
+    try {
+      await checkpoint.discard();
+    } catch {
+      recoveryCleared = false;
+    }
+    return { next, recoveryCleared };
+  }, [
+    apply,
+    base,
+    data.content,
+    detail.draft.id,
+    detail.locale,
+    metadata,
+    checkpoint,
+  ]);
+
   const save = useCallback(async () => {
     if (inFlight.current || readOnly) return;
     inFlight.current = true;
@@ -98,34 +136,12 @@ export function useEditorDocument(initial: CmsDetail) {
     setError(undefined);
     setMessage(undefined);
     try {
-      await checkpoint.settle();
-      const next = await request<CmsDetail>(`${base}/save`, {
-        method: "POST",
-        body: JSON.stringify({
-          locale: detail.locale,
-          expectedRevisionId: detail.draft.id,
-          title: metadata.title,
-          slug: metadata.slug,
-          description: metadata.description,
-          socialImageId: metadata.socialImageId,
-          data: { root: metadata.data.root, content: data.content },
-        }),
-      });
-      // Preserve selection and undo history unless server normalization changed the blocks.
-      apply(
-        next,
-        JSON.stringify(next.draft.data.content) !==
-          JSON.stringify(data.content),
+      const { recoveryCleared } = await saveDraft();
+      setMessage(
+        recoveryCleared
+          ? "Draft saved. Your public page has not changed."
+          : "Draft saved. Your earlier recovery copy could not be cleared; review it when reopening this page.",
       );
-      setMessage("Draft saved. Your public page has not changed.");
-      setConflicted(false);
-      try {
-        await checkpoint.discard();
-      } catch {
-        setMessage(
-          "Draft saved. Your earlier recovery copy could not be cleared; review it when reopening this page.",
-        );
-      }
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409)
         setConflicted(true);
@@ -134,16 +150,51 @@ export function useEditorDocument(initial: CmsDetail) {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [
-    apply,
-    base,
-    data.content,
-    readOnly,
-    detail.draft.id,
-    detail.locale,
-    metadata,
-    checkpoint,
-  ]);
+  }, [readOnly, saveDraft]);
+
+  /**
+   * Publish or Update in one step: open changes are saved as the draft first,
+   * then that exact saved draft is published. The server applies every
+   * publication rule to the saved version, as before.
+   */
+  const publish = useCallback(async () => {
+    if (inFlight.current || readOnly) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(undefined);
+    setMessage(undefined);
+    let revisionId = detail.draft.id;
+    let saved = false;
+    try {
+      if (dirty) {
+        revisionId = (await saveDraft()).next.draft.id;
+        saved = true;
+      }
+      const next = await request<CmsDetail>(`${base}/publish`, {
+        method: "POST",
+        body: JSON.stringify({
+          locale: detail.locale,
+          expectedRevisionId: revisionId,
+        }),
+      });
+      apply(next, false);
+      setMessage("Published. Visitors now see this version.");
+    } catch (cause) {
+      if (dirty && !saved) {
+        if (cause instanceof ApiError && cause.status === 409)
+          setConflicted(true);
+        setError(`${errorMessage(cause)} Your entered content is still here.`);
+      } else
+        setError(
+          saved
+            ? `${errorMessage(cause)} Your changes are saved as a draft; the public page has not changed.`
+            : errorMessage(cause),
+        );
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }, [apply, base, detail.draft.id, detail.locale, dirty, readOnly, saveDraft]);
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -171,9 +222,7 @@ export function useEditorDocument(initial: CmsDetail) {
   async function operation(name: DocumentOperation, revisionId?: string) {
     if (inFlight.current || readOnly) return;
     if (dirty) {
-      setError(
-        "Save your entered content first. Publication and restoration use saved revisions.",
-      );
+      setError("Save your changes first, then try again.");
       return;
     }
     const prompts = {
@@ -183,15 +232,12 @@ export function useEditorDocument(initial: CmsDetail) {
         "Remove this language from the public website? Saved revisions will be kept.",
       restore:
         "Create a new draft from this revision? The live version will stay unchanged.",
-      publish: null,
     };
     const prompt =
       isSitePart(detail.kind) && name !== "restore"
-        ? name === "publish"
-          ? `Publish this shared ${detail.kind}? ${detail.affectedPages.length} published club pages currently use it. Pages and event pages inherit the default selected in Site settings. Publishing an alternative does not select it as the default.`
-          : `Remove this shared ${detail.kind}${name === "archive" ? " in every language" : ` in ${detail.locale.toUpperCase()}`}? Affected pages will use the original default layout. Saved revisions will be kept.`
+        ? `Remove this shared ${detail.kind}${name === "archive" ? " in every language" : ` in ${detail.locale.toUpperCase()}`}? Affected pages will use the original default layout. Saved revisions will be kept.`
         : prompts[name];
-    if (prompt && !window.confirm(prompt)) return;
+    if (!window.confirm(prompt)) return;
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -207,13 +253,11 @@ export function useEditorDocument(initial: CmsDetail) {
       });
       apply(next, name === "restore");
       setMessage(
-        name === "publish"
-          ? "Published. The website now shows this saved revision."
-          : name === "restore"
-            ? "Revision restored to a new draft. Publish deliberately when ready."
-            : name === "archive"
-              ? "Content archived."
-              : "Unpublished. The content is no longer public.",
+        name === "restore"
+          ? "Revision restored to a new draft. Publish deliberately when ready."
+          : name === "archive"
+            ? "Content archived."
+            : "Unpublished. The content is no longer public.",
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -281,6 +325,7 @@ export function useEditorDocument(initial: CmsDetail) {
     clearMessage: () => setMessage(undefined),
     dirty,
     save,
+    publish,
     operation,
     copy,
     checkpoint,

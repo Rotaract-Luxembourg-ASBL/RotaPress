@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 
@@ -95,12 +96,7 @@ export async function pageSettingsJourney(
     ).toBe(true);
     await page.screenshot({ path: `.local/page-settings-${device}.png` });
   }
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.goto(newPath);
   await expect(visitor).toHaveTitle(`${title} | Synthetic CMS Club`);
   await expect(visitor.locator('meta[name="description"]')).toHaveAttribute(
@@ -141,12 +137,7 @@ export async function pageSettingsJourney(
   ).toHaveValue(draft.description);
   await visitor.reload();
   await expect(visitor).toHaveTitle(new RegExp(title));
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.goto(oldPath);
   await expect(visitor).toHaveTitle(new RegExp(draft.title));
   await expect.poll(publicDescription).toBe(draft.description);
