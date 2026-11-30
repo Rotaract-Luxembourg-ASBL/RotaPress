@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type MouseEvent } from "react";
 import { PageHeading, Notice, Loading } from "@/ui/primitives";
+import { useCurrentUser } from "@/ui/admin-shell";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { Dialog } from "@/ui/dialog";
@@ -83,6 +84,7 @@ function EmailStatus({ data }: { data: EmailWorkspace }) {
 }
 
 export function EmailSettings() {
+  const me = useCurrentUser();
   const resource = useResource<EmailWorkspace>(endpoint);
   const [saved, setSaved] = useState<EmailWorkspace>();
   const [tab, setTab] = useState("connections");
@@ -110,7 +112,7 @@ export function EmailSettings() {
       );
       setReceipt(
         operation === "testConnection"
-          ? "Test email sent to your own address. Check your inbox to confirm it arrived."
+          ? `Test email sent to ${me.actor?.email ?? "your own address"}. Check that inbox to confirm it arrived.`
           : operation === "publishTemplate"
             ? "Design published. Emails use it from now on."
             : operation === "saveTemplate"

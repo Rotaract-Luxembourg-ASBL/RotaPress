@@ -46,25 +46,28 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
     .getByRole("main")
     .getByRole("link", { name: "Settings", exact: true });
   // Leaving a changed form asks once. A closed form no longer counts as unsaved.
-  await owner.getByLabel("City", { exact: true }).fill("Unsaved town");
-  owner.once("dialog", (dialog) => void dialog.accept());
-  await back.click();
-  await owner.getByRole("link", { name: /^Sign-in options/ }).click();
-  await expect(
-    owner.getByRole("radio", { name: /^Email code or Google/ }),
-  ).toBeChecked();
-  let asked = 0;
-  const count = (dialog: Dialog) => {
-    asked += 1;
-    void dialog.accept();
+  // The journey's owner page accepts every prompt (cms.spec); record them here.
+  const prompts: string[] = [];
+  const record = (dialog: Dialog) => {
+    prompts.push(dialog.message());
   };
-  owner.on("dialog", count);
+  owner.on("dialog", record);
+  await owner.getByLabel("City", { exact: true }).fill("Unsaved town");
   await back.click();
   await expect(
     owner.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  owner.off("dialog", count);
-  expect(asked).toBe(0);
+  expect(prompts).toEqual(["Leave without saving your settings?"]);
+  await owner.getByRole("link", { name: /^Sign-in options/ }).click();
+  await expect(
+    owner.getByRole("radio", { name: /^Email code or Google/ }),
+  ).toBeChecked();
+  await back.click();
+  await expect(
+    owner.getByRole("heading", { name: "Settings", exact: true }),
+  ).toBeVisible();
+  owner.off("dialog", record);
+  expect(prompts).toHaveLength(1);
   expect(
     (
       await owner.request
