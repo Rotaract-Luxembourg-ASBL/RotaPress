@@ -24,7 +24,7 @@ positive control; repeat it with an unrelated identity and forged authority fiel
 | Surface             | Required checks and existing regression locations                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Setup and recovery  | Verified nominated identity, expiring one-use claim, replay/races, recent sign-in, and per-identity attempt isolation: `membership.test.ts`, `hosting.test.ts`, `owner-endpoint-boundary.test.ts`                                                 |
-| Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks and revocation: `auth_boundary.test.ts`, `google-auth.test.ts`, B01                                                               |
+| Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks, revocation and per-target sign-in limits: `auth_boundary.test.ts`, `google-auth.test.ts`, `visitor-limits.test.ts`, `shared-hosting-limits.test.ts`, B01 |
 | Private API         | Server authorization on every path, organization/event/record scope, strict input, bounded bodies, no-store responses and generic internal errors: B01 `api-security-journey.ts`, owning domain tests                                             |
 | REST and MCP        | Shared scopes/services, unknown-tool denial, closed outputs, session/key revocation, exact-target publication, explicit participant grants, current resource scope and connection-bound execution/export receipts: C14 and B01 automation helpers |
 | CMS and files       | Private revisions/previews/media, nested sanitization, validated media references, safe upload types, bounded decoding and storage paths: `cms.test.ts`, `media.test.ts`, `media_boundary.test.ts`, B02                                           |
@@ -58,6 +58,84 @@ can exhaust. Test anonymous rejection, another actor's exhausted quota, and the
 owner's independent allowance. Keep existing claim and domain authorization checks.
 Public intake and authentication also need bounded requests and deployment-level
 abuse controls; an application quota does not establish resistance to flooding.
+
+## Rate limits without a trustworthy address
+
+`ROTAPRESS_PROXY=trusted` (Docker behind Caddy) keys visitor limits by the
+edge's `X-Real-IP`. With `none` (shared hosting, local development and the test
+suites) the application cannot learn the visitor's address and ignores every
+forwarding header a browser sends, including `X-Forwarded-For`, `X-Real-IP` and
+`CF-Connecting-IP`. Every request then reaches Better Auth from one address, so
+its per-address bucket would be one bucket for the whole club. Instead each
+request is counted against the target it names, then against an
+installation-wide cap ([visitor_limits.ts](../../src/core/auth/visitor_limits.ts),
+[email_code_limits.ts](../../src/core/auth/email_code_limits.ts)). A full cap
+refuses before a target bucket is written, and a refused target never counts
+against the cap. Keys anyone can invent share one small bucket instead.
+
+| Request                        | `trusted`: per edge address | `none`: per target, checked first            | `none`: whole installation |
+| ------------------------------ | --------------------------- | -------------------------------------------- | -------------------------- |
+| Send an email code             | 5 a minute                  | 5 a minute and 10 an hour per inbox          | 30 a minute                |
+| Verify an email code           | 10 a minute                 | 10 a minute per inbox                        | 100 a minute               |
+| Start Google sign-in           | 10 a minute                 | none (no target)                             | 60 a minute                |
+| Google callback                | 20 a minute                 | none (random state)                          | 120 a minute               |
+| Session read, sign-out         | 100 a minute                | none                                         | 600 a minute               |
+| OAuth authorize, token, revoke | 30, 20, 30 a minute         | the same per registered client               | 300, 200, 300 a minute     |
+| OAuth, unregistered client ids | (per address, above)        | 30 a minute for all of them together         | (counted in the row above) |
+| OAuth protocol, all steps      | 120 a minute                | per client, above                            | above                      |
+| Automation credential check    | 240 a minute                | none before verification (own key limits)    | none                       |
+
+An inbox is the address trimmed and lowercased, without a `+tag`, and without
+dots for Gmail, so aliases share one inbox's allowance. That key is only for
+counting, never for sending, and buckets store an HMAC of it with a key derived
+from the server secret. The limit counts the inbox a visitor entered whether or
+not it has an account, and the refusal has one wording, so neither reveals an
+account. Automation credentials are not counted before verification: a valid
+one keeps its own key and connection limits, and a refused or expired one always
+gets its 401 with the OAuth challenge that makes clients refresh.
+
+Email codes have eight digits and allow three guesses each. Without a trusted
+address the caps for the whole club bound guessing across accounts: at most
+min(100, 3 × 30) = 90 guesses a minute, about a 0.13% chance a day of guessing
+some account's code, against 1.44% for six-digit codes behind the former
+shared bucket of 10 verifications a minute. One account allows at most 30 guesses
+an hour. Someone who knows an address can still hold that one inbox at its
+limit, and a flood spread over many inboxes fills a cap for as long as it lasts.
+
+After a successful email sign-in the browser keeps a signed known-device cookie
+(`rotapress_known_device`, HttpOnly, path `/api/auth`, 180 days) for that inbox.
+It skips only the installation-wide email caps, so members can still sign in with
+an email code from their usual browser during such a flood; their inbox limits
+still apply, and it grants no access. Google sign-in has no such path: starting
+it has one cap of 60 a minute for the whole club, with no target to count, so 61
+requests a minute block Google sign-in for everyone, including staff who must use
+Google, for as long as the flood lasts. New browsers, new members and Google
+sign-in are the remaining cases for host- or CDN-level abuse protection.
+
+The application limiter keeps its rows in Better Auth's `rate_limit` table, and
+Better Auth deletes rows older than its longest rule window whenever one of its
+windows resets. A rule that matches no request declares the longest application
+window (one day, [limiter_retention.ts](../../src/core/auth/limiter_retention.ts)),
+so hourly and daily application windows hold; the limiter refuses longer ones.
+
+Other visitor limits keep one key in both modes: public form submissions (120 a
+minute for the installation), anonymous calendar reads (240) and feeds (120),
+Luma webhooks (120), refused cron calls (20), the setup link exchange (10), setup
+link requests (60 for the installation, 5 per entered address) and unsubscribe
+links (20 per link). Signed-in requests are keyed by the trusted
+user, key or connection and do not depend on the proxy. Regressions:
+`visitor-limits.test.ts` (rules, trusted-mode keys, aliases, identical refusals,
+the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`
+and `shared-hosting-limits.test.ts` (real Better Auth storage, routes, OAuth
+clients, the cleanup and the application limiter on both engines).
+
+Trusting a header that the host's web server sets (LiteSpeed or Apache in front
+of Passenger, or Cloudflare's `CF-Connecting-IP`) would restore per-visitor
+limits, but only with evidence from that host: that the application cannot be
+reached except through that server, that the server overwrites the header rather
+than appending a browser's value, which header carries the visitor and not the
+CDN, and that the CDN's addresses are the only peers allowed to set it. Until
+then shared hosting stays on `none`.
 
 ## Run the checks
 

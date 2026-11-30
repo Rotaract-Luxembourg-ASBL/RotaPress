@@ -54,7 +54,7 @@ async function mailboxCode(
           `http://127.0.0.1:18025/api/v1/message/${message.ID}`,
         );
         const payload = (await detail.json()) as { Text: string };
-        code = payload.Text.match(/\b\d{6}\b/)?.[0];
+        code = payload.Text.match(/\b\d{8}\b/)?.[0];
         return Boolean(code);
       },
       { message: "A real verification email arrives in project Mailpit" },
@@ -92,8 +92,8 @@ async function signIn(
   }
   let response = await sendCode();
   if (response.status() === 429) {
-    // All loopback clients share the real server bucket. Respect its retry
-    // interval when this multi-account journey consumes the five-code budget.
+    // Without a trusted proxy all clients share the installation-wide cap.
+    // Respect its retry interval if this multi-account journey reaches it.
     const retrySeconds = Number(response.headers()["x-retry-after"]);
     expect(retrySeconds).toBeGreaterThan(0);
     expect(retrySeconds).toBeLessThanOrEqual(60);

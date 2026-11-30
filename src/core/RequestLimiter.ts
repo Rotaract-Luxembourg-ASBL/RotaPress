@@ -6,6 +6,17 @@ import { rateLimit } from "@schema/auth";
 import type { Database } from "@/infrastructure/database/client";
 import { DomainError } from "./authorization/AuthorizationService";
 
+/**
+ * The longest window any application limit may use. These rows share Better
+ * Auth's rate-limit table, whose cleanup deletes rows older than its longest
+ * rule window; `limiterRetention` (core/auth/limiter_retention.ts) declares
+ * this window to Better Auth so longer application windows are not cut short.
+ */
+export const longestLimiterWindow = 24 * 60 * 60;
+
+const limiterKey = (scope: string, identity: string) =>
+  `app:${scope}:${createHash("sha256").update(identity).digest("hex")}`;
+
 export class RequestLimiter {
   constructor(private readonly db: Database) {}
 
@@ -15,7 +26,9 @@ export class RequestLimiter {
     max: number,
     windowSeconds = 60,
   ): Promise<void> {
-    const key = `app:${scope}:${createHash("sha256").update(identity).digest("hex")}`;
+    if (windowSeconds > longestLimiterWindow)
+      throw new Error("A limiter window exceeds the retained window.");
+    const key = limiterKey(scope, identity);
     const now = Date.now();
     const cutoff = now - windowSeconds * 1000;
     const expired = sql`${rateLimit.lastRequest} < ${cutoff}`;
@@ -46,5 +59,23 @@ export class RequestLimiter {
         429,
       );
     }
+  }
+
+  /** Whether a bucket is already full, without counting or creating a row. */
+  async full(
+    scope: string,
+    identity: string,
+    max: number,
+    windowSeconds = 60,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ count: rateLimit.count, lastRequest: rateLimit.lastRequest })
+      .from(rateLimit)
+      .where(eq(rateLimit.key, limiterKey(scope, identity)));
+    return (
+      row !== undefined &&
+      row.lastRequest >= Date.now() - windowSeconds * 1000 &&
+      row.count >= max
+    );
   }
 }

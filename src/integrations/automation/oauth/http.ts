@@ -1,11 +1,16 @@
 import "server-only";
 import { z } from "zod";
-import { authenticationHandler, auth } from "@/core/auth/server";
+import { authenticationHandler, auth, visitorLimits } from "@/core/auth/server";
+import { eq } from "drizzle-orm";
+import { oauthClient } from "@schema/oauth";
 import { authenticationAddress } from "@/core/auth/request_address";
+import {
+  oauthClientBuckets,
+  unknownOAuthClients,
+} from "@/core/auth/visitor_limits";
 import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { readBoundedBody } from "@/core/http";
-import { services } from "@/composition/services";
 import { oauthAccess, automationAvailability } from "@/composition/automation";
 import { automationResource } from "@/core/auth/automation_oauth";
 import { db } from "@/infrastructure/database/client";
@@ -32,6 +37,28 @@ const revokeInput = z.strictObject({
   client_id: z.string().min(1).max(200).optional(),
   client_secret: z.string().min(1).max(300).optional(),
 });
+
+/**
+ * Without the trusted proxy, each registered client has its own bucket per
+ * protocol step, and every unregistered id shares one small bucket: invented ids
+ * cannot fill Better Auth's installation-wide cap, checked afterwards, that
+ * registered clients use. The answer for an unknown id is Better Auth's own.
+ */
+async function limitClient(
+  path: keyof typeof oauthClientBuckets,
+  clientId: string | null | undefined,
+) {
+  if (!visitorLimits.perTarget) return;
+  const [client] = clientId
+    ? await db
+        .select({ disabled: oauthClient.disabled })
+        .from(oauthClient)
+        .where(eq(oauthClient.clientId, clientId))
+    : [];
+  if (client && client.disabled !== true)
+    await visitorLimits.byTarget(clientId!, [oauthClientBuckets[path]]);
+  else await visitorLimits.byInstallation(unknownOAuthClients);
+}
 
 function problem(error = "invalid_request", status = 400) {
   return Response.json(
@@ -62,7 +89,11 @@ export async function oauthProtocolRequest(
     const address = authenticationAddress(headers, config.ROTAPRESS_PROXY);
     headers.set("x-real-ip", address);
     headers.set("x-forwarded-for", address);
-    await services.limiter.consume("oauth-protocol", address, 120);
+    await visitorLimits.byAddress(headers, {
+      scope: "oauth-protocol",
+      max: 120,
+      window: 60,
+    });
     let forwarded: Request;
     if (path === "/oauth2/authorize" && request.method === "GET") {
       const params = url.searchParams;
@@ -78,6 +109,7 @@ export async function oauthProtocolRequest(
         (params.has("scope") && !params.get("scope")?.trim())
       )
         return problem();
+      await limitClient(path, params.get("client_id"));
       // An omitted scope uses Better Auth's registered client defaults. Never
       // replace an explicitly requested subset with more allowed actions.
       // Offer renewal even for clients that request only an application action.
@@ -117,6 +149,11 @@ export async function oauthProtocolRequest(
         // the stored refresh grant and client-resource registration.
         parsed.resource = automationResource;
       }
+      // Clients authenticate with client_secret_post or none: the id is in the body.
+      await limitClient(
+        path === "/oauth2/token" ? path : "/oauth2/revoke",
+        parsed.client_id,
+      );
       headers.delete("cookie");
       headers.delete("content-length");
       headers.set("content-type", "application/x-www-form-urlencoded");

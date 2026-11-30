@@ -36,8 +36,7 @@ export async function POST(request: Request) {
       // a low limit there would let anyone lock the owner out. The client cap only
       // bounds floods; the low limit counts per address (stored hashed), which
       // other addresses cannot use up and which says nothing about the owner.
-      // Windows stay at one minute: Better Auth prunes rate-limit rows older than
-      // its longest window (60 s). The email caps live in the service's records.
+      // Both windows are one minute; the email caps live in the service's records.
       await services.limiter.consume(
         "setup-link-requests",
         authenticationAddress(request.headers, config.ROTAPRESS_PROXY),

@@ -40,14 +40,14 @@ export function installationEmailChecks(
     );
     const mailer = new ApplicationMailer(db, delivery, preferences);
     await expect(
-      mailer.sendVerificationCode(owner.email, "123456"),
+      mailer.sendVerificationCode(owner.email, "12345678"),
     ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     await prepareClaim(owner);
     await expect(
-      mailer.sendVerificationCode(outsider.email, "123456"),
+      mailer.sendVerificationCode(outsider.email, "12345678"),
     ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     expect(send).not.toHaveBeenCalled();
-    await mailer.sendVerificationCode(owner.email, "123456");
+    await mailer.sendVerificationCode(owner.email, "12345678");
     expect(send).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledWith(
       connection,
@@ -59,7 +59,7 @@ export function installationEmailChecks(
       .set({ claimExpiresAt: new Date(0) })
       .where(eq(installation.id, 1));
     await expect(
-      mailer.sendVerificationCode(owner.email, "123456"),
+      mailer.sendVerificationCode(owner.email, "12345678"),
     ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     expect(send).toHaveBeenCalledOnce();
 

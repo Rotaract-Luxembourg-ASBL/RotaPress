@@ -11,6 +11,8 @@ import { auditEntry, installation, membership, organization } from "../../db/mar
 import { contentGeneration } from "../../db/mariadb/schema/content-generation";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import { sessionAuthenticationMethod } from "../../src/core/auth/session_policy";
+import { emailCodePattern, emailCodePolicy } from "../../src/core/auth/email_code_policy";
+import { authenticationRateRules } from "../../src/core/auth/visitor_limits";
 import { InstallationService } from "../../src/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import {
@@ -68,16 +70,14 @@ function createAuth() {
       storage: "database",
       window: 60,
       max: 100,
-      customRules: {
-        "/email-otp/send-verification-otp": { window: 60, max: 5 },
-        "/sign-in/email-otp": { window: 60, max: 10 },
-      },
+      // Shared hosting runs without a trusted proxy.
+      customRules: authenticationRateRules("none"),
     },
     plugins: [
       emailOTP({
-        otpLength: 6,
-        expiresIn: 300,
-        allowedAttempts: 3,
+        otpLength: emailCodePolicy.length,
+        expiresIn: emailCodePolicy.expiresInSeconds,
+        allowedAttempts: emailCodePolicy.attempts,
         storeOTP: "hashed",
         async sendVerificationOTP({ email, otp }) {
           codes.set(email, otp);
@@ -137,7 +137,7 @@ describe("C01 protected owner setup on real MariaDB 11.4", () => {
     const sent = await auth.handler(post("/email-otp/send-verification-otp", { email, type: "sign-in" }));
     expect(sent.status).toBe(200);
     const otp = codes.get(email);
-    expect(otp).toMatch(/^\d{6}$/u);
+    expect(otp).toMatch(emailCodePattern);
     const [stored] = await rows<{ value: string }>(migrator, "SELECT value FROM verification");
     expect(stored?.value).not.toContain(otp!);
     expect(await rows(migrator, "SELECT `key` FROM rate_limit")).not.toHaveLength(0);

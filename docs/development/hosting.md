@@ -101,8 +101,19 @@ The app and PostgreSQL have no host ports in `compose.production.yaml`.
 `ROTAPRESS_PROXY=trusted` enables per-client authentication rate limits using one
 valid `X-Real-IP`. Enable it only when the app is reachable solely through an
 edge that overwrites that header. Forwarding chains are ignored. Otherwise leave
-`ROTAPRESS_PROXY=none` to keep the conservative shared bucket. Never expose a
-trusted-mode app port directly. Validate any additional proxy/CDN trust boundary.
+`ROTAPRESS_PROXY=none`: every forwarding header is ignored, and sign-in, OAuth and
+automation limits count per target instead (the inbox or registered OAuth client
+a request names) under a larger cap for the whole installation. A flood against
+one inbox or client no longer blocks anyone else. A visitor who spreads requests
+over many inboxes can still fill a cap for the whole club while the flood lasts:
+browsers that signed in with an email code before keep getting codes, but new
+browsers wait. Google sign-in has only one cap for the whole club (60 starts a
+minute), so 61 requests a minute block it for everyone, including staff who must
+use Google, while the flood lasts. Keep the host's or CDN's abuse protection on.
+See
+[rate limits without a trustworthy address](security-testing.md#rate-limits-without-a-trustworthy-address).
+Never expose a trusted-mode app port directly. Validate any additional proxy/CDN
+trust boundary.
 
 - **Docker VPS:** Compose provisions the app, PostgreSQL, proxy and persistent disks.
 - **Coolify/Dokploy or an existing Docker proxy:** retain web/database and volumes,

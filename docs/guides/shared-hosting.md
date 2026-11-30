@@ -423,13 +423,20 @@ setup links or email codes.
   lower. A backup that runs out of space stops and removes what it wrote.
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
-- Client addresses: behind the host's proxy, RotaPress counts sign-in and form
-  limits per installation (`ROTAPRESS_PROXY=none`) until the host is proven to
-  overwrite `X-Real-IP`, so other visitors' requests count against the owner's.
-  Setup link requests are counted per entered address instead; only a flood of
-  60 requests a minute reaches their shared cap. Someone who knows the
-  owner email can trigger the day's ten setup link emails, each replacing a link
-  at least ten minutes old.
+- Client addresses: behind the host's proxy RotaPress cannot learn a visitor's
+  address (`ROTAPRESS_PROXY=none`) and ignores forwarding headers until the host
+  is proven to overwrite one. Sign-in limits count per inbox and AI clients per
+  registered client, each under a larger cap for the whole club, so a flood
+  against one address does not stop anyone else signing in. A flood spread over
+  many addresses fills that cap while it lasts: browsers that signed in with an
+  email code before still get codes, new ones wait. Google sign-in has only one
+  cap for the whole club (60 starts a minute), so a flood of 61 a minute blocks
+  it for everyone, including staff who must use Google. Keep the host's or
+  Cloudflare's abuse protection on. Setup link requests are counted per entered address; only a flood of 60
+  requests a minute reaches their shared cap. Someone who knows the owner email
+  can trigger the day's ten setup link emails, each replacing a link at least ten
+  minutes old. Public forms and calendar feeds keep one limit for the club
+  ([rate limits](../development/security-testing.md#rate-limits-without-a-trustworthy-address)).
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when
   previews are unavailable.

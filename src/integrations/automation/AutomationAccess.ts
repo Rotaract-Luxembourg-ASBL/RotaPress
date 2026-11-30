@@ -13,7 +13,7 @@ import type { RequestLimiter } from "@/core/RequestLimiter";
 import type { Database } from "@/infrastructure/database/client";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import { config } from "@/core/config";
-import { authenticationAddress } from "@/core/auth/request_address";
+import { VisitorLimits } from "@/core/auth/visitor_limits";
 import {
   automationScopeSchema,
   connectionInput,
@@ -146,12 +146,22 @@ export class AutomationAccess {
     request: Request,
     options: { transport: AutomationTransport; consumeQuota?: boolean },
   ): Promise<AutomationPrincipal> {
+    // Behind the trusted proxy: per client address, before verification. Without
+    // it there is no address to count, and a shared bucket would let anyone turn
+    // every refused or expired credential's 401 (and its OAuth challenge, which
+    // makes clients refresh) into a 429. Valid credentials keep their own limits.
     if (options.consumeQuota !== false)
-      await this.limiter.consume(
-        "automation-auth",
-        authenticationAddress(request.headers, config.ROTAPRESS_PROXY),
-        240,
+      await new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY).byAddress(
+        request.headers,
+        { scope: "automation-auth", max: 240, window: 60 },
       );
+    return this.verify(request, options);
+  }
+
+  private async verify(
+    request: Request,
+    options: { transport: AutomationTransport; consumeQuota?: boolean },
+  ): Promise<AutomationPrincipal> {
     const oauthBearer = /^Bearer (rpo_[A-Za-z0-9_-]{20,200})$/.exec(
       request.headers.get("authorization") ?? "",
     );
