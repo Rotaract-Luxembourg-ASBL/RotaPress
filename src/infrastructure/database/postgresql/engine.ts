@@ -13,7 +13,7 @@ import type { DatabaseEngine } from "../database_target";
 
 /*
  * PostgreSQL 17 engine module, selected by the `@engine` alias in tsconfig.json.
- * Shared code imports `@engine` and `@schema/*`; db/mariadb/tsconfig.json points the
+ * Shared code imports `@engine` and `@schema/*`; tsconfig.mariadb.json points the
  * same aliases at the MariaDB engine, so each build type-checks one engine. The
  * dialect helpers below keep PostgreSQL's existing SQL; the MariaDB module exports
  * the same names with equivalent MariaDB statements.

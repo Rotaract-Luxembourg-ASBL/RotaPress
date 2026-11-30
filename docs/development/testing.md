@@ -26,6 +26,10 @@ requests open longer than 3 s and event-loop stalls (paths only). When a browser
 journey fails in CI, the job uploads `test-results/` as `browser-failure-<engine>`
 with the failing pages' snapshots and screenshots.
 
+The Vitest and Playwright configurations live in `tests/config/`; the package scripts pass them
+explicitly, so use `node scripts/pnpm.mjs test:critical` or `test:smoke` (with optional file filters)
+rather than running `vitest` or `playwright` bare.
+
 The normal application completion check combines these steps:
 
 ```sh
