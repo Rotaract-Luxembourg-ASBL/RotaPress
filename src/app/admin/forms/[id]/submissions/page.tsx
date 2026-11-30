@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SubmissionsList } from "@/features/forms/ui/submissions-list";
 
-export const metadata: Metadata = { title: "Form submissions" };
+export const metadata: Metadata = { title: "Form responses" };
 
 export default async function SubmissionsPage({
   params,

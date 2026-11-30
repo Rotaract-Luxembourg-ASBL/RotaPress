@@ -401,12 +401,36 @@ export async function formsJourney({
   });
   await publicPage.goto("/pages/en/home");
   const renderedForm = publicPage.locator(".forms-public");
+  // Sending too early lists what is missing and marks each question; nothing is sent.
+  await renderedForm
+    .getByRole("button", { name: "Send message", exact: true })
+    .click();
+  const problems = renderedForm.getByRole("alert");
+  await expect(problems).toContainText("3 answers need your attention");
+  await expect(problems).toBeFocused();
+  await expect(
+    renderedForm.getByText("Enter your email address.", { exact: true }),
+  ).toBeVisible();
+  await problems
+    .getByRole("button", { name: "Your email", exact: true })
+    .click();
+  const emailBox = renderedForm.getByLabel("Your email", { exact: false });
+  await expect(emailBox).toBeFocused();
+  await expect(emailBox).toHaveAttribute("aria-invalid", "true");
+  await emailBox.fill("synthetic-contact@");
+  await emailBox.blur();
+  await expect(
+    renderedForm.getByText("Enter an email address like name@example.org.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await renderedForm.getByLabel("Your name", { exact: false }).fill("=1+1");
   await renderedForm
     .getByLabel("Your email", { exact: false })
     .fill("synthetic-contact@example.test");
   const message = "A private synthetic message for the local form journey.";
   await renderedForm.getByLabel("Your message", { exact: false }).fill(message);
+  await expect(problems).toHaveCount(0);
   let committedReceipt: SubmissionReceipt | undefined;
   let originalInput: ReturnType<typeof formSubmitSchema.parse> | undefined;
   await publicPage.route(
@@ -452,6 +476,8 @@ export async function formsJourney({
   await expect(
     renderedForm.getByText("Your message has been received.", { exact: true }),
   ).toBeVisible();
+  // The confirmation takes focus so it is seen and read out.
+  await expect(renderedForm.getByRole("status")).toBeFocused();
   const savedResponses = (await page.request
     .get(`/api/admin/forms/${form.id}/submissions`)
     .then((result) => result.json())) as SubmissionList;
@@ -505,6 +531,13 @@ export async function formsJourney({
     .getByRole("link", { name: "Back to responses", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`/admin/inbox\\?formId=${form.id}`));
+  // With one form selected, Response center offers the same protected download.
+  await expect(
+    page.getByRole("button", {
+      name: "Download spreadsheet (CSV)",
+      exact: true,
+    }),
+  ).toBeVisible();
   // The existing per-form export remains available alongside the central inbox.
   await page.goto(`/admin/forms/${form.id}/submissions`);
   await page
@@ -519,7 +552,7 @@ export async function formsJourney({
   );
   const download = page.waitForEvent("download");
   await page
-    .getByRole("button", { name: "Export filtered CSV", exact: true })
+    .getByRole("button", { name: "Download spreadsheet (CSV)", exact: true })
     .click();
   const exported = await exportResponse;
   expect(exported.status()).toBe(200);
