@@ -259,9 +259,11 @@
   gap: 0.3rem;
   min-width: 0;
 }
-.admin-layout .settings-switch-row strong {
+.admin-layout .settings-switch-row label {
+  display: block;
   font-size: 1rem;
   font-weight: 650;
+  cursor: pointer;
 }
 .admin-layout .settings-switch-row p {
   margin: 0;
@@ -300,7 +302,8 @@
   width: 3rem;
   height: 1.75rem;
   border-radius: 1rem;
-  background: #aab4c3;
+  /* 3:1 or better against the panel, on and off. */
+  background: #76808f;
   transition: background 140ms;
 }
 .admin-layout .settings-switch-track::after {

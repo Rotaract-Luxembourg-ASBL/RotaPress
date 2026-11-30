@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { GoogleAuthSettings } from "@/core/auth/google_auth_schemas";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
@@ -12,7 +11,7 @@ import { useCurrentUser } from "./admin-shell";
 import { useResource } from "./api";
 import { StatusBadge } from "./collection";
 import { Icon, type IconName } from "./icon";
-import { PageHeading } from "./primitives";
+import { Notice, PageHeading } from "./primitives";
 import type { SettingsTone } from "./settings-widgets";
 
 type State = { text: string; tone: SettingsTone } | undefined;
@@ -84,7 +83,7 @@ function SettingsGroup({ title, rows }: { title: string; rows: Row[] }) {
 }
 
 /** Settings home: every setting has one page, grouped by what the club wants to do. */
-export function SettingsHome({ notice }: { notice?: ReactNode }) {
+export function SettingsHome() {
   const me = useCurrentUser();
   const settings = me.capabilities.includes("settings.manage");
   const apps = me.capabilities.includes("integrations.manage");
@@ -122,7 +121,12 @@ export function SettingsHome({ notice }: { notice?: ReactNode }) {
         title="Settings"
         description="Everything about how your club's website runs, in one place."
       />
-      {notice}
+      {!settings && !apps && (
+        <Notice kind="info">
+          Only an owner or administrator can change settings. Ask one of them
+          if something here needs to change.
+        </Notice>
+      )}
       <div className="settings-home">
         <SettingsGroup
           title="Your club"

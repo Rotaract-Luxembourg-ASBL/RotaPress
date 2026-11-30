@@ -49,6 +49,7 @@ function Status({ data, now, children }: { data: Workspace; now: number; childre
   if (data.running)
     return (
       <StatusHeader
+        live
         tone="neutral"
         working
         title="Backing up your website"
@@ -60,6 +61,7 @@ function Status({ data, now, children }: { data: Workspace; now: number; childre
   if (data.pending)
     return (
       <StatusHeader
+        live
         tone="neutral"
         working
         title="A backup is requested."
@@ -326,8 +328,10 @@ export function BackupSettings({
           },
           {
             label: "Saved backups",
-            value: `${data.backups.length} of ${data.limit}`,
-            hint: newest ? `Newest: ${when(newest.createdAt)} (${size(newest.bytes)}).` : "None yet.",
+            value: `${data.backups.length} saved`,
+            hint: newest
+              ? `Newest: ${when(newest.createdAt)} (${size(newest.bytes)}). Automatic ones are limited to ${data.limit}.`
+              : `None yet. Automatic ones are limited to ${data.limit}.`,
             icon: "duplicate",
           },
           ...(result

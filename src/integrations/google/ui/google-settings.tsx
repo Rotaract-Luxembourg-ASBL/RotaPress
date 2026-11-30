@@ -479,7 +479,10 @@ export function GoogleSettings() {
         description="Let people sign in with their Google account instead of an email code."
       />
       {!allowed ? (
-        <Notice>Only an owner or administrator can set up Google sign-in.</Notice>
+        <Notice>
+          Only an owner or administrator can open this page. Changing Google
+          sign-in is for the club&apos;s owner.
+        </Notice>
       ) : error ? (
         <Notice>
           {error}{" "}

@@ -47,6 +47,7 @@ export function StatusHeader({
   detail,
   badge,
   badgeTone,
+  live = false,
   children,
 }: {
   tone: SettingsTone;
@@ -56,6 +57,8 @@ export function StatusHeader({
   detail?: ReactNode;
   badge?: string;
   badgeTone?: SettingsTone;
+  /** Announce changes: for a state that refreshes while a task runs. */
+  live?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -67,7 +70,7 @@ export function StatusHeader({
           <Icon name={icon ?? toneIcons[tone]} width="24" height="24" />
         )}
       </span>
-      <div className="settings-status-copy">
+      <div className="settings-status-copy" role={live ? "status" : undefined}>
         <p className="settings-status-title">
           <strong>{title}</strong>
           {badge && <StatusBadge tone={badgeTone ?? tone}>{badge}</StatusBadge>}
@@ -124,14 +127,14 @@ export function SwitchRow({
   return (
     <div className="settings-switch-row">
       <div>
-        <strong id={`${id}-label`}>{label}</strong>
+        <label htmlFor={`${id}-input`}>{label}</label>
         {description && <p id={`${id}-help`}>{description}</p>}
       </div>
       <span className="settings-switch">
         <input
           type="checkbox"
+          id={`${id}-input`}
           role="switch"
-          aria-labelledby={`${id}-label`}
           aria-describedby={description ? `${id}-help` : undefined}
           checked={checked}
           disabled={disabled}

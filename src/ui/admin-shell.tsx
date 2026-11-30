@@ -142,7 +142,7 @@ export function AdminShell({
         {unavailable ? (
           <main id="main-content" className="content-width standalone-state">
             <section className="panel empty-state">
-              <h1>Events is disabled</h1>
+              <h1>Events is turned off</h1>
               <p>
                 Saved content and history are kept. An administrator can turn
                 Events on in Settings → Features.
@@ -229,7 +229,7 @@ export function AdminShell({
           <main id="main-content" className="admin-content">
             {unavailable ? (
               <section className="panel empty-state">
-                <h1>{featureCatalogue[unavailable].name} is disabled</h1>
+                <h1>{featureCatalogue[unavailable].name} is turned off</h1>
                 <p>
                   Saved content and history are kept. An administrator can
                   turn this feature on in Settings → Features.

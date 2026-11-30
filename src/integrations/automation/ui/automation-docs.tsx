@@ -426,8 +426,8 @@ export function AutomationDocs({
           )}
           {!enabled && (
             <p className="small muted">
-              Enable {rest ? "REST API" : "MCP"} in Integrations before sending
-              requests.
+              Turn on {rest ? "API access" : "AI assistants"} at the top of this
+              page before sending requests.
             </p>
           )}
           <div className="automation-docs-actions">
