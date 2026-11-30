@@ -25,9 +25,14 @@ export async function eventPreviewJourney(
     '.tiptap.ProseMirror[contenteditable="true"]',
   );
   const enteredText = "A gathering shaped by our community.";
+  const secondText = "Everyone is welcome to join us.";
   await richText.click();
   await richText.press("ControlOrMeta+a");
   await richText.pressSequentially(enteredText);
+  // Enter splits the paragraph through ProseMirror's splitBlock. It throws when
+  // two copies of prosemirror-model or prosemirror-transform are installed.
+  await richText.press("Enter");
+  await richText.pressSequentially(secondText);
   await richText.press("ControlOrMeta+a");
   await richTextPanel
     .getByRole("button", { name: "Bold", exact: true })
@@ -54,7 +59,10 @@ export async function eventPreviewJourney(
     exact: true,
   });
   const frame = dialog.frameLocator('iframe[title="Unsaved website preview"]');
-  await expect(frame.locator(".cms-richtext strong")).toHaveText(enteredText);
+  await expect(frame.locator(".cms-richtext strong")).toHaveText([
+    enteredText,
+    secondText,
+  ]);
   await expect(
     frame.getByRole("heading", {
       name: "Unsaved community preview",
@@ -97,4 +105,13 @@ export async function eventPreviewJourney(
   await expect(
     editor.getByText("Draft saved. Your public page has not changed."),
   ).toBeVisible();
+  // The saved draft keeps the two texts as adjacent, separate paragraphs.
+  const saved = (await editor.request
+    .get(`/api/admin/cms/content/${id}?locale=en`)
+    .then((r) => r.json())) as CmsDetail;
+  const paragraph = (text: string) =>
+    `<p[^>]*>(?:(?!</p>).)*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:(?!</p>).)*</p>`;
+  expect(JSON.stringify(saved.draft)).toMatch(
+    new RegExp(`${paragraph(enteredText)}\\s*${paragraph(secondText)}`),
+  );
 }

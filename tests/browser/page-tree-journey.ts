@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 
 /** B02: keyboard-operable hierarchy changes preserve drafts, addresses and return state. */
@@ -20,33 +20,33 @@ export async function pageTreeJourney(
     name: "Top-level pages pages",
     exact: true,
   });
+  const previous = pager.getByRole("button", { name: "Previous", exact: true });
+  const next = pager.getByRole("button", { name: "Next", exact: true });
+  // Paging updates the URL and the group re-renders afterwards. Wait for the
+  // requested page so no decision reads the previous page's controls.
+  async function turn(button: Locator, target: number) {
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(pager).toContainText(new RegExp(`\\bPage ${target} of \\d+`));
+    await expect(siblings).toBeVisible();
+  }
   async function findRoot(title: string) {
     const link = siblings.getByRole("link", { name: title, exact: true });
     await expect(siblings).toBeVisible();
-    for (
-      let attempt = 0;
-      attempt < 100 &&
-      (await pager.isVisible()) &&
-      (await pager
-        .getByRole("button", { name: "Previous", exact: true })
-        .isEnabled());
-      attempt++
-    ) {
-      await pager
-        .getByRole("button", { name: "Previous", exact: true })
-        .click();
-      await expect(siblings).toBeVisible();
-    }
-    for (
-      let attempt = 0;
-      attempt < 100 && (await link.count()) === 0;
-      attempt++
-    ) {
-      await expect(
-        pager.getByRole("button", { name: "Next", exact: true }),
-      ).toBeEnabled();
-      await pager.getByRole("button", { name: "Next", exact: true }).click();
-      await expect(siblings).toBeVisible();
+    if (await pager.isVisible()) {
+      await expect(pager).toContainText(/\bPage \d+ of \d+/);
+      const [, current, last] =
+        /\bPage (\d+) of (\d+)/.exec(await pager.innerText()) ?? [];
+      if (!current || !last)
+        throw new Error("The page tree pager has no position.");
+      for (let position = Number(current); position > 1; position--)
+        await turn(previous, position - 1);
+      for (
+        let position = 1;
+        position < Number(last) && (await link.count()) === 0;
+        position++
+      )
+        await turn(next, position + 1);
     }
     await expect(link).toBeVisible();
   }
