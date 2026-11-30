@@ -60,15 +60,30 @@ installations that point at a version folder such as
 
 ## Add the update task
 
-After the owner has set up the club, open **Settings → Updates** in the
-administration. Until the task runs, it shows **Add the update task** with the
-exact command for your hosting account and a **Copy command** button:
+The installer can add it for you (tick **Add these lines to Cron Jobs** on its
+review page). Otherwise, after the owner has set up the club, open **Settings →
+Updates** in the administration. Until both scheduled tasks run, it shows **Set up
+the scheduled tasks**: whether the website's jobs and the update task have run,
+and for the owner the exact commands for your hosting account.
 
-1. In cPanel, open **Cron Jobs**.
-2. Under **Add New Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)**.
-3. Paste the command and choose **Add New Cron Job**.
-4. After five minutes, reload **Settings → Updates**: the box disappears and
-   **Last checked** shows the result.
+- **Let RotaPress add them.** When RotaPress can read your hosting account's
+  scheduled tasks, the page shows the exact lines it would append to Cron Jobs in
+  a marked block. **Add these lines to Cron Jobs** appends them and changes
+  nothing else there; it never adds a task that Cron Jobs already lists, in any
+  form, and each addition is recorded in the audit log. If the scheduled tasks
+  changed after the page showed the lines, nothing is added and the page shows
+  them again. The page then says *Added to Cron Jobs …; it has not run yet* until
+  the task has run. A task that runs but fails is not offered: the page explains
+  how to check its line and error instead.
+- **Add them yourself.** Under **Add them yourself in cPanel** (open by default
+  when RotaPress cannot change Cron Jobs, with the reason):
+  1. In cPanel, open **Cron Jobs**.
+  2. Under **Add New Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)**.
+  3. Paste the command and choose **Add New Cron Job**.
+
+After five minutes, reload **Settings → Updates**: the box disappears once both
+tasks have run, and **Last checked** shows the result. Administrators see whether the
+tasks run; only the owner sees the commands and can add them.
 
 The command looks like this (your Node.js path and home folder appear instead):
 
@@ -127,7 +142,8 @@ Emails never contain passwords, keys or links that sign you in.
 A backup can only be restored with Terminal or SSH (see
 [advanced operation](shared-hosting.md#advanced-operation)); ask your hosting
 support if your plan has neither. The same update task also makes the backups
-the owner asks for in [Settings → Backups](shared-hosting.md#back-up).
+the owner asks for in [Settings → Backups](shared-hosting.md#back-up) and finishes
+an [owner recovery](shared-hosting.md#recover-owner-access) started on `/recovery`.
 
 ## Update by uploading a version
 
@@ -183,7 +199,7 @@ File Manager and Setup Node.js App only:
 5. Within five minutes, the update task applies any database change and ends
    the old version's process, so the website runs the new version. Sign in and
    open **Settings → Updates**: it shows the installed version, and the
-   "Add the update task" box is gone once the task has run.
+   "Set up the scheduled tasks" box is gone once both tasks have run.
 6. Once **Settings → Updates** shows a check, delete the old version folder (for
    example `rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb`) in File Manager.
 

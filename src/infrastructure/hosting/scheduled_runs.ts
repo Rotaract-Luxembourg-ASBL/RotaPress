@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { readAdded } from "../../../scripts/release/crontab.mjs";
 
 /*
  * When the cron task of a shared-hosting installation last ran, kept beside the
@@ -19,10 +20,17 @@ const recordSchema = z.object({
 export type ScheduledRunRecord = z.infer<typeof recordSchema>;
 
 export class ScheduledRunLog {
+  private readonly directory: string;
   private readonly file: string;
 
   constructor(dataDirectory: string) {
-    this.file = path.join(path.resolve(/* turbopackIgnore: true */ dataDirectory), "scheduled-jobs.json");
+    this.directory = path.resolve(/* turbopackIgnore: true */ dataDirectory);
+    this.file = path.join(this.directory, "scheduled-jobs.json");
+  }
+
+  /** When RotaPress added the task to Cron Jobs (installer or Settings), if it did. */
+  addedAt(): string | null {
+    return readAdded(this.directory).jobs?.addedAt ?? null;
   }
 
   async read(): Promise<ScheduledRunRecord | null> {
@@ -78,8 +86,16 @@ const addTask =
   "In cPanel, open Cron Jobs and add the command shown at the end of the installer, " +
   "set to Once Per Five Minutes. It is also saved in rotapress-data/cron-command.txt (open it in File Manager).";
 
-/** Whether the five-minute task is running, for the installation status page. */
-export function scheduledTaskStatus(record: ScheduledRunRecord | null, now: Date): TaskStatus {
+/**
+ * Whether the five-minute task is running, for the installation status page.
+ * `addedAt`: when RotaPress added the task to Cron Jobs, so the page does not ask
+ * for it to be added again; it still counts only once it has run.
+ */
+export function scheduledTaskStatus(
+  record: ScheduledRunRecord | null,
+  now: Date,
+  addedAt: string | null = null,
+): TaskStatus {
   const last = record?.lastSucceededAt ? Date.parse(record.lastSucceededAt) : null;
   if (record?.lastOutcome === "failed")
     return {
@@ -87,6 +103,17 @@ export function scheduledTaskStatus(record: ScheduledRunRecord | null, now: Date
       summary: `The last run, ${ago(now.getTime() - Date.parse(record.lastFinishedAt ?? record.lastStartedAt ?? now.toISOString()))}, did not finish.`,
       action: "cPanel emails the details to the Cron Email address on the Cron Jobs page. Reload this page after the next run.",
     };
+  if (last === null && !record?.lastStartedAt && addedAt) {
+    const since = now.getTime() - Date.parse(addedAt);
+    return {
+      status: "attention",
+      summary: `Waiting for the scheduled task's first run. RotaPress added it to Cron Jobs ${ago(since)}.`,
+      action:
+        since > 15 * 60_000
+          ? "In cPanel, open Cron Jobs and check that the RotaPress task is listed with */5 * * * *. cPanel emails errors to the Cron Email address at the top of that page."
+          : "Reload this page after five minutes.",
+    };
+  }
   if (last === null)
     return {
       status: "attention",

@@ -6,7 +6,8 @@ import type { DatabaseExecutor } from "../authorization/AuthorizationService";
 export class AuditRepository {
   async record(executor: DatabaseExecutor, entry: {
     organizationId: string;
-    actorUserId: string;
+    /** Null for a request nobody signed in to make, such as an owner recovery link. */
+    actorUserId: string | null;
     action: string;
     targetId?: string;
   }): Promise<void> {
