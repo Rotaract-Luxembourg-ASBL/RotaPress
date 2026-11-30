@@ -1,4 +1,9 @@
 {
   "description": "Public Ed25519 keys whose signatures this release accepts for automatic updates. The maintainer adds the first key once with: node scripts/release/signing.mjs setup --backup <folder outside the repository>. Never add a private key.",
-  "keys": []
+  "keys": [
+    {
+      "id": "rotapress-2026-1",
+      "publicKey": "MCowBQYDK2VwAyEAwu+HCIYF7L4Ekz7AquRipVXY4Rj9/Kdkt4FZ2nWYVxQ="
+    }
+  ]
 }
