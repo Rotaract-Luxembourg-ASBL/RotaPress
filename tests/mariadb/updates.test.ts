@@ -179,6 +179,8 @@ describe("M08 automatic updates", () => {
     const status = readStatus(files);
     expect(status.lastResult).toMatchObject({ kind: "updated", from: "0.2.0", to: "0.3.0", notified: "sent" });
     expect(status.available).toBeNull();
+    // Settings → Updates then reads "up to date", not "could not check".
+    expect(status.lastCheck).toMatchObject({ outcome: "current", message: expect.stringMatching(/0\.3\.0 is installed/u) });
     expect(options.send).toHaveBeenCalledWith(expect.objectContaining({ ownerEmail: "owner@club.example.org" }),
       expect.objectContaining({ subject: "Synthetic Club: Your website now runs RotaPress 0.3.0" }));
     // Only the email service's settings reach the mailer: no database or website secrets.

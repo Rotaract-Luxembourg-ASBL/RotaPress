@@ -353,7 +353,9 @@ async function finish(c, kind, details, { notify = true, hold, retryAt, watch, d
     retryAt: retryAt ? new Date(retryAt).toISOString() : null,
     watch: watch ?? null,
     ...(databaseBackup !== undefined ? { databaseBackup } : {}),
-    ...(kind === "updated" ? { available: null } : {}),
+    // The version that check found is now installed: the check stands as up to date.
+    ...(kind === "updated" ? { available: null, lastCheck: { at: status.lastCheck?.at ?? c.at(), outcome: "current",
+      message: `RotaPress ${details.to} is installed; it is the newest version.` } } : {}),
   });
   return { outcome: kind, message };
 }
