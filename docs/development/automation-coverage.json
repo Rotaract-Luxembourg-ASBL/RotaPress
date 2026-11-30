@@ -209,7 +209,7 @@
   },
   "core": {
     "operations": [],
-    "manual": "Identity is readable through website_context. Installation, owner setup links, software updates, domains, authentication policy and feature switches remain manual. Explicit ownership scope can authorize requested membership owner changes through current native authority; it never permits self-escalation."
+    "manual": "Identity is readable through website_context. Installation, owner setup links, software updates, backups, domains, authentication policy and feature switches remain manual; a backup download holds every record and the website's keys, so it stays an owner-only Settings action with a recent sign-in. Explicit ownership scope can authorize requested membership owner changes through current native authority; it never permits self-escalation."
   },
   "infrastructure": {
     "operations": [],

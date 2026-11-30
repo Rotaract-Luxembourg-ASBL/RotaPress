@@ -4,6 +4,7 @@ export function signInDestination(next: string | null): string {
     "/setup",
     "/admin",
     "/admin/settings",
+    "/admin/settings?tab=backups",
     "/admin/calendar",
     "/admin/integrations/google",
     "/admin/integrations/automation",

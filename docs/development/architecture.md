@@ -49,7 +49,8 @@ Shared Node hosting instead receives a prebuilt MariaDB release
 settings exist, checks the schema against the release, then starts Next's traced
 standalone server. A stable application folder starts the release named in
 `current.json`; a second cron task runs the updater outside the website process,
-which installs signed GitHub releases with the installer account. See
+which installs signed GitHub releases with the installer account and makes the
+backups owners request in Settings. See
 [shared hosting](../guides/shared-hosting.md).
 
 ## Request and dependency flow
