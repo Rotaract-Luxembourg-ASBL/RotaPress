@@ -365,7 +365,6 @@ export const services = {
   setupLinks: new SetupLinkService(
     new DatabaseInstallationStore(db),
     mailer,
-    limiter,
     config.APP_URL,
     config.ROTAPRESS_DATA_DIR
       ? new SetupLinkFile(config.ROTAPRESS_DATA_DIR, config.APP_URL)

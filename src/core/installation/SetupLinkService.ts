@@ -1,7 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { DomainError } from "../DomainError";
 import type {
   InstallationState,
   InstallationStore,
@@ -23,9 +22,11 @@ export const setupLinkLifetimeMs = 60 * 60_000;
  * replacement that lands in spam would leave them with a dead link.
  */
 export const setupLinkMinimumAgeMs = 10 * 60_000;
-/** Emails to the owner, so repeated requests cannot flood the mailbox. */
+/** Email attempts to the owner, so repeated requests cannot flood the mailbox. */
 export const setupLinkEmailsPerHour = 3;
 export const setupLinkEmailsPerDay = 10;
+const hourMs = 60 * 60_000;
+const dayMs = 24 * hourMs;
 
 export const setupLinkEmail = z
   .string()
@@ -40,16 +41,17 @@ export type SetupLinkOutcome =
 export type SetupLinkMailer = {
   sendSetupLink(email: string, link: string): Promise<void>;
 };
-export type SetupLinkLimiter = {
-  consume(
-    scope: string,
-    identity: string,
-    max: number,
-    windowSeconds?: number,
-  ): Promise<void>;
+/**
+ * Private records in the shared-hosting data folder. They hold times only, and
+ * outlast the rate-limit table, whose rows Better Auth prunes after a minute.
+ */
+export type SetupLinkRecords = {
+  /** When setup link emails were attempted during the last day. */
+  attempts(): Promise<Date[]>;
+  attempted(at: Date): Promise<void>;
+  /** The installer's private copy of the first link, replaced by a short note. */
+  replaced(at: Date): Promise<void>;
 };
-/** The installer's private copy of the first link, replaced by a short note. */
-export type SetupLinkCopy = { replaced(at: Date): Promise<void> };
 
 class Undelivered extends Error {}
 
@@ -69,9 +71,9 @@ export class SetupLinkService<Tx> {
   constructor(
     private readonly store: InstallationStore<Tx>,
     private readonly mailer: SetupLinkMailer,
-    private readonly limiter: SetupLinkLimiter,
     private readonly appUrl: string,
-    private readonly copy: SetupLinkCopy | null = null,
+    /** Null without a data folder: no caps can be kept, so nothing is sent. */
+    private readonly records: SetupLinkRecords | null,
     private readonly now = () => new Date(),
   ) {}
 
@@ -81,36 +83,35 @@ export class SetupLinkService<Tx> {
    */
   async request(input: unknown): Promise<SetupLinkOutcome> {
     const email = setupLinkEmail.parse(input);
+    const records = this.records;
     const state = await this.store.readState();
-    if (!open(state, email)) return "ignored";
+    if (!records || !open(state, email)) return "ignored";
     if (this.recent(state)) return "recent";
-    try {
-      for (const [max, window] of [
-        [setupLinkEmailsPerHour, 60 * 60],
-        [setupLinkEmailsPerDay, 24 * 60 * 60],
-      ] as const)
-        await this.limiter.consume(
-          `setup-link-email-${window}`,
-          "installation",
-          max,
-          window,
-        );
-    } catch (error) {
-      if (error instanceof DomainError && error.code === "RATE_LIMITED")
-        return "limited";
-      throw error;
-    }
     const claim = randomBytes(32).toString("base64url");
     let outcome: SetupLinkOutcome;
     try {
       outcome = await this.store.transaction(async (session) => {
-        // The row lock orders this against setup and other requests.
+        // The row lock orders this against setup and other requests, in every
+        // application process, so the records below are read and written in turn.
         const current = await session.lockState();
         if (!open(current, email)) return "ignored";
         if (this.recent(current)) return "recent";
+        const now = this.now();
+        const attempts = (await records.attempts()).map(
+          (at) => now.getTime() - at.getTime(),
+        );
+        if (
+          attempts.filter((age) => age < hourMs).length >=
+            setupLinkEmailsPerHour ||
+          attempts.filter((age) => age < dayMs).length >= setupLinkEmailsPerDay
+        )
+          return "limited";
+        // Counted before sending, so failed attempts count too and a record that
+        // cannot be written stops here, with nothing sent or changed.
+        await records.attempted(now);
         await session.replaceClaim(
           digest(claim),
-          new Date(this.now().getTime() + setupLinkLifetimeMs),
+          new Date(now.getTime() + setupLinkLifetimeMs),
         );
         // Sent while this transaction holds the installation row: at most about
         // 20 s (the transport's DNS, connection and socket timeouts), and only
@@ -133,8 +134,8 @@ export class SetupLinkService<Tx> {
       throw error;
     }
     if (outcome !== "sent") return outcome;
-    // The file is only a convenience; the claim and email already succeeded.
-    await this.copy?.replaced(this.now()).catch(() => undefined);
+    // The note is only a convenience; the claim and email already succeeded.
+    await records.replaced(this.now()).catch(() => undefined);
     return "sent";
   }
 

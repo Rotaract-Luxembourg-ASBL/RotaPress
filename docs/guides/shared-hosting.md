@@ -191,8 +191,9 @@ still needs the owner to verify that email address.
 A link less than ten minutes old is kept, because the owner may be using it: ask
 again after ten minutes if it did not arrive. If the email cannot be sent, nothing
 changes and the earlier link keeps working. RotaPress sends at most three new
-links an hour and ten a day. Each address can be entered five times every 15
-minutes, so requests with other addresses never block the owner's. After the
+links an hour and ten a day; it notes the times of these emails (no addresses) in
+`rotapress-data/setup-link-emails.json`. Each address can be entered five times a
+minute, so requests with other addresses never block the owner's. After the
 owner has set up the club, the page no longer offers new links; use
 [owner recovery](#advanced-operation) instead.
 
@@ -367,7 +368,7 @@ setup links or email codes.
   limits per installation (`ROTAPRESS_PROXY=none`) until the host is proven to
   overwrite `X-Real-IP`, so other visitors' requests count against the owner's.
   Setup link requests are counted per entered address instead; only a flood of
-  300 requests in 15 minutes reaches their shared cap. Someone who knows the
+  60 requests a minute reaches their shared cap. Someone who knows the
   owner email can trigger the day's ten setup link emails, each replacing a link
   at least ten minutes old.
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.

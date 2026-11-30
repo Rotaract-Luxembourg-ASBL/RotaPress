@@ -1,10 +1,9 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { installation, membership } from "@schema/club";
 import type { Database } from "../../src/infrastructure/database/client";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
-import { RequestLimiter } from "../../src/core/RequestLimiter";
 import { InstallationService } from "../../src/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import {
@@ -51,14 +50,16 @@ export function installationLinkChecks(
     const { db } = get();
     const sent: { to: string; link: string }[] = [];
     const replaced = vi.fn(async () => undefined);
-    // The real limiter on the real table, in a bucket of this test's own.
-    const real = new RequestLimiter(db);
-    const bucket = randomUUID();
-    const limiter = {
-      consume: (scope: string, id: string, max: number, window?: number) =>
-        real.consume(scope, `${id}:${bucket}`, max, window),
+    // The data folder's records (SetupLinkFile), kept in memory here.
+    const attempts: Date[] = [];
+    const records = {
+      attempts: async () => [...attempts],
+      attempted: async (at: Date) => {
+        attempts.push(at);
+      },
+      replaced,
     };
-    // Claims age with this clock; the database and the limiter keep real time.
+    // Claims and attempts age with this clock; the database keeps real time.
     const clock = { at: Date.now() };
     const store = new DatabaseInstallationStore(db);
     const service = (mailer?: SetupLinkMailer) =>
@@ -69,17 +70,17 @@ export function installationLinkChecks(
             sent.push({ to, link });
           },
         },
-        limiter,
         appUrl,
-        { replaced },
+        records,
         () => new Date(clock.at),
       );
     return {
       db,
       sent,
       replaced,
-      limiter,
+      attempts,
       clock,
+      store,
       service,
       links: service(),
       advance: (milliseconds: number) => {
@@ -203,13 +204,19 @@ export function installationLinkChecks(
 
     // The daily cap holds even when this hour's budget is free.
     const daily = harness();
-    for (let used = 0; used < 10; used++)
-      await daily.limiter.consume("setup-link-email-86400", "installation", 10, 86_400);
     // This harness's clock starts now; the latest link was issued 11 minutes ahead.
     daily.advance(minutes(23));
+    for (let hour = 2; hour < 12; hour++)
+      daily.attempts.push(new Date(daily.clock.at - minutes(60 * hour)));
     expect(await daily.links.request(owner.email)).toBe("limited");
-    expect(daily.sent).toHaveLength(0);
-    expect(await installer.acceptsClaim(latest)).toBe(true);
+    daily.attempts.shift();
+    expect(await daily.links.request(owner.email)).toBe("sent");
+    expect(daily.sent).toHaveLength(1);
+    expect(await installer.acceptsClaim(latest)).toBe(false);
+
+    // Without the data folder's records no caps can be kept, so nothing is sent.
+    const unrecorded = new SetupLinkService(daily.store, failingMailbox, appUrl, null);
+    expect(await unrecorded.request(owner.email)).toBe("ignored");
   });
 
   it("C01 setup link: racing requests send one link, and a racing setup creates one owner", async () => {

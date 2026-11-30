@@ -36,18 +36,20 @@ export async function POST(request: Request) {
       // a low limit there would let anyone lock the owner out. The client cap only
       // bounds floods; the low limit counts per address (stored hashed), which
       // other addresses cannot use up and which says nothing about the owner.
+      // Windows stay at one minute: Better Auth prunes rate-limit rows older than
+      // its longest window (60 s). The email caps live in the service's records.
       await services.limiter.consume(
         "setup-link-requests",
         authenticationAddress(request.headers, config.ROTAPRESS_PROXY),
-        300,
-        15 * 60,
+        60,
+        60,
       );
-      await services.limiter.consume("setup-link-address", email, 5, 15 * 60);
+      await services.limiter.consume("setup-link-address", email, 5, 60);
     } catch (error) {
       if (error instanceof DomainError && error.code === "RATE_LIMITED")
         throw new HttpError(
           429,
-          "Too many requests for a new setup link. Wait 15 minutes, then try again.",
+          "Too many requests for a new setup link. Wait a minute, then try again.",
         );
       throw error;
     }

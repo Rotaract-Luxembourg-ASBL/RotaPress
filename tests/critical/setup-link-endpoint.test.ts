@@ -79,8 +79,10 @@ describe("C01 setup link request endpoint", () => {
     expect(answers[0]).toEqual({ status: 202, body: '{"requested":true}', cache: "no-store" });
     expect(answers[1]).toEqual(answers[0]);
     expect(requestLink.mock.calls).toEqual([[owner], ["stranger@rotapress-example.org"]]);
-    expect(consume).toHaveBeenCalledWith("setup-link-requests", "127.0.0.1", 300, 900);
-    expect(consume).toHaveBeenCalledWith("setup-link-address", owner, 5, 900);
+    // One-minute windows: Better Auth prunes rate-limit rows older than 60 s.
+    expect(consume).toHaveBeenCalledWith("setup-link-requests", "127.0.0.1", 60, 60);
+    expect(consume).toHaveBeenCalledWith("setup-link-address", owner, 5, 60);
+    expect(consume.mock.calls.every(([, , , window]) => window !== undefined && window <= 60)).toBe(true);
     const logged = log.mock.calls.flat();
     expect(logged).toEqual([
       '{"event":"setup_link_requested","outcome":"sent"}',
@@ -119,7 +121,7 @@ describe("C01 setup link request endpoint", () => {
     await runScheduled();
     expect(requestLink).toHaveBeenLastCalledWith(owner);
     // Only a flood far beyond normal use reaches the shared cap.
-    buckets.set("setup-link-requests:127.0.0.1", 300);
+    buckets.set("setup-link-requests:127.0.0.1", 60);
     expect((await POST(post({ email: owner }))).status).toBe(429);
   });
 
@@ -133,7 +135,7 @@ describe("C01 setup link request endpoint", () => {
     consume.mockRejectedValueOnce(await rateLimited());
     const limited = await POST(post({ email: owner }));
     expect(limited.status).toBe(429);
-    expect((await limited.json()).error).toContain("Wait 15 minutes");
+    expect((await limited.json()).error).toContain("Wait a minute");
     isComplete.mockResolvedValueOnce(true);
     const installed = await POST(post({ email: owner }));
     expect(installed.status).toBe(409);
@@ -154,6 +156,27 @@ describe("C01 installer copy of the setup link", () => {
       expect(note).toContain("https://club.rotapress-example.org/install");
       expect(note).not.toContain("#setup=");
       if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the last day's email attempts privately, as times only", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rotapress-setup-link-"));
+    try {
+      const records = new SetupLinkFile(folder, "https://club.rotapress-example.org");
+      expect(await records.attempts()).toEqual([]);
+      const at = (iso: string) => new Date(iso);
+      await records.attempted(at("2026-11-29T09:00:00.000Z"));
+      await records.attempted(at("2026-11-30T08:00:00.000Z"));
+      // A later process reads what an earlier one wrote; a day-old attempt is dropped.
+      await new SetupLinkFile(folder, "https://club.rotapress-example.org").attempted(at("2026-11-30T09:30:00.000Z"));
+      expect(await records.attempts()).toEqual([at("2026-11-30T08:00:00.000Z"), at("2026-11-30T09:30:00.000Z")]);
+      const file = join(folder, "setup-link-emails.json");
+      expect(Object.keys(JSON.parse(readFileSync(file, "utf8")))).toEqual(["attempts"]);
+      if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+      writeFileSync(file, "not json");
+      expect(await records.attempts()).toEqual([]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
