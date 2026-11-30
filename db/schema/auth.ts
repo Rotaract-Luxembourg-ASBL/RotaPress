@@ -12,7 +12,7 @@ import {
 const club = pgSchema("club");
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
-// Better Auth API-key plugin 1.7.5. Tokens are hashed by the library.
+// Better Auth API-key plugin 1.7.7. Tokens are hashed by the library.
 export const apikey = club.table(
   "apikey",
   {

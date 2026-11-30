@@ -16,7 +16,7 @@ import {
 } from "./columns";
 
 /*
- * Better Auth OAuth Provider 1.7.5 owns these records and token hashing; mirrors
+ * Better Auth OAuth Provider 1.7.7 owns these records and token hashing; mirrors
  * db/schema/oauth.ts. PostgreSQL text[] and jsonb fields use authJson, which matches
  * the serialization Better Auth's MySQL adapter performs. Resource identifiers are
  * URLs: 512 characters keeps the client/resource unique pair within InnoDB's key limit.
