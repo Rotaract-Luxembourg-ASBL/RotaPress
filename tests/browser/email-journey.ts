@@ -33,14 +33,13 @@ export async function emailJourney(page: Page, anonymous: Page) {
   await expect(server).toContainText("In use");
   await expect(server.getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Send a test email", exact: true }).click();
-  await expect(
-    page.getByText(
-      /Test submitted to the sender for your signed-in email address/,
-    ),
-  ).toBeVisible();
   const me = (await page.request.get("/api/me").then((r) => r.json())) as {
     actor: { email: string };
   };
+  // The confirmation names the address the test went to.
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Test email sent to / }),
+  ).toContainText(me.actor.email);
   const mailbox = (await fetch("http://127.0.0.1:18025/api/v1/messages").then(
     (r) => r.json(),
   )) as {
