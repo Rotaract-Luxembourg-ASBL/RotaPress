@@ -30,6 +30,8 @@ export default defineConfig({
   },
   webServer: {
     command: "node scripts/smoke_server.mjs",
+    // Relative to this file: run from the repository root.
+    cwd: "../..",
     url: `${smokeOrigin}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
