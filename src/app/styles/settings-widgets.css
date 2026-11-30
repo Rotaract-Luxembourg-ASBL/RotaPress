@@ -690,3 +690,31 @@
     justify-content: center;
   }
 }
+
+/* Scheduled tasks: one row per task with its state. */
+.admin-layout .settings-task-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.admin-layout .settings-task-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1rem;
+}
+.admin-layout .settings-task-list li + li {
+  border-top: 1px solid var(--line);
+}
+.admin-layout .settings-task-list strong {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.admin-layout .settings-task-list .settings-task-status {
+  color: var(--ink);
+  font-weight: 600;
+}
