@@ -71,7 +71,7 @@ reconciliation and provider writes are not supported.
 ## Notifications
 
 Luma configuration provides a callback URL, selected notifications and a separately
-stored provider signing secret. Reception can be enabled, paused or removed.
+stored provider signing secret. Updates from Luma can be received, paused or removed.
 The receiver verifies signatures over the raw body, validates signed timestamps,
 bounds requests and records duplicate deliveries safely in a private inbox.
 

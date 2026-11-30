@@ -13,40 +13,40 @@ export function GoogleSetupGuide({
   async function copyCallback() {
     try {
       await navigator.clipboard.writeText(settings.callbackUrl);
-      setCopyMessage("Callback URL copied.");
+      setCopyMessage("Copied.");
     } catch {
-      setCopyMessage("Select and copy the callback URL from the field below.");
+      setCopyMessage("Select the address in the field above and copy it.");
     }
   }
   return (
     <section
       className="panel form-stack google-setup-guide"
-      aria-label="Google OAuth setup instructions"
+      aria-label="Set up in Google"
     >
       <div>
-        <h2>1. Create a Google OAuth client</h2>
+        <h2>1. Create the sign-in in Google</h2>
         <p>
-          In your club's Google Cloud project, configure the OAuth consent
-          screen and create an OAuth client for a Web application.
+          In your club&apos;s Google Cloud account, create an OAuth client of
+          the type Web application.
         </p>
         <a
           href="https://console.cloud.google.com/apis/credentials"
           target="_blank"
           rel="noreferrer"
-          className="text-link"
+          className="button button-outline"
         >
-          Open Google Cloud credentials
+          Open Google Cloud
         </a>
       </div>
       <div>
-        <h2>2. Register this callback URL</h2>
+        <h2>2. Add your web address in Google</h2>
         <p>
-          Add the exact callback URL as an authorized redirect URI for that
-          client. Use the values for this RotaPress installation.
+          Paste the second address below into Google, in the field Authorized
+          redirect URIs, exactly as shown.
         </p>
       </div>
       <label className="field">
-        Website origin
+        Your website
         <input
           readOnly
           value={settings.origin}
@@ -67,7 +67,7 @@ export function GoogleSetupGuide({
           className="button button-outline"
           onClick={() => void copyCallback()}
         >
-          Copy callback URL
+          Copy the address for Google
         </button>
       </div>
       {copyMessage && <Notice kind="info">{copyMessage}</Notice>}

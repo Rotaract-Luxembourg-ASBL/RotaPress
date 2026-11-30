@@ -11,7 +11,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("heading", { name: "Other apps (API)", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect with OAuth" }),
+    owner.getByRole("heading", { name: "Connect an AI app" }),
   ).toHaveCount(0);
   const scopes = owner.getByRole("group", {
     name: "Allowed actions",
@@ -24,7 +24,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   await scopes.getByRole("button", { name: "Clear all", exact: true }).click();
   expect(await scopes.getByRole("checkbox", { checked: true }).count()).toBe(0);
   await expect(
-    owner.getByRole("button", { name: "Generate API token", exact: true }),
+    owner.getByRole("button", { name: "Create access key", exact: true }),
   ).toBeDisabled();
   await scopes
     .getByRole("button", { name: "Website drafts", exact: true })
@@ -59,34 +59,34 @@ export async function integrationCredentialsJourney(owner: Page) {
     }),
   ).toContainText("Exact HTTPS host only");
   await owner
-    .getByLabel("Token name", { exact: true })
+    .getByLabel("Name for this key", { exact: true })
     .fill("Synthetic REST script");
   await owner
-    .getByRole("tab", { name: "Documentation & tester", exact: true })
+    .getByRole("tab", { name: "Reference and tester", exact: true })
     .click();
   await expect(
     owner.getByRole("button", { name: "Test MCP connection", exact: true }),
   ).toHaveCount(0);
-  await owner.getByRole("tab", { name: "API tokens", exact: true }).click();
-  await expect(owner.getByLabel("Token name", { exact: true })).toHaveValue(
+  await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
+  await expect(owner.getByLabel("Name for this key", { exact: true })).toHaveValue(
     "Synthetic REST script",
   );
   const created = owner.waitForResponse(
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );
   await owner
-    .getByRole("button", { name: "Generate API token", exact: true })
+    .getByRole("button", { name: "Create access key", exact: true })
     .click();
   const response = await created;
   expect(response.status()).toBe(200);
   const rest = (await response.json()) as Issued;
   expect(rest.key.startsWith("rp_rest_")).toBe(true);
   await expect(
-    owner.getByRole("heading", { name: "Save your API token", exact: true }),
+    owner.getByRole("heading", { name: "Save your access key", exact: true }),
   ).toBeVisible();
   expect(
     await owner
-      .getByLabel("New API token", { exact: true })
+      .getByLabel("New access key", { exact: true })
       .getAttribute("type"),
   ).toBe("password");
   await owner
@@ -100,17 +100,17 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toHaveText("Request succeeded · HTTP 200");
   // REST token issuance and live requests work while MCP remains disabled.
   expect((await owner.request.get("/api/mcp")).status()).toBe(409);
-  await owner.getByRole("tab", { name: "API tokens", exact: true }).click();
+  await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
   await owner
-    .getByRole("button", { name: "I saved the token", exact: true })
+    .getByRole("button", { name: "I saved the key", exact: true })
     .click();
   const tokenSearch = owner.getByRole("searchbox", {
-    name: "Search API tokens",
+    name: "Search access keys",
     exact: true,
   });
   await tokenSearch.fill("No such credential");
   await expect(
-    owner.getByText("No credentials match your search.", { exact: true }),
+    owner.getByText("No access keys match your search.", { exact: true }),
   ).toBeVisible();
   await owner.reload();
   await expect(tokenSearch).toHaveValue("No such credential");
@@ -125,7 +125,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     }),
   ).toBeVisible();
   const savedRest = owner
-    .getByRole("region", { name: "API token results", exact: true })
+    .getByRole("region", { name: "Access key results", exact: true })
     .locator(".admin-collection-rows > li")
     .filter({
       has: owner.getByText("Synthetic REST script", {
@@ -163,11 +163,11 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Turn off AI assistants", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect with OAuth", exact: true }),
+    owner.getByRole("heading", { name: "Connect an AI app", exact: true }),
   ).toBeVisible();
-  await owner.getByRole("radio", { name: /^MCP access key/ }).check();
+  await owner.getByRole("radio", { name: /^Access key/ }).check();
   await owner
-    .getByLabel("MCP key name", { exact: true })
+    .getByLabel("Name for this key", { exact: true })
     .fill("Synthetic MCP assistant");
   const mcpScopes = owner.getByRole("group", {
     name: "Allowed actions",
@@ -202,7 +202,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );
   await owner
-    .getByRole("button", { name: "Generate MCP access key", exact: true })
+    .getByRole("button", { name: "Create access key", exact: true })
     .click();
   const mcpResponse = await mcpCreated;
   expect(mcpResponse.status()).toBe(200);
@@ -222,7 +222,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     .getByRole("button", { name: "I saved the key", exact: true })
     .click();
   const savedMcp = owner
-    .getByRole("region", { name: "MCP access key results", exact: true })
+    .getByRole("region", { name: "Access key results", exact: true })
     .locator(".admin-collection-rows > li")
     .filter({
       has: owner.getByText("Synthetic MCP assistant", {

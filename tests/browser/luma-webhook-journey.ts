@@ -33,44 +33,44 @@ export async function lumaWebhookJourney(
   ).toBe(403);
   await owner.goto("/admin/integrations/luma");
   const panel = owner.getByRole("region", {
-    name: "Luma webhooks",
+    name: "Updates from Luma (optional)",
     exact: true,
   });
   await panel
-    .getByRole("button", { name: "Generate callback URL", exact: true })
+    .getByRole("button", { name: "Create the address for Luma", exact: true })
     .click();
-  async function confirm() {
+  async function confirm(action: string) {
     const dialog = owner.getByRole("dialog", {
-      name: "Review Luma webhook change",
+      name: "Updates from Luma",
       exact: true,
     });
     const button = dialog.getByRole("button", {
-      name: "Confirm webhook change",
+      name: action,
       exact: true,
     });
     await expect(button).toBeDisabled();
     await dialog
       .getByRole("checkbox", {
-        name: "I confirm this webhook change.",
+        name: "I understand this change to updates from Luma.",
         exact: true,
       })
       .check();
     await button.click();
     await expect(dialog).toHaveCount(0);
   }
-  await confirm();
-  const callback = panel.getByLabel("Callback URL", { exact: true });
+  await confirm("Create the address for Luma");
+  const callback = panel.getByLabel("Address to paste into Luma", { exact: true });
   await expect(callback).toBeVisible();
   const callbackUrl = await callback.inputValue();
   expect(new URL(callbackUrl).origin).toBe(smokeOrigin);
   const secret = `whsec_${randomBytes(32).toString("hex")}`;
   await panel.getByLabel("Luma signing secret", { exact: true }).fill(secret);
   await panel
-    .getByRole("button", { name: "Review webhook settings", exact: true })
+    .getByRole("button", { name: "Save and start receiving updates", exact: true })
     .click();
-  await confirm();
+  await confirm("Save and start receiving updates");
   await expect(
-    panel.getByText("Reception enabled", { exact: true }),
+    panel.getByText("Receiving updates", { exact: true }),
   ).toBeVisible();
   expect(
     (await panel
@@ -111,7 +111,7 @@ export async function lumaWebhookJourney(
     ).toBe(202);
   }
   await panel
-    .getByRole("button", { name: "Refresh notifications", exact: true })
+    .getByRole("button", { name: "Refresh", exact: true })
     .click();
   await expect(
     panel.getByRole("link", { name: "Review event", exact: true }),
@@ -150,11 +150,11 @@ export async function lumaWebhookJourney(
     await panel.screenshot({ path: `.local/luma-webhook-${device}.png` });
   }
   await panel
-    .getByRole("button", { name: "Pause reception", exact: true })
+    .getByRole("button", { name: "Pause updates", exact: true })
     .click();
-  await confirm();
+  await confirm("Pause updates");
   await expect(
-    panel.getByText("Reception paused", { exact: true }),
+    panel.getByText("Paused", { exact: true }),
   ).toBeVisible();
   expect(
     (
@@ -170,7 +170,7 @@ export async function lumaWebhookJourney(
   await panel
     .getByRole("button", { name: "Remove signing secret", exact: true })
     .click();
-  await confirm();
+  await confirm("Remove signing secret");
   await expect(
     panel.getByLabel("Luma signing secret", { exact: true }),
   ).toBeVisible();

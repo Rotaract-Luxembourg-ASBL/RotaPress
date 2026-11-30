@@ -39,7 +39,7 @@ export async function lumaConnectionJourney(
   await owner.getByRole("link", { name: /^Luma/ }).click();
   await expect(owner).toHaveURL(/\/admin\/integrations\/luma$/);
   const panel = owner.getByRole("region", {
-    name: "Luma API connection",
+    name: "Guests from Luma (optional)",
     exact: true,
   });
   await expect(

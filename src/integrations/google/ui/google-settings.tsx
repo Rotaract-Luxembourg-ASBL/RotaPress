@@ -16,7 +16,13 @@ import {
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
-import { SettingsBack } from "@/ui/settings-widgets";
+import {
+  Disclosure,
+  FactTiles,
+  ProgressSteps,
+  SettingsBack,
+  StatusHeader,
+} from "@/ui/settings-widgets";
 import { GoogleSetupGuide } from "./google-setup-guide";
 import {
   GoogleSettingsReview,
@@ -42,6 +48,8 @@ function GoogleSettingsEditor({
   const inFlight = useRef(false);
   const [problem, setProblem] = useState<string>();
   const [receipt, setReceipt] = useState<string>();
+  // Saving keys always turns Google sign-in off; offer to turn it on again.
+  const [offerEnable, setOfferEnable] = useState(false);
   const dirty =
     clientId !== saved.clientId ||
     clientSecret !== "" ||
@@ -60,7 +68,7 @@ function GoogleSettingsEditor({
     return (
       !busy &&
       (!dirty ||
-        window.confirm("Leave without saving your entered Google credentials?"))
+        window.confirm("Leave without saving the Google keys you entered?"))
     );
   }
   // The Settings link above the heading asks before dropping entered credentials.
@@ -100,9 +108,7 @@ function GoogleSettingsEditor({
     if (
       inFlight.current ||
       (dirty &&
-        !window.confirm(
-          "Discard your entered credentials and reload the saved Google settings?",
-        ))
+        !window.confirm("Discard the keys you entered and reload this page?"))
     )
       return;
     inFlight.current = true;
@@ -111,7 +117,7 @@ function GoogleSettingsEditor({
     try {
       accept(await request<GoogleAuthSettings>(endpoint));
       setReview(undefined);
-      setReceipt("Saved Google settings reloaded.");
+      setReceipt("Reloaded.");
     } catch (cause) {
       setProblem(`${errorMessage(cause)} Your entered values are preserved.`);
     } finally {
@@ -151,13 +157,14 @@ function GoogleSettingsEditor({
       accept(next);
       const message =
         review === "save"
-          ? "Credentials saved securely. Google sign-in is disabled. Enable it, then complete a Google sign-in to verify the connection."
+          ? "Keys saved. Google sign-in is still off: turn it on in step 4, then check it in step 5."
           : review === "enable"
-            ? "Google sign-in enabled. Complete the verification step below."
+            ? "Google sign-in is on. Check it works in step 5."
             : review === "disable"
-              ? "Google sign-in disabled. Saved credentials have been retained."
-              : "Google credentials removed. Google sign-in is disabled and environment credentials will not be used.";
+              ? "Google sign-in is off. The saved keys are kept."
+              : "Google keys removed. Google sign-in is off.";
       setReceipt(`${message} Previous Google sessions must sign in again.`);
+      setOfferEnable(review === "save");
       setReview(undefined);
     } catch (cause) {
       setProblem(
@@ -180,7 +187,7 @@ function GoogleSettingsEditor({
       });
       if (result.error)
         throw new Error(
-          "Google sign-in could not start. Reload the saved settings and try again.",
+          "Google sign-in could not start. Reload this page and try again.",
         );
     } catch (cause) {
       setProblem(errorMessage(cause));
@@ -201,10 +208,24 @@ function GoogleSettingsEditor({
           disabled={busy}
           onClick={() => void reload()}
         >
-          Reload Google settings
+          Reload this page
         </button>
       </div>
-      {receipt && <Notice kind="success">{receipt}</Notice>}
+      {receipt && (
+        <Notice kind="success">
+          {receipt}{" "}
+          {offerEnable && saved.configured && !saved.enabled && (
+            <button
+              type="button"
+              className="inline-button"
+              disabled={busy || !saved.canManage}
+              onClick={() => open("enable")}
+            >
+              Turn on Google sign-in now
+            </button>
+          )}
+        </Notice>
+      )}
       {problem && !review && (
         <Notice>
           {problem}{" "}
@@ -222,73 +243,120 @@ function GoogleSettingsEditor({
         className="panel form-stack"
         aria-label="Saved Google connection"
       >
-        <div className="google-settings-status">
-          <h2>Google sign-in</h2>
-          <span
-            className={`status-badge ${saved.enabled ? "status-approved" : ""}`}
-          >
-            {saved.enabled
-              ? "Enabled"
+        <StatusHeader
+          tone={saved.enabled && saved.verifiedAt ? "success" : "neutral"}
+          icon={saved.enabled ? undefined : "user"}
+          title={
+            saved.enabled
+              ? "Google sign-in is on"
               : saved.configured
-                ? "Saved · disabled"
-                : "Not configured"}
-          </span>
-        </div>
-        <dl className="google-connection-facts">
-          <div>
-            <dt>Client secret</dt>
-            <dd>
-              {saved.hasSecret ? "Configured · never displayed" : "Not saved"}
-            </dd>
-          </div>
-          <div>
-            <dt>Successful Google sign-in</dt>
-            <dd>
-              {saved.verifiedAt
+                ? "Google sign-in is saved but turned off"
+                : "Google sign-in is not set up"
+          }
+          detail={
+            saved.enabled
+              ? saved.verifiedAt
+                ? "People can sign in with their Google account."
+                : "Sign in with Google once (step 5) to check that it works."
+              : saved.configured
+                ? "Turn it on in step 4 when you are ready."
+                : "Follow the five steps below. You need access to your club's Google Cloud account."
+          }
+          badge={
+            saved.enabled
+              ? "On"
+              : saved.configured
+                ? "Saved, off"
+                : "Not set up"
+          }
+        />
+        <ProgressSteps
+          label="Google sign-in setup"
+          steps={[
+            "Create in Google",
+            "Add your web address",
+            "Copy the keys",
+            "Turn on",
+            "Check it works",
+          ]}
+          current={
+            !saved.configured
+              ? 0
+              : !saved.enabled
+                ? 3
+                : saved.verifiedAt
+                  ? 5
+                  : 4
+          }
+        />
+        <FactTiles
+          label="Google sign-in details"
+          items={[
+            {
+              label: "Secret key from Google",
+              value: saved.hasSecret ? "Saved" : "Not saved",
+              hint: saved.hasSecret
+                ? "Stored encrypted and never shown."
+                : undefined,
+              icon: "key",
+            },
+            {
+              label: "Who can sign in",
+              value: saved.hostedDomain
+                ? `Only ${saved.hostedDomain} accounts`
+                : "Any Google account",
+              hint: saved.hostedDomain
+                ? "Change this under step 3."
+                : undefined,
+              icon: "members",
+            },
+            {
+              label: "Checked with a real sign-in",
+              value: saved.verifiedAt
                 ? new Date(saved.verifiedAt).toLocaleString()
-                : "Not yet verified"}
-            </dd>
-          </div>
-        </dl>
+                : "Not checked yet",
+              icon: "clock",
+            },
+          ]}
+        />
         {!saved.canManage && (
           <Notice kind="info">
-            Only a club owner can change Google credentials or availability. You
-            can review the saved configuration here.
+            Only the club&apos;s owner can change Google sign-in. You can see
+            how it is set up here.
           </Notice>
         )}
         {saved.staffRequiresGoogle && (
           <Notice kind="info">
-            Everyone is required to sign in with Google. Change the club sign-in
-            policy in{" "}
+            Everyone must sign in with Google at the moment. Choose another
+            sign-in method in{" "}
             <Link
               href="/admin/settings?tab=security"
               onClick={(event) => {
                 if (!canLeave()) event.preventDefault();
               }}
             >
-              Settings
+              Sign-in options
             </Link>{" "}
-            before replacing, disabling or removing this connection.
+            before changing, turning off or removing Google sign-in.
           </Notice>
         )}
       </section>
       <GoogleSetupGuide settings={saved} />
       <section
         className="panel form-stack"
-        aria-label="Google OAuth credentials"
+        aria-labelledby="google-keys-title"
       >
         <div>
-          <h2>3. Save credentials</h2>
+          <h2 id="google-keys-title">3. Copy the two keys from Google</h2>
           <p>
-            Copy the client ID and client secret from your Google OAuth web
-            client. Saving always leaves Google sign-in disabled until you
-            enable it below.
+            Google shows a client ID and a client secret for what you created in
+            step 1. Paste both here.
           </p>
         </div>
         {!saved.encryptionReady && (
           <Notice kind="info">
-            Secure credential storage is unavailable. Ask the installation
-            operator to configure encryption before saving credentials.
+            The keys cannot be saved yet. Whoever installed RotaPress needs to
+            finish its setup first.
           </Notice>
         )}
         <form className="form-stack" onSubmit={reviewCredentials}>
@@ -296,23 +364,6 @@ function GoogleSettingsEditor({
             className="form-stack forms-fieldset"
             disabled={busy || editingBlocked}
           >
-            <label>
-              Managed Google domain (optional)
-              <input
-                value={hostedDomain}
-                maxLength={253}
-                placeholder="rotaract.lu"
-                autoCapitalize="none"
-                spellCheck={false}
-                onChange={(event) => setHostedDomain(event.target.value)}
-              />
-            </label>
-            <p className="field-help">
-              Leave blank to accept any Google account, including Gmail. Set a
-              domain to require a managed Google Workspace account. Google’s
-              verified domain is checked on return; an email ending alone is not
-              enough. New staff still need owner approval.
-            </p>
             <label className="field">
               Google client ID
               <input
@@ -329,9 +380,7 @@ function GoogleSettingsEditor({
               />
             </label>
             <label className="field">
-              {saved.hasSecret
-                ? "Replacement client secret"
-                : "Google client secret"}
+              {saved.hasSecret ? "New client secret" : "Google client secret"}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -347,40 +396,57 @@ function GoogleSettingsEditor({
             </label>
             <p className="field-help">
               {secretRequired
-                ? "A client secret is required for this client ID."
-                : "Leave the secret blank to keep it for the same client ID. Changing the client ID requires a new secret."}{" "}
-              Secrets are encrypted and cleared from this form after saving.
+                ? "The secret is needed with this client ID."
+                : "Leave the secret empty to keep the saved one. A new client ID needs a new secret."}
             </p>
+            <Disclosure summary="Only allow accounts from your organisation (optional)">
+              <label>
+                Managed Google domain (optional)
+                <input
+                  value={hostedDomain}
+                  maxLength={253}
+                  placeholder="rotaract.lu"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(event) => setHostedDomain(event.target.value)}
+                />
+              </label>
+              <p>
+                Leave empty to accept any Google account, including Gmail. With
+                a domain, only Google Workspace accounts of that organisation
+                can sign in. New staff still need the owner&apos;s approval.
+              </p>
+            </Disclosure>
             <div>
               <button className="button button-accent" disabled={!dirty}>
-                Review and save credentials
+                Save Google keys
               </button>
             </div>
           </fieldset>
         </form>
         <p className="field-help">
-          Changes require a recent owner sign-in and sign out previous Google
-          sessions.
+          Saving signs out everyone who signed in with Google; they sign in
+          again.
         </p>
       </section>
       <section
         className="panel form-stack"
-        aria-label="Google sign-in availability"
+        aria-labelledby="google-turn-on-title"
       >
         <div>
-          <h2>4. Enable Google sign-in</h2>
+          <h2 id="google-turn-on-title">4. Turn on Google sign-in</h2>
           <p>
-            Enabling makes Google available to people signing in. It does not
-            approve club membership or change staff permissions.
+            The Google button appears on your sign-in pages. Membership still
+            needs approval as before.
           </p>
         </div>
         {!saved.configured && (
-          <p className="field-help">Save the Google credentials first.</p>
+          <p className="field-help">Save the Google keys first (step 3).</p>
         )}
         {dirty && (
           <p className="field-help">
-            Save or discard your entered credentials before changing
-            availability or verifying the saved connection.
+            Save the keys you entered, or reload this page, before turning
+            Google sign-in on or off.
           </p>
         )}
         <div>
@@ -398,15 +464,14 @@ function GoogleSettingsEditor({
             onClick={() => open(saved.enabled ? "disable" : "enable")}
           >
             {saved.enabled
-              ? "Review disabling Google"
-              : "Review enabling Google"}
+              ? "Turn off Google sign-in"
+              : "Turn on Google sign-in"}
           </button>
         </div>
-        <details className="google-connection-actions">
-          <summary>Connection actions</summary>
+        <Disclosure summary="Remove Google sign-in">
           <p>
-            Remove the credentials from RotaPress and stop Google sign-in. This
-            keeps the installation from falling back to environment credentials.
+            Removes the saved keys from RotaPress and stops Google sign-in.
+            Nothing is deleted in your Google account.
           </p>
           <button
             type="button"
@@ -420,24 +485,21 @@ function GoogleSettingsEditor({
             }
             onClick={() => open("disconnect")}
           >
-            Review removing credentials
+            Remove Google keys
           </button>
-        </details>
+        </Disclosure>
       </section>
-      <section className="panel form-stack" aria-label="Verify Google sign-in">
+      <section
+        className="panel form-stack"
+        aria-labelledby="google-check-title"
+      >
         <div>
-          <h2>5. Verify with Google</h2>
+          <h2 id="google-check-title">5. Check it works</h2>
           <p>
-            Continue to Google's real sign-in flow using the saved, enabled
-            connection. After a successful return, this page shows the recorded
-            verification time.
+            Sign in with your own Google account once. When you come back, this
+            page shows the time of the check.
           </p>
         </div>
-        <p className="field-help">
-          Use the Google account belonging to your club owner or administrator.
-          A saved client ID or enabled switch alone does not prove a successful
-          connection.
-        </p>
         <div>
           <button
             type="button"
@@ -445,7 +507,7 @@ function GoogleSettingsEditor({
             disabled={busy || dirty || !saved.enabled}
             onClick={() => void verify()}
           >
-            Continue with Google to verify
+            Sign in with Google to check
           </button>
         </div>
       </section>
@@ -453,6 +515,7 @@ function GoogleSettingsEditor({
         <GoogleSettingsReview
           key={review}
           action={review}
+          enabled={saved.enabled}
           busy={busy}
           error={problem}
           onClose={() => setReview(undefined)}

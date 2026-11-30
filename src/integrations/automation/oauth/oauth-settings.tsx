@@ -64,7 +64,7 @@ export function OAuthSettings({ onManage }: { onManage: () => void }) {
       className="panel oauth-settings"
       aria-labelledby="oauth-settings-title"
     >
-      <h2 id="oauth-settings-title">Connect with OAuth</h2>
+      <h2 id="oauth-settings-title">Connect an AI app</h2>
       <p>
         Choose your AI app and its allowed actions. We'll prepare the connection
         details to copy into the app, then you'll sign in and approve access.

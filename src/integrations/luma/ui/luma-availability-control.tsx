@@ -27,23 +27,23 @@ export function LumaAvailabilityControl({
           setProblem(undefined);
         }}
       >
-        {data.enabled ? "Disable Luma" : "Enable Luma"}
+        {data.enabled ? "Turn off Luma" : "Turn on Luma"}
       </button>
       {review && (
         <Dialog
-          title="Review Luma availability"
+          title="Turn Luma on or off"
           onClose={() => setReview(false)}
           canClose={() => !busy}
         >
           <div className="form-stack">
             <p>
               {data.enabled
-                ? "Disable Luma registration links on this website and stop API checks, guest imports and webhook reception. Saved credentials, link drafts, published destinations and imported history are retained."
-                : "Enable Luma for the club. Existing published links resume where the event and Registration feature are active. Previously enabled webhook reception resumes. Managers can publish new links and use a separately checked API connection."}
+                ? "Luma registration links disappear from your website, and guests and updates from Luma stop arriving. Saved keys, links and guest history are kept."
+                : "Published Luma links come back for events that have Registration turned on, and updates from Luma resume if they were set up. Event managers can publish new links."}
             </p>
             <p>
-              This does not enable event features, contact Luma or cancel
-              provider bookings.
+              Nothing changes in Luma itself: no bookings are cancelled and no
+              event features are turned on.
             </p>
             {problem && (
               <Notice>
@@ -94,7 +94,7 @@ export function LumaAvailabilityControl({
                 }
               }}
             >
-              {busy ? "Saving…" : "Confirm Luma availability"}
+              {busy ? "Saving…" : data.enabled ? "Turn off Luma" : "Turn on Luma"}
             </button>
           </div>
         </Dialog>

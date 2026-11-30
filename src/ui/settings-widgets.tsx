@@ -159,20 +159,30 @@ export function ProgressSteps({
   steps: string[];
   current: number;
 }) {
-  const position = Math.min(Math.max(current, 0), steps.length - 1);
+  // One past the last step means every step is done.
+  const position = Math.min(Math.max(current, 0), steps.length);
+  const done = position === steps.length;
   return (
     <div className="settings-progress">
       <div
         className="settings-progress-bar"
         role="progressbar"
         aria-label={label}
-        aria-valuemin={1}
+        aria-valuemin={0}
         aria-valuemax={steps.length}
-        aria-valuenow={position + 1}
-        aria-valuetext={`Step ${position + 1} of ${steps.length}: ${steps[position]}`}
+        aria-valuenow={position}
+        aria-valuetext={
+          done
+            ? "All steps done"
+            : `Step ${position + 1} of ${steps.length}: ${steps[position]}`
+        }
       >
         <span
-          style={{ width: `${((position + 0.5) / steps.length) * 100}%` }}
+          style={{
+            width: done
+              ? "100%"
+              : `${((position + 0.5) / steps.length) * 100}%`,
+          }}
         />
       </div>
       <ol>

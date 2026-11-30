@@ -17,10 +17,10 @@
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "aa171b7e4297165efa97e53b49e4a5a856fcba8295ec24c0cd7db33ded217915",
-    "integrations/automation": "bc38cbf03e5e3f6627a634eccd5e7ef5dd30f72916b587a85b4e3154a2d0bb8a",
-    "integrations/email": "dc97f1a3a29794d4de4b44931a63b4a8ee1e97f18ef023f32f994d87875ad341",
-    "integrations/google": "d27fb4b16eb2097ad136a8fac1114b2ba5a15e6d905e8f0876593492d25d88b5",
-    "integrations/luma": "8038d8a7a8d29df529b6ef8106b089c7e68c7ed00da655a91153202acbb74a93",
+    "integrations/automation": "644abbd13af60a04a87408058c552897051d45db6b951c2e98b1647982c24651",
+    "integrations/email": "c9b4d0bf3209e86ddd8785a500f7798aff4aafcefe11a86521847f41a51facea",
+    "integrations/google": "fd05de6ff4c9653c8cb9d82a366349d213207877c0f624f328fdc32f7a084ca5",
+    "integrations/luma": "9f501a262c086985f613b35aad0c5819fde2b1a0e0506da972c2629d679204c3",
     "integrations/ui": "d4f8e18bebc9ee51b19cd2ccf0c13e099ea78ee2e73c9619b4f499363d218323"
   }
 }

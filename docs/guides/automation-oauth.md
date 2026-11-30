@@ -3,7 +3,8 @@
 RotaPress can be added through an AI client's MCP, connectors or plugins screen.
 You do not need to write a program to connect a web client that supports a
 predefined OAuth client. Start in **Settings → AI assistants** and choose **Turn on AI
-assistants**. In **Connections**, choose **OAuth · recommended**. AI assistants
+assistants**. In **Connections**, choose **Sign in and approve · recommended**
+(OAuth). AI assistants
 start turned off.
 
 OAuth lets the assistant open RotaPress for sign-in and consent. It receives a
@@ -146,7 +147,7 @@ Unsaved permissions survive switching between the connection's sections. Closing
 asks whether to discard changes. Failed saves keep your edits. If another tab
 saves first, reload the current permissions before trying again.
 
-MCP access keys remain under **Connections → MCP access key**; their permissions
+MCP access keys remain under **Connections → Access key**; their permissions
 are replaced by issuing a new key. Only the account that registered an OAuth
 connection can view its activity, edit it or revoke it.
 

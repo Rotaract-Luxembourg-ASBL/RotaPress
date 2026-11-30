@@ -1,7 +1,12 @@
 ﻿"use client";
 import { useResource } from "@/ui/api";
 import { PageHeading, Notice, Loading } from "@/ui/primitives";
-import { SettingsBack } from "@/ui/settings-widgets";
+import {
+  CheckList,
+  Disclosure,
+  SettingsBack,
+  StatusHeader,
+} from "@/ui/settings-widgets";
 import type { LumaAvailabilityDto } from "../luma_schemas";
 import { LumaConnectionPanel } from "./luma-connection-panel";
 import { LumaAvailabilityControl } from "./luma-availability-control";
@@ -29,33 +34,31 @@ export function LumaSettings() {
         )}
         {!data && !error && <Loading />}
         {data && !error && (
-          <section className="panel form-stack" aria-label="Luma link mode">
-            <div>
-              <h2>Luma link mode</h2>
-              <p>
-                Let event managers publish a validated registration link. No API
-                key or subscription is needed for link mode.
-              </p>
-            </div>
-            <p
-              className={`status-badge ${data.enabled ? "status-approved" : ""}`}
+          <section aria-label="Luma on or off">
+            <StatusHeader
+              tone={data.enabled ? "success" : "neutral"}
+              icon={data.enabled ? "check" : "ticket"}
+              title={data.enabled ? "Luma is on" : "Luma is off"}
+              detail={
+                data.enabled
+                  ? `${data.publishedLinkCount} published registration ${data.publishedLinkCount === 1 ? "link" : "links"}. Event managers add a Luma link inside each event.`
+                  : "Turn it on so event managers can send people to Luma to register."
+              }
+              badge={data.enabled ? "On" : "Off"}
             >
-              {data.enabled ? "Enabled" : "Disabled"}
-            </p>
-            <p>
-              {data.publishedLinkCount} saved published{" "}
-              {data.publishedLinkCount === 1 ? "link" : "links"}. Each event
-              needs its own publication and enabled Registration feature.
-            </p>
-            <p>
-              Link mode does not import guests or verify ticket/payment status.
-              Manage provider bookings directly in Luma.
-            </p>
-            <div>
               <LumaAvailabilityControl data={data} onSaved={refresh} />
-            </div>
+            </StatusHeader>
           </section>
         )}
+        <Disclosure summary="What a registration link does">
+          <CheckList
+            items={[
+              "A registration link sends visitors from your event page to Luma. No Luma key or paid plan is needed.",
+              "Each event needs its own link, published by its event manager, with Registration turned on for that event.",
+              "A link alone does not bring guests into RotaPress or check tickets and payments. Manage bookings in Luma.",
+            ]}
+          />
+        </Disclosure>
         <LumaConnectionPanel />
         <LumaWebhookPanel />
       </div>

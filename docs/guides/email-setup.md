@@ -3,7 +3,8 @@
 Configure one server sender before opening owner setup. It delivers the first
 owner's verification code, so it cannot depend on access to administration.
 After installation, **Settings → Email sending** shows this as
-**Server sender**. The owner can keep it or select a tested admin connection.
+**Sender set during installation**. The owner can keep it or send with a
+tested email account added there.
 
 ```mermaid
 flowchart LR
@@ -128,8 +129,8 @@ be claimed again.
 The server sender remains in use until the owner selects another connection in
 [Email settings](email.md). Admin connections are encrypted in the database;
 server credentials remain in the protected server environment. The server
-connection appears automatically, including when delivery is disabled, labeled
-**Managed by server environment**. Its read-only details reflect the selected
+connection appears automatically, including when delivery is disabled, titled
+**Sender set during installation**. Its read-only **Technical details** reflect the selected
 provider, sender, reply-to and SMTP settings after a restart. API keys and
 passwords show only **Configured**, never their values. Selecting an admin
 connection leaves the environment settings intact and marks the server sender

@@ -97,19 +97,19 @@ export async function eventLumaJourney(
   expect((await visitor.request.get(url)).status()).toBe(404);
   await owner.goto("/admin/integrations/luma");
   const availability = owner.getByRole("region", {
-    name: "Luma link mode",
+    name: "Luma on or off",
     exact: true,
   });
   await availability
-    .getByRole("button", { name: "Enable Luma", exact: true })
+    .getByRole("button", { name: "Turn on Luma", exact: true })
     .click();
   const review = owner.getByRole("dialog", {
-    name: "Review Luma availability",
+    name: "Turn Luma on or off",
     exact: true,
   });
   await expect(
     review.getByRole("button", {
-      name: "Confirm Luma availability",
+      name: "Turn on Luma",
       exact: true,
     }),
   ).toBeDisabled();
@@ -125,10 +125,10 @@ export async function eventLumaJourney(
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
   await expect(
-    availability.getByRole("button", { name: "Enable Luma", exact: true }),
+    availability.getByRole("button", { name: "Turn on Luma", exact: true }),
   ).toBeFocused();
   await availability
-    .getByRole("button", { name: "Enable Luma", exact: true })
+    .getByRole("button", { name: "Turn on Luma", exact: true })
     .click();
   await review
     .getByRole("checkbox", {
@@ -137,10 +137,10 @@ export async function eventLumaJourney(
     })
     .check();
   await review
-    .getByRole("button", { name: "Confirm Luma availability", exact: true })
+    .getByRole("button", { name: "Turn on Luma", exact: true })
     .click();
   await expect(
-    availability.getByText("Enabled", { exact: true }),
+    availability.getByText("On", { exact: true }),
   ).toBeVisible();
   for (const [device, width] of [
     ["desktop", 1440],
@@ -305,11 +305,11 @@ export async function eventLumaJourney(
   await owner.goto("/admin/integrations/luma");
   await expect(
     owner
-      .getByRole("region", { name: "Luma API connection", exact: true })
+      .getByRole("region", { name: "Guests from Luma (optional)", exact: true })
       .getByText("No API key saved", { exact: true }),
   ).toBeVisible();
   await availability
-    .getByRole("button", { name: "Disable Luma", exact: true })
+    .getByRole("button", { name: "Turn off Luma", exact: true })
     .click();
   await review
     .getByRole("checkbox", {
@@ -318,14 +318,14 @@ export async function eventLumaJourney(
     })
     .check();
   await review
-    .getByRole("button", { name: "Confirm Luma availability", exact: true })
+    .getByRole("button", { name: "Turn off Luma", exact: true })
     .click();
   await expect(
-    availability.getByText("Disabled", { exact: true }),
+    availability.getByText("Off", { exact: true }),
   ).toBeVisible();
   await owner.reload();
   await expect(
-    availability.getByRole("button", { name: "Enable Luma", exact: true }),
+    availability.getByRole("button", { name: "Turn on Luma", exact: true }),
   ).toBeVisible();
   await manager.goto(`/admin/events/${id}?tab=participation`);
   await expect(

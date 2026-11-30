@@ -60,7 +60,7 @@ export async function oauthJourney(
     await oauthPresetsJourney(owner);
     await oauthWebsiteRecreationJourney(owner);
     const panel = owner.getByRole("region", {
-      name: "Connect with OAuth",
+      name: "Connect an AI app",
     });
     await panel
       .getByLabel("OAuth connection name", { exact: true })

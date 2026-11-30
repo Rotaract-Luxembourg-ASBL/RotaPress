@@ -21,22 +21,8 @@
 .email-customize-start {
   padding: 1.5rem;
 }
-.email-sending-summary {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem;
-  background: #eef4f0;
-  border: 1px solid #dbe5de;
-  border-radius: 0.75rem;
-}
-.email-sending-summary p {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.email-sending-summary > div {
-  min-width: 0;
+.email-workspace .settings-status {
+  margin-bottom: 1.25rem;
 }
 .email-tabs {
   display: flex;

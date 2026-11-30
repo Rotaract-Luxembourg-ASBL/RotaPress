@@ -12,12 +12,12 @@ does not approve membership, assign a role or grant access to an event or guest 
    URIs. For the default local app it is
    `http://127.0.0.1:3000/api/auth/callback/google`. The origin comes from the
    installation's `APP_URL`, not an untrusted request header or an editable form field.
-3. A recently signed-in owner enters the client ID and secret and reviews the save.
-   Saving keeps Google disabled. The secret is write-only and clears from the form
+3. A recently signed-in owner enters the client ID and secret and chooses **Save
+   Google keys**. Saving keeps Google sign-in off. The secret is write-only and clears from the form
    after a successful save. A changed client ID requires a new secret.
-4. Review **Enable Google sign-in**. This exposes the sign-in option; it does not
-   claim that Google has accepted the credentials.
-5. **Verify with Google** starts the normal Better Auth redirect flow. Complete the
+4. Choose **Turn on Google sign-in**. This shows the sign-in option; it does not
+   claim that Google has accepted the keys.
+5. **Sign in with Google to check** starts the normal Better Auth redirect flow. Complete the
    real Google consent/sign-in and return to the integration. Only a successful
    callback and session creation can record a verification time.
 
