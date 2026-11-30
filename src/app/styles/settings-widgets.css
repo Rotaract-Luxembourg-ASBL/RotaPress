@@ -295,6 +295,8 @@
 }
 .admin-layout .settings-switch-track {
   position: relative;
+  /* Decoration only: the input above it takes every click and tap. */
+  pointer-events: none;
   width: 3rem;
   height: 1.75rem;
   border-radius: 1rem;
@@ -328,6 +330,7 @@
 }
 .admin-layout .settings-switch-state {
   min-width: 1.75rem;
+  pointer-events: none;
   font-size: 0.875rem;
   font-weight: 650;
 }
