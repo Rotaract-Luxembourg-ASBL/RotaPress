@@ -163,7 +163,9 @@ async function check({ o, lock, files, releaseRoot, forced }) {
       return { outcome: "waiting", message: "The website has not answered since the update." };
     await finish(c, "recovered", { from: null, to: current.version });
   }
-  const refuse = (message) => checked(c, "refused", message);
+  // Decided here without asking the feed, so it never postpones the first real
+  // check once the cause is fixed (a trusted key, the application folder).
+  const refuse = (message) => checked(c, "refused", message, true);
   if (!layout.stable)
     return refuse("Automatic updates need the RotaPress application folder. Follow “Move to automatic updates” in the automatic updates guide.");
   if (!feed) return refuse("This release does not say where updates are published.");
@@ -174,7 +176,8 @@ async function check({ o, lock, files, releaseRoot, forced }) {
   const recovering = position === "ahead" && !(now < Date.parse(status.retryAt ?? ""));
   if (position === "ahead" && !recovering)
     return { outcome: "waiting", message: "Waiting to try the stopped update again." };
-  if (!request && !recovering && now - Date.parse(status.lastCheck?.at ?? "") < checkEveryMs)
+  const lastFeedCheck = status.lastCheck?.local ? Number.NaN : Date.parse(status.lastCheck?.at ?? "");
+  if (!request && !recovering && now - lastFeedCheck < checkEveryMs)
     return { outcome: "idle", message: "Nothing to do until the next check." };
   let manifest;
   let decision;
@@ -198,8 +201,8 @@ async function check({ o, lock, files, releaseRoot, forced }) {
   return install(c, manifest, notesUrl, recovering);
 }
 
-function checked(c, outcome, message) {
-  writeStatus(c.files, { lastCheck: { at: c.at(), outcome, message }, available: null });
+function checked(c, outcome, message, local = false) {
+  writeStatus(c.files, { lastCheck: { at: c.at(), outcome, message, ...(local ? { local: true } : {}) }, available: null });
   return { outcome: outcome === "refused" ? "refused" : "check-failed", message };
 }
 

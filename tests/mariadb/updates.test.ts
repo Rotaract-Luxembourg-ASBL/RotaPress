@@ -278,13 +278,16 @@ describe("M08 automatic updates", () => {
     held?.release();
   });
 
-  it("refuses to update without a trusted key or the application folder", async () => {
-    publish("0.3.0");
+  it("refuses to update without a trusted key or the application folder, then checks at once when both are there", async () => {
+    const next = publish("0.3.0");
     expect(await run({ keys: new Map() })).toMatchObject({ outcome: "refused", message: expect.stringMatching(/signing key/u) });
     const single = release(work, "0.2.0");
     const result = await runUpdater({ files, releaseRoot: single.folder, deps: deps() });
     expect(result).toMatchObject({ outcome: "refused", message: expect.stringMatching(/application folder/u) });
     expect(feed.requests).toEqual([]);
+    // Those refusals never asked the feed, so they do not postpone the first check by six hours.
+    expect((await run()).outcome).toBe("updated");
+    expect(readCurrent(root)).toBe(next.name);
   });
 });
 
