@@ -58,7 +58,11 @@ function EmailStatus({ data }: { data: EmailWorkspace }) {
       <StatusHeader
         tone="warning"
         title="Email is not set up yet"
-        detail="Add an email account below so the website can send sign-in codes and notifications."
+        detail={
+          data.canManageConnections
+            ? "Add an email account below so the website can send sign-in codes and notifications."
+            : "The club's owner can add an email account here."
+        }
         badge="Needs setup"
       />
     );

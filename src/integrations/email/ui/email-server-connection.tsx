@@ -77,6 +77,7 @@ export function EmailServerConnection({
               ? "Test mode: messages reach no real inbox."
               : "Emails go out with this sender."}
         {canManage &&
+          server.isDefault &&
           " To use your own, add an email account below, test it and choose Send with this."}
       </p>
       <Disclosure summary="Technical details">

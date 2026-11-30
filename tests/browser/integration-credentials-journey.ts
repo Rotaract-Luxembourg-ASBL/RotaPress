@@ -24,7 +24,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   await scopes.getByRole("button", { name: "Clear all", exact: true }).click();
   expect(await scopes.getByRole("checkbox", { checked: true }).count()).toBe(0);
   await expect(
-    owner.getByRole("button", { name: "Generate API token", exact: true }),
+    owner.getByRole("button", { name: "Create access key", exact: true }),
   ).toBeDisabled();
   await scopes
     .getByRole("button", { name: "Website drafts", exact: true })
@@ -59,7 +59,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     }),
   ).toContainText("Exact HTTPS host only");
   await owner
-    .getByLabel("Token name", { exact: true })
+    .getByLabel("Name for this key", { exact: true })
     .fill("Synthetic REST script");
   await owner
     .getByRole("tab", { name: "Reference and tester", exact: true })
@@ -68,14 +68,14 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Test MCP connection", exact: true }),
   ).toHaveCount(0);
   await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
-  await expect(owner.getByLabel("Token name", { exact: true })).toHaveValue(
+  await expect(owner.getByLabel("Name for this key", { exact: true })).toHaveValue(
     "Synthetic REST script",
   );
   const created = owner.waitForResponse(
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );
   await owner
-    .getByRole("button", { name: "Generate API token", exact: true })
+    .getByRole("button", { name: "Create access key", exact: true })
     .click();
   const response = await created;
   expect(response.status()).toBe(200);
@@ -86,7 +86,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toBeVisible();
   expect(
     await owner
-      .getByLabel("New API token", { exact: true })
+      .getByLabel("New access key", { exact: true })
       .getAttribute("type"),
   ).toBe("password");
   await owner
@@ -102,10 +102,10 @@ export async function integrationCredentialsJourney(owner: Page) {
   expect((await owner.request.get("/api/mcp")).status()).toBe(409);
   await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
   await owner
-    .getByRole("button", { name: "I saved the token", exact: true })
+    .getByRole("button", { name: "I saved the key", exact: true })
     .click();
   const tokenSearch = owner.getByRole("searchbox", {
-    name: "Search API tokens",
+    name: "Search access keys",
     exact: true,
   });
   await tokenSearch.fill("No such credential");
@@ -125,7 +125,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     }),
   ).toBeVisible();
   const savedRest = owner
-    .getByRole("region", { name: "API token results", exact: true })
+    .getByRole("region", { name: "Access key results", exact: true })
     .locator(".admin-collection-rows > li")
     .filter({
       has: owner.getByText("Synthetic REST script", {
@@ -167,7 +167,7 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toBeVisible();
   await owner.getByRole("radio", { name: /^Access key/ }).check();
   await owner
-    .getByLabel("MCP key name", { exact: true })
+    .getByLabel("Name for this key", { exact: true })
     .fill("Synthetic MCP assistant");
   const mcpScopes = owner.getByRole("group", {
     name: "Allowed actions",
@@ -202,7 +202,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );
   await owner
-    .getByRole("button", { name: "Generate MCP access key", exact: true })
+    .getByRole("button", { name: "Create access key", exact: true })
     .click();
   const mcpResponse = await mcpCreated;
   expect(mcpResponse.status()).toBe(200);
@@ -222,7 +222,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     .getByRole("button", { name: "I saved the key", exact: true })
     .click();
   const savedMcp = owner
-    .getByRole("region", { name: "MCP access key results", exact: true })
+    .getByRole("region", { name: "Access key results", exact: true })
     .locator(".admin-collection-rows > li")
     .filter({
       has: owner.getByText("Synthetic MCP assistant", {

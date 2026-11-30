@@ -34,7 +34,7 @@ export function LumaSettings() {
         )}
         {!data && !error && <Loading />}
         {data && !error && (
-          <section aria-label="Luma link mode">
+          <section aria-label="Luma on or off">
             <StatusHeader
               tone={data.enabled ? "success" : "neutral"}
               icon={data.enabled ? "check" : "ticket"}
