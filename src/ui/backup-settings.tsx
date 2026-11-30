@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { BackupDownloadCheck, BackupWorkspace } from "@/core/installation/BackupService";
 import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
-import { ago } from "./update-settings";
+import { ago } from "./time-ago";
 
 type Workspace = Extract<BackupWorkspace, { supported: true }>;
 

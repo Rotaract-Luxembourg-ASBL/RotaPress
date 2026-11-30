@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import mysql, { type Connection } from "mysql2/promise";
+import { crontabStandIn } from "../release/crontab-stand-in.mjs";
 
 /*
  * Starts the release installer from the source checkout on loopback, with the
  * local uapi stand-in (tests/release/fake-uapi.mjs) against the local MariaDB
- * container. Synthetic data only; every database and account carries a unique
- * test prefix and is dropped afterwards.
+ * container, and a stand-in crontab (tests/release/fake-crontab.mjs) that starts
+ * with another tool's lines. Synthetic data only; every database and account
+ * carries a unique test prefix and is dropped afterwards.
  */
 
 const root = resolve(".");
@@ -23,6 +25,7 @@ export type Installer = {
   names: { database: string; migrator: string; runtime: string };
   data: string;
   deny: (functions: string) => void;
+  crontab: ReturnType<typeof crontabStandIn>;
   calls: () => string[];
   key: () => string;
   restart: (extra?: Record<string, string>) => Promise<void>;
@@ -31,6 +34,9 @@ export type Installer = {
   admin: Connection;
   dispose: () => Promise<void>;
 };
+
+/** Lines another tool already keeps in the hosting account's crontab. */
+export const existingCrontab = 'MAILTO="club@rotapress-example.org"\n15 3 * * * /usr/local/bin/other-task\n';
 
 let nextPort = 56220;
 
@@ -46,6 +52,8 @@ export async function startInstaller(extra: Record<string, string> = {}): Promis
   const denyFile = join(work, "uapi-deny.txt");
   const log = join(work, "uapi.log");
   writeFileSync(denyFile, "");
+  // Never the real crontab: the installer offers to add its tasks to this stand-in.
+  const crontab = crontabStandIn(join(work, "crontab"), { content: existingCrontab });
   const admin = await mysql.createConnection({ host: "127.0.0.1", port: 53306, user: "root", password: secrets.MARIADB_ROOT_PASSWORD });
   const drop = async () => {
     await admin.query(`DROP DATABASE IF EXISTS \`${names.database}\``);
@@ -72,6 +80,7 @@ export async function startInstaller(extra: Record<string, string> = {}): Promis
         FAKE_UAPI_PREFIX: prefix,
         FAKE_UAPI_DENY_FILE: denyFile,
         FAKE_UAPI_LOG: log,
+        ROTAPRESS_CRONTAB: crontab.command,
         ...extra,
         ...more,
       },
@@ -104,6 +113,7 @@ export async function startInstaller(extra: Record<string, string> = {}): Promis
     data,
     admin,
     deny: (functions) => writeFileSync(denyFile, functions),
+    crontab,
     calls: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line).func) : []),
     key: () => readFileSync(join(data, "install-key.txt"), "utf8").split(/\r?\n/u)[0] ?? "",
     restart: async (more = {}) => {

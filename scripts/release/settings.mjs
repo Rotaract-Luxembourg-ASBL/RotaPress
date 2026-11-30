@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { jobsCommand } from "./crontab.mjs";
 import { layoutOf } from "./layout.mjs";
 
 /*
@@ -165,8 +166,7 @@ export function installerSecret(files) {
 }
 
 /** The cron command for the hosting panel; the key stays in the private file. */
-export const cronCommand = (files) =>
-  `curl --silent --show-error --fail --max-time 240 --config "${files.cron}"`;
+export const cronCommand = (files) => jobsCommand(files.directory);
 
 /**
  * The second scheduled task, which runs automatic updates outside the website. It

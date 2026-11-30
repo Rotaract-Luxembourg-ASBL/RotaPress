@@ -116,6 +116,16 @@ about 30 seconds, and the oldest release folder was removed. Not yet proven on a
 live host: an update started by the six-hour schedule alone, and one with
 database changes.
 
+Not yet tried on Krystal: adding the scheduled tasks from the installer or
+Settings → Updates. A live check must confirm that the website process (inside
+CloudLinux CageFS) can run `crontab -l` and `crontab -`, or else that both pages
+fall back to the manual steps with a plain reason; that the added lines appear on
+cPanel's Cron Jobs page and run every five minutes with cPanel's `MAILTO` and
+`SHELL` lines kept; whether cPanel keeps the block's comment lines after another
+job is edited there (the tasks themselves are matched by command, so lost markers
+never cause a duplicate); and that `/install` and Settings → Updates switch from
+"added, not run yet" to the last run time.
+
 ## Target shared-hosting installation
 
 With phases 2 and 3 implemented, an operator needs only the hosting panel's pages
@@ -149,13 +159,16 @@ and a browser, never Terminal, SSH or SQL ([full guide](../guides/shared-hosting
    - applies migrations with the installer account;
    - shows each step's progress, and on failure a sanitized reason and whether
      trying again resumes safely;
-   - finishes with the installation, database health and the scheduled task's
-     Cron Jobs instructions. The website's `/install` page then shows when the task
-     last ran.
+   - where the hosting account's crontab can be read from the application, offers
+     (unticked) to add both scheduled tasks to Cron Jobs, showing the exact lines;
+   - finishes with the installation, database health and either the lines it added
+     or the scheduled task's Cron Jobs instructions. The website's `/install` page
+     then shows when the task last ran.
 7. Continue with the existing owner email verification and club setup.
-8. Add the update task that Settings → Updates shows (a second Cron Jobs line).
-   From then on RotaPress installs signed releases automatically, or when the
-   owner chooses Update now, and emails the owner each result.
+8. Unless the installer added it, add the update task from Settings → Updates (a
+   second Cron Jobs line; the page can add it or shows the command). From then on
+   RotaPress installs signed releases automatically, or when the owner chooses
+   Update now, and emails the owner each result.
 
 The installer must follow these rules:
 
@@ -390,6 +403,20 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   the release; otherwise a 503 maintenance page.
 - **Cron**: `curl --config <data>/cron.curl` calls `/api/jobs`, which runs the
   bounded jobs in the website process with the cron key (stored hashed).
+- **Scheduled tasks in Cron Jobs** (`crontab.mjs`): with the owner's consent the
+  installer, or an owner in Settings → Updates, appends the jobs and update lines
+  (the update line only from the stable application folder) to the hosting
+  account's crontab in one marked block. It runs `crontab -l` and `crontab <file>`
+  with a private file in the data folder (no shell, minimal environment, 10-second
+  timeout, 512 KB cap, one change at a time under a lock only its holder removes),
+  keeps every other byte, never removes a line and never adds a task that is
+  already listed in any form for this data folder, or one that runs and fails. The
+  consent covers the lines and the crontab they were shown with: if either changed,
+  nothing is written. It writes only RotaPress's own commands for this
+  installation's folders. A task counts as working only once it has run. Without a
+  usable crontab the manual Cron Jobs steps remain.
+  `tests/release/fake-crontab.mjs` stands in for `crontab` in M11, C15, B01, B03
+  and `release:check`.
 - **Backup and restore** (`backup.mjs`): one consistent snapshot of every table,
   uploads and keys; restore into an empty database only.
 - **Activation** (`deploy.mjs`), run from the new release: backs up (a retry keeps

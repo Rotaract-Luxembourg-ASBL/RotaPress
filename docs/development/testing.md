@@ -74,7 +74,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 | C12   | Portable container startup, migration replay, restricted roles, claim expiry, HTTPS, database-plus-files restore and overwrite refusal; public deployment acceptance is separate                      |
 | C13   | Calendar audiences, time zones, recurrence, import safety and owned subscriptions                                                                                                                     |
 | C14   | API/MCP availability, scoped keys and OAuth, current-session revocation, safe source reads, private imports/media/previews, event preparation and direct scoped actions, closed outputs and contract parity |
-| C15   | Shared Node hosting: cron endpoint with key-only access, rate-limited refusals, one bounded batch at a time and no details in responses; Settings → Updates requests and switches by owners only, status without owner addresses or backup paths; Settings → Backups requests and downloads by owners only (downloads need a recent sign-in, are never cached and use identifiers that cannot be built from a date), a fixed request file that replaces a link instead of writing through it, a request older than a day shown as expired, a check before each download, listings without paths and downloads without the installer account, the database password, sessions, sign-in codes or connection tokens (digests and row counts recomputed) |
+| C15   | Shared Node hosting: cron endpoint with key-only access, rate-limited refusals, one bounded batch at a time and no details in responses; Settings → Updates requests and switches by owners only, status without owner addresses or backup paths; Settings → Backups requests and downloads by owners only (downloads need a recent sign-in, are never cached and use identifiers that cannot be built from a date), a fixed request file that replaces a link instead of writing through it, a request older than a day shown as expired, a check before each download, listings without paths and downloads without the installer account, the database password, sessions, sign-in codes or connection tokens (digests and row counts recomputed); scheduled tasks in Settings → Updates: whether each task ran for owners and administrators, commands and adding them to Cron Jobs for owners only, only the lines the owner agreed to, never a task that runs and fails, audited, never claimed as working before a run, and the status page naming a task the installer added without asking for it again |
 
 Fix a confirmed authorization bypass, exposure or corruption with a focused
 regression. Do not disable a security assertion to complete a slice.
@@ -85,7 +85,8 @@ regressions, dependency checks and evidence needed for an assessment.
 
 - **B01**, `tests/browser/identity.spec.ts`: protected installation, real email OTP,
   private setup-link exchange, membership, AI/API/MCP connections and scoped administration/event/guest workflows,
-  ending with Settings → Updates and Settings → Backups (Back up now by keyboard, the list at desktop and phone
+  ending with Settings → Updates (adding both scheduled tasks to a stand-in crontab by keyboard after reading the
+  exact lines, at desktop and phone widths) and Settings → Backups (Back up now by keyboard, the list at desktop and phone
   widths and a keyboard download through the owner-only route), then owner recovery by email from a signed-out
   browser: one answer for any address at desktop and phone widths, the emailed link moved into an HttpOnly cookie,
   sign-in, keyboard confirmation, the update task's step (the real task on MariaDB) and the earlier session signed out.
@@ -95,7 +96,8 @@ regressions, dependency checks and evidence needed for an assessment.
 - **B03**, `tests/installer/installer.spec.ts`: the shared-hosting installer on
   MariaDB at desktop and phone widths: "Check your hosting", the install key, club
   details, the reviewed database, progress and the finished status, with missing
-  cPanel tools, a refused cPanel step and retry, existing resources and an
+  cPanel tools, the scheduled tasks added to a stand-in crontab after the owner ticks the exact lines (kept across
+  Try again) or shown as Cron Jobs steps where crontab is unavailable, a refused cPanel step and retry, existing resources and an
   interrupted installation. It runs the installer from the source checkout with
   the `uapi` stand-in (`node scripts/pnpm.mjs mariadb:prepare`, then
   `node scripts/pnpm.mjs test:installer`); screenshots stay in `test-results/`.
@@ -146,6 +148,7 @@ both engines.
 | M08   | Automatic updates with a local release feed (`tests/release/release-feed.mjs`): Ed25519 manifest signatures and trusted keys, refusal of older versions, other builds, pre-releases, Node mismatches and changed history, signed checksum, GitHub-only redirects, installation and owner email, return to the previous release when no migration ran, no return after migrations, retry after a stopped activation, automatic updates off with Update now, finishing a pending database update, one updater at a time; the maintainer's signing setup against a GitHub CLI stand-in (backup first, key on standard input only, public-key pull request, publishing switched on last, refusal when a key exists) |
 | M09   | Backups requested in Settings (`backup_task.mjs`): only a regular, recent request file is taken and a link is never followed; free disk space checked first; at most 10 backups, deleting only the oldest taken before updates but never the newest of those or the one a stopped database update needs, and refusing when the backups it keeps fill the limit; the free-space advice names unfinished folders; an interrupted run's unfinished folder is removed; waits while an update holds the lock; progress and plain results without paths; an unexpected stop reported by its code only; a stopped backup removes its unfinished folder; backups started in the same second get their own folders (`-02` … `-99`) that list, prune and download in time order |
 | M10   | Owner recovery started on `/recovery` and finished by the scheduled task (`owner_recovery_task.mjs`): only a regular, fresh, well-formed request file is taken and a link is never followed; the claim is issued with the installer account for the one verified, approved owner with the recorded email; only the confirming session is kept and every API key and OAuth token of the owner is revoked; other users and replayed requests are refused without changes; refusals are shown as written, other failures by code only; `recover-owner` in Terminal still ends every session and API key |
+| M11   | Scheduled tasks in the crontab (`crontab.mjs`) with a fake `crontab` on PATH (`tests/release/fake-crontab.mjs`; through `ROTAPRESS_CRONTAB` on Windows): no crontab or a refusing one, unrelated lines kept byte for byte (no final line break, CRLF, bytes that are not UTF-8), tasks already listed exactly or in another form never added again, a refused, unconfirmed or unanswered `crontab`, more than 512 KB, a failure before writing, only the agreed lines shown with an unchanged crontab and only RotaPress's own commands for this data folder (not its other `rotapress.mjs` commands), a minimal environment for `crontab`, a private file removed afterwards, one change at a time with a lock only its holder removes, success when only the note of the addition fails |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
@@ -165,7 +168,8 @@ a retry), website start and `/api/health`, the cron endpoint, status, backup, a
 backup requested as Settings → Backups does and made by the real scheduled-task
 command, its download archive (extracted with `tar`, without the installer account,
 database password, sessions or tokens), a fresh restore of that download and the
-refusals. It then rehearses automatic updates
+refusals. The installer adds the scheduled tasks to a stand-in crontab after the review's consent (nothing
+while a cPanel step is refused) and the status page says so. It then rehearses automatic updates
 (`scripts/release/check_updates.mjs`) with a throwaway signing key, the local
 release feed and a Passenger stand-in that restarts on `tmp/restart.txt`: a newer
 signed release is installed through the real `update` command (backup,
@@ -178,8 +182,8 @@ website's `/install` status page before and after a cron run, including **Email 
 new setup link** (one answer for every address; the minutes-old installer link is
 kept; an email that cannot be sent keeps the installer's link and logs no address
 or link). It does not prove a
-live host, cPanel's real `uapi`, Passenger, cron, GitHub Releases, public TLS or
-email delivery.
+live host, cPanel's real `uapi`, the host's `crontab`, Passenger, cron, GitHub
+Releases, public TLS or email delivery.
 
 ## Migrations and generated files
 

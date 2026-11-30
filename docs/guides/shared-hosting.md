@@ -111,6 +111,16 @@ your account prefix. Nothing is created until you choose **Create and install**:
 | Account for installation and updates | `cpuser_rotapressmigrator` | All privileges on that database only |
 | Account for the website | `cpuser_rotapressapp` | `SELECT, INSERT, UPDATE, DELETE` only |
 
+**Scheduled tasks.** When RotaPress can read your hosting account's scheduled
+tasks from the application, the same page (and **Connect your database**) shows
+the exact lines it would add to cPanel's **Cron Jobs**: the website's scheduled
+work and the update task, each every five minutes, in a block marked
+`# BEGIN RotaPress scheduled tasks …` / `# END …`. Tick **Add these lines to Cron
+Jobs** to let the installer add them at the end. It appends only those lines and
+changes nothing else there; it never adds a task that Cron Jobs already lists, in
+any form. Leave the box unticked to add the task yourself in step 7. Hosts that do
+not let applications use `crontab` show no box.
+
 RotaPress then shows each step as it runs: create the database, create the two
 accounts, set permissions, check the database (MariaDB version, InnoDB, triggers,
 generated keys, the website account's limited privileges and protected records),
@@ -138,11 +148,14 @@ Six installation attempts are allowed per 15 minutes.
 ### 7. Finish
 
 The last page shows the installation, the database's health and the scheduled
-task, which is not set up yet:
+task:
 
-1. **Add the scheduled task.** In cPanel, open **Cron Jobs**. Under **Add New
-   Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)** and paste the
-   command shown, for example:
+1. **The scheduled task.** If you ticked **Add these lines to Cron Jobs**, the
+   page shows the lines the installer added (*Added, not run yet*); nothing else
+   to do here. Otherwise, or if adding them was not possible (the page says why),
+   add the task yourself: in cPanel, open **Cron Jobs**. Under **Add New Cron
+   Job**, choose **Once Per Five Minutes (*/5 * * * *)** and paste the command
+   shown, for example:
 
    ```sh
    curl --silent --show-error --fail --max-time 240 --config "/home/cpuser/rotapress-data/cron.curl"
@@ -162,8 +175,9 @@ task, which is not set up yet:
    arrive, the last page shows the same link, and it is saved in
    `rotapress-data/setup-link.txt` as a backup. If the hour passes, get a new
    link from the status page ([below](#if-the-setup-link-expired)).
-4. **Turn on automatic updates.** After setting up the club, open **Settings →
-   Updates** and add the update task it shows, a second line in Cron Jobs
+4. **Turn on automatic updates.** If the installer added the update task, it
+   starts on its own. Otherwise, after setting up the club, open **Settings →
+   Updates**: it can add the task for you or shows the second Cron Jobs line
    ([automatic updates](automatic-updates.md#add-the-update-task)).
 
 The installer closes once the last page is shown, and the website starts on the
@@ -443,7 +457,10 @@ an experienced operator.
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
 | Settings → Backups says there is not enough free disk space | The backup needs about the size of the uploads plus twice the database, and 100 MB more. Download old backups and delete them in File Manager (`rotapress-data/backups`), or ask your host for more space |
 | A requested backup does not start | The update task makes it on its next run; while an update runs, it waits. Check that Settings → Updates does not say the task has stopped |
-| Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
+| Settings → Updates says "A scheduled task needs attention" | A Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address. If the line is gone, the page can add it again |
+| "This hosting account does not let RotaPress use crontab" or "does not let RotaPress read the scheduled tasks" | The host does not let applications change Cron Jobs. Add the lines yourself in Cron Jobs; the page shows them |
+| "… runs from Cron Jobs, but its last run did not finish" | The line exists but the task fails. RotaPress does not add another line; compare the line in Cron Jobs with the command shown and read the error cPanel emailed |
+| "Cron Jobs has a different line for this task" | A line for this installation's task exists with another schedule or command (for example typed in cPanel). RotaPress leaves it as it is and never adds a second one; compare it with the command shown and correct it in Cron Jobs |
 | After re-creating the application, the website still shows the old version | The web server (LiteSpeed) keeps the old process; Restart does not replace it. The update task ends it within five minutes ([automatic updates](automatic-updates.md#update-by-uploading-a-version)) |
 | Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
 
@@ -471,6 +488,14 @@ setup links or email codes.
   reach the cPanel program, so the installer says so and you create the database
   in MySQL Databases ([Without cPanel's database tools](#without-cpanels-database-tools)).
   RotaPress does not accept cPanel passwords or API tokens instead.
+- Adding the scheduled tasks for you needs the `crontab` program to work from the
+  Node.js application. Whether it does inside CloudLinux CageFS (as on Krystal) is
+  not yet confirmed; where it does not, the installer and Settings show the Cron
+  Jobs steps instead. The tasks count as set up only once `/install` or Settings →
+  Updates has seen them run. If the scheduled tasks changed after the lines were
+  shown, nothing is added and the page asks again; a change made in cPanel in the
+  same instant as RotaPress's (crontab has no lock) could still be lost, so check
+  Cron Jobs if you edited it at that moment.
 - Restores still need Terminal or SSH. Owner recovery
   ([Recover owner access](#recover-owner-access)), backups on demand
   ([Settings → Backups](#back-up)) and updates

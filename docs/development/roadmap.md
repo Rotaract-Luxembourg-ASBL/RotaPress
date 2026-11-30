@@ -75,6 +75,9 @@ and download backups in Settings → Backups through the same scheduled task.
 Restores on shared hosting still need Terminal or SSH. An expired setup link
 before the first owner is renewed from the status page, and the recorded owner
 recovers access from `/recovery` by email, finished by the update task.
+The installer and Settings → Updates can add both scheduled tasks to Cron Jobs
+with the owner's consent, falling back to the manual steps; whether `crontab`
+works from the application on Krystal's CageFS is still to be checked live.
 
 ## Release priorities
 
