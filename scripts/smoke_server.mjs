@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
