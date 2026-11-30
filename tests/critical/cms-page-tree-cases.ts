@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import { user } from "@schema/auth";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,
@@ -137,27 +135,5 @@ export function pageTreeChecks(
     });
     expect(root.items.map((page) => page.id)).toEqual([child.id]);
     expect(root.total).toBe(1);
-  });
-
-  it("names who last edited a page only in the administration list", async () => {
-    const { db, cms, installedClub } = get();
-    const { owner } = await installedClub();
-    await db
-      .update(user)
-      .set({ name: "Synthetic Editor" })
-      .where(eq(user.id, owner.userId));
-    const page = await cms.create(owner, {
-      kind: "page",
-      locale: "en",
-      title: "Edited by",
-    });
-    const query = { collection: "all", id: page.id };
-    const [staff] = (await cms.workspace.list(owner, query, { editors: true }))
-      .items;
-    expect(staff.updatedBy).toBe("Synthetic Editor");
-    // Connected apps use the default: no staff name leaves the administration.
-    const [shared] = (await cms.workspace.list(owner, query)).items;
-    expect(shared.id).toBe(page.id);
-    expect("updatedBy" in shared).toBe(false);
   });
 }

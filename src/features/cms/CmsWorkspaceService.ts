@@ -75,7 +75,8 @@ export class CmsWorkspaceService {
   }
 
   /**
-   * `editors` adds who saved each row's latest draft. Only the administration
+   * `editors` adds who saved each row's latest draft: "you" for the person
+   * asking, otherwise the colleague's display name. Only the administration
    * list asks for it; connected apps never receive staff names.
    */
   async list(
@@ -89,7 +90,13 @@ export class CmsWorkspaceService {
       "cms.edit",
     );
     return this.db.transaction(
-      (tx) => this.readCollection(organizationId, query, tx, options.editors),
+      (tx) =>
+        this.readCollection(
+          organizationId,
+          query,
+          tx,
+          options.editors ? actor.userId : undefined,
+        ),
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
   }
@@ -98,7 +105,7 @@ export class CmsWorkspaceService {
     organizationId: string,
     query: PageQuery,
     tx: Transaction,
-    editors = false,
+    editorViewer?: string,
   ): Promise<PageCollection> {
     const [site] = await tx
       .select({ draft: cmsSite.draft })
@@ -179,6 +186,7 @@ export class CmsWorkspaceService {
           archivedAt: cmsContent.archivedAt,
           updatedAt: cmsRevision.createdAt,
           updatedBy: user.name,
+          updatedById: cmsRevision.createdBy,
           kit,
           demonstration: example,
           parentId: cmsPagePlacement.parentId,
@@ -268,9 +276,21 @@ export class CmsWorkspaceService {
       .offset((page - 1) * query.pageSize);
     return {
       items: rows.map(
-        ({ archivedAt, updatedAt, updatedBy, kit: rawKit, ...row }) => ({
+        ({
+          archivedAt,
+          updatedAt,
+          updatedBy,
+          updatedById,
+          kit: rawKit,
+          ...row
+        }) => ({
           ...row,
-          ...(editors ? { updatedBy } : {}),
+          ...(editorViewer
+            ? {
+                updatedBy:
+                  updatedById === editorViewer ? "you" : updatedBy || null,
+              }
+            : {}),
           kitId: kitIdSchema.safeParse(rawKit).data,
           archived: archivedAt !== null,
           updatedAt: updatedAt.toISOString(),
