@@ -33,7 +33,7 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
     sourceLabel: "Club settings",
   },
   CustomCode: {
-    description: "Build an isolated widget with HTML, CSS and JavaScript.",
+    description: "For someone who writes HTML, CSS or JavaScript.",
     icon: "controls",
   },
   Calendar: {

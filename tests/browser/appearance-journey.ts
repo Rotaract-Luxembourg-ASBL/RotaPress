@@ -258,10 +258,13 @@ export async function appearanceJourney({
     .getByRole("textbox", { name: "Title", exact: true })
     .fill("Editable template copy");
   await dialog
-    .getByRole("checkbox", { name: "Choose a custom page address", exact: true })
+    .getByRole("checkbox", {
+      name: "Choose a custom page address",
+      exact: true,
+    })
     .check();
   await dialog
-    .getByRole("textbox", { name: /^URL slug/ })
+    .getByRole("textbox", { name: /^Page address/ })
     .fill("editable-template");
   await dialog
     .getByRole("combobox", { name: /^Page layout/ })

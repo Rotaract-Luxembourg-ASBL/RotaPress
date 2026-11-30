@@ -72,13 +72,28 @@ export function EditorToolbar({
   }, [dispatch, doc, history]);
   const currentIsPublished =
     doc.detail.publishedRevisionId === doc.detail.draft.id;
-  const status = doc.dirty
-    ? "Unsaved changes"
-    : doc.readOnly
-      ? "Read-only"
-      : currentIsPublished
-        ? "Published"
-        : "Saved draft";
+  // Two questions at a glance: is my work saved, and what do visitors see?
+  const saveState = doc.busy
+    ? "saving"
+    : doc.dirty
+      ? "dirty"
+      : doc.readOnly
+        ? "locked"
+        : "saved";
+  const saveText = {
+    saving: "Saving…",
+    dirty: "Unsaved changes",
+    locked: "Archived · Read-only",
+    saved: "Saved",
+  }[saveState];
+  const publicText = currentIsPublished
+    ? "Published"
+    : doc.detail.publishedRevisionId
+      ? "Changes not published"
+      : "Draft";
+  const language = { en: "English", fr: "French", lb: "Luxembourgish" }[
+    doc.detail.locale
+  ];
   function dialog(name: EditorDialogName) {
     if (menu.current) menu.current.open = false;
     openDialog(name);
@@ -118,18 +133,19 @@ export function EditorToolbar({
           className="editor-icon-button editor-add-button"
           aria-label="Add blocks"
           id="editor-open-library"
-          title="Add blocks"
+          title="Add a block to the page"
           aria-pressed={panel === "blocks"}
           disabled={doc.busy || doc.readOnly}
           onClick={() => togglePanel("blocks")}
         >
           <EditorIcon name="plus" />
+          <span className="editor-add-label">Add block</span>
         </button>
         <button
           className="editor-icon-button"
           aria-label="List view"
           id="editor-open-outline"
-          title="List view"
+          title="List of the blocks on this page"
           aria-pressed={panel === "outline"}
           onClick={() => togglePanel("outline")}
         >
@@ -138,7 +154,7 @@ export function EditorToolbar({
         <span className="editor-toolbar-divider" />
         <button
           className="editor-icon-button editor-history-button"
-          title="Undo block edit"
+          title="Undo (Ctrl / ⌘ + Z)"
           aria-label="Undo block edit"
           disabled={doc.busy || !history.hasPast || doc.readOnly}
           onClick={() => {
@@ -149,7 +165,7 @@ export function EditorToolbar({
         </button>
         <button
           className="editor-icon-button editor-history-button"
-          title="Redo block edit"
+          title="Redo (Ctrl / ⌘ + Shift + Z)"
           aria-label="Redo block edit"
           disabled={doc.busy || !history.hasFuture || doc.readOnly}
           onClick={() => {
@@ -176,13 +192,23 @@ export function EditorToolbar({
           </button>
         </h1>
         <span
-          className={
-            doc.dirty ? "editor-save-state is-dirty" : "editor-save-state"
-          }
+          className="editor-save-state"
+          data-state={saveState}
           role="status"
+          title={
+            saveState === "dirty"
+              ? doc.checkpoint.status ||
+                "Save draft keeps these changes; Publish makes them public."
+              : undefined
+          }
         >
-          {isSitePart(doc.detail.kind) && `Shared ${doc.detail.kind} · `}
-          {status} · {doc.detail.locale.toUpperCase()}
+          <span className="editor-save-dot" aria-hidden="true" />
+          {saveText}
+          {saveState === "saved" && ` · ${publicText}`}
+          <span className="editor-save-context">
+            {isSitePart(doc.detail.kind) && ` · Shared ${doc.detail.kind}`}
+            {` · ${language}`}
+          </span>
         </span>
       </div>
       <div className="editor-toolbar-actions">
@@ -271,14 +297,6 @@ export function EditorToolbar({
                 ? "SHARED SITE PART"
                 : "PAGE ACTIONS"}
             </span>
-            <button
-              onClick={() => {
-                if (menu.current) menu.current.open = false;
-                openPageSettings(true);
-              }}
-            >
-              {shared ? "Site part settings" : "Page settings & SEO"}
-            </button>
             <button onClick={() => dialog("revisions")}>
               Revision history
             </button>
@@ -325,7 +343,11 @@ export function EditorToolbar({
                   void doc.operation("archive");
                 }}
               >
-                Archive this content
+                {shared
+                  ? "Archive this site part"
+                  : doc.detail.kind === "section"
+                    ? "Archive section"
+                    : "Archive page"}
               </button>
             )}
           </div>

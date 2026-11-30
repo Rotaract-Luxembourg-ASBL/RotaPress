@@ -31,7 +31,7 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
         <p>
           {shared
             ? "Shared site part. When selected as the published default, changes apply to every page in this language."
-            : "Edit the page name, address and SEO details here. Select blocks to change the page content."}
+            : "The page's name, address and how it appears in search results."}
         </p>
       </div>
       <fieldset disabled={doc.busy || doc.readOnly} className="editor-fieldset">
@@ -49,14 +49,14 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
         </label>
         {!shared && (
           <p id="editor-title-help" className="editor-field-help">
-            This names the page in Website and supplies its browser and SEO
-            title. Edit the heading shown on the page in its content block.
+            Shown in the browser tab and in search results. The heading on the
+            page itself is a block.
           </p>
         )}
         {!shared && (
           <>
             <label>
-              URL slug
+              Page address
               <input
                 value={metadata.slug}
                 maxLength={100}
@@ -89,12 +89,12 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
         {!shared && (
           <section
             className="editor-settings-group"
-            aria-label="SEO and social sharing"
+            aria-label="Search and sharing"
           >
-            <h3>SEO &amp; social sharing</h3>
+            <h3>Search &amp; sharing</h3>
             <p className="editor-help">
-              Your club name is added automatically to browser, search and
-              social titles. Page changes appear publicly after publication.
+              How this page looks in search results and when someone shares its
+              link. Your club name is added to the title.
             </p>
             <div className="seo-search-preview">
               <span>Search preview</span>
@@ -107,7 +107,7 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
               <p>{metadata.description}</p>
             </div>
             <label>
-              SEO description
+              Description for search results
               <textarea
                 rows={4}
                 maxLength={300}
@@ -120,7 +120,7 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
             <span className="editor-character-count">
               {metadata.description.length} / 300
             </span>
-            <span className="field-label">Social preview image</span>
+            <span className="field-label">Image shown when shared</span>
             <MediaPicker
               value={metadata.socialImageId || ""}
               onChange={(id) =>
@@ -128,8 +128,8 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
               }
             />
             <p className="editor-help">
-              Choose a public image before publishing. Page images are added as
-              blocks in the canvas.
+              Choose a public image. Pictures on the page itself are added as
+              blocks.
             </p>
           </section>
         )}
@@ -178,8 +178,7 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
         )}
       </p>
       <p className="editor-help editor-saved-help">
-        Save keeps changes private. Publish applies the saved revision to the
-        website.
+        Save draft keeps changes private. Publish or Update makes them public.
       </p>
     </div>
   );
@@ -262,13 +261,28 @@ export function DocumentDialog({
             <dt>Redo blocks</dt>
             <dd>Ctrl / ⌘ + Shift + Z</dd>
           </dl>
-          <p>
-            Recovery copies automatically retain unfinished input for your
-            account. Save draft creates a version your team can review. Preview
-            can include your open changes and saved website drafts; publishing
-            makes the saved revision live. Revision history compares and
-            restores earlier content.
-          </p>
+          <ul>
+            <li>
+              <strong>Save draft</strong> keeps your work private, for you and
+              your team.
+            </li>
+            <li>
+              <strong>Publish</strong> or <strong>Update</strong> makes it
+              public, after a short confirmation.
+            </li>
+            <li>
+              <strong>Preview changes</strong> shows the page before anything is
+              saved.
+            </li>
+            <li>
+              Unfinished work is backed up for your account while you type, and
+              offered again when you reopen the page.
+            </li>
+            <li>
+              <strong>Revision history</strong>, under More, restores an earlier
+              version.
+            </li>
+          </ul>
         </div>
       ) : name === "revisions" ? (
         <EditorRevisionHistory document={doc} />

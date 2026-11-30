@@ -27,7 +27,9 @@ export async function cmsWorkspaceJourney(
   await creation
     .getByLabel("Title", { exact: true })
     .fill("Workspace controls alpha");
-  await expect(creation.getByLabel("URL slug", { exact: true })).toHaveCount(0);
+  await expect(
+    creation.getByLabel("Page address", { exact: true }),
+  ).toHaveCount(0);
   const layout = creation.getByRole("combobox", {
     name: "Page layout",
     exact: true,

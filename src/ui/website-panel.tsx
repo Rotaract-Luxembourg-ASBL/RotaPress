@@ -88,7 +88,7 @@ function NewContent({
         </label>
         {customUrl ? (
           <label>
-            URL slug
+            Page address
             <input
               name="slug"
               required
