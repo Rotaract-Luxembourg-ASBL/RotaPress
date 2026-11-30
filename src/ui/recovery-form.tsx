@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { type CurrentUser, errorMessage, request, useResource } from "./api";
 import { Arrow, Loading, Notice, PageHeading } from "./primitives";
 import { RecoveryLinkRequest } from "./recovery-link-request";
@@ -17,31 +17,38 @@ export function RecoveryForm({ emailRecovery }: { emailRecovery: boolean }) {
   const [opening, setOpening] = useState(true);
   const [opened, setOpened] = useState(false);
   const [openError, setOpenError] = useState<string>();
-  const linkProcessed = useRef(false);
 
   useEffect(() => {
-    if (linkProcessed.current) return;
-    linkProcessed.current = true;
-    const incoming = new URLSearchParams(window.location.hash.slice(1)).get(
-      "recovery",
-    );
-    if (!incoming || !emailRecovery) {
-      queueMicrotask(() => setOpening(false));
-      return;
+    /** Opens a link in the address bar; false when there is none. */
+    function openLink(): boolean {
+      const incoming = new URLSearchParams(window.location.hash.slice(1)).get(
+        "recovery",
+      );
+      if (!incoming || !emailRecovery) return false;
+      // The link's secret leaves the address bar and goes into a private cookie.
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      setOpening(true);
+      setOpenError(undefined);
+      void request("/api/recovery/link/open", {
+        method: "POST",
+        body: JSON.stringify({ link: incoming }),
+      })
+        .then(() => setOpened(true))
+        .catch((cause: unknown) => setOpenError(errorMessage(cause)))
+        .finally(() => setOpening(false));
+      return true;
     }
-    // The link's secret leaves the address bar and goes into a private cookie.
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search,
-    );
-    void request("/api/recovery/link/open", {
-      method: "POST",
-      body: JSON.stringify({ link: incoming }),
-    })
-      .then(() => setOpened(true))
-      .catch((cause: unknown) => setOpenError(errorMessage(cause)))
-      .finally(() => setOpening(false));
+    queueMicrotask(() => {
+      if (!openLink()) setOpening(false);
+    });
+    // A link pasted into a tab already on this page changes only the fragment.
+    const onHashChange = () => void openLink();
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, [emailRecovery]);
 
   return (

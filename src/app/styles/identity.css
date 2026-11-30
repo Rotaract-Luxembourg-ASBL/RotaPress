@@ -68,10 +68,24 @@
   margin-bottom: 20px;
 }
 
+.recovery-column .form-stack ~ .notice,
+.recovery-column [role="status"] > .notice {
+  margin-top: 18px;
+}
+
+.recovery-column .notice p + p {
+  margin-top: 8px;
+}
+
 .recovery-steps {
   margin: 0 0 22px;
   padding-left: 22px;
   line-height: 1.75;
+  list-style: disc;
+}
+
+ol.recovery-steps {
+  list-style: decimal;
 }
 
 .recovery-steps li + li {

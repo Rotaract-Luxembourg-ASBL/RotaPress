@@ -86,7 +86,9 @@ regressions, dependency checks and evidence needed for an assessment.
 - **B01**, `tests/browser/identity.spec.ts`: protected installation, real email OTP,
   private setup-link exchange, membership, AI/API/MCP connections and scoped administration/event/guest workflows,
   ending with Settings → Updates and Settings → Backups (Back up now by keyboard, the list at desktop and phone
-  widths and a keyboard download through the owner-only route).
+  widths and a keyboard download through the owner-only route), then owner recovery by email from a signed-out
+  browser: one answer for any address at desktop and phone widths, the emailed link moved into an HttpOnly cookie,
+  sign-in, keyboard confirmation, the update task's step (the real task on MariaDB) and the earlier session signed out.
 - **B02**, `tests/browser/cms.spec.ts`: visual editing, publication, media, forms,
   website templates and calendar interactions.
 
