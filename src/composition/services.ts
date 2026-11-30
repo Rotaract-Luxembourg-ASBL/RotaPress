@@ -21,6 +21,8 @@ import { InstallationService } from "@/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "@/core/installation/DatabaseInstallationStore";
 import { SetupLinkService } from "@/core/installation/SetupLinkService";
 import { SetupLinkFile } from "@/infrastructure/hosting/setup_link_file";
+import { RecoveryLinkService } from "@/core/installation/RecoveryLinkService";
+import { RecoveryLinkFiles } from "@/infrastructure/hosting/recovery_link_files";
 import { OrganizationService } from "@/core/organization/OrganizationService";
 import { MembershipService } from "@/features/members/MembershipService";
 import { RequestLimiter } from "@/core/RequestLimiter";
@@ -386,6 +388,19 @@ export const services = {
     config.APP_URL,
     config.ROTAPRESS_DATA_DIR
       ? new SetupLinkFile(config.ROTAPRESS_DATA_DIR, config.APP_URL)
+      : null,
+  ),
+  // Owner recovery from /recovery on shared Node hosting: the website emails the
+  // link and records the request; the update task issues the claim.
+  recoveryLinks: new RecoveryLinkService(
+    db,
+    mailer,
+    config.APP_URL,
+    config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
+      ? new RecoveryLinkFiles(config.ROTAPRESS_DATA_DIR)
+      : null,
+    updateFiles
+      ? { lastRunAt: async () => (await updateFiles.status())?.taskSeenAt ?? null }
       : null,
   ),
   organization: new OrganizationService(db, authorization, googleAuthStore),

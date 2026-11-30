@@ -18,7 +18,7 @@ import { cronCommand, dataFiles } from "../../scripts/release/settings.mjs";
 import { crontabStandIn } from "../release/crontab-stand-in.mjs";
 
 /*
- * M10: RotaPress's scheduled tasks added to the hosting account's crontab with a
+ * M11: RotaPress's scheduled tasks added to the hosting account's crontab with a
  * fake `crontab` (tests/release/fake-crontab.mjs) found on PATH, as on a host;
  * Windows, which has no crontab, uses the same stand-in through ROTAPRESS_CRONTAB.
  * Covers a missing or refusing crontab, unrelated lines kept byte for byte,
@@ -65,7 +65,7 @@ const agree = (selected: Task[] = tasks) => consentFor(selected, fake.read() ?? 
 const block = (selected = tasks) => `${blockLines(selected, data).join("\n")}\n`;
 const leftovers = () => readdirSync(data).filter((name) => /\.(crontab|lock|stale)$/u.test(name));
 
-describe("M10 scheduled tasks in the hosting account's crontab", () => {
+describe("M11 scheduled tasks in the hosting account's crontab", () => {
   it("adds both tasks in one marked block to an empty crontab, once", async () => {
     expect(findCrontab(env)).toBe(process.platform === "win32" ? fake.command : join(fake.bin, "crontab"));
     const view = await inspect();

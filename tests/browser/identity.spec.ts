@@ -13,6 +13,7 @@ import { apiSecurityJourney } from "./api-security-journey";
 import { adminHeaderJourney } from "./admin-header-journey";
 import { updateSettingsJourney } from "./updates-journey";
 import { backupSettingsJourney } from "./backups-journey";
+import { ownerRecoveryJourney } from "./recovery-journey";
 import {
   memberWorkspaceJourney,
   domainSettingsJourney,
@@ -143,7 +144,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   page,
   browser,
 }) => {
-  test.setTimeout(210_000);
+  test.setTimeout(270_000);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await expect(
@@ -456,6 +457,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   await domainSettingsJourney(page, smokeOrigin);
   await updateSettingsJourney(page);
   await backupSettingsJourney(page);
+  await ownerRecoveryJourney(page, browser, database, { ownerEmail, signIn });
   await page.goto("/setup");
   await expect(page.getByText("Your club is already set up.")).toBeVisible();
   await page.goto("/admin");
