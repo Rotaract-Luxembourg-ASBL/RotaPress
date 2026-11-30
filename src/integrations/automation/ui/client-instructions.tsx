@@ -202,7 +202,10 @@ export function ClientInstructions({ origin }: { origin: string }) {
         <details>
           <summary>Connection troubleshooting</summary>
           <ul>
-            <li>Enable MCP in Integrations. Disabled servers return 409.</li>
+            <li>
+              Turn on AI assistants at the top of this page. While it is off,
+              the server answers 409.
+            </li>
             <li>
               For OAuth, copy the exact callback, keep the resource set to the
               server URL, and sign in again if recent authentication is

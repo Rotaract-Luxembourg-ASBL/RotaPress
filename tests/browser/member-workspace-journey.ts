@@ -217,7 +217,7 @@ export async function memberWorkspaceJourney(member: Page) {
 export async function domainSettingsJourney(owner: Page, origin: string) {
   await owner.goto("/admin/settings?tab=domains");
   await expect(
-    owner.getByRole("heading", { name: "Your website address", exact: true }),
+    owner.getByRole("heading", { name: "Web address", exact: true }),
   ).toBeVisible();
   await owner
     .getByLabel("Domain name", { exact: true })
@@ -227,7 +227,7 @@ export async function domainSettingsJourney(owner: Page, origin: string) {
     owner.getByLabel("TXT record name", { exact: true }),
   ).toHaveValue("_rotapress.synthetic-club.example.org");
   await expect(
-    owner.getByText("Awaiting DNS verification", { exact: true }),
+    owner.getByText("Waiting for check", { exact: true }),
   ).toBeVisible();
   for (const width of [1440, 390]) {
     await owner.setViewportSize({ width, height: 1000 });

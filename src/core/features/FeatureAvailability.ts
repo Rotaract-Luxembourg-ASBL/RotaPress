@@ -72,7 +72,7 @@ export class FeatureAvailability {
     if (!(await this.enabled(organizationId, key, executor))) {
       throw new DomainError(
         "FEATURE_DISABLED",
-        `${featureCatalogue[key].name} is disabled for this club. An administrator can enable it in Integrations.`,
+        `${featureCatalogue[key].name} is turned off for this club. An administrator can turn it on in Settings → Features.`,
         409,
       );
     }

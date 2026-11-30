@@ -124,8 +124,8 @@ function LinkEditor({
     <>
       {!value.enabled && (
         <Notice kind="info">
-          Luma link mode is disabled for the club. An administrator can allow it
-          in Integrations. Drafts are retained.
+          Luma is turned off for the club. An administrator can turn it on in
+          Settings → Luma. Drafts are kept.
         </Notice>
       )}
       <p className="status-badge">

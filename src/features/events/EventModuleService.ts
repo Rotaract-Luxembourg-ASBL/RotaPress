@@ -148,12 +148,12 @@ export class EventModuleService {
     );
     return states.map((module) => {
       const reasons: string[] = [];
-      if (!features.events) reasons.push("Enable Events in club Integrations.");
+      if (!features.events) reasons.push("Turn on Events in Settings → Features.");
       if (
         !features.forms &&
         (module.key === "forms" || dependencies(module.key).includes("forms"))
       )
-        reasons.push("Enable Forms in club Integrations.");
+        reasons.push("Turn on Forms in Settings → Features.");
       if (module.state !== "enabled")
         reasons.push(
           `${module.state === "suspended" ? "Re-enable" : "Enable"} ${eventModules[module.key].label} for this event.`,

@@ -60,7 +60,7 @@ export class AutomationAvailability {
     )
       throw new DomainError(
         "AUTOMATION_DISABLED",
-        `${transportDescriptions[kind].name} is disabled. Enable it in Integrations before connecting.`,
+        `${transportDescriptions[kind].name} is turned off. Turn it on in Settings → ${kind === "mcp" ? "AI assistants" : "Other apps (API)"} before connecting.`,
         409,
       );
   }
@@ -85,7 +85,7 @@ export class AutomationAvailability {
       if ((current?.version ?? 0) !== values.expectedVersion)
         throw new DomainError(
           "AUTOMATION_AVAILABILITY_CHANGED",
-          "Availability changed. Reload Integrations and review again.",
+          "This changed in the meantime. Reload the page and try again.",
           409,
         );
       const update = {

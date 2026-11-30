@@ -225,8 +225,8 @@ function WebhookSettings({
           </p>
           {!data.allowed && (
             <Notice kind="info">
-              Enable both Luma and Events in Integrations before enabling
-              webhook reception.
+              Turn on both Luma and Events (Settings → Features) before
+              receiving updates.
             </Notice>
           )}
           {!data.encryptionReady && (

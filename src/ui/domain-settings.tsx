@@ -1,4 +1,9 @@
 "use client";
+import {
+  ChoiceCards,
+  Disclosure,
+  StatusHeader,
+} from "./settings-widgets";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import type { DomainWorkspace } from "@/core/organization/domain_schemas";
@@ -31,8 +36,8 @@ export function DomainSettings() {
       });
       setMessage(
         method === "POST"
-          ? "Domain added. Add the DNS record below to verify ownership."
-          : "Domain setup updated.",
+          ? "Domain added. Follow the steps below to show it is yours."
+          : "Domain updated.",
       );
       if (method === "POST") setHostname("");
       refresh();
@@ -49,54 +54,66 @@ export function DomainSettings() {
   }
   return (
     <section className="form-stack">
-      <div className="panel form-stack">
-        <h2>Your website address</h2>
-        <p>
-          Prepare a domain and verify that you control it. Hosting and HTTPS
-          must be configured before it becomes the active address.
-        </p>
-        {loadError && <Notice>{loadError}</Notice>}
-        {!data && !loadError && <Loading />}
-        {data && (
-          <dl className="settings-facts">
-            <div>
-              <dt>Active application address</dt>
-              <dd>{data.origin}</dd>
-            </div>
-            <div>
-              <dt>Google callback</dt>
-              <dd>{data.callbackUrl}</dd>
-            </div>
-          </dl>
-        )}
-        <p className="field-help">
-          The active address comes from the server’s APP_URL setting. DNS
-          verification alone does not change sign-in, canonical links or CORS.
-        </p>
-      </div>
+      {loadError && <Notice>{loadError}</Notice>}
+      {!data && !loadError && <Loading />}
+      {data && (
+        <>
+          <StatusHeader
+            tone="success"
+            icon="globe"
+            title={`Your website is at ${data.origin.replace(/^https?:\/\//, "")}`}
+            detail="Visitors, sign-in and links in emails all use this address."
+            badge="In use"
+          />
+          <Disclosure summary="Technical details">
+            <dl className="settings-facts">
+              <div>
+                <dt>Active application address</dt>
+                <dd>{data.origin}</dd>
+              </div>
+              <div>
+                <dt>Google callback</dt>
+                <dd>{data.callbackUrl}</dd>
+              </div>
+            </dl>
+            <p>
+              The active address comes from the server’s APP_URL setting.
+              Checking a domain here does not change sign-in, canonical links
+              or CORS.
+            </p>
+          </Disclosure>
+        </>
+      )}
       {error && <Notice>{error}</Notice>}
       {message && <Notice kind="success">{message}</Notice>}
       {data?.canManage && (
         <form className="panel form-stack" onSubmit={add}>
-          <h2>Add a domain</h2>
-          <label>
-            Destination
-            <select
-              value={eventId ? "event" : "club"}
-              disabled={busy}
-              onChange={(e) =>
-                setEventId(
-                  e.target.value === "club"
-                    ? ""
-                    : (events.data?.events.find((event) => !event.archived)
-                        ?.id ?? "select"),
-                )
-              }
-            >
-              <option value="club">Club website</option>
-              <option value="event">An individual event</option>
-            </select>
-          </label>
+          <h2>Add your own domain name</h2>
+          <ChoiceCards
+            legend="What should this domain open?"
+            name="domain-destination"
+            value={eventId ? "event" : "club"}
+            onChange={(value) =>
+              setEventId(
+                value === "club"
+                  ? ""
+                  : (events.data?.events.find((event) => !event.archived)
+                      ?.id ?? "select"),
+              )
+            }
+            options={[
+              {
+                value: "club",
+                label: "Club website",
+                description: "For example www.yourclub.org.",
+              },
+              {
+                value: "event",
+                label: "One event",
+                description: "A short address for a single event's page.",
+              },
+            ]}
+          />
           {eventId && (
             <label>
               Event
@@ -116,8 +133,7 @@ export function DomainSettings() {
                   ))}
               </select>
               <span className="field-help">
-                The event keeps its normal website address and visibility. This
-                prepares an optional subdomain.
+                The event keeps its normal address too.
               </span>
             </label>
           )}
@@ -147,34 +163,40 @@ export function DomainSettings() {
             <h3>{domain.hostname}</h3>
             <span className="status-badge">
               {domain.active
-                ? "Configured host"
+                ? "In use"
                 : domain.verifiedAt
-                  ? "DNS verified · hosting pending"
-                  : "Awaiting DNS verification"}
+                  ? "Checked, not switched yet"
+                  : "Waiting for check"}
             </span>
           </div>
           <p>
-            Destination: <strong>{domain.eventTitle ?? "Club website"}</strong>
+            Opens: <strong>{domain.eventTitle ?? "Club website"}</strong>
           </p>
           {domain.eventId && (
             <label>
-              Event destination address
+              Address of the event page
               <input
                 readOnly
                 value={domain.destinationUrl}
                 onFocus={(e) => e.target.select()}
               />
               <span className="field-help">
-                After verification, configure HTTPS and a redirect from this
-                subdomain to the event address at your host. Event sign-in stays
-                on the main application.
+                After the check, your hosting forwards this domain to the
+                address above.
               </span>
             </label>
           )}
-          <p>
-            Add this TXT record at your domain provider. Keep it for future
-            ownership checks.
-          </p>
+          <ol className="settings-steps">
+            <li>
+              Where you bought the domain, open its DNS settings and add a TXT
+              record with the name and value below.
+            </li>
+            <li>
+              Come back and choose Check the record. It can take an hour to
+              be visible.
+            </li>
+            <li>Keep the record: RotaPress checks it again later.</li>
+          </ol>
           <label>
             TXT record name
             <input
@@ -193,7 +215,7 @@ export function DomainSettings() {
           </label>
           {domain.verifiedAt && (
             <p className="field-help">
-              Last verified {new Date(domain.verifiedAt).toLocaleString()}.
+              Last checked {new Date(domain.verifiedAt).toLocaleString()}.
             </p>
           )}
           {data.canManage && (
@@ -205,7 +227,7 @@ export function DomainSettings() {
                   void mutate({ id: domain.id, operation: "verify" }, "PATCH")
                 }
               >
-                Check DNS record
+                Check the record
               </button>
               {!domain.active && (
                 <details>
@@ -216,7 +238,7 @@ export function DomainSettings() {
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Remove setup for ${domain.hostname}? DNS records are not changed.`,
+                          `Remove ${domain.hostname} from this list? Nothing changes at your domain provider.`,
                         )
                       )
                         void mutate(
@@ -225,7 +247,7 @@ export function DomainSettings() {
                         );
                     }}
                   >
-                    Remove domain setup
+                    Remove this domain
                   </button>
                 </details>
               )}
@@ -233,27 +255,24 @@ export function DomainSettings() {
           )}
         </article>
       ))}
-      <section className="panel form-stack">
-        <h2>When you are ready to connect</h2>
-        <ol>
-          <li>Point the domain to your chosen host and enable HTTPS.</li>
-          <li>
-            Set APP_URL to the final HTTPS address and restart the application.
-          </li>
-          <li>
-            Update the Google OAuth redirect URI shown above, then verify
-            sign-in.
-          </li>
-          <li>
-            Configure old domains to redirect to the active address at your
-            host.
-          </li>
-        </ol>
-        <p className="field-help">
-          No hosting provider, DNS changes or public deployment are required for
-          local setup.
+      <Disclosure summary="Switching the website to a new domain">
+        <p>
+          The last part is done at your hosting, usually by whoever installed
+          RotaPress:
         </p>
-      </section>
+        <ol className="settings-steps">
+          <li>Point the domain to your hosting and turn on HTTPS.</li>
+          <li>
+            Set the website address (APP_URL) to the new HTTPS address and
+            restart the application.
+          </li>
+          <li>
+            If you use Google sign-in, add the new address in Google and check
+            sign-in again.
+          </li>
+          <li>Forward the old domain to the new one at your hosting.</li>
+        </ol>
+      </Disclosure>
     </section>
   );
 }
