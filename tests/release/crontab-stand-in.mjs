@@ -1,15 +1,17 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 /*
  * Prepares a fake `crontab` (fake-crontab.mjs) in `folder` for tests and
  * rehearsals: crontab.mjs for ROTAPRESS_CRONTAB, and on POSIX systems bin/crontab,
  * an executable to put on PATH in place of the real program. The stand-in keeps
  * its crontab in folder/crontab.txt; `content` starts it with these bytes.
+ * Callers run from the repository root. No import.meta: Playwright's TypeScript
+ * loader reads this module as CommonJS.
  */
 
-const program = resolve(fileURLToPath(new URL("./fake-crontab.mjs", import.meta.url)));
+const program = resolve("tests", "release", "fake-crontab.mjs");
 
 /**
  * @param {string} folder
