@@ -30,9 +30,12 @@ export function LumaConnectionPanel() {
     setReceipt(undefined);
   }
   return (
-    <section className="panel form-stack" aria-label="Luma API connection">
+    <section
+      className="panel form-stack"
+      aria-labelledby="luma-guests-title"
+    >
       <div>
-        <h2>Guests from Luma (optional)</h2>
+        <h2 id="luma-guests-title">Guests from Luma (optional)</h2>
         <p>
           Save your Luma calendar&apos;s API key so event managers can bring
           guests from Luma into an event. Registration links work without it.
@@ -152,7 +155,7 @@ export function LumaConnectionPanel() {
           </div>
           {!data.allowed && (
             <p className="muted">
-              Enable Luma above before checking API access.
+              Turn on Luma at the top of this page before checking the key.
             </p>
           )}
           {review && (

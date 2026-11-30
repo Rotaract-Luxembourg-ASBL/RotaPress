@@ -28,9 +28,12 @@ export function LumaWebhookPanel() {
       window.removeEventListener("luma-availability-updated", refresh);
   }, [refresh]);
   return (
-    <section className="panel form-stack" aria-label="Luma webhooks">
+    <section
+      className="panel form-stack"
+      aria-labelledby="luma-updates-title"
+    >
       <div>
-        <h2>Updates from Luma (optional)</h2>
+        <h2 id="luma-updates-title">Updates from Luma (optional)</h2>
         <p>
           Luma can tell RotaPress when an event or a registration changes.
         </p>
@@ -231,8 +234,8 @@ function WebhookSettings({
           )}
           {!data.encryptionReady && (
             <Notice>
-              Integration encryption is unavailable. Restore the installation
-              encryption key before saving a secret.
+              The secret cannot be saved yet. Whoever installed RotaPress
+              needs to finish its setup first.
             </Notice>
           )}
           <div className="webhook-actions">
@@ -327,13 +330,13 @@ function WebhookSettings({
             </p>
             <p>
               {review === "save"
-                ? "Store the signing secret and accept the selected signed notifications for this club. No records will be imported automatically."
+                ? "RotaPress keeps the signing secret and starts receiving the updates you ticked. Nothing is brought in automatically."
                 : review === "generate"
-                  ? "Create a stable callback address for this club. Reception remains paused until a signing secret is saved."
-                  : "Stop accepting notifications locally. Existing receipts and event records remain. Pause or remove the subscription separately in Luma."}
+                  ? "RotaPress creates the address to paste into Luma. Updates start only after you save a signing secret."
+                  : "RotaPress stops receiving updates. What was already received is kept. Pause or remove the webhook in Luma separately."}
             </p>
             <p>
-              This makes no request to Luma and does not change event features.
+              Nothing is sent to Luma and no event features change.
             </p>
             {problem && (
               <Notice>
@@ -346,7 +349,7 @@ function WebhookSettings({
                     refresh();
                   }}
                 >
-                  Reload webhooks
+                  Reload this page
                 </button>
               </Notice>
             )}
@@ -357,14 +360,14 @@ function WebhookSettings({
                 disabled={busy}
                 onChange={(e) => setConfirmed(e.target.checked)}
               />
-              I confirm this webhook change.
+              I understand this change to updates from Luma.
             </label>
             <button
               className="button button-accent"
               disabled={busy || !confirmed}
               onClick={save}
             >
-              {busy ? "Saving…" : "Confirm"}
+              {busy ? "Saving…" : actionLabels[review]}
             </button>
           </div>
         </Dialog>

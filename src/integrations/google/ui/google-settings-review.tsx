@@ -14,6 +14,7 @@ export const googleActionLabels: Record<GoogleReview, string> = {
 
 export function GoogleSettingsReview({
   action,
+  enabled,
   busy,
   error,
   onClose,
@@ -21,6 +22,8 @@ export function GoogleSettingsReview({
   onReload,
 }: {
   action: GoogleReview;
+  /** Whether Google sign-in is on right now. */
+  enabled: boolean;
   busy: boolean;
   error?: string;
   onClose: () => void;
@@ -37,7 +40,9 @@ export function GoogleSettingsReview({
       <div className="form-stack">
         <p>
           {action === "save"
-            ? "The keys are saved and Google sign-in stays off until you turn it on. Keys saved earlier are replaced, and the check in step 5 starts again."
+            ? enabled
+              ? "Saving new keys turns Google sign-in off until you turn it on again. Keys saved earlier are replaced, and the check in step 5 starts again."
+              : "The keys are saved and Google sign-in stays off until you turn it on. Keys saved earlier are replaced, and the check in step 5 starts again."
             : action === "enable"
               ? "The Google button appears on your sign-in pages. Afterwards, sign in with Google once to check it works."
               : action === "disable"

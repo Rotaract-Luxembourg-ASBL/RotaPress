@@ -40,7 +40,7 @@ export function TokenSettings({
   onTest: (key: string) => void;
 }) {
   const rest = transport === "rest";
-  const credential = rest ? "API token" : "MCP access key";
+  const credential = "access key";
   const { params, change } = useCollectionLocation();
   const query = (params.get("tokenSearch") ?? "").slice(0, 160);
   const rawPage = Number(params.get("tokenPage"));
@@ -134,9 +134,9 @@ export function TokenSettings({
     <div className="automation-settings">
       <section
         className="panel"
-        aria-label={rest ? "API tokens" : "MCP access keys"}
+        aria-labelledby="create-access-key-title"
       >
-        <h2>Create an access key</h2>
+        <h2 id="create-access-key-title">Create an access key</h2>
         <p>
           {rest
             ? "Give a script or another app access to the parts of RotaPress you choose."
@@ -164,7 +164,7 @@ export function TokenSettings({
               and shared documents.
             </p>
             <label>
-              {rest ? "New API token" : "New MCP access key"}
+              New access key
               <input
                 type="password"
                 value={issued.key}
@@ -176,7 +176,7 @@ export function TokenSettings({
             <p>Expires {new Date(issued.expiresAt).toLocaleString()}.</p>
             <div className="actions">
               <button className="button button-accent" onClick={copy}>
-                Copy {rest ? "token" : "key"}
+                Copy key
               </button>
               <button
                 className="button button-outline"
@@ -188,7 +188,7 @@ export function TokenSettings({
                 className="button button-outline"
                 onClick={() => setIssued(undefined)}
               >
-                I saved the {rest ? "token" : "key"}
+                I saved the key
               </button>
             </div>
           </div>
@@ -196,7 +196,7 @@ export function TokenSettings({
           <form onSubmit={create} className="automation-form">
             <div className="credential-fields">
               <label>
-                {rest ? "Token name" : "MCP key name"}
+                Name for this key
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -238,9 +238,7 @@ export function TokenSettings({
               >
                 {busy
                   ? "Creating…"
-                  : rest
-                    ? "Generate API token"
-                    : "Generate MCP access key"}
+                  : "Create access key"}
               </button>
             </div>
           </form>
@@ -248,22 +246,20 @@ export function TokenSettings({
       </section>
       <section
         className="panel"
-        aria-label={rest ? "Your API tokens" : "Your MCP access keys"}
+        aria-labelledby="your-access-keys-title"
       >
-        <h2>Your access keys</h2>
+        <h2 id="your-access-keys-title">Your access keys</h2>
         <p className="small muted">
-          Issued by your account. Revocation stops future requests; create a new
-          credential to reconnect.
+          Created by your account. Revoking a key stops it at once; create a
+          new one to reconnect.
         </p>
         <Collection
-          label={rest ? "API token results" : "MCP access key results"}
+          label="Access key results"
           noun={credential}
           detailLabel="Expires"
           toolbar={
             <CollectionToolbar
-              searchLabel={
-                rest ? "Search API tokens" : "Search MCP access keys"
-              }
+              searchLabel="Search access keys"
               query={query}
               onQuery={setQuery}
             >
@@ -272,7 +268,7 @@ export function TokenSettings({
                 onClick={refresh}
                 disabled={busy}
               >
-                Refresh {rest ? "tokens" : "keys"}
+                Refresh keys
               </button>
             </CollectionToolbar>
           }
@@ -283,7 +279,7 @@ export function TokenSettings({
                 page={data.page}
                 pageSize={data.pageSize}
                 total={data.total}
-                noun={rest ? "API tokens" : "MCP access keys"}
+                noun="access keys"
                 onPage={(next) => change({ tokenPage: next }, false)}
               />
             )
@@ -302,10 +298,10 @@ export function TokenSettings({
             <div>
               <p>
                 {query
-                  ? "No credentials match your search."
+                  ? "No access keys match your search."
                   : rest
-                    ? "No API tokens yet. Generate one above to start using REST."
-                    : "No MCP access keys yet. OAuth clients do not need an access key."}
+                    ? "No access keys yet. Create one above to connect another app."
+                    : "No access keys yet. Apps that sign in and approve do not need one."}
               </p>
               {query && (
                 <button

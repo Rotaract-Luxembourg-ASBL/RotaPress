@@ -48,6 +48,8 @@ function GoogleSettingsEditor({
   const inFlight = useRef(false);
   const [problem, setProblem] = useState<string>();
   const [receipt, setReceipt] = useState<string>();
+  // Saving keys always turns Google sign-in off; offer to turn it on again.
+  const [offerEnable, setOfferEnable] = useState(false);
   const dirty =
     clientId !== saved.clientId ||
     clientSecret !== "" ||
@@ -162,6 +164,7 @@ function GoogleSettingsEditor({
               ? "Google sign-in is off. The saved keys are kept."
               : "Google keys removed. Google sign-in is off.";
       setReceipt(`${message} Previous Google sessions must sign in again.`);
+      setOfferEnable(review === "save");
       setReview(undefined);
     } catch (cause) {
       setProblem(
@@ -208,7 +211,21 @@ function GoogleSettingsEditor({
           Reload this page
         </button>
       </div>
-      {receipt && <Notice kind="success">{receipt}</Notice>}
+      {receipt && (
+        <Notice kind="success">
+          {receipt}{" "}
+          {offerEnable && saved.configured && !saved.enabled && (
+            <button
+              type="button"
+              className="inline-button"
+              disabled={busy || !saved.canManage}
+              onClick={() => open("enable")}
+            >
+              Turn on Google sign-in now
+            </button>
+          )}
+        </Notice>
+      )}
       {problem && !review && (
         <Notice>
           {problem}{" "}
@@ -284,6 +301,16 @@ function GoogleSettingsEditor({
               icon: "key",
             },
             {
+              label: "Who can sign in",
+              value: saved.hostedDomain
+                ? `Only ${saved.hostedDomain} accounts`
+                : "Any Google account",
+              hint: saved.hostedDomain
+                ? "Change this under step 3."
+                : undefined,
+              icon: "members",
+            },
+            {
               label: "Checked with a real sign-in",
               value: saved.verifiedAt
                 ? new Date(saved.verifiedAt).toLocaleString()
@@ -317,10 +344,10 @@ function GoogleSettingsEditor({
       <GoogleSetupGuide settings={saved} />
       <section
         className="panel form-stack"
-        aria-label="Google OAuth credentials"
+        aria-labelledby="google-keys-title"
       >
         <div>
-          <h2>3. Copy the two keys from Google</h2>
+          <h2 id="google-keys-title">3. Copy the two keys from Google</h2>
           <p>
             Google shows a client ID and a client secret for what you created in
             step 1. Paste both here.
@@ -404,10 +431,10 @@ function GoogleSettingsEditor({
       </section>
       <section
         className="panel form-stack"
-        aria-label="Google sign-in availability"
+        aria-labelledby="google-turn-on-title"
       >
         <div>
-          <h2>4. Turn on Google sign-in</h2>
+          <h2 id="google-turn-on-title">4. Turn on Google sign-in</h2>
           <p>
             The Google button appears on your sign-in pages. Membership still
             needs approval as before.
@@ -462,9 +489,12 @@ function GoogleSettingsEditor({
           </button>
         </Disclosure>
       </section>
-      <section className="panel form-stack" aria-label="Verify Google sign-in">
+      <section
+        className="panel form-stack"
+        aria-labelledby="google-check-title"
+      >
         <div>
-          <h2>5. Check it works</h2>
+          <h2 id="google-check-title">5. Check it works</h2>
           <p>
             Sign in with your own Google account once. When you come back, this
             page shows the time of the check.
@@ -485,6 +515,7 @@ function GoogleSettingsEditor({
         <GoogleSettingsReview
           key={review}
           action={review}
+          enabled={saved.enabled}
           busy={busy}
           error={problem}
           onClose={() => setReview(undefined)}

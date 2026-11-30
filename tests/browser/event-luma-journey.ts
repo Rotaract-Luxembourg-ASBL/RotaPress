@@ -97,7 +97,7 @@ export async function eventLumaJourney(
   expect((await visitor.request.get(url)).status()).toBe(404);
   await owner.goto("/admin/integrations/luma");
   const availability = owner.getByRole("region", {
-    name: "Luma link mode",
+    name: "Luma on or off",
     exact: true,
   });
   await availability
@@ -305,7 +305,7 @@ export async function eventLumaJourney(
   await owner.goto("/admin/integrations/luma");
   await expect(
     owner
-      .getByRole("region", { name: "Luma API connection", exact: true })
+      .getByRole("region", { name: "Guests from Luma (optional)", exact: true })
       .getByText("No API key saved", { exact: true }),
   ).toBeVisible();
   await availability

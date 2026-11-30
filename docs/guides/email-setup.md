@@ -129,8 +129,8 @@ be claimed again.
 The server sender remains in use until the owner selects another connection in
 [Email settings](email.md). Admin connections are encrypted in the database;
 server credentials remain in the protected server environment. The server
-connection appears automatically, including when delivery is disabled, labeled
-**Managed by server environment**. Its read-only details reflect the selected
+connection appears automatically, including when delivery is disabled, titled
+**Sender set during installation**. Its read-only **Technical details** reflect the selected
 provider, sender, reply-to and SMTP settings after a restart. API keys and
 passwords show only **Configured**, never their values. Selecting an admin
 connection leaves the environment settings intact and marks the server sender
