@@ -203,6 +203,9 @@ export async function eventPrizesJourney(
   }
 
   await manager.goto(`/admin/events/${eventId}?tab=prizes`);
+  // The saved prize has loaded into an editable editor before typing.
+  await expect(titleInput).toHaveValue(title);
+  await expect(titleInput).toBeEditable();
   await titleInput.fill(revisedTitle);
   // Hidden workspace panels retain input across tab navigation.
   await manager

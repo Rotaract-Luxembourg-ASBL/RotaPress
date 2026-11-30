@@ -34,6 +34,11 @@ cancelled or archived. It permits deliberate removal of retained donor reference
 without reopening editing or public access. Reload after another staff member's
 changes; stale versions fail instead of overwriting their work.
 
+The saved prizes refresh when you open Prizes, return to **Prize gallery** or come
+back to the browser window. The editor stays usable during that refresh, and it
+never replaces a prize you have not saved; **Reload prizes** asks before
+discarding your changes.
+
 ## Images and shared donors
 
 Use the existing event media picker. Images must already be public club assets;
