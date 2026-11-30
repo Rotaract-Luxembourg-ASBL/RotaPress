@@ -22,7 +22,9 @@ import { createGzip } from "node:zlib";
  * without: the sign-in secret (it encrypts connected clients' secrets), the
  * encryption key of stored service credentials, the email sender (sign-in codes)
  * and the scheduled-jobs key (cron.curl). Node built-ins only: the website bundles
- * this module.
+ * this module. Its paths are marked `turbopackIgnore`: they lie in the private
+ * data folder at runtime, and joins such as `<folder>/settings/<file>` would
+ * otherwise trace every matching project file (tests included) into the server.
  */
 
 export const backupFormat = "rotapress-mariadb-backup";
@@ -68,7 +70,7 @@ const count = (value) => Number.isSafeInteger(value) && value >= 0;
 
 /** The manifest of a finished backup folder, checked for shape; throws BackupUnavailable. */
 function readManifest(folder) {
-  const path = join(folder, "manifest.json");
+  const path = join(/* turbopackIgnore: true */ folder, "manifest.json");
   const size = regularFile(path);
   if (size === null || size > maxManifestBytes) throw new BackupUnavailable("This backup is unfinished or damaged.");
   let manifest;
@@ -94,7 +96,7 @@ function readManifest(folder) {
  */
 export function backupSummary(backups, name) {
   if (!backupNamePattern.test(name)) return null;
-  const folder = join(backups, name);
+  const folder = join(/* turbopackIgnore: true */ backups, name);
   if (!realFolder(folder)) return null;
   let manifest;
   try {
@@ -102,7 +104,7 @@ export function backupSummary(backups, name) {
   } catch {
     return null;
   }
-  const databaseBytes = regularFile(join(folder, "database.jsonl"));
+  const databaseBytes = regularFile(join(/* turbopackIgnore: true */ folder, "database.jsonl"));
   if (databaseBytes === null) return null;
   const tables = Object.values(manifest.database.tables);
   const uploadBytes = manifest.uploads.reduce((total, upload) => total + upload.size, 0);
@@ -217,18 +219,18 @@ async function downloadDatabase(path, manifest) {
  *   content?: Buffer, path?: string, source?: () => AsyncIterable<Buffer> }[] }>}
  */
 export async function archiveEntries(backups, name) {
-  const folder = join(backups, name);
+  const folder = join(/* turbopackIgnore: true */ backups, name);
   if (!backupNamePattern.test(name) || !realFolder(folder)) throw new BackupUnavailable("This backup no longer exists.");
   const manifest = readManifest(folder);
   const missing = () => new BackupUnavailable("A file in this backup is missing or does not match its manifest.");
-  if (!realFolder(join(folder, "settings")) || (manifest.uploads.length && !realFolder(join(folder, "uploads"))))
+  if (!realFolder(join(/* turbopackIgnore: true */ folder, "settings")) || (manifest.uploads.length && !realFolder(join(/* turbopackIgnore: true */ folder, "uploads"))))
     throw missing();
   const root = name.replace(/^rotapress-/u, "rotapress-backup-");
   const mtime = Math.floor(Date.parse(manifest.createdAt) / 1000);
-  const databasePath = join(folder, "database.jsonl");
+  const databasePath = join(/* turbopackIgnore: true */ folder, "database.jsonl");
   if (regularFile(databasePath) === null) throw missing();
   const { size: databaseSize, database } = await downloadDatabase(databasePath, manifest);
-  const settings = downloadSettings.filter((file) => regularFile(join(folder, "settings", file)) !== null);
+  const settings = downloadSettings.filter((file) => regularFile(join(/* turbopackIgnore: true */ folder, "settings", file)) !== null);
   const manifestText = Buffer.from(`${JSON.stringify({ ...manifest, database, settings,
     download: { withheldTables: [...withheldTables], blankedColumns } }, null, 2)}\n`);
   const entries = [{ name: `${root}/`, type: "5", size: 0 },
@@ -242,10 +244,10 @@ export async function archiveEntries(backups, name) {
     entries.push({ name: `${root}/${entry}`, type: "0", size, path });
   };
   entries.push({ name: `${root}/uploads/`, type: "5", size: 0 });
-  for (const upload of manifest.uploads) file(`uploads/${upload.name}`, join(folder, "uploads", upload.name), upload.size);
+  for (const upload of manifest.uploads) file(`uploads/${upload.name}`, join(/* turbopackIgnore: true */ folder, "uploads", upload.name), upload.size);
   entries.push({ name: `${root}/settings/`, type: "5", size: 0 });
   for (const setting of settings) {
-    const path = join(folder, "settings", setting);
+    const path = join(/* turbopackIgnore: true */ folder, "settings", setting);
     if (setting === "rotapress.env") {
       const content = restoreSettings(path);
       entries.push({ name: `${root}/settings/${setting}`, type: "0", size: content.length, content });
