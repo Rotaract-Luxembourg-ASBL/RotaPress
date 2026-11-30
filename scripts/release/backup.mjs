@@ -87,7 +87,7 @@ function uploadsIn(directory) {
 }
 
 /** Writes a complete backup folder; the manifest is written last. */
-export async function createBackup({ files, migratorUrl, release = {} }) {
+export async function createBackup({ files, migratorUrl, release = {}, reason = "operator" }) {
   ensurePrivateDirectory(files.backups);
   const stamp = new Date().toISOString().replace(/[-:]/gu, "").replace(/\.\d+Z$/u, "Z");
   const folder = join(files.backups, `rotapress-${stamp}`);
@@ -138,6 +138,8 @@ export async function createBackup({ files, migratorUrl, release = {} }) {
     format,
     version: 1,
     createdAt: new Date().toISOString(),
+    // "update" backups are pruned by later automatic updates; others are kept.
+    reason,
     release,
     migrations: migrations.map(({ tag, position, checksum }) => ({ tag, position, checksum })),
     database: { sha256: fileDigest(join(folder, "database.jsonl")), tables },

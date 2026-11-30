@@ -8,8 +8,11 @@ import { parseArgs } from "node:util";
 /*
  * Builds the prebuilt MariaDB release for shared Node hosting: Next's traced
  * standalone server, its static assets and public files, the startup file and
- * installer, the reviewed MariaDB migrations and the operator commands. Nothing
- * compiles on the host. Usage: node scripts/pnpm.mjs release:build [--allow-dirty]
+ * installer, the reviewed MariaDB migrations, the operator commands and the
+ * updater. Nothing compiles on the host. The archive holds the stable application
+ * folder (rotapress/ with the bootstrap startup file, current.json and
+ * releases/<name>/), so new installations never change their application root
+ * when they update. Usage: node scripts/pnpm.mjs release:build [--allow-dirty]
  */
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -17,9 +20,18 @@ const { values } = parseArgs({ options: { "allow-dirty": { type: "boolean", defa
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
 const commit = git("rev-parse", "HEAD");
+// Where installations look for signed updates: GitHub Releases of this repository
+// (GITHUB_REPOSITORY in CI, otherwise the origin remote). Unknown: updates stay off.
+const repository = process.env.GITHUB_REPOSITORY ??
+  /github\.com[/:]([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/u.exec(git("remote", "get-url", "origin"))?.[1] ?? null;
 if (git("status", "--porcelain") && !values["allow-dirty"])
   throw new Error("Commit or stash changes first: a release must match one tested commit.");
-const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+// The Publish release workflow numbers every merge to main (ROTAPRESS_RELEASE_VERSION,
+// for example 0.1.214); local builds use package.json's version.
+const version = process.env.ROTAPRESS_RELEASE_VERSION ||
+  JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+if (!/^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,40})?$/u.test(version))
+  throw new Error("Use a release version such as 0.1.214.");
 const name = `rotapress-${version}-${commit.slice(0, 12)}-mariadb`;
 const releases = join(root, ".local", "release");
 const out = join(releases, name);
@@ -74,8 +86,11 @@ copy("scripts/release/server.cjs", "server.js");
 writeFileSync(join(out, "rotapress.mjs"), `import "./app/scripts/release/cli.mjs";\n`);
 mkdirSync(join(out, "tmp"));
 for (const file of ["settings", "installer", "installer_http", "installer_pages", "installer_status_pages", "install_steps",
-  "install_job", "hosting_checks", "owner_email", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy"])
+  "install_job", "hosting_checks", "owner_email", "cpanel", "provisioning", "gate", "backup", "owner_recovery", "cli", "deploy",
+  "layout", "updater", "update_manifest", "update_feed", "update_state", "update_steps", "update_notify"])
   copy(`scripts/release/${file}.mjs`);
+copy("scripts/release/update-keys.json");
+copy("scripts/release/bootstrap");
 copy("scripts/mariadb/migrations.mjs");
 copy("scripts/mariadb/schema_check.mjs");
 copy("scripts/hosting/probe_database.mjs");
@@ -121,13 +136,31 @@ const manifest = {
   startupFile: "server.js",
   builtAt: new Date().toISOString(),
   migrations,
+  updates: { repository },
 };
 writeFileSync(join(out, "RELEASE.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
 const archive = join(releases, `${name}.tar.gz`);
 rmSync(archive, { force: true });
-// Relative names: GNU tar reads a drive letter (c:) as a remote host.
-execFileSync("tar", ["-czf", `${name}.tar.gz`, name], { cwd: releases, stdio: "inherit" });
+// The archive extracts to the stable application folder: rotapress/server.js and
+// rotapress.mjs (bootstrap), current.json and releases/<name>/. The release moves
+// into a temporary package folder for tar, then back.
+const packageFolder = join(releases, `.package-${name}`);
+const folder = join(packageFolder, "rotapress");
+rmSync(packageFolder, { recursive: true, force: true });
+mkdirSync(join(folder, "releases"), { recursive: true });
+mkdirSync(join(folder, "tmp"));
+cpSync(join(out, "app", "scripts", "release", "bootstrap", "server.cjs"), join(folder, "server.js"));
+cpSync(join(out, "app", "scripts", "release", "bootstrap", "rotapress.mjs"), join(folder, "rotapress.mjs"));
+writeFileSync(join(folder, "current.json"), `${JSON.stringify({ release: name })}\n`);
+renameSync(out, join(folder, "releases", name));
+try {
+  // Relative names: GNU tar reads a drive letter (c:) as a remote host.
+  execFileSync("tar", ["-czf", `${name}.tar.gz`, "-C", `.package-${name}`, "rotapress"], { cwd: releases, stdio: "inherit" });
+} finally {
+  renameSync(join(folder, "releases", name), out);
+  rmSync(packageFolder, { recursive: true, force: true });
+}
 const sha256 = createHash("sha256").update(readFileSync(archive)).digest("hex");
 writeFileSync(`${archive}.sha256`, `${sha256}  ${name}.tar.gz\n`);
 console.log(JSON.stringify({ release: out, archive, sha256, files: readdirSync(out).length }));

@@ -5,7 +5,8 @@ import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup, restoreBackup } from "./backup.mjs";
 import { schemaState } from "./gate.mjs";
 import { recoverOwner } from "./owner_recovery.mjs";
-import { cronCommand, dataDirectory, dataFiles, readSettings, releaseRoot } from "./settings.mjs";
+import { cronCommand, dataDirectory, dataFiles, readSettings, releaseRoot, updateCommand } from "./settings.mjs";
+import { runUpdater } from "./updater.mjs";
 
 /*
  * Operator commands of a prebuilt release, run from the release folder in the
@@ -19,7 +20,10 @@ const usage = `Usage: node scripts/release/cli.mjs <command>
   upgrade [--no-backup]  Back up, then apply this release's database update; restart afterwards
   restore <backup>       Restore into an empty database (ROTAPRESS_RESTORE_MIGRATOR_URL,
                          ROTAPRESS_RESTORE_RUNTIME_URL, optional ROTAPRESS_RESTORE_SITE_URL)
-  cron                   Print the scheduled task command
+  update                 Install the latest signed release now (backup, migrations, switch, check)
+  update --scheduled     The scheduled task's run: finish database updates, check and install
+                         automatic updates, quietly (--data <folder> names the data folder)
+  cron                   Print the scheduled task commands
   recover-owner <email>  Revoke the owner's sessions and issue a 15-minute recovery claim`;
 
 const release = () => {
@@ -39,9 +43,15 @@ function installed(files) {
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { "no-backup": { type: "boolean", default: false } },
+    options: {
+      "no-backup": { type: "boolean", default: false },
+      scheduled: { type: "boolean", default: false },
+      data: { type: "string" },
+    },
   });
   const [command, argument] = positionals;
+  // Cron does not see the application's settings, so the update task names the folder.
+  if (values.data) process.env.ROTAPRESS_DATA_DIR = values.data;
   const files = dataFiles(dataDirectory());
   const print = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
   if (command === "status") {
@@ -54,7 +64,13 @@ async function main() {
       backups: existsSync(files.backups) ? readdirSync(files.backups).filter((name) => name.startsWith("rotapress-")).length : 0,
     });
   }
-  if (command === "cron") return process.stdout.write(`${cronCommand(files)}\n`);
+  if (command === "cron")
+    return process.stdout.write(`${cronCommand(files)}\n${updateCommand(files) ?? "Automatic updates: see the automatic updates guide."}\n`);
+  if (command === "update") {
+    const result = await runUpdater({ files, releaseRoot, request: values.scheduled ? undefined : { action: "update" } });
+    // The scheduled task stays quiet: owners receive results by email and in Settings, Updates.
+    return values.scheduled ? undefined : print(result);
+  }
   if (command === "backup") {
     const { migratorUrl } = installed(files);
     return print(await createBackup({ files, migratorUrl, release: release() }));

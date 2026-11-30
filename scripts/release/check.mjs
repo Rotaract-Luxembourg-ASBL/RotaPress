@@ -1,17 +1,20 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import mysql from "mysql2/promise";
+import { rehearseUpdates } from "./check_updates.mjs";
 
 /*
  * Rehearses a shared-hosting installation of a built release on the local MariaDB
  * container (node scripts/pnpm.mjs mariadb:prepare), with cPanel-shaped database
  * accounts: installer, website start, health, cron, status, backup, a fresh
- * restore and refusals. Synthetic data only; servers bind to loopback; generated
- * credentials are never printed. Usage: node scripts/pnpm.mjs release:check [--keep]
+ * restore, refusals and automatic updates (check_updates.mjs). The site is the
+ * release archive extracted as the stable application folder. Synthetic data only;
+ * servers bind to loopback; generated credentials are never printed.
+ * Usage: node scripts/pnpm.mjs release:check [--keep]
  */
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -31,7 +34,9 @@ const release = readdirSync(join(root, ".local", "release"))
   .at(-1);
 if (!release) throw new Error("Build a release first: node scripts/release/build.mjs");
 const work = join(root, ".local", "release-check", randomBytes(4).toString("hex"));
-const site = join(work, "site");
+const name = release.split(/[\\/]/u).at(-1);
+// The archive extracts to rotapress/: bootstrap, current.json and releases/<name>/.
+const site = join(work, "rotapress");
 const siteUrl = "https://release-check.rotapress-example.org";
 const port = 56173;
 const origin = `http://127.0.0.1:${port}`;
@@ -123,8 +128,12 @@ async function counts(database) {
 
 try {
   mkdirSync(work, { recursive: true });
-  cpSync(release, site, { recursive: true, verbatimSymlinks: true });
-  check(!existsSync(join(site, "node_modules")) && existsSync(join(site, "app", "next-server.js")), "release layout", "no root node_modules");
+  // Relative names: GNU tar reads a drive letter (c:) as a remote host.
+  execFileSync("tar", ["-xzf", `../../release/${name}.tar.gz`], { cwd: work, windowsHide: true });
+  check(!existsSync(join(site, "node_modules")) && existsSync(join(site, "server.js")) &&
+    existsSync(join(site, "releases", name, "app", "next-server.js")) &&
+    JSON.parse(readFileSync(join(site, "current.json"), "utf8")).release === name,
+  "archive extracts to the application folder", "bootstrap, current.json and releases/<name>, no root node_modules");
   // The first installation creates its database through a local stand-in for
   // cPanel's uapi (tests/release/fake-uapi.mjs), with the account prefix rpcheck1_.
   await drop("rpcheck1_");
@@ -260,36 +269,9 @@ try {
   server.child.kill();
   await server.exited;
 
-  // Automated deployment on the host (symlinks need Linux or macOS, as on cPanel).
-  const name = release.split(/[\\/]/u).at(-1);
-  if (process.platform === "win32")
-    steps.push({ name: "deployment activation", status: "skipped", detail: "needs symlinks; CI runs it on Linux" });
-  else {
-    const appPath = join(work, "app-path");
-    const stage = () => {
-      const staged = join(appPath, "incoming", `extract.${randomBytes(3).toString("hex")}`, name);
-      cpSync(release, staged, { recursive: true, verbatimSymlinks: true });
-      return staged;
-    };
-    const deploy = (from, args) =>
-      execFileSync(process.execPath, [join(from, "app", "scripts", "release", "deploy.mjs"), ...args],
-        { env: environment(restored), encoding: "utf8", windowsHide: true });
-    let staged = stage();
-    const activated = JSON.parse(deploy(staged, ["activate", "--app-path", appPath, "--staged", staged]));
-    const live = join(appPath, "releases", name);
-    check(activated.activated === name && activated.applied.length === 0 && existsSync(join(live, "tmp", "restart.txt")),
-      "deployment backs up, migrates, switches current and restarts");
-    staged = stage();
-    const again = JSON.parse(deploy(staged, ["activate", "--app-path", appPath, "--staged", staged]));
-    check(again.unchanged === true && existsSync(join(live, "server.js")), "a repeated deployment keeps the live release");
-    let refused = "";
-    try {
-      deploy(live, ["rollback", "--app-path", appPath]);
-    } catch (error) {
-      refused = String(error.stderr ?? "");
-    }
-    check(/no previous release/u.test(refused), "rollback refuses without a previous release");
-  }
+  // Automatic updates through the real updater command, which runs the new
+  // release's activation (shared with the Deploy dev workflow).
+  await rehearseUpdates({ release, site, work, dataDir: restored, environment, origin, check, waitFor, servers });
   console.log(JSON.stringify({ release: name, steps }, null, 2));
 } catch (error) {
   console.log(JSON.stringify({ steps, failed: error instanceof Error ? error.message : "unknown failure" }, null, 2));

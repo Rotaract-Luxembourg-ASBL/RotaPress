@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { layoutOf } from "./layout.mjs";
 
 /*
  * Private settings of a prebuilt release on shared Node hosting. The data folder
@@ -60,6 +61,13 @@ export function dataFiles(directory) {
     // Installation progress, shared by every application process, and its lock.
     progress: join(directory, "install-progress.json"),
     lock: join(directory, "install.lock"),
+    // Automatic updates: the owner's choices (written by the website), the
+    // updater's status and lock, and the release that last started.
+    updateSettings: join(directory, "update-settings.json"),
+    updateRequest: join(directory, "update-request.json"),
+    updateStatus: join(directory, "update-status.json"),
+    updateLock: join(directory, "update.lock"),
+    releaseStarted: join(directory, "release-started.json"),
     uploads: join(directory, "uploads"),
     backups: join(directory, "backups"),
   };
@@ -150,6 +158,22 @@ export function installerSecret(files) {
 /** The cron command for the hosting panel; the key stays in the private file. */
 export const cronCommand = (files) =>
   `curl --silent --show-error --fail --max-time 240 --config "${files.cron}"`;
+
+/**
+ * The second scheduled task, which runs automatic updates outside the website. It
+ * names the data folder because cron does not see the application's settings.
+ * Null when a path cannot be quoted safely for the cron shell.
+ */
+export function updateCommand(files, node = process.execPath) {
+  const layout = layoutOf(releaseRoot);
+  const cli = layout.stable ? join(layout.root, "rotapress.mjs")
+    : existsSync(join(releaseRoot, "RELEASE.json")) ? join(releaseRoot, "rotapress.mjs")
+      : join(releaseRoot, "scripts", "release", "cli.mjs");
+  // Backslashes separate folders on Windows (local rehearsals only).
+  const unsafe = process.platform === "win32" ? /["$`\r\n]/u : /["$`\\\r\n]/u;
+  if ([node, cli, files.directory].some((part) => unsafe.test(part))) return null;
+  return `"${node}" "${cli}" update --scheduled --data "${files.directory}"`;
+}
 
 export function cronConfig(appUrl, key) {
   return [

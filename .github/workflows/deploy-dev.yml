@@ -61,7 +61,7 @@ jobs:
             "${TARGET#*@}" "${TARGET%@*}" "$SSH_PORT" > ~/.ssh/config
       - name: Refuse to replace a newer deployed revision
         run: |
-          deployed=$(ssh dev "cat '$APP_PATH/current/RELEASE.json' 2>/dev/null" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit)}catch{}})')
+          deployed=$(ssh dev "cd '$APP_PATH' 2>/dev/null && cat \"releases/\$(sed -n 's/.*\"release\":\"\([^\"]*\)\".*/\1/p' current.json 2>/dev/null)/RELEASE.json\" 2>/dev/null" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit)}catch{}})')
           if [ -n "$deployed" ] && ! git merge-base --is-ancestor "$deployed" "$SHA"; then
             echo "The deployed revision is not an ancestor of $SHA; refusing to deploy out of order."
             exit 1
@@ -74,9 +74,10 @@ jobs:
           ssh dev "mkdir -p '$APP_PATH/incoming' '$APP_PATH/releases'"
           scp -q "$archive" "dev:$APP_PATH/incoming/$name.tar.gz"
           # Extract beside, never over, the live release; activate moves it into place.
+          # The archive holds rotapress/releases/<name>; the application folder keeps its bootstrap.
           ssh dev "set -e; cd '$APP_PATH'; staging=\$(mktemp -d \"\$PWD/incoming/extract.XXXXXX\"); \
             tar -xzf 'incoming/$name.tar.gz' -C \"\$staging\"; rm 'incoming/$name.tar.gz'; \
-            ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' \"\$staging/$name/app/scripts/release/deploy.mjs\" activate --app-path '$APP_PATH' --staged \"\$staging/$name\""
+            ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' \"\$staging/rotapress/releases/$name/app/scripts/release/deploy.mjs\" activate --app-path '$APP_PATH' --staged \"\$staging/rotapress/releases/$name\""
       - name: Verify HTTPS and health
         run: |
           curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 20 \
@@ -84,4 +85,5 @@ jobs:
       - name: Return to the previous release when no migration ran
         if: failure() && steps.activate.outcome == 'success'
         run: |
-          ssh dev "ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' '$APP_PATH/current/app/scripts/release/deploy.mjs' rollback --app-path '$APP_PATH'"
+          ssh dev "cd '$APP_PATH' && release=\$(sed -n 's/.*\"release\":\"\([^\"]*\)\".*/\1/p' current.json) && \
+            ROTAPRESS_DATA_DIR='$DATA_DIR' '$REMOTE_NODE' \"releases/\$release/app/scripts/release/deploy.mjs\" rollback --app-path '$APP_PATH'"

@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
@@ -27,6 +27,16 @@ if (
     "Browser checks require the dedicated disposable local test database.",
   );
 }
+// Settings → Updates reads a release folder and a data folder shaped like a
+// shared-hosting installation (B01); synthetic, recreated on every start.
+const updates = resolve(".local", "smoke-updates");
+const releaseName = "rotapress-0.1.0-0123456789ab-mariadb";
+const releaseRoot = join(updates, "rotapress", "releases", releaseName);
+rmSync(updates, { recursive: true, force: true });
+mkdirSync(releaseRoot, { recursive: true });
+mkdirSync(join(updates, "rotapress-data"), { mode: 0o700 });
+writeFileSync(join(updates, "rotapress", "current.json"), `${JSON.stringify({ release: releaseName })}\n`);
+writeFileSync(join(releaseRoot, "RELEASE.json"), `${JSON.stringify({ name: releaseName, version: "0.1.0" })}\n`);
 const fixture = await startLumaFixture();
 compose(["--profile", "development", "up", "--detach", "--wait", "mailpit"]);
 if (!/^[a-f0-9]{64}$/.test(process.env.ROTAPRESS_TEST_ENCRYPTION_KEY ?? ""))
@@ -62,6 +72,8 @@ const child = spawn(
       ROTAPRESS_ENVIRONMENT: "test",
       EMAIL_PROVIDER: "development",
       LUMA_FIXTURE_ORIGIN: fixture.origin,
+      ROTAPRESS_RELEASE_ROOT: releaseRoot,
+      ROTAPRESS_DATA_DIR: join(updates, "rotapress-data"),
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

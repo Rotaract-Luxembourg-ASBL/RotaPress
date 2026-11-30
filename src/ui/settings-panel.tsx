@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DomainSettings } from "./domain-settings";
+import { UpdateSettings } from "./update-settings";
+import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import { useEffect, useState, type FormEvent } from "react";
 import { type AdminSettings, errorMessage, request, useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
@@ -142,7 +144,7 @@ function SettingsForm({
 export function SettingsPanel() {
   const params = useSearchParams();
   const [panel, setPanel] = useState(
-    ["general", "website", "security", "domains", "communications"].includes(
+    ["general", "website", "security", "domains", "communications", "updates"].includes(
       params.get("tab") ?? "",
     )
       ? params.get("tab")!
@@ -150,12 +152,16 @@ export function SettingsPanel() {
   );
   const [dirty, setDirty] = useState(false);
   const me = useCurrentUser();
+  // Updates exist only for prebuilt releases on shared Node hosting.
+  const updates = useResource<UpdateWorkspace>("/api/admin/settings/updates");
+  const updatesSupported = updates.data?.supported === true;
   const tabs = [
     ["general", "Club & region"],
     ["website", "Website & SEO"],
     ["security", "Sign-in & security"],
     ["domains", "Domains"],
     ["communications", "Forms & notifications"],
+    ...(updatesSupported || panel === "updates" ? [["updates", "Updates"]] : []),
   ];
   function navigate(value: string) {
     if (dirty && !window.confirm("Leave without saving your settings?")) return;
@@ -225,6 +231,19 @@ export function SettingsPanel() {
             </section>
           )}
           {panel === "domains" && <DomainSettings />}
+          {panel === "updates" &&
+            (updates.data && !updatesSupported ? (
+              <Notice kind="info">
+                This installation is updated by its hosting (for example a new
+                Docker image), not from Settings.
+              </Notice>
+            ) : (
+              <UpdateSettings
+                data={updates.data?.supported ? updates.data : undefined}
+                error={updates.error}
+                refresh={updates.refresh}
+              />
+            ))}
           {panel === "communications" && (
             <section className="panel form-stack">
               <h2>Forms & notifications</h2>

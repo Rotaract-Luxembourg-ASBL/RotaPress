@@ -1,0 +1,85 @@
+name: Publish release
+# Publishes every change merged to main, once CI passes for it, as a signed MariaDB
+# release on GitHub Releases. Installations with automatic updates install it within
+# six hours. Versions are numbered automatically: package.json's major and minor
+# version, then the number of commits on main (0.1.214, 0.1.215, ...).
+# Off until a maintainer runs `node scripts/release/signing.mjs setup` once, which
+# stores RELEASE_SIGNING_KEY in the `release` environment and sets the repository
+# variable RELEASE_PUBLISHING_ENABLED; see docs/guides/automatic-updates.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      vars.RELEASE_PUBLISHING_ENABLED == 'true' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - name: Decide whether this commit publishes a new version
+        id: decide
+        run: |
+          base=$(node -p 'require("./package.json").version.split("-")[0]')
+          version="${base%.*}.$(git rev-list --count --first-parent "$SHA")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git fetch --quiet origin main
+          publish=true
+          if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "A newer commit is on main; its own run publishes it."; publish=false
+          elif [ "$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success --json databaseId --jq length)" = "0" ]; then
+            echo "CI has not passed for $SHA."; exit 1
+          elif [ "$(node -p 'require("./scripts/release/update-keys.json").keys.length')" = "0" ]; then
+            echo "No signing key in scripts/release/update-keys.json yet; merge the change that signing.mjs setup made."; publish=false
+          elif gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already published."; publish=false
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - if: steps.decide.outputs.publish == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+      - if: steps.decide.outputs.publish == 'true'
+        run: node scripts/pnpm.mjs install --frozen-lockfile
+      - name: Build the release of this commit
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          ROTAPRESS_RELEASE_VERSION: ${{ steps.decide.outputs.version }}
+        run: node scripts/pnpm.mjs release:build
+      - name: Sign the release manifest
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          archive=$(ls .local/release/*.tar.gz)
+          node scripts/release/signing.mjs sign --release "${archive%.tar.gz}" --archive "$archive"
+      - name: Publish on GitHub Releases
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.decide.outputs.version }}
+        run: |
+          archive=$(ls .local/release/*.tar.gz)
+          gh release create "v$VERSION" --target "$SHA" --title "RotaPress $VERSION" --generate-notes --latest \
+            "$archive" "$archive.sha256" .local/release/rotapress-mariadb-update.json

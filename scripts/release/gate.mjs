@@ -28,7 +28,7 @@ export async function schemaState(runtimeUrl) {
 
 const messages = {
   pending:
-    "RotaPress is being updated. The operator must apply this release's database update (node scripts/release/cli.mjs upgrade), then restart the application.",
+    "RotaPress is finishing an update. This usually takes a few minutes; please try again shortly.",
   unavailable:
     "RotaPress cannot reach its database right now. It will try again shortly.",
 };
