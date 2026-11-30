@@ -12,7 +12,7 @@ import { session, user } from "./auth";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
-// Better Auth OAuth Provider 1.7.5 owns these records and token hashing.
+// Better Auth OAuth Provider 1.7.7 owns these records and token hashing.
 export const oauthClient = club.table(
   "oauth_client",
   {

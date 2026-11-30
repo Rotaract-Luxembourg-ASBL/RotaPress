@@ -104,6 +104,18 @@ manual restart: the update task ended the old process, and the site served the
 new build by morning. The update task runs from Cron Jobs with
 `/opt/alt/alt-nodejs24/root/usr/bin/node` and reports in Settings → Updates.
 
+On 30 November 2026 the maintainer set up release signing and the first signed
+release, 0.1.39, was published by the workflow after CI. The site's release
+predated signing and trusted no key, so its `update-keys.json` was given the
+project's public key once, and an update request was left in the data folder
+(what **Update now** writes). The next five-minute run checked the signed
+manifest, downloaded and verified the archive, backed up the database, switched
+to 0.1.39, ended the old process, confirmed that the website answered, and
+emailed the owner (accepted by the SMTP server; delivery not checked). It took
+about 30 seconds, and the oldest release folder was removed. Not yet proven on a
+live host: an update started by the six-hour schedule alone, and one with
+database changes.
+
 ## Target shared-hosting installation
 
 With phases 2 and 3 implemented, an operator needs only the hosting panel's pages
