@@ -28,6 +28,8 @@ export type InstallationSession<Tx> = {
   createOrganization(identity: PublicOrganization): Promise<string>;
   addApprovedOwner(organizationId: string, userId: string): Promise<void>;
   markCompleted(organizationId: string): Promise<void>;
+  /** A new setup claim for an open installation; the previous claim stops working. */
+  replaceClaim(claimHash: string, expiresAt: Date): Promise<void>;
   recordAudit(entry: InstallationAuditEntry): Promise<void>;
 };
 

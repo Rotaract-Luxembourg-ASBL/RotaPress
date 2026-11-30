@@ -238,6 +238,8 @@ describe("M07 owner email from the installer", () => {
     } });
     expect(setupBody).toContain("Set up Fictional Club on RotaPress");
     expect(setupBody).toContain("https://club.rotapress-example.org/setup#setup=synthetic-claim");
+    // An expired link has a way back without Terminal: the status page emails a new one.
+    expect(setupBody).toContain("If it expires, open https://club.rotapress-example.org/install and choose Email a new setup link.");
   });
 
   it("sends over SMTP only to a public address and explains refusals", async () => {

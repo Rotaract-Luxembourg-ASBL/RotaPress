@@ -232,6 +232,33 @@ try {
   check(before.includes("Installation status") && before.includes("Waiting for the scheduled task") &&
     before.includes("Waiting for the owner to finish setup") && !before.includes("rpcheck1_") && !before.includes(setupClaim),
   "status page shows the installation and a waiting scheduled task without account details");
+  // "Email a new setup link": the same answer for any address and the work after
+  // the answer. The installer's link is minutes old, so it is kept; once older, a
+  // link that cannot be emailed (no such SMTP server) still replaces nothing.
+  const json = { "content-type": "application/json", origin: siteUrl };
+  const ask = (email) => fetch(`${origin}/api/setup/link`, { method: "POST", headers: json, body: JSON.stringify({ email }) });
+  const outcomes = () => (server.output.join("").match(/"event":"setup_link_requested","outcome":"[a-z]+"/gu) ?? [])
+    .map((line) => line.split('"outcome":')[1].replaceAll('"', ""));
+  const settled = async (count) => {
+    for (let attempt = 0; outcomes().length < count && attempt < 60; attempt += 1) await new Promise((done) => setTimeout(done, 500));
+    return outcomes();
+  };
+  const answers = [await ask("stranger@rotapress-example.org"), await ask(fields.ownerEmail.toUpperCase())];
+  const bodies = await Promise.all(answers.map((answer) => answer.text()));
+  check(before.includes("Email a new setup link") && answers.every((answer) => answer.status === 202) &&
+    bodies[0] === bodies[1] && !bodies[0].includes(setupClaim), "status page offers a new setup link with one answer for every address",
+  answers.map((answer) => answer.status).join(", "));
+  const young = await settled(2);
+  check([...young].sort().join() === "ignored,recent", "a setup link younger than ten minutes is kept", young.join(" "));
+  await admin.query("UPDATE `rpcheck1_rotapress`.installation SET claim_expires_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 40 MINUTE)");
+  const third = await ask(fields.ownerEmail);
+  const all = await settled(3);
+  const stillValid = await fetch(`${origin}/api/setup/claim`, { method: "POST", headers: json, body: JSON.stringify({ claim: setupClaim }) });
+  const logs = server.output.join("");
+  check(third.status === 202 && all[2] === "undelivered" &&
+    stillValid.status === 200 && readFileSync(join(data, "setup-link.txt"), "utf8").includes(setupClaim) &&
+    !logs.includes(fields.ownerEmail) && !logs.includes("stranger@") && !logs.includes("#setup="),
+  "an undeliverable setup link email keeps the installer's link and logs no address or link", `${all.join(" ")}; claim ${stillValid.status}`);
   const cron = readFileSync(join(data, "cron.curl"), "utf8");
   const cronKey = /Bearer ([A-Za-z0-9_-]{43})/u.exec(cron)?.[1];
   const jobs = await fetch(`${origin}/api/jobs`, { method: "POST", headers: { authorization: `Bearer ${cronKey}` } });

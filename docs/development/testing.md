@@ -60,7 +60,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 
 | Group | Boundary                                                                                                                                                                                              |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C01   | Protected owner setup: identity, expiry, replay and races                                                                                                                                             |
+| C01   | Protected owner setup: identity, expiry, replay and races; a new setup link from the shared-hosting status page only to the recorded owner email, one answer for every address, requests limited per address in one-minute windows so others cannot block the owner, replacing claims at least ten minutes old, kept on a failed email, at most three emails an hour and ten a day from the data folder's records |
 | C02   | Current membership, roles, staff authentication method and settings scope                                                                                                                             |
 | C03   | Draft privacy, stale edits, publication and revision restoration                                                                                                                                      |
 | C04   | CMS sanitization, uploads and private media                                                                                                                                                           |
@@ -139,8 +139,8 @@ both engines.
 | M03   | Session policy, JSON/UTF-8/UUID/UTC round trips past 2038, exact comparison |
 | M04   | Transaction locks last until commit; a waiter sees committed writes; fixed lock rows are protected; shared row locks |
 | M05   | JSON helpers read booleans and scalar text as the PostgreSQL helpers do |
-| M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration |
-| M07   | Installer hosting checks: MariaDB version from the server greeting, storage and quota, process isolation, HTTPS proof without private addresses, cPanel prefix, limits, quotas and conflicts, no account details before the key; installation progress with sanitized failures, one job at a time and interruption |
+| M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration, a website account that can replace the setup claim but not create or remove the installation |
+| M07   | Installer hosting checks: MariaDB version from the server greeting, storage and quota, process isolation, HTTPS proof without private addresses, cPanel prefix, limits, quotas and conflicts, no account details before the key; installation progress with sanitized failures, one job at a time and interruption; the installer's setup email names the status page for a new link |
 | M08   | Automatic updates with a local release feed (`tests/release/release-feed.mjs`): Ed25519 manifest signatures and trusted keys, refusal of older versions, other builds, pre-releases, Node mismatches and changed history, signed checksum, GitHub-only redirects, installation and owner email, return to the previous release when no migration ran, no return after migrations, retry after a stopped activation, automatic updates off with Update now, finishing a pending database update, one updater at a time; the maintainer's signing setup against a GitHub CLI stand-in (backup first, key on standard input only, public-key pull request, publishing switched on last, refusal when a key exists) |
 | M09   | Backups requested in Settings (`backup_task.mjs`): only a regular, recent request file is taken and a link is never followed; free disk space checked first; at most 10 backups, deleting only the oldest taken before updates but never the newest of those or the one a stopped database update needs, and refusing when the backups it keeps fill the limit; the free-space advice names unfinished folders; an interrupted run's unfinished folder is removed; waits while an update holds the lock; progress and plain results without paths; an unexpected stop reported by its code only; a stopped backup removes its unfinished folder |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
@@ -171,7 +171,10 @@ is rolled back. CI runs it on Linux. It binds to loopback, uses synthetic data,
 drops its databases and accounts afterwards, and writes a receipt to
 `.local/release-check/last.json`. It also checks the hosting
 checks before and after the key, that progress records hold no secrets, and the
-website's `/install` status page before and after a cron run. It does not prove a
+website's `/install` status page before and after a cron run, including **Email a
+new setup link** (one answer for every address; the minutes-old installer link is
+kept; an email that cannot be sent keeps the installer's link and logs no address
+or link). It does not prove a
 live host, cPanel's real `uapi`, Passenger, cron, GitHub Releases, public TLS or
 email delivery.
 

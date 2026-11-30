@@ -160,13 +160,42 @@ task, which is not set up yet:
    link to the owner email through the email service you chose. Open it, sign in
    with that address and enter the code RotaPress sends. If the email does not
    arrive, the last page shows the same link, and it is saved in
-   `rotapress-data/setup-link.txt` as a backup.
+   `rotapress-data/setup-link.txt` as a backup. If the hour passes, get a new
+   link from the status page ([below](#if-the-setup-link-expired)).
 4. **Turn on automatic updates.** After setting up the club, open **Settings →
    Updates** and add the update task it shows, a second line in Cron Jobs
    ([automatic updates](automatic-updates.md#add-the-update-task)).
 
 The installer closes once the last page is shown, and the website starts on the
 next visit. It never replaces the owner claim or the verified-email requirement.
+
+### If the setup link expired
+
+A setup link works for one hour. Until the owner has set up the club, the status
+page can email a new one, without Terminal and without installing again:
+
+1. Open `https://your-domain/install`. Under **Club setup** it says *Waiting for
+   the owner to finish setup*.
+2. In **Email a new setup link**, enter the owner email that was entered in the
+   installer and choose **Email a new setup link**.
+3. Open the new link from that mailbox within one hour, sign in with the same
+   address and enter the code RotaPress sends.
+
+The page shows the same confirmation for any address, so it never reveals the
+owner email. The link goes only to the owner email recorded by the installer,
+through the installer's email service and sender name; it is never shown on the
+page or written to logs. A new link stops every earlier one from working, and
+`rotapress-data/setup-link.txt` then holds a note instead of the old link. Setup
+still needs the owner to verify that email address.
+
+A link less than ten minutes old is kept, because the owner may be using it: ask
+again after ten minutes if it did not arrive. If the email cannot be sent, nothing
+changes and the earlier link keeps working. RotaPress sends at most three new
+links an hour and ten a day; it notes the times of these emails (no addresses) in
+`rotapress-data/setup-link-emails.json`. Each address can be entered five times a
+minute, so requests with other addresses never block the owner's. After the
+owner has set up the club, the page no longer offers new links; use
+[owner recovery](#advanced-operation) instead.
 
 ## Existing databases and conflicts
 
@@ -348,6 +377,8 @@ an experienced operator.
 | Symptom | Cause and fix |
 | --- | --- |
 | The install key is refused after it worked once | A key works once. Restart the application in Setup Node.js App for a new key |
+| "This setup link has expired, was replaced by a newer one or has already been used" | Email a new link from the status page ([If the setup link expired](#if-the-setup-link-expired)). Only the newest link works |
+| No email after choosing Email a new setup link | Check the spam folder and the owner email's spelling. A link sent in the last ten minutes is kept instead of replaced; ask again after ten minutes. RotaPress sends at most three links an hour and ten a day. The status page's other lines show whether the website and database work; a failing email service is the same one the installer tested with **Send test email** |
 | "the installer works only over HTTPS" | The page was opened with `http://`. Open `https://your-domain/install` |
 | HTTPS shows Unavailable | The server could not open its own address (some hosts block this). If the padlock shows in your browser, continue |
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
@@ -385,14 +416,20 @@ setup links or email codes.
   RotaPress does not accept cPanel passwords or API tokens instead.
 - Restores and owner recovery still need Terminal or SSH. Backups on demand
   ([Settings → Backups](#back-up)) and updates
-  ([automatic updates](automatic-updates.md)) run from the update task.
+  ([automatic updates](automatic-updates.md)) run from the update task. A new
+  setup link before the club is set up does not need either
+  ([If the setup link expired](#if-the-setup-link-expired)).
 - The free-space check reads the server's disk; a hosting plan's quota may be
   lower. A backup that runs out of space stops and removes what it wrote.
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
 - Client addresses: behind the host's proxy, RotaPress counts sign-in and form
   limits per installation (`ROTAPRESS_PROXY=none`) until the host is proven to
-  overwrite `X-Real-IP`.
+  overwrite `X-Real-IP`, so other visitors' requests count against the owner's.
+  Setup link requests are counted per entered address instead; only a flood of
+  60 requests a minute reaches their shared cap. Someone who knows the
+  owner email can trigger the day's ten setup link emails, each replacing a link
+  at least ten minutes old.
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when
   previews are unavailable.
