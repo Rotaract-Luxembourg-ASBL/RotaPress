@@ -126,7 +126,8 @@ Emails never contain passwords, keys or links that sign you in.
 A backup can only be restored with Terminal or SSH (see
 [advanced operation](shared-hosting.md#advanced-operation)); ask your hosting
 support if your plan has neither. The same update task also makes the backups
-the owner asks for in [Settings → Backups](shared-hosting.md#back-up).
+the owner asks for in [Settings → Backups](shared-hosting.md#back-up) and finishes
+an [owner recovery](shared-hosting.md#recover-owner-access) started on `/recovery`.
 
 ## Update by uploading a version
 

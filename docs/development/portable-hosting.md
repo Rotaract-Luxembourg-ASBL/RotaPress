@@ -355,7 +355,7 @@ account-specific receipts in `.local/STATUS.md`.
 | S4 Forms and email | Forms, submissions, delivery jobs, email connections | Done (0003, 0005) |
 | S5 Events | Events, registrations, packages, prizes, guest access | Done (0003, 0006) |
 | S6 Calendars and providers | Calendars, feeds, Luma | Done (0005, 0006) |
-| S7 Automation and recovery | API keys, OAuth provider, receipts, jobs, owner recovery | Done (0007–0009); owner recovery through the release CLI. Content reset remains PostgreSQL-only |
+| S7 Automation and recovery | API keys, OAuth provider, receipts, jobs, owner recovery | Done (0007–0009); owner recovery through the release CLI or by email from `/recovery`, finished by the update task. Content reset remains PostgreSQL-only |
 | S8 Enablement | Lift the web-runtime guard; B01/B02 and a CI matrix on both engines | Done: guard lifted after both suites passed locally; `.github/workflows/ci.yml` runs the matrix |
 
 The MariaDB stream has 10 migrations (91 tables, 45 reviewed triggers). The critical

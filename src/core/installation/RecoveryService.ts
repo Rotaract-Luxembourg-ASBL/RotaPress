@@ -14,13 +14,27 @@ import {
 
 const recoveryInput = z.object({ claim: z.string().min(32).max(256) }).strict();
 
-/** Recovery claims can only be issued by the separate privileged local command. */
+/**
+ * Recovery claims are issued only with the installer account: by the local or
+ * release `recover-owner` command, or by the update task for a recovery the
+ * owner started on /recovery.
+ */
 export class RecoveryService {
   private readonly audit = new AuditRepository();
 
   constructor(private readonly db: Database) {}
 
-  async complete(actor: TrustedActor, input: unknown): Promise<void> {
+  /**
+   * A claim from `recover-owner` also restores email-or-Google sign-in. Recovery
+   * by email (`resetSignInPolicy: false`) keeps the club's sign-in method: the
+   * owner confirmed with a session that method already accepts, and email codes
+   * must not reopen for staff because of it.
+   */
+  async complete(
+    actor: TrustedActor,
+    input: unknown,
+    options: { resetSignInPolicy: boolean } = { resetSignInPolicy: true },
+  ): Promise<void> {
     requireVerifiedActor(actor);
     requireRecentActor(actor);
     const { claim } = recoveryInput.parse(input);
@@ -45,8 +59,9 @@ export class RecoveryService {
         || currentMembership?.status !== "approved" || currentMembership.role !== "owner") {
         this.reject();
       }
-      await tx.update(organization).set({ staffAuthPolicy: "email-or-google", updatedAt: new Date() })
-        .where(eq(organization.id, candidate.organizationId));
+      if (options.resetSignInPolicy)
+        await tx.update(organization).set({ staffAuthPolicy: "email-or-google", updatedAt: new Date() })
+          .where(eq(organization.id, candidate.organizationId));
       await tx.update(ownerRecovery).set({ usedAt: new Date() }).where(eq(ownerRecovery.id, candidate.id));
       await this.audit.record(tx, {
         organizationId: candidate.organizationId,
