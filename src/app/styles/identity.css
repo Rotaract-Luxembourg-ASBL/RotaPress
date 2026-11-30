@@ -56,6 +56,42 @@
   padding: 25px 8px 20px;
 }
 
+/* Owner recovery (/recovery): stacked panels, numbered steps, the Terminal claim. */
+.recovery-column {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.recovery-column .panel > p,
+.recovery-column .panel > .notice {
+  margin-bottom: 20px;
+}
+
+.recovery-steps {
+  margin: 0 0 22px;
+  padding-left: 22px;
+  line-height: 1.75;
+}
+
+.recovery-steps li + li {
+  margin-top: 8px;
+}
+
+.settings-aside .recovery-steps {
+  color: var(--muted);
+}
+
+.recovery-claim summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 10px;
+}
+
+.recovery-claim[open] summary {
+  margin-bottom: 14px;
+}
+
 .settings-aside h2 {
   font-size: 38px;
   margin-block: 15px 23px;

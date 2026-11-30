@@ -79,7 +79,13 @@ login bypass exists. On shared hosting, until the first owner exists, the status
 page can email a replacement claim to the nominated address only: the restricted
 account updates the claim columns in a locked transaction that commits only once
 the server sender accepted the email. Claims younger than ten minutes are kept,
-and the page answers the same for any address.
+and the page answers the same for any address. After setup, `/recovery` likewise
+emails the recorded owner a one-hour recovery link. Once the owner opens it and
+signs in with that verified email under the normal sign-in policy, the website
+records a request in the private data folder; the scheduled task, which holds the
+installer account, revokes the owner's other sessions and issues the 15-minute
+claim (the link's secret), because the runtime account cannot insert recovery
+claims. The existing recovery service then redeems it.
 
 The operator supplies the initial SMTP/Resend sender through protected server
 configuration before owner sign-in. Until installation completes, email codes

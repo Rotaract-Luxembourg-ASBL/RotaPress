@@ -23,7 +23,7 @@ positive control; repeat it with an unrelated identity and forged authority fiel
 
 | Surface             | Required checks and existing regression locations                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup and recovery  | Verified nominated identity, expiring one-use claim, replay/races, recent sign-in, and per-identity attempt isolation: `membership.test.ts`, `hosting.test.ts`, `owner-endpoint-boundary.test.ts`                                                 |
+| Setup and recovery  | Verified nominated identity, expiring one-use claim, replay/races, recent sign-in, per-identity attempt isolation; recovery links only to the recorded owner email with one answer for every address, nothing revoked without the opened link and a verified sign-in, claims issued by the scheduled task only: `membership.test.ts` (`recovery-link-cases.ts`), `recovery-link-endpoint.test.ts`, `hosting.test.ts`, `owner-endpoint-boundary.test.ts`, M10 |
 | Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks, revocation and per-target sign-in limits: `auth_boundary.test.ts`, `google-auth.test.ts`, `visitor-limits.test.ts`, `shared-hosting-limits.test.ts`, B01 |
 | Private API         | Server authorization on every path, organization/event/record scope, strict input, bounded bodies, no-store responses and generic internal errors: B01 `api-security-journey.ts`, owning domain tests                                             |
 | REST and MCP        | Shared scopes/services, unknown-tool denial, closed outputs, session/key revocation, exact-target publication, explicit participant grants, current resource scope and connection-bound execution/export receipts: C14 and B01 automation helpers |
@@ -121,8 +121,11 @@ so hourly and daily application windows hold; the limiter refuses longer ones.
 Other visitor limits keep one key in both modes: public form submissions (120 a
 minute for the installation), anonymous calendar reads (240) and feeds (120),
 Luma webhooks (120), refused cron calls (20), the setup link exchange (10), setup
-link requests (60 for the installation, 5 per entered address) and unsubscribe
-links (20 per link). Signed-in requests are keyed by the trusted
+link requests (60 for the installation, 5 per entered address), owner recovery
+link requests (5 per entered address, then 60 for the installation under a fixed
+key, checked first so a refused address never counts) and unsubscribe links (20
+per link). Opening a recovery link only moves it into a cookie and looks nothing
+up. Signed-in requests are keyed by the trusted
 user, key or connection and do not depend on the proxy. Regressions:
 `visitor-limits.test.ts` (rules, trusted-mode keys, aliases, identical refusals,
 the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`
