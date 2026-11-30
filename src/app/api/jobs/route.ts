@@ -3,6 +3,7 @@ import { config } from "@/core/config";
 import { DomainError } from "@/core/DomainError";
 import { services } from "@/composition/services";
 import { runScheduledJobs } from "@/composition/scheduled_jobs";
+import { ScheduledRunLog } from "@/infrastructure/hosting/scheduled_runs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,12 +42,25 @@ export async function POST(request: Request) {
   // One batch at a time per process; the runners also lease their own work.
   if (running) return new Response(null, { status: 409, headers: noStore });
   running = true;
+  // The installation status page shows when the task last ran.
+  const runs = config.ROTAPRESS_DATA_DIR
+    ? new ScheduledRunLog(config.ROTAPRESS_DATA_DIR)
+    : null;
+  const note = (record: () => Promise<void> | undefined) =>
+    record()?.catch(() =>
+      console.error(
+        JSON.stringify({ event: "jobs_status_unsaved", code: "STATUS_WRITE_FAILED" }),
+      ),
+    );
   try {
+    await note(() => runs?.started());
     await runScheduledJobs(services, (summary) =>
       console.log(JSON.stringify(summary)),
     );
+    await note(() => runs?.finished("succeeded"));
     return new Response(null, { status: 204, headers: noStore });
   } catch {
+    await note(() => runs?.finished("failed"));
     // Never log exception details, addresses, answers or environment values.
     console.error(
       JSON.stringify({ event: "jobs_failed", code: "JOB_RUN_UNAVAILABLE" }),

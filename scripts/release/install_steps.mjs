@@ -133,15 +133,51 @@ export function readPending(files, nonce) {
 }
 export const clearPending = (files) => rmSync(files.pending, { force: true });
 
-/** Node and database checks; returns failed check details, never credentials. */
+/** Database checks that failed before anything inside the database changed. */
+export class ChecksFailed extends Error {
+  /** @param {string[]} failures */
+  constructor(failures) {
+    super(failures.join(" "));
+    this.failures = failures;
+  }
+}
+
+/** Plain-language reasons for failed database checks, with the host panel's way forward. */
+const probeReasons = {
+  "mariadb:engine": "The database server does not use InnoDB as its default storage engine. Ask your host to make InnoDB the default.",
+  "mariadb:binlog": "The database server writes statement-based binary logs, which protected records cannot use. Ask your host to switch to MIXED or ROW format.",
+  "mariadb:named-lock": "The database server refused the named locks RotaPress uses to update safely. Ask your host to allow GET_LOCK.",
+  "migrator:create-table": "The installation account could not create a table with a generated key. Check that it has all privileges on the database.",
+  "migrator:create-trigger": "The installation account could not create triggers, which protect club history. Ask your host to allow TRIGGER for database accounts.",
+  "mariadb:conditional-unique": "The database server did not enforce a unique key that RotaPress relies on.",
+  "runtime:grants": "The website account must have only SELECT, INSERT, UPDATE and DELETE on this database.",
+  "runtime:writes": "The website account could not save data.",
+  "runtime:protected": "Protected history could be changed by the website account. Check that the installation and website accounts are different.",
+  "runtime:schema": "The website account could change or remove tables. Remove its extra privileges in cPanel → MySQL Databases.",
+  "runtime:read-committed": "The website account could not complete a transaction.",
+  "mariadb:target": "Use two different accounts for the same database.",
+};
+
+/** Database checks the owner sees on the status page when they passed. */
+const healthSummaries = {
+  "mariadb:version": (detail) => `MariaDB ${String(detail).replace(/-.*$/u, "")}`,
+  "mariadb:engine": () => "InnoDB storage engine",
+  "runtime:grants": () => "The website account can only read and change club data",
+  "runtime:protected": () => "Protected history cannot be changed by the website account",
+  "runtime:schema": () => "The website account cannot change or remove tables",
+};
+
+/** Node and database checks; returns failed checks and passed health, never credentials. */
 export async function installationChecks(settings, probe = probeDatabase) {
   const failures = [];
+  const health = [];
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major !== 24 || minor < 21) failures.push(`Use Node.js 24.21 or a newer 24.x release (found ${process.versions.node}).`);
   await probe((id, status, detail) => {
-    if (status === "fail") failures.push(`${id}: ${detail}`);
+    if (status === "fail") failures.push(probeReasons[id] ? `${probeReasons[id]} (${id})` : `${id}: ${detail}`);
+    else if (status === "pass" && healthSummaries[id]) health.push(healthSummaries[id](detail));
   }, { migratorUrl: settings.migratorUrl, runtimeUrl: settings.runtimeUrl });
-  return failures;
+  return { failures, health };
 }
 
 async function migrator(settings, work) {
@@ -197,6 +233,8 @@ export function saveSettings(files, settings, claim) {
   writePrivate(files.cron, cronConfig(settings.appUrl, cronKey));
   const setupLink = `${settings.appUrl}/setup#setup=${claim}`;
   writePrivate(files.setupLink, `${setupLink}\n`);
+  // Kept for the owner to copy again from File Manager; it holds no key.
+  writePrivate(files.cronCommand, `${cronCommand(files)}\n`);
   // Written last: its presence switches server.js from the installer to the website.
   writePrivate(files.runtime, envText({
     ROTAPRESS_DEPLOYMENT: "hosted",
@@ -219,12 +257,24 @@ export function saveSettings(files, settings, claim) {
  * The installation after the database accounts exist (created by the installer or
  * entered by the operator): host checks, a fresh database, migrations, the owner
  * claim and private settings. Returns failed checks instead of continuing.
+ * `step` reports progress: "check", "migrate", then "save".
  */
-export async function completeInstallation(files, site, access) {
+export async function completeInstallation(files, site, access, step = (_id, work) => work()) {
   const settings = { ...site, ...access };
-  const failed = await installationChecks(settings);
-  if (failed.length) return { failed };
-  await assertFreshDatabase(settings);
-  const claim = await prepareDatabase(settings);
-  return { failed, result: saveSettings(files, settings, claim) };
+  let health;
+  try {
+    health = await step("check", async () => {
+      const checks = await installationChecks(settings);
+      // Thrown inside the step, so progress shows where the installation stopped.
+      if (checks.failures.length) throw new ChecksFailed(checks.failures);
+      await assertFreshDatabase(settings);
+      return checks.health;
+    });
+  } catch (error) {
+    if (error instanceof ChecksFailed) return { failed: error.failures };
+    throw error;
+  }
+  const claim = await step("migrate", () => prepareDatabase(settings));
+  const result = await step("save", async () => saveSettings(files, settings, claim));
+  return { failed: [], result: { ...result, health: [...health, "Tables match this release"] } };
 }

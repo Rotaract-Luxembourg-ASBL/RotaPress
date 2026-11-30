@@ -66,9 +66,11 @@ The [portable hosting plan](portable-hosting.md) tracks installation on shared N
 hosting without Docker (cPanel first) and the opt-in MariaDB 11.4 engine. MariaDB
 has feature parity: the critical suite and both browser journeys pass on both
 engines in CI. A prebuilt release with a guided installer that creates its database
-and accounts through cPanel, a cron endpoint, backup, restore and gated deployment
+and accounts through cPanel, checks the hosting in the browser and shows install
+progress, a cron endpoint with a status page, backup, restore and gated deployment
 is described in [shared hosting](../guides/shared-hosting.md); live acceptance on
-the maintainers' `dev` site, starting with cPanel database setup, is next.
+the maintainers' `dev` site, starting with cPanel database setup, is next. Updates,
+backups and owner recovery on shared hosting still need Terminal or SSH.
 
 ## Release priorities
 

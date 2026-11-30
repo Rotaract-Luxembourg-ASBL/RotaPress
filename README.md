@@ -8,8 +8,8 @@ from one application. One installation, your club, your identity.
 
 **Status: pre-release, under active development.** Portable Docker hosting includes
 automatic database setup and migrations. A prebuilt MariaDB release for shared Node
-hosting such as cPanel has a guided installer that creates its database through
-cPanel; it has not yet been accepted on a live host. Review the [roadmap and limitations](docs/development/roadmap.md) before
+hosting such as cPanel has a browser installer that checks the hosting and creates
+its database through cPanel; it has not yet been accepted on a live host. Review the [roadmap and limitations](docs/development/roadmap.md) before
 production use.
 
 ## What you can do

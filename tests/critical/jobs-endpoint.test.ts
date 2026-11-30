@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scheduledTaskStatus } from "@/infrastructure/hosting/scheduled_runs";
 
 /* The cron endpoint of shared Node hosting: key-only, bounded, no details. */
 
@@ -10,11 +14,12 @@ const runScheduledJobs = vi.fn(
     report({ event: "synthetic_job_processed" }),
 );
 
-async function endpoint(hash: string | undefined) {
+async function endpoint(hash: string | undefined, dataDirectory?: string) {
   vi.resetModules();
   vi.doMock("@/core/config", async () =>
     (await import("../support/config")).boundaryConfig({
       ROTAPRESS_CRON_KEY_SHA256: hash,
+      ROTAPRESS_DATA_DIR: dataDirectory,
     }),
   );
   vi.doMock("@/composition/services", () => ({
@@ -99,5 +104,45 @@ describe("C15 cron endpoint for shared Node hosting", () => {
     expect(failed.status).toBe(500);
     expect(await failed.text()).toBe("");
     expect(JSON.stringify(error.mock.calls)).not.toContain("synthetic-private");
+  });
+
+  it("records when the task last ran, privately and without details", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rotapress-cron-"));
+    try {
+      const POST = await endpoint(keyHash, folder);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect((await POST(request(`Bearer ${key}`))).status).toBe(204);
+      const file = join(folder, "scheduled-jobs.json");
+      const first = JSON.parse(readFileSync(file, "utf8"));
+      expect(Object.keys(first).sort()).toEqual(["lastFinishedAt", "lastOutcome", "lastStartedAt", "lastSucceededAt"]);
+      expect(first.lastOutcome).toBe("succeeded");
+      if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+      runScheduledJobs.mockRejectedValueOnce(new Error("synthetic-private-provider-response"));
+      expect((await POST(request(`Bearer ${key}`))).status).toBe(500);
+      const second = JSON.parse(readFileSync(file, "utf8"));
+      expect(second).toMatchObject({ lastOutcome: "failed", lastSucceededAt: first.lastSucceededAt });
+      expect(readFileSync(file, "utf8")).not.toContain("synthetic-private");
+      // A refused key records nothing.
+      expect((await POST(request(`Bearer ${key}x`))).status).toBe(401);
+      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(second);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("tells the owner whether the task runs", () => {
+    const now = new Date("2026-11-29T12:00:00.000Z");
+    const at = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+    expect(scheduledTaskStatus(null, now)).toMatchObject({ status: "attention", summary: "Waiting for the scheduled task's first run." });
+    expect(scheduledTaskStatus(null, now).action).toContain("cron-command.txt");
+    const recent = { lastStartedAt: at(3), lastFinishedAt: at(3), lastSucceededAt: at(3), lastOutcome: "succeeded" as const };
+    expect(scheduledTaskStatus(recent, now)).toEqual({ status: "pass", summary: "The scheduled task last ran 3 minutes ago." });
+    expect(scheduledTaskStatus({ ...recent, lastSucceededAt: at(90), lastFinishedAt: at(90) }, now)).toMatchObject({
+      status: "attention", summary: "The scheduled task last ran 90 minutes ago; it should run every five minutes.",
+    });
+    expect(scheduledTaskStatus({ ...recent, lastOutcome: "failed" }, now)).toMatchObject({
+      status: "attention", summary: "The last run, 3 minutes ago, did not finish.",
+    });
   });
 });

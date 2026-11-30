@@ -11,6 +11,8 @@ import mysql from "mysql2/promise";
  *   FAKE_UAPI_DENY      comma-separated functions to refuse, as without a feature
  *   FAKE_UAPI_DENY_FILE a file with more functions to refuse, read on every call
  *   FAKE_UAPI_LOG       a file that receives one JSON line per call, without passwords
+ *   FAKE_UAPI_MAX_DATABASES  the plan's database limit (unlimited when unset)
+ *   FAKE_UAPI_SLOW      "function:milliseconds" pairs to delay, for progress and interruption tests
  */
 
 const [, , output, module, func, ...pairs] = process.argv;
@@ -28,9 +30,18 @@ if (process.env.FAKE_UAPI_LOG)
   appendFileSync(process.env.FAKE_UAPI_LOG, `${JSON.stringify({ func, args: { ...args, password: args.password ? "[set]" : undefined } })}\n`);
 
 const root = new URL(process.env.FAKE_UAPI_ROOT_URL ?? "");
-if (output !== "--output=json" || module !== "Mysql" || !["127.0.0.1", "localhost"].includes(root.hostname)) {
-  answer(null, ["This stand-in serves only Mysql calls against the local container."]);
+if (output !== "--output=json" || !["Mysql", "Quota", "StatsBar"].includes(module) || !["127.0.0.1", "localhost"].includes(root.hostname)) {
+  answer(null, ["This stand-in serves only database calls against the local container."]);
   process.exit(0);
+}
+for (const pair of (process.env.FAKE_UAPI_SLOW ?? "").split(",")) {
+  const [name, delay] = pair.split(":");
+  if (name?.trim() === func && Number(delay) > 0) await new Promise((done) => setTimeout(done, Number(delay)));
+}
+// A command that fails before answering, as a host might report on stderr.
+if (process.env.FAKE_UAPI_CRASH === func) {
+  process.stderr.write("uapi: synthetic failure before answering\n");
+  process.exit(2);
 }
 const denied = [
   process.env.FAKE_UAPI_DENY ?? "",
@@ -57,8 +68,21 @@ const privilegeList = (text) => {
   return list.join(", ");
 };
 
+const databaseCount = async () => {
+  const [[row]] = await connection.query("SELECT COUNT(*) AS total FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE ?", [like]);
+  return Number(row.total);
+};
+const maxDatabases = process.env.FAKE_UAPI_MAX_DATABASES ? Number(process.env.FAKE_UAPI_MAX_DATABASES) : null;
+
 try {
-  if (func === "get_restrictions") answer({ prefix, max_database_name_length: 64, max_username_length: 47 });
+  if (module === "Quota" && func === "get_quota_info")
+    answer({ megabytes_used: 240.5, megabyte_limit: 10240, under_megabyte_limit: 1, under_quota_overall: 1 });
+  else if (module === "StatsBar" && func === "get_stats") {
+    const count = await databaseCount();
+    answer([{ name: "sqldatabases", id: "sqldatabases", count: String(count), _count: String(count),
+      max: maxDatabases === null ? "unlimited" : String(maxDatabases), _max: maxDatabases === null ? "unlimited" : String(maxDatabases) }]);
+  } else if (module !== "Mysql") answer(null, [`The stand-in does not implement ${module}::${func}.`]);
+  else if (func === "get_restrictions") answer({ prefix, max_database_name_length: 64, max_username_length: 47 });
   else if (func === "get_server_information") {
     const [[row]] = await connection.query("SELECT VERSION() AS version");
     answer({ host: root.hostname, version: row.version });
@@ -82,6 +106,7 @@ try {
     })));
   } else if (func === "create_database") {
     if (!owned(args.name)) throw new Error(`The name must begin with “${prefix}”.`);
+    if (maxDatabases !== null && (await databaseCount()) >= maxDatabases) throw new Error("You have reached your database limit.");
     await connection.query(`CREATE DATABASE \`${args.name}\``);
     answer(null);
   } else if (func === "create_user") {

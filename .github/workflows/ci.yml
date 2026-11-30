@@ -88,6 +88,14 @@ jobs:
       - run: node scripts/pnpm.mjs test:smoke
         env:
           DATABASE_ENGINE: ${{ matrix.engine }}
+      # The failing page's snapshot and screenshot (synthetic data only).
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-${{ matrix.engine }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   release:
     name: MariaDB release archive and rehearsal
@@ -102,6 +110,10 @@ jobs:
       - run: node scripts/pnpm.mjs install --frozen-lockfile
       - run: node scripts/pnpm.mjs setup
       - run: node scripts/pnpm.mjs mariadb:prepare
+      # The shared-hosting installer in Chromium at desktop and phone widths (B03).
+      - run: sudo "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium
+      - run: node scripts/pnpm.mjs browser:install
+      - run: node scripts/pnpm.mjs test:installer
       - run: node scripts/pnpm.mjs release:build
       # Installer, health, cron, backup, restore, refusals and deployment activation.
       - run: node scripts/pnpm.mjs release:check

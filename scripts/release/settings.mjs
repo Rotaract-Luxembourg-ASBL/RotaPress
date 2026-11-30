@@ -46,6 +46,9 @@ export function dataFiles(directory) {
     runtime: join(directory, "rotapress.env"),
     migrator: join(directory, "migrator.env"),
     cron: join(directory, "cron.curl"),
+    cronCommand: join(directory, "cron-command.txt"),
+    // When the scheduled task last ran, written by the website's /api/jobs.
+    jobsStatus: join(directory, "scheduled-jobs.json"),
     installKey: join(directory, "install-key.txt"),
     installerSecret: join(directory, "installer.secret"),
     setupLink: join(directory, "setup-link.txt"),
@@ -54,6 +57,9 @@ export function dataFiles(directory) {
     provisioning: join(directory, "provisioning.json"),
     // Settings entered in the installer, kept until the installation completes.
     pending: join(directory, "install-pending.json"),
+    // Installation progress, shared by every application process, and its lock.
+    progress: join(directory, "install-progress.json"),
+    lock: join(directory, "install.lock"),
     uploads: join(directory, "uploads"),
     backups: join(directory, "backups"),
   };
