@@ -15,8 +15,9 @@ restore, and a gated deployment workflow ([operator guide](../guides/shared-host
 On cPanel the installer checks the hosting in the browser, then creates the
 database and both accounts through the panel's `uapi`; that path is rehearsed
 against a local stand-in only. Installations update themselves from signed GitHub
-releases through a second cron task that runs outside the website (rehearsed
-locally; no signed release has been published yet).
+releases through a second cron task that runs outside the website. On the `dev`
+site the move, the update task and version switches work; no signed release has
+been published yet.
 No live host has been accepted yet: Phase 1's live proofs and Phase 4 remain.
 Docker hosting with PostgreSQL 17 stays the default path.
 
@@ -97,7 +98,11 @@ Stop/Start. Ending that process (a one-off cron `kill`) started the new release.
 The updater therefore ends stale website processes itself: after a switch, the
 process recorded in `release-started.json` if it still serves after 20 seconds,
 and on every run any process whose working folder lies in the application
-folder but outside the selected release.
+folder but outside the selected release. With that change on the site, a
+release extracted by hand at 00:42 UTC replaced the running one without any
+manual restart: the update task ended the old process, and the site served the
+new build by morning. The update task runs from Cron Jobs with
+`/opt/alt/alt-nodejs24/root/usr/bin/node` and reports in Settings → Updates.
 
 ## Target shared-hosting installation
 
@@ -413,8 +418,9 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   principal workflows.
 - Repeat deployments that preserve data.
 - A failed deployment with recovery, on isolated synthetic data.
-- The move of the existing `dev` installation to the application folder, then an
-  automatic update from a published signed release, with the owner email.
+- The move of the existing `dev` installation to the application folder (done 30
+  November 2026), then an automatic update from a published signed release, with
+  the owner email.
 - A published operator guide.
 
 ## Invariant ledger

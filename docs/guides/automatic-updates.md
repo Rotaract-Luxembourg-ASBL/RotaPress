@@ -249,6 +249,7 @@ Installations that updated to it trust both; then replace the secret
   server from opening its own address cannot use automatic updates; the
   installer's HTTPS check shows this as Unavailable.
 - The bootstrap files in the application folder stay the same across updates.
-- Not yet proven on a live host: the move of `dev.rotaract.lu`, cron's Node.js
-  path on Krystal and a published signed release remain to be accepted
+- Proven on `dev.rotaract.lu` (Krystal): the move to the application folder, the
+  update task in Cron Jobs and switching versions on LiteSpeed. Not yet proven: a
+  published signed release and an automatic update from it, with the owner email
   ([portable hosting plan](../development/portable-hosting.md)).
