@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { readArchive, writeSyntheticBackup } from "../support/backup-fixture";
+import { readArchive, syntheticCredentials, writeSyntheticBackup } from "../support/backup-fixture";
 
 /*
  * B01 Settings → Backups, against the synthetic data folder that
@@ -37,7 +37,7 @@ export async function backupSettingsJourney(owner: Page) {
     lastResult: { at: new Date().toISOString(), outcome: "created", message: "Backed up the database (2 tables) and 2 uploaded files." } }));
   await owner.goto("/admin/settings?tab=backups");
   await expect(owner.getByText(/^Backed up, less than a minute ago\. Backed up the database/u)).toBeVisible();
-  await expect(owner.getByText(/: the database \(2 tables, 3 records\) and 2 uploaded files, from RotaPress 0\.1\.40$/u)).toBeVisible();
+  await expect(owner.getByText(/: the database \(7 tables, 8 records\) and 2 uploaded files, from RotaPress 0\.1\.40$/u)).toBeVisible();
   const link = owner.getByRole("link", { name: /^Download the backup from /u });
   await expect(link).toHaveCount(1);
   await expect(owner.getByRole("button", { name: "Back up now", exact: true })).toBeEnabled();
@@ -61,9 +61,18 @@ export async function backupSettingsJourney(owner: Page) {
   expect(entries.has("rotapress-backup-20261130T120000Z/manifest.json")).toBe(true);
   expect(entries.has("rotapress-backup-20261130T120000Z/settings/migrator.env")).toBe(false);
   expect(String(entries.get("rotapress-backup-20261130T120000Z/settings/rotapress.env"))).not.toContain("DATABASE_URL");
+  const everything = Buffer.concat([...entries.values()]).toString("utf8");
+  for (const credential of Object.values(syntheticCredentials)) expect(everything).not.toContain(credential);
   const href = await link.getAttribute("href");
   const response = await owner.request.get(href!);
   expect(response.headers()["cache-control"]).toBe("private, no-store");
   // A download address made from the backup's date does not exist.
   expect((await owner.request.get("/api/admin/settings/backup/rotapress-20261130T120000Z")).status()).toBe(404);
+
+  // A backup removed after the page loaded is explained instead of saved as an error file.
+  rmSync(join(data, "backups", "rotapress-20261130T120000Z"), { recursive: true, force: true });
+  await link.click();
+  await expect(owner.getByText(/^This backup is no longer available/u)).toBeVisible();
+  await expect(owner.getByRole("link", { name: /^Download the backup from /u })).toHaveCount(0);
+  await expect(owner.getByText(/^No backups yet\. Choose Back up now/u)).toBeVisible();
 }

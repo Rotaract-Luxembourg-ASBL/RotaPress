@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { createReadStream, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pipeline, Readable } from "node:stream";
 import { parseEnv } from "node:util";
 import { createGzip } from "node:zlib";
@@ -10,12 +12,17 @@ import { createGzip } from "node:zlib";
  * with its manifest last, so a folder without a valid manifest is unfinished.
  *
  * A download is a .tar.gz of one backup folder in the format that
- * `rotapress.mjs restore` accepts once extracted. It leaves out the installer
- * account (migrator.env) and the database address, password and data folder
- * (the restore replaces them); it keeps the keys a restore needs: the website's
- * settings (sign-in secret, encryption key of stored credentials, email sender)
- * and the scheduled-jobs key (cron.curl). Node built-ins only: the website
- * bundles this module.
+ * `rotapress.mjs restore` accepts once extracted, with digests and row counts
+ * recomputed for what it holds. It leaves out what a restore does not need and
+ * what would let the file's holder use members' accounts: sign-in sessions, sign-in
+ * codes and links (verification), connection tokens and Google's tokens for
+ * linked accounts (everyone signs in again after a restore). It also leaves out
+ * the installer account (migrator.env) and the database address, password and data
+ * folder, which the restore replaces. It keeps what a restored website cannot work
+ * without: the sign-in secret (it encrypts connected clients' secrets), the
+ * encryption key of stored service credentials, the email sender (sign-in codes)
+ * and the scheduled-jobs key (cron.curl). Node built-ins only: the website bundles
+ * this module.
  */
 
 export const backupFormat = "rotapress-mariadb-backup";
@@ -27,6 +34,11 @@ export const backupNamePattern = /^rotapress-\d{8}T\d{6}Z$/u;
 export const uploadNamePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,8}$/u;
 const downloadSettings = ["rotapress.env", "cron.curl"];
 const withheldSettings = new Set(["DATABASE_URL", "ROTAPRESS_DATA_DIR"]);
+export const withheldTables = new Set(["session", "verification", "oauth_access_token", "oauth_refresh_token"]);
+// Google's tokens for linked accounts (RotaPress does not use them; sign-in renews them).
+export const blankedColumns = {
+  account: ["access_token", "refresh_token", "id_token", "access_token_expires_at", "refresh_token_expires_at"],
+};
 const maxManifestBytes = 64 * 1024 ** 2;
 const maxEntryBytes = 8 * 1024 ** 3 - 1; // The ustar size field holds 11 octal digits.
 
@@ -142,6 +154,7 @@ function header(name, size, type, mtime) {
   return block;
 }
 
+
 /** The website's settings without what a restore replaces (database account and data folder). */
 function restoreSettings(path) {
   const values = parseEnv(readFileSync(path, "utf8"));
@@ -154,30 +167,81 @@ function restoreSettings(path) {
 }
 
 /**
- * The entries of a download, checked before anything is sent.
- * @returns {{ root: string, mtime: number, entries: { name: string, type: "0" | "5", size: number,
- *   content?: Buffer, path?: string }[] }}
+ * The database lines of a download: rows of withheld tables are left out and the
+ * blanked columns are emptied; every other line is passed on unchanged.
  */
-export function archiveEntries(backups, name) {
+async function* downloadLines(path, manifest) {
+  const blank = new Map(Object.entries(blankedColumns).map(([table, names]) => [table,
+    names.map((column) => manifest.database.tables[table]?.columns.indexOf(column) ?? -1).filter((index) => index >= 0)]));
+  const lines = createInterface({ input: createReadStream(path), crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!line) continue;
+    // backup.mjs writes each row as {"t":"<table>","r":[…]}.
+    const table = /^\{"t":"([A-Za-z0-9_]+)","r":/u.exec(line)?.[1];
+    if (!table) throw new BackupUnavailable("This backup's database file cannot be read.");
+    if (withheldTables.has(table)) continue;
+    if (!blank.get(table)?.length) {
+      yield { table, text: `${line}\n` };
+      continue;
+    }
+    const row = JSON.parse(line);
+    for (const index of blank.get(table)) row.r[index] = null;
+    yield { table, text: `${JSON.stringify({ t: table, r: row.r })}\n` };
+  }
+}
+
+/** Reads the database once to give the download's size, digests and row counts. */
+async function downloadDatabase(path, manifest) {
+  const whole = createHash("sha256");
+  const tables = Object.fromEntries(Object.entries(manifest.database.tables)
+    .map(([table, entry]) => [table, { ...entry, rows: 0, hash: createHash("sha256") }]));
+  let size = 0;
+  for await (const { table, text } of downloadLines(path, manifest)) {
+    if (!tables[table]) throw new BackupUnavailable("This backup's database file does not match its manifest.");
+    whole.update(text);
+    tables[table].hash.update(text);
+    tables[table].rows += 1;
+    size += Buffer.byteLength(text);
+  }
+  const database = {
+    sha256: whole.digest("hex"),
+    tables: Object.fromEntries(Object.entries(tables)
+      .map(([table, { hash, ...entry }]) => [table, { ...entry, sha256: hash.digest("hex") }])),
+  };
+  return { size, database };
+}
+
+/**
+ * The entries of a download, checked before anything is sent.
+ * @returns {Promise<{ root: string, mtime: number, entries: { name: string, type: "0" | "5", size: number,
+ *   content?: Buffer, path?: string, source?: () => AsyncIterable<Buffer> }[] }>}
+ */
+export async function archiveEntries(backups, name) {
   const folder = join(backups, name);
   if (!backupNamePattern.test(name) || !realFolder(folder)) throw new BackupUnavailable("This backup no longer exists.");
   const manifest = readManifest(folder);
+  const missing = () => new BackupUnavailable("A file in this backup is missing or does not match its manifest.");
+  if (!realFolder(join(folder, "settings")) || (manifest.uploads.length && !realFolder(join(folder, "uploads"))))
+    throw missing();
   const root = name.replace(/^rotapress-/u, "rotapress-backup-");
   const mtime = Math.floor(Date.parse(manifest.createdAt) / 1000);
+  const databasePath = join(folder, "database.jsonl");
+  if (regularFile(databasePath) === null) throw missing();
+  const { size: databaseSize, database } = await downloadDatabase(databasePath, manifest);
   const settings = downloadSettings.filter((file) => regularFile(join(folder, "settings", file)) !== null);
-  const manifestText = Buffer.from(`${JSON.stringify({ ...manifest, settings }, null, 2)}\n`);
+  const manifestText = Buffer.from(`${JSON.stringify({ ...manifest, database, settings,
+    download: { withheldTables: [...withheldTables], blankedColumns } }, null, 2)}\n`);
   const entries = [{ name: `${root}/`, type: "5", size: 0 },
-    { name: `${root}/manifest.json`, type: "0", size: manifestText.length, content: manifestText }];
+    { name: `${root}/manifest.json`, type: "0", size: manifestText.length, content: manifestText },
+    { name: `${root}/database.jsonl`, type: "0", size: databaseSize, source: async function* () {
+      for await (const { text } of downloadLines(databasePath, manifest)) yield Buffer.from(text);
+    } }];
   const file = (entry, path, expected) => {
     const size = regularFile(path);
-    if (size === null || (expected !== undefined && size !== expected))
-      throw new BackupUnavailable("A file in this backup is missing or does not match its manifest.");
+    if (size === null || (expected !== undefined && size !== expected)) throw missing();
     entries.push({ name: `${root}/${entry}`, type: "0", size, path });
   };
-  file("database.jsonl", join(folder, "database.jsonl"));
   entries.push({ name: `${root}/uploads/`, type: "5", size: 0 });
-  if (manifest.uploads.length && !realFolder(join(folder, "uploads")))
-    throw new BackupUnavailable("A file in this backup is missing or does not match its manifest.");
   for (const upload of manifest.uploads) file(`uploads/${upload.name}`, join(folder, "uploads", upload.name), upload.size);
   entries.push({ name: `${root}/settings/`, type: "5", size: 0 });
   for (const setting of settings) {
@@ -197,7 +261,7 @@ async function* tarChunks({ mtime, entries }) {
     if (entry.content) yield entry.content;
     else {
       let sent = 0;
-      for await (const chunk of createReadStream(entry.path)) {
+      for await (const chunk of entry.source ? entry.source() : createReadStream(entry.path)) {
         sent += chunk.length;
         if (sent > entry.size) break;
         yield chunk;
@@ -211,13 +275,13 @@ async function* tarChunks({ mtime, entries }) {
 }
 
 /**
- * A download of `backups/<name>`: checks the folder first, then streams the
- * gzip-compressed tar archive. A failure while streaming ends the stream with an
- * error, so the browser reports an incomplete download.
- * @returns {{ filename: string, stream: import("node:stream").Readable }}
+ * A download of `backups/<name>`: checks the folder and reads its database once,
+ * then streams the gzip-compressed tar archive. A failure while streaming ends the
+ * stream with an error, so the browser reports an incomplete download.
+ * @returns {Promise<{ filename: string, stream: import("node:stream").Readable }>}
  */
-export function backupArchive(backups, name) {
-  const archive = archiveEntries(backups, name);
+export async function backupArchive(backups, name) {
+  const archive = await archiveEntries(backups, name);
   const gzip = createGzip();
   pipeline(Readable.from(tarChunks(archive)), gzip, () => undefined);
   return { filename: `${archive.root}.tar.gz`, stream: gzip };

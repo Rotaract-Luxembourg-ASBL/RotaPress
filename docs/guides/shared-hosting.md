@@ -238,19 +238,30 @@ so add it first; administrators see the same page without its buttons.
 
 The list also shows the backups taken automatically before updates and those
 made with `node rotapress.mjs backup`. RotaPress keeps at most 10. When there are
-more, it deletes the oldest backups taken before updates; it never deletes
-backups made with **Back up now** or in Terminal. When those alone reach 10,
-**Back up now** explains that you need to delete some first: download the ones
-you want to keep, then delete their folders in File Manager under
-`rotapress-data/backups`.
+more, it deletes the oldest backups taken before updates, but never the newest of
+those or one that a stopped update still needs. It never deletes backups made with
+**Back up now** or in Terminal. When the backups it keeps reach 10, **Back up now**
+explains that you need to delete some first: download the ones you want to keep,
+then delete their folders in File Manager under `rotapress-data/backups`. A folder
+there without a `manifest.json` is an unfinished backup; RotaPress removes the one
+an interrupted backup was writing on its next run.
 
-A download is private: it holds every member's details and the keys a
-[restore](#advanced-operation) needs (sign-in secret, the key that protects
-stored service passwords, the email sender and the scheduled-jobs key). It never
-holds the database passwords or the installer account; a restore creates new
-ones. Keep downloads offline or in encrypted storage. Downloads are streamed from
-the private data folder through an owner-only address that cannot be guessed and
-is never cached; nothing is placed under `public_html`.
+A download is private: it holds every member's details and three keys a
+restored website cannot work without: the sign-in secret (it encrypts the
+credentials of connected AI assistants), the key that protects stored service
+passwords, and the email sender's password (a restored website sends sign-in
+codes with it). It also holds the scheduled-jobs key, which a
+[restore](#advanced-operation) reuses. It leaves out everyone's sign-in sessions,
+sign-in codes and connection tokens and Google's tokens for linked accounts, so
+members sign in again after a restore; it also leaves out the database passwords
+and the installer account, which a restore creates anew. Keep downloads offline
+or in encrypted storage. If one is lost or shared by mistake, change the email
+sender's password with your email provider and enter the new one under
+**Integrations → Email**, reconnect your services under **Integrations**, and ask
+your hosting support to replace `BETTER_AUTH_SECRET` in `rotapress-data/rotapress.env`
+(connected AI assistants then connect again). Downloads are streamed from the
+private data folder through an owner-only address that cannot be guessed and is
+never cached; nothing is placed under `public_html`.
 
 Docker installations do not show Backups; they use the
 [hosting guide's backup and restore](hosting.md#updates-and-backups).
@@ -317,9 +328,12 @@ ROTAPRESS_RESTORE_RUNTIME_URL='mariadb://cpuser_rotapressapp:…@localhost:3306/
 node rotapress.mjs restore ~/rotapress-data/backups/rotapress-20261129T153000Z
 ```
 
-To restore a downloaded backup, upload the `.tar.gz` file and choose **Extract**
-in File Manager (or run `tar -xzf rotapress-backup-<date>.tar.gz`), then pass the
-extracted `rotapress-backup-<date>` folder to `restore`.
+To restore a downloaded backup, upload the `.tar.gz` file to your home folder or
+another folder outside `public_html` (never into the website's folder, where
+visitors could fetch it) and choose **Extract** in File Manager (or run
+`tar -xzf rotapress-backup-<date>.tar.gz` there), then pass the extracted
+`rotapress-backup-<date>` folder to `restore`. Once the restored website works,
+delete both the uploaded `.tar.gz` file and the extracted folder.
 
 Set `ROTAPRESS_RESTORE_SITE_URL` to move the club to another address. RotaPress
 migrates the empty database to the backup's schema, loads every row, applies any

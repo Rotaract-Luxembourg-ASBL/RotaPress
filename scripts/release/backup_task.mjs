@@ -1,11 +1,11 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import mysql from "mysql2/promise";
 import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
 import { createBackup } from "./backup.mjs";
-import { automaticReasons as automatic, backupLimit, listBackups } from "./backup_archive.mjs";
+import { automaticReasons as automatic, backupLimit, backupNamePattern, listBackups } from "./backup_archive.mjs";
 import { readSettings, writePrivate } from "./settings.mjs";
-import { acquireUpdateLock } from "./update_state.mjs";
+import { acquireUpdateLock, readStatus as readUpdateStatus } from "./update_state.mjs";
 import { freeBytes } from "./update_steps.mjs";
 
 /*
@@ -18,9 +18,11 @@ import { freeBytes } from "./update_steps.mjs";
  * backup-status.json, which holds no paths, keys or addresses.
  *
  * At most `backupLimit` finished backups are kept. RotaPress deletes only the
- * oldest backups taken automatically before updates or deployments; backups made
- * from Settings or in Terminal are never deleted. When those alone reach the limit, a new
- * backup is refused with what to do instead.
+ * oldest backups taken automatically before updates or deployments, and never
+ * the newest of those or the one a stopped database update keeps for its retry
+ * (update-status.json). Backups made from Settings or in Terminal are never
+ * deleted. When the backups it keeps reach the limit, a new backup is refused
+ * with what to do instead.
  */
 
 export { backupLimit };
@@ -121,9 +123,13 @@ export async function runBackupRequest({ files, release = {}, deps = {} }) {
   try {
     // Progress is only written under the lock, so progress left without one is
     // from a run that was ended (by the host's limits, for example).
-    if (readBackupStatus(files).running)
+    const left = readBackupStatus(files).running;
+    if (left) {
+      const removed = removeUnfinished(files, left.folder);
       writeBackupStatus(files, { running: null, lastResult: { at: o.now().toISOString(), outcome: "failed", backup: null,
-        message: "The last backup was interrupted before it finished. Choose Back up now to try again." } });
+        message: `The last backup was interrupted before it finished${removed ? "; its unfinished files were removed" : ""}. ` +
+          "Choose Back up now to try again." } });
+    }
     const request = takeBackupRequest(files, o.now().getTime());
     if (!request) return { outcome: "idle" };
     return await backUp({ o, lock, files, release, request });
@@ -144,9 +150,12 @@ function isLink(path) {
 async function backUp({ o, lock, files, release, request }) {
   const at = () => o.now().toISOString();
   const startedAt = at();
-  const step = (name) => {
+  // The folder being written (its name only), so an ended run's files can be removed.
+  let folder;
+  const step = (name, path) => {
     lock.beat();
-    writeBackupStatus(files, { running: { step: name, startedAt, requestedAt: request.requestedAt } });
+    if (path) folder = basename(path);
+    writeBackupStatus(files, { running: { step: name, startedAt, requestedAt: request.requestedAt, ...(folder ? { folder } : {}) } });
   };
   try {
     step("check");
@@ -154,16 +163,18 @@ async function backUp({ o, lock, files, release, request }) {
       throw new BackupRefused("RotaPress is not installed in this data folder yet.");
     const migratorUrl = readSettings(files.migrator).MIGRATION_DATABASE_URL;
     const existing = listBackups(files.backups);
-    const kept = existing.filter((backup) => !automatic.has(backup.reason));
-    if (kept.length >= backupLimit)
-      throw new BackupRefused(`There are already ${kept.length} backups made from Settings or in Terminal, and RotaPress keeps at most ${backupLimit}. ` +
-        "It never deletes those itself: download the ones you want to keep, then delete older folders in File Manager under rotapress-data/backups.");
+    const kept = existing.length - prunable(files, existing).length;
+    if (kept >= backupLimit)
+      throw new BackupRefused(`RotaPress keeps at most ${backupLimit} backups, and ${kept} are ones it never deletes itself: backups made from Settings or in Terminal, ` +
+        "the newest backup taken before an update and any backup a stopped update still needs. Download the backups you want to keep, " +
+        "then delete older folders in File Manager under rotapress-data/backups.");
     const database = Math.max(existing[0]?.databaseBytes ?? 0, await o.databaseBytes(migratorUrl));
     const needed = uploadBytes(files.uploads) + 2 * database + marginBytes;
     const free = o.freeBytes(files.directory);
     if (free !== null && free < needed)
       throw new BackupRefused(`There is not enough free disk space for a backup: about ${megabytes(needed)} MB is needed and ${megabytes(free)} MB is free. ` +
-        "Download old backups and delete them in File Manager, or ask your hosting for more space.");
+        "Download old backups and delete them in File Manager under rotapress-data/backups, or ask your hosting for more space." +
+        unfinishedAdvice(files));
     const made = await o.createBackup({ files, migratorUrl, release, reason: "owner", progress: step });
     const removed = pruneAutomatic(files);
     const name = String(made.folder).split(/[\\/]/u).at(-1);
@@ -182,12 +193,52 @@ async function backUp({ o, lock, files, release, request }) {
   }
 }
 
-/** Deletes the oldest automatic (before-update or deployment) backups beyond the limit; returns how many. */
+/**
+ * The finished backups retention may delete, newest first: automatic ones except
+ * the newest and the one update-status.json keeps for a stopped database update.
+ */
+function prunable(files, backups) {
+  const needed = String(readUpdateStatus(files).databaseBackup?.folder ?? "").split(/[\\/]/u).at(-1);
+  const automaticBackups = backups.filter((backup) => automatic.has(backup.reason));
+  return automaticBackups.slice(1).filter((backup) => backup.name !== needed);
+}
+
+const realFolder = (path) => {
+  try {
+    const stat = lstatSync(path);
+    return stat.isDirectory() && !stat.isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+/** Backup folders without a manifest: ended runs, or a backup still being written in Terminal. */
+function unfinished(files) {
+  if (!realFolder(files.backups)) return [];
+  return readdirSync(files.backups).filter((name) =>
+    backupNamePattern.test(name) && realFolder(join(files.backups, name)) && !existsSync(join(files.backups, name, "manifest.json")));
+}
+
+function unfinishedAdvice(files) {
+  const names = unfinished(files);
+  if (!names.length) return "";
+  return ` ${names.length === 1 ? `The folder ${names[0]} is an unfinished backup` : `${names.length} folders (${names.slice(0, 3).join(", ")}) are unfinished backups`}` +
+    " without a manifest.json; unless a backup is running in Terminal, delete them first.";
+}
+
+/** Removes the folder an ended run was writing, when it never got its manifest. */
+function removeUnfinished(files, name) {
+  if (typeof name !== "string" || !unfinished(files).includes(name)) return false;
+  rmSync(join(files.backups, name), { recursive: true, force: true });
+  return true;
+}
+
+/** Deletes the oldest prunable automatic backups beyond the limit; returns how many. */
 export function pruneAutomatic(files, limit = backupLimit) {
   const backups = listBackups(files.backups);
-  const oldestAutomatic = backups.filter((backup) => automatic.has(backup.reason)).reverse();
+  const oldestFirst = prunable(files, backups).reverse();
   let removed = 0;
-  for (const backup of oldestAutomatic) {
+  for (const backup of oldestFirst) {
     if (backups.length - removed <= limit) break;
     rmSync(join(files.backups, backup.name), { recursive: true, force: true });
     removed += 1;

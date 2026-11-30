@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import mysql from "mysql2/promise";
-import { backupArchive, listBackups } from "./backup_archive.mjs";
+import { backupArchive, listBackups, withheldTables } from "./backup_archive.mjs";
 import { rehearseUpdates } from "./check_updates.mjs";
 
 /*
@@ -257,7 +257,7 @@ try {
   // The owner's download, extracted as File Manager would, is what the restore below uses.
   const downloads = join(work, "download");
   mkdirSync(downloads);
-  const download = backupArchive(join(data, "backups"), requested.name);
+  const download = await backupArchive(join(data, "backups"), requested.name);
   await pipeline(download.stream, createWriteStream(join(downloads, download.filename)));
   execFileSync("tar", ["-xzf", download.filename], { cwd: downloads, windowsHide: true });
   const extracted = join(downloads, download.filename.replace(/\.tar\.gz$/u, ""));
@@ -274,8 +274,11 @@ try {
     ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl,
   }));
   check(restore.tables === backup.tables, "restore of the downloaded backup loads every table into a fresh database");
+  // A download leaves out sign-in sessions, codes and connection tokens: everyone signs in again.
   const [original, copy] = [await counts("rpcheck1_rotapress"), await counts(second.database)];
-  check(JSON.stringify(original) === JSON.stringify(copy), "restored row counts match the original");
+  const club = (all) => Object.fromEntries(Object.entries(all).filter(([table]) => !withheldTables.has(table)));
+  check(JSON.stringify(club(original)) === JSON.stringify(club(copy)) && [...withheldTables].every((table) => copy[table] === 0),
+    "restored row counts match the original, without sessions, codes or connection tokens");
   let refusal = "";
   try {
     cli(restored, ["restore", extracted], { ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl });

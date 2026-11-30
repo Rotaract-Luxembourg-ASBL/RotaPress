@@ -415,11 +415,15 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   writes `backup-request.json` (Back up now, owners only); the same scheduled run
   takes it after its update work under the update lock, checks free disk space,
   runs `createBackup` with the installer account and records progress and the
-  result in `backup-status.json`. At most 10 backups are kept by deleting only the
-  oldest automatic (before-update) ones. The website lists finished backups and
-  streams an owner's download (recent sign-in, audited, `no-store`) as a `.tar.gz`
-  that `restore` accepts once extracted, without `migrator.env` or the database
-  address and password.
+  result in `backup-status.json`, including the folder being written so an
+  interrupted run's unfinished folder is removed. At most 10 backups are kept by
+  deleting only the oldest automatic (before-update) ones, never the newest of
+  those or the one `update-status.json` keeps for a stopped migration. The website
+  lists finished backups and streams an owner's download (checked first, recent
+  sign-in, audited, `no-store`) as a `.tar.gz` that `restore` accepts once
+  extracted, without `migrator.env`, the database address and password, sessions,
+  verification rows, OAuth tokens or linked accounts' Google tokens (digests and
+  row counts recomputed).
 
 ### Phase 4: acceptance on `dev`
 

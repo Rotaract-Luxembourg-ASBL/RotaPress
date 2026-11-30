@@ -88,8 +88,8 @@ function uploadsIn(directory) {
 
 /**
  * Writes a complete backup folder; the manifest is written last. `progress` hears
- * "database", "uploads" and "settings" as each part starts. A backup that stops
- * removes its unfinished folder.
+ * "database", "uploads" and "settings" as each part starts, with the folder. A
+ * backup that stops removes its unfinished folder.
  */
 export async function createBackup({ files, migratorUrl, release = {}, reason = "operator", progress = () => undefined }) {
   ensurePrivateDirectory(files.backups);
@@ -106,7 +106,7 @@ export async function createBackup({ files, migratorUrl, release = {}, reason = 
 }
 
 async function writeBackup({ files, migratorUrl, release, reason, progress, folder }) {
-  progress("database");
+  progress("database", folder);
   const connection = await open(migratorUrl);
   const tables = {};
   let migrations;
@@ -140,11 +140,11 @@ async function writeBackup({ files, migratorUrl, release, reason, progress, fold
     await once(output, "close").catch(() => undefined);
     await connection.end();
   }
-  progress("uploads");
+  progress("uploads", folder);
   const uploads = uploadsIn(files.uploads);
   ensurePrivateDirectory(join(folder, "uploads"));
   for (const upload of uploads) copyFileSync(join(files.uploads, upload.name), join(folder, "uploads", upload.name));
-  progress("settings");
+  progress("settings", folder);
   ensurePrivateDirectory(join(folder, "settings"));
   for (const name of settingsNames) {
     const source = join(files.directory, name);

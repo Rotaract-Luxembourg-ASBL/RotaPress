@@ -27,9 +27,10 @@ const stamp = (index: number) => `rotapress-202611${String(10 + index).padStart(
 
 /** Stand-in for createBackup: a finished folder named after the current time. */
 function maker() {
-  return vi.fn(async ({ reason, progress }: { reason: string; progress: (step: string) => void }) => {
-    for (const step of ["database", "uploads", "settings"]) progress(step);
-    expect(readBackupStatus(files).running?.step).toBe("settings");
+  return vi.fn(async ({ reason, progress }: { reason: string; progress: (step: string, folder: string) => void }) => {
+    for (const step of ["database", "uploads", "settings"]) progress(step, join(files.backups, "rotapress-20261130T120000Z"));
+    // The folder being written is recorded by name, never as a path.
+    expect(readBackupStatus(files).running).toMatchObject({ step: "settings", folder: "rotapress-20261130T120000Z" });
     const made = writeSyntheticBackup(files.backups, "rotapress-20261130T120000Z", { reason, uploads: 3 });
     return { folder: made.folder, tables: 2, uploads: 3 };
   });
@@ -90,10 +91,15 @@ describe("M09 backups requested in Settings", () => {
   it("checks the free disk space first and changes nothing when it is short", async () => {
     request();
     writeFileSync(join(files.uploads, "0b0b3c0e-1d1a-4f2b-9c3d-123456789abc.webp"), Buffer.alloc(1024));
+    // An ended run in Terminal left a folder without a manifest: the advice names it.
+    mkdirSync(join(files.backups, "rotapress-20261129T010000Z"));
     const make = maker();
     const result = await runBackupRequest({ files, deps: deps({ createBackup: make, freeBytes: () => 50 * 1024 ** 2 }) });
     expect(result).toMatchObject({ outcome: "failed" });
-    expect(readBackupStatus(files).lastResult.message).toMatch(/^There is not enough free disk space for a backup: about 111 MB is needed and 50 MB is free\./u);
+    const message = readBackupStatus(files).lastResult.message;
+    expect(message).toMatch(/^There is not enough free disk space for a backup: about 111 MB is needed and 50 MB is free\./u);
+    expect(message).toContain("The folder rotapress-20261129T010000Z is an unfinished backup without a manifest.json");
+    expect(existsSync(join(files.backups, "rotapress-20261129T010000Z"))).toBe(true);
     expect(make).not.toHaveBeenCalled();
   });
 
@@ -116,9 +122,31 @@ describe("M09 backups requested in Settings", () => {
     request();
     const make = maker();
     expect(await runBackupRequest({ files, deps: deps({ createBackup: make }) })).toMatchObject({ outcome: "failed" });
-    expect(readBackupStatus(files).lastResult.message).toMatch(/^There are already 10 backups made from Settings or in Terminal/u);
+    expect(readBackupStatus(files).lastResult.message).toMatch(/^RotaPress keeps at most 10 backups, and 11 are ones it never deletes itself/u);
     expect(make).not.toHaveBeenCalled();
     expect(readdirSync(files.backups)).toHaveLength(backupLimit + 1);
+  });
+
+  it("never deletes the newest update backup or the one a stopped database update needs", async () => {
+    // update-status.json names the oldest update backup for the retry of a stopped migration.
+    for (let index = 0; index < 4; index += 1) writeSyntheticBackup(files.backups, stamp(index), { reason: "update" });
+    for (let index = 4; index < backupLimit; index += 1) writeSyntheticBackup(files.backups, stamp(index), { reason: "owner" });
+    writeFileSync(files.updateStatus, JSON.stringify({ format: 1, databaseBackup: { release: "x", folder: join(files.backups, stamp(0)) } }));
+    request();
+    expect(await runBackupRequest({ files, deps: deps() })).toMatchObject({ outcome: "created" });
+    const kept = listBackups(files.backups).map((backup) => backup.name);
+    expect(kept).toHaveLength(backupLimit);
+    expect(kept).toEqual(expect.arrayContaining([stamp(0), stamp(3)]));
+    expect(kept).not.toContain(stamp(1));
+    // With nine owner backups, the 10th would need those two deleted: it is refused instead.
+    rmSync(files.backups, { recursive: true });
+    for (let index = 0; index < 9; index += 1) writeSyntheticBackup(files.backups, stamp(index + 2), { reason: "owner" });
+    for (const index of [0, 1]) writeSyntheticBackup(files.backups, stamp(index), { reason: "update" });
+    request();
+    const make = maker();
+    expect(await runBackupRequest({ files, deps: deps({ createBackup: make }) })).toMatchObject({ outcome: "failed" });
+    expect(make).not.toHaveBeenCalled();
+    expect(listBackups(files.backups)).toHaveLength(11);
   });
 
   it("waits while an update holds the lock and keeps the request", async () => {
@@ -138,6 +166,23 @@ describe("M09 backups requested in Settings", () => {
     expect(await runBackupRequest({ files, deps: deps() })).toEqual({ outcome: "idle" });
     expect(readBackupStatus(files)).toMatchObject({ running: null, lastResult: { outcome: "failed",
       message: "The last backup was interrupted before it finished. Choose Back up now to try again." } });
+    // The unfinished folder an ended run was writing is removed; a finished one never is.
+    const unfinished = join(files.backups, "rotapress-20261130T110000Z");
+    mkdirSync(unfinished);
+    writeFileSync(join(unfinished, "database.jsonl"), "{}\n");
+    writeFileSync(files.backupStatus, JSON.stringify({ format: 1,
+      running: { step: "database", startedAt: "2026-11-30T11:00:00.000Z", folder: "rotapress-20261130T110000Z" } }));
+    await runBackupRequest({ files, deps: deps() });
+    expect(existsSync(unfinished)).toBe(false);
+    expect(readBackupStatus(files).lastResult.message).toBe(
+      "The last backup was interrupted before it finished; its unfinished files were removed. Choose Back up now to try again.");
+    const finished = writeSyntheticBackup(files.backups, "rotapress-20261130T113000Z");
+    for (const folder of ["rotapress-20261130T113000Z", "../rotapress-data", "uploads"]) {
+      writeFileSync(files.backupStatus, JSON.stringify({ format: 1, running: { step: "settings", startedAt: now.toISOString(), folder } }));
+      await runBackupRequest({ files, deps: deps() });
+    }
+    expect(existsSync(join(finished.folder, "manifest.json"))).toBe(true);
+    expect(existsSync(files.uploads)).toBe(true);
     // While a live run holds the lock, its progress stays.
     writeFileSync(files.backupStatus, JSON.stringify({ format: 1, running: { step: "uploads", startedAt: now.toISOString() } }));
     const lock = acquireUpdateLock(files);

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { BackupWorkspace } from "@/core/installation/BackupService";
+import type { BackupDownloadCheck, BackupWorkspace } from "@/core/installation/BackupService";
 import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
 import { ago } from "./update-settings";
@@ -69,7 +69,7 @@ function TaskNotice({ data, now, openUpdates }: { data: Workspace; now: number; 
   );
 }
 
-function BackupList({ data }: { data: Workspace }) {
+function BackupList({ data, onDownload }: { data: Workspace; onDownload: (id: string) => void }) {
   if (!data.backups.length)
     return <p className="field-help">No backups yet. {data.canManage ? "Choose Back up now to make the first one." : ""}</p>;
   return (
@@ -93,6 +93,11 @@ function BackupList({ data }: { data: Workspace }) {
               href={`/api/admin/settings/backup/${backup.id}`}
               download
               aria-label={`Download the backup from ${when(backup.createdAt)}`}
+              onClick={(event) => {
+                // Checked first, so a refusal is explained here instead of saved as a file.
+                event.preventDefault();
+                onDownload(backup.id!);
+              }}
             >
               Download
             </a>
@@ -118,6 +123,8 @@ export function BackupSettings({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [downloadProblem, setDownloadProblem] = useState<"sign-in" | "missing" | null>(null);
+  const [downloadError, setDownloadError] = useState("");
   const working = Boolean(data?.running || data?.pending);
   useEffect(() => {
     // While a backup is requested or running, show its progress.
@@ -142,6 +149,27 @@ export function BackupSettings({
       setError(errorMessage(cause));
     } finally {
       setBusy(false);
+    }
+  }
+  async function download(id: string) {
+    setDownloadProblem(null);
+    setDownloadError("");
+    const address = `/api/admin/settings/backup/${id}`;
+    try {
+      const check = await request<BackupDownloadCheck>(`${address}?check=1`);
+      if (!check.ready) {
+        setDownloadProblem(check.reason);
+        if (check.reason === "missing") refresh();
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = address;
+      link.download = "";
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } catch (cause) {
+      setDownloadError(errorMessage(cause));
     }
   }
   if (loadError) return <Notice>{loadError}</Notice>;
@@ -169,6 +197,12 @@ export function BackupSettings({
           </div>
         </dl>
         <TaskNotice data={data} now={now} openUpdates={openUpdates} />
+        {data.expiredRequest && (
+          <Notice kind="info">
+            The backup requested {ago(data.expiredRequest.requestedAt, now)} was not made: the update task did not take
+            it within a day. Check the task in Updates, then choose Back up now again.
+          </Notice>
+        )}
         {error && <Notice>{error}</Notice>}
         {message && <Notice kind="success">{message}</Notice>}
         {data.canManage ? (
@@ -203,17 +237,35 @@ export function BackupSettings({
             recent sign-in. <Link href={reauthentication}>Confirm your identity</Link> to download.
           </Notice>
         )}
-        <BackupList data={data} />
+        {downloadProblem === "sign-in" && (
+          <Notice>
+            Downloading a backup needs a sign-in from the last 12 hours.{" "}
+            <Link href={reauthentication}>Confirm your identity</Link>, then choose Download again.
+          </Notice>
+        )}
+        {downloadProblem === "missing" && (
+          <Notice>
+            This backup is no longer available: it was deleted to make room or in File Manager. The list below is up
+            to date.
+          </Notice>
+        )}
+        {downloadError && <Notice>{downloadError}</Notice>}
+        <BackupList data={data} onDownload={(id) => void download(id)} />
         <p className="field-help">
           RotaPress keeps up to {data.limit} backups in rotapress-data/backups. When there are more, it deletes the
-          oldest ones taken before updates; it never deletes backups made with Back up now or in Terminal. To remove
-          one, delete its folder in cPanel File Manager.
+          oldest ones taken before updates, but keeps the newest of those and any that a stopped update still needs. It
+          never deletes backups made with Back up now or in Terminal. To remove one, delete its folder in cPanel File
+          Manager.
         </p>
         {data.canManage && (
           <p className="field-help">
-            A download is a .tar.gz file with the database, the uploaded files and the website&apos;s keys (sign-in,
-            stored service passwords, email sender and scheduled tasks), because restoring needs them. It never
-            contains the database passwords. Keep it private: anyone with the file can read your club&apos;s data.
+            A download is a .tar.gz file with the database, the uploaded files and three keys a restored website cannot
+            work without: the sign-in secret (it protects connected assistants&apos; credentials), the key for stored
+            service passwords and the email sender&apos;s password. It leaves out everyone&apos;s sign-in sessions,
+            sign-in codes and connection tokens, the installer account and the database passwords. Keep it private:
+            anyone with the file can read your club&apos;s data. If a download is lost or shared by mistake, change the
+            email sender&apos;s password with your email provider and enter the new one under Integrations → Email,
+            reconnect your services under Integrations, and ask your hosting support to replace the sign-in secret.
             Restoring needs Terminal, SSH or your hosting support (see “Restore” in the shared-hosting guide).
           </p>
         )}

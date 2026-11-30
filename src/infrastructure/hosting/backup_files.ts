@@ -65,6 +65,8 @@ export type BackupSummary = {
 };
 
 export const downloadIdPattern = /^[A-Za-z0-9_-]{32}$/u;
+// The backup task's maximum request age (scripts/release/backup_task.mjs).
+const requestMaxAgeMs = 24 * 60 * 60_000;
 
 export class BackupFiles {
   private readonly directory: string;
@@ -95,9 +97,15 @@ export class BackupFiles {
     return parsed.success ? parsed.data : null;
   }
 
-  async pendingRequest(): Promise<{ requestedAt: string } | null> {
+  /**
+   * The owner's request while the backup task has not taken it. The task drops a
+   * request older than a day, so such a request reads as expired.
+   */
+  async pendingRequest(now = new Date()): Promise<{ requestedAt: string; expired: boolean } | null> {
     const parsed = requestSchema.safeParse(await this.readJson("backup-request.json"));
-    return parsed.success ? { requestedAt: parsed.data.requestedAt } : null;
+    if (!parsed.success) return null;
+    const age = now.getTime() - Date.parse(parsed.data.requestedAt);
+    return { requestedAt: parsed.data.requestedAt, expired: !(age < requestMaxAgeMs) };
   }
 
   /**
@@ -139,14 +147,24 @@ export class BackupFiles {
     }));
   }
 
-  /** The download of the backup with this identifier, or null when there is none. */
-  open(id: string): { filename: string; createdAt: string; stream: Readable } | null {
+  /** The finished backup with this identifier, or null. */
+  private find(id: string) {
     if (!downloadIdPattern.test(id)) return null;
     const presented = Buffer.from(id);
-    const match = listBackups(this.backups).find((backup) => timingSafeEqual(Buffer.from(this.idFor(backup.name)), presented));
+    return listBackups(this.backups).find((backup) => timingSafeEqual(Buffer.from(this.idFor(backup.name)), presented)) ?? null;
+  }
+
+  /** Whether a finished backup has this identifier. */
+  has(id: string): boolean {
+    return this.find(id) !== null;
+  }
+
+  /** The download of the backup with this identifier, or null when there is none. */
+  async open(id: string): Promise<{ filename: string; createdAt: string; stream: Readable } | null> {
+    const match = this.find(id);
     if (!match) return null;
     try {
-      const { filename, stream } = backupArchive(this.backups, match.name);
+      const { filename, stream } = await backupArchive(this.backups, match.name);
       return { filename, createdAt: match.createdAt, stream };
     } catch (error) {
       if (error instanceof BackupUnavailable) return null;

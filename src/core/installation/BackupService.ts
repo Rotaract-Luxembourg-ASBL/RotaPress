@@ -35,12 +35,16 @@ export type BackupWorkspace =
       task: { state: "ok" | "missing" | "late"; lastRunAt: string | null };
       running: NonNullable<BackupStatus["running"]> | null;
       pending: { requestedAt: string } | null;
+      /** A request the task did not take within a day; it drops such requests. */
+      expiredRequest: { requestedAt: string } | null;
       lastResult: NonNullable<BackupStatus["lastResult"]> | null;
       backups: (Omit<BackupSummary, "id"> & { id: string | null })[];
       limit: number;
     };
 
 export type BackupDownload = { filename: string; stream: Readable };
+/** Whether a download can start now, checked before the browser asks for the file. */
+export type BackupDownloadCheck = { ready: true } | { ready: false; reason: "sign-in" | "missing" };
 
 const requestInput = z.object({}).strict();
 const lateAfterMs = 20 * 60_000;
@@ -61,7 +65,7 @@ export class BackupService {
     const canManage = scope.capabilities.includes("ownership.manage");
     const [status, pending, updateStatus] = await Promise.all([
       this.files.status(),
-      this.files.pendingRequest(),
+      this.files.pendingRequest(this.now()),
       this.updates?.status() ?? null,
     ]);
     // The backup task is the update task's second step: the same cron line.
@@ -75,7 +79,8 @@ export class BackupService {
         lastRunAt: updateStatus?.taskSeenAt ?? null,
       },
       running: status?.running ?? null,
-      pending,
+      pending: pending && !pending.expired ? { requestedAt: pending.requestedAt } : null,
+      expiredRequest: pending?.expired ? { requestedAt: pending.requestedAt } : null,
       lastResult: status?.lastResult ?? null,
       // Download addresses are for owners only.
       backups: this.files.list().map((backup) => ({ ...backup, id: canManage ? backup.id : null })),
@@ -105,11 +110,19 @@ export class BackupService {
     return this.workspace(actor);
   }
 
+  /** Lets the page explain a refused download instead of the browser saving an error. */
+  async downloadCheck(actor: TrustedActor, id: string): Promise<BackupDownloadCheck> {
+    await this.authorization.require(actor, "ownership.manage");
+    const files = this.available();
+    if (!recent(actor)) return { ready: false, reason: "sign-in" };
+    return files.has(id) ? { ready: true } : { ready: false, reason: "missing" };
+  }
+
   /** Opens a finished backup for download; the identifier comes from the owner's list. */
   async download(actor: TrustedActor, id: string): Promise<BackupDownload> {
     const scope = await this.authorization.require(actor, "ownership.manage");
     requireRecentActor(actor);
-    const opened = this.available().open(id);
+    const opened = await this.available().open(id);
     if (!opened) throw new DomainError("BACKUP_NOT_FOUND", "This backup no longer exists. Reload Settings → Backups.", 404);
     try {
       await this.audit.record(this.db, {
