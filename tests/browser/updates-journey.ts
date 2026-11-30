@@ -46,7 +46,9 @@ async function scheduledTasksJourney(owner: Page) {
   // Added, never claimed as working: both wait for their first run.
   await expect(panel.locator('[data-task="jobs"]')).toContainText("Added to Cron Jobs less than a minute ago; it has not run yet.");
   await expect(add).toHaveCount(0);
-  await owner.reload();
+  // Saved: a fresh visit still says both tasks have not run (the tab is not kept in the address).
+  await owner.goto("/admin/settings?tab=updates");
+  await expect(owner.locator('[data-task="jobs"]')).toContainText("it has not run yet.");
   await expect(owner.locator('[data-task="update"]')).toContainText("it has not run yet.");
   await expect(owner.getByRole("button", { name: "Add these lines to Cron Jobs", exact: true })).toHaveCount(0);
 }
