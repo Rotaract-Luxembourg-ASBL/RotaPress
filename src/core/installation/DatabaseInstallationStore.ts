@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@engine";
 import {
   auditEntry,
@@ -82,6 +82,13 @@ export class DatabaseInstallationStore
             claimExpiresAt: null,
           })
           .where(eq(installation.id, 1));
+      },
+      replaceClaim: async (claimHash, expiresAt) => {
+        // UPDATE only: the restricted account can neither create nor remove the row.
+        await tx
+          .update(installation)
+          .set({ claimHash, claimExpiresAt: expiresAt })
+          .where(and(eq(installation.id, 1), isNull(installation.completedAt)));
       },
       recordAudit: async (entry) => {
         await tx.insert(auditEntry).values(entry);

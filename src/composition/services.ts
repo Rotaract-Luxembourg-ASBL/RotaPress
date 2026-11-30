@@ -15,6 +15,8 @@ import { AuthorizationService } from "@/core/authorization/AuthorizationService"
 import { FeatureService } from "@/core/features/FeatureService";
 import { InstallationService } from "@/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "@/core/installation/DatabaseInstallationStore";
+import { SetupLinkService } from "@/core/installation/SetupLinkService";
+import { SetupLinkFile } from "@/infrastructure/hosting/setup_link_file";
 import { OrganizationService } from "@/core/organization/OrganizationService";
 import { MembershipService } from "@/features/members/MembershipService";
 import { RequestLimiter } from "@/core/RequestLimiter";
@@ -88,6 +90,7 @@ import { LumaReconciliationRunner } from "@/integrations/luma/LumaReconciliation
 import { LumaWebhookService } from "@/integrations/luma/LumaWebhookService";
 
 const authorization = new AuthorizationService(db);
+const limiter = new RequestLimiter(db);
 const testStorage = new URL(config.DATABASE_URL).pathname === "/rotapress_test";
 const dataDirectory = testStorage ? undefined : config.ROTAPRESS_DATA_DIR;
 const storagePath = testStorage
@@ -358,6 +361,16 @@ export const services = {
     new DatabaseInstallationStore(db),
     websiteSetup,
   ),
+  // "Email a new setup link" on the status page of shared Node hosting.
+  setupLinks: new SetupLinkService(
+    new DatabaseInstallationStore(db),
+    mailer,
+    limiter,
+    config.APP_URL,
+    config.ROTAPRESS_DATA_DIR
+      ? new SetupLinkFile(config.ROTAPRESS_DATA_DIR, config.APP_URL)
+      : null,
+  ),
   organization: new OrganizationService(db, authorization, googleAuthStore),
   googleAuth: new GoogleAuthSettingsService(
     db,
@@ -382,5 +395,5 @@ export const services = {
     config.APP_URL,
   ),
   notifications: new FormNotificationRunner(db, mailer, config.APP_URL),
-  limiter: new RequestLimiter(db),
+  limiter,
 };

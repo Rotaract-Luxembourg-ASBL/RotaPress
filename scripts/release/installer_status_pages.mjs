@@ -165,6 +165,7 @@ ${mail?.sent
 <p>Open this private link within one hour, sign in with the owner email and enter the code RotaPress sends you:</p>`}
 <div class="copy-row"><pre id="setup-link">${escape(setupLink)}</pre><button type="button" class="secondary" data-copy="setup-link" hidden>Copy</button></div>
 <p class="hint">Do not share it. It is also saved in <code>${escape(displayPath(files.setupLink))}</code> as a backup.</p>
+<p><strong>Link expired?</strong> Open <a href="${escape(statusUrl)}">${escape(statusUrl)}</a> and choose <strong>Email a new setup link</strong>. RotaPress emails a new link to the owner email; earlier links then stop working.</p>
 </section>
 <p class="hint">The installer has closed, and the website starts on your next visit. If it shows an error, open Setup Node.js App and select Restart.</p>`);
 }

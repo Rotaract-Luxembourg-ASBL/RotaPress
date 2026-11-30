@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import mysql, { type Connection } from "mysql2/promise";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
 import { cpanelClient } from "../../scripts/release/cpanel.mjs";
 import { probeDatabase } from "../../scripts/hosting/probe_database.mjs";
 import { completeInstallation, prepareDatabase } from "../../scripts/release/install_steps.mjs";
@@ -148,7 +149,7 @@ describe("M06 automatic database setup through cPanel UAPI", () => {
     expect(calls().filter((call) => call.func === "create_database")).toHaveLength(1);
   });
 
-  it("completes the installation after an interrupted migration", async () => {
+  it("completes the installation after an interrupted migration; the website account can replace the setup claim only", async () => {
     const urls = await applyProvisioning(cpanel, files, await planProvisioning(cpanel, files), { address });
     const site = {
       appUrl: "https://club.rotapress-example.org",
@@ -165,5 +166,28 @@ describe("M06 automatic database setup through cPanel UAPI", () => {
     expect(rows).toEqual([{ email: "owner@rotapress-example.org" }]);
     expect(readFileSync(files.runtime, "utf8")).toContain(names.runtime);
     expect(readFileSync(files.runtime, "utf8")).not.toContain(names.migrator);
+
+    // "Email a new setup link" runs as the website with the installer's grants:
+    // it may replace the open claim, but never create or remove the installation.
+    const website = await mysql.createConnection(mariaDbConnectionOptions(urls.runtimeUrl));
+    try {
+      await configureMariaDbSession(website);
+      const hash = "b".repeat(64);
+      const [replaced] = await website.query(
+        `UPDATE installation SET claim_hash = ?, claim_expires_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)
+         WHERE id = 1 AND completed_at IS NULL`,
+        [hash],
+      );
+      expect(replaced).toMatchObject({ affectedRows: 1 });
+      const [claims] = await root.query(`SELECT claim_hash AS hash FROM \`${names.database}\`.installation`);
+      expect(claims).toEqual([{ hash }]);
+      await expect(website.query("DELETE FROM installation")).rejects.toThrow(/Protected RotaPress record/u);
+      await expect(website.query(
+        "INSERT INTO installation (id, claim_hash, nominated_email, claim_expires_at) VALUES (2, ?, 'other@rotapress-example.org', UTC_TIMESTAMP(3))",
+        [hash],
+      )).rejects.toThrow(/Protected RotaPress record/u);
+    } finally {
+      await website.end();
+    }
   }, 180_000);
 });
