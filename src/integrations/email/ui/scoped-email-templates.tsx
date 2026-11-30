@@ -97,8 +97,8 @@ export function ScopedEmailTemplates({
         <div>
           <h2>Emails for {data.name}</h2>
           <p>
-            Customize messages for this {target.kind}. Delivery connections stay
-            in Integrations → Email.
+            Customize messages for this {target.kind}. How emails are sent is
+            set in Settings → Email sending.
           </p>
         </div>
       </div>

@@ -4,7 +4,7 @@ import type { WebhookSettings } from "../../src/features/forms/webhook_schemas";
 
 const panel = (page: Page) =>
   page.locator("section.forms-settings").filter({
-    has: page.getByRole("heading", { name: "Outgoing webhook", exact: true }),
+    has: page.getByRole("heading", { name: "Tell another app about new responses", exact: true }),
   });
 
 async function readSettings(page: Page, formId: string) {
@@ -31,7 +31,7 @@ export async function configureFormWebhook(page: Page, formId: string) {
   await readSettings(page, formId);
   const settings = panel(page);
   await settings
-    .getByLabel("Destination URL", { exact: true })
+    .getByLabel("Address of the other app", { exact: true })
     .fill("https://hooks.example.org/responses");
   const secret = settings.getByLabel("Signing secret", { exact: true });
   await expect(secret).toHaveAttribute("type", "password");
@@ -47,14 +47,14 @@ export async function configureFormWebhook(page: Page, formId: string) {
   }, randomBytes(32).toString("hex"));
   await settings
     .getByRole("checkbox", {
-      name: "Queue notifications for new responses",
+      name: "Send a notification for each new response",
       exact: true,
     })
     .check();
   await settings
-    .getByRole("button", { name: "Save webhook", exact: true })
+    .getByRole("button", { name: "Save notification settings", exact: true })
     .click();
-  await expect(settings.getByText(/^Webhook settings saved\./)).toBeVisible();
+  await expect(settings.getByText(/^Saved\. Notifications that were waiting/)).toBeVisible();
   await expect(
     settings.getByLabel("Replace signing secret (optional)", { exact: true }),
   ).toHaveValue("");
@@ -89,7 +89,7 @@ export async function reviewFormWebhook(
     `/admin/forms/${formId}/submissions/${submissionId}`,
   );
   await expect(
-    settings.getByText(/Outgoing delivery is paused for this installation/),
+    settings.getByText(/Sending to other apps is turned off on this installation/),
   ).toBeVisible();
   await settings.screenshot({ path: ".local/forms-webhook-settings.png" });
 }

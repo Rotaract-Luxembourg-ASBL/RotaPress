@@ -215,7 +215,7 @@ export async function authenticationHandler(
   if (path.startsWith("/api/auth/api-key/"))
     throw new DomainError(
       "API_KEY_ROUTE_DISABLED",
-      "Manage connections in Integrations → AI & API.",
+      "Manage connections in Settings → AI assistants or Other apps (API).",
       404,
     );
   if (

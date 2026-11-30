@@ -225,8 +225,8 @@ export class AutomationAccess {
     throw new DomainError(
       "AUTOMATION_CREDENTIAL_TRANSPORT",
       transport === "rest"
-        ? "Create a REST API token in Integrations → REST API. MCP credentials cannot access REST."
-        : "Connect with MCP OAuth or create an MCP access key in Integrations → MCP. REST API tokens cannot access MCP.",
+        ? "Create an access key in Settings → Other apps (API). MCP credentials cannot access REST."
+        : "Connect with MCP OAuth or create an access key in Settings → AI assistants. REST API keys cannot access MCP.",
       401,
     );
   }

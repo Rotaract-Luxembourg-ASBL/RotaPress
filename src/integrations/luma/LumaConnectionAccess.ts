@@ -31,7 +31,7 @@ export class LumaConnectionAccess {
     )
       throw new DomainError(
         "SYNC_UNAVAILABLE",
-        "An allowed, checked API connection is required. Ask a club administrator to review Integrations.",
+        "A saved and checked Luma key is required. Ask a club administrator to open Settings → Luma.",
         409,
       );
     return { ...row, credential: row.credential, calendarId: row.calendarId };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
+import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 
 export function WebhookSettingsPanel({
@@ -60,7 +61,7 @@ function WebhookForm({
       setSaved(next);
       setSecret("");
       setMessage(
-        "Webhook settings saved. Previous queued deliveries were cancelled; these settings apply to new responses.",
+        "Saved. Notifications that were waiting are cancelled; new responses use these settings.",
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -79,7 +80,7 @@ function WebhookForm({
           { method: "POST", body: JSON.stringify({ deliveryId }) },
         ),
       );
-      setMessage("Delivery queued again for the current destination.");
+      setMessage("The notification will be sent again.");
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -88,20 +89,24 @@ function WebhookForm({
   }
   return (
     <section className="panel forms-settings">
-      <h2>Outgoing webhook</h2>
+      <h2>Tell another app about new responses</h2>
       <p>
-        Notify another application when this form receives a response. Event
-        registration forms send a registration notification.
+        When this form gets a response, RotaPress can notify another app, such
+        as a spreadsheet or a chat tool.
       </p>
-      <p className="field-help">
-        Notifications contain response identifiers and a private administration
-        link. Answers, names and email addresses are not included.
-      </p>
+      <Disclosure summary="What is sent">
+        <CheckList
+          items={[
+            "A notice that a response arrived, with its reference and a private link to it.",
+            "Answers, names and email addresses are never included.",
+            "Event registration forms send a registration notice.",
+          ]}
+        />
+      </Disclosure>
       {!saved.deliveryEnabled && (
         <Notice>
-          Outgoing delivery is paused for this installation. You can prepare
-          settings now; queued notifications stay here until delivery is
-          activated.
+          Sending to other apps is turned off on this installation. You can
+          fill this in now; notifications wait until it is turned on.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
@@ -112,7 +117,7 @@ function WebhookForm({
           disabled={busy || archived}
         >
           <label>
-            Destination URL
+            Address of the other app
             <input
               type="url"
               value={endpoint}
@@ -122,8 +127,8 @@ function WebhookForm({
             />
           </label>
           <p className="field-help">
-            Use a public HTTPS endpoint. Redirects, private networks and
-            credentials in URLs are not supported.
+            The https:// address the other app gives you for incoming
+            notifications (its webhook URL).
           </p>
           <label>
             {saved.secretConfigured
@@ -140,8 +145,8 @@ function WebhookForm({
             />
           </label>
           <p className="field-help">
-            Use the same secret in your receiving application. At least 32
-            characters; saved secrets are encrypted and never displayed.
+            A password both sides know, at least 32 characters. Enter the
+            same one in the other app. It is stored encrypted and never shown.
           </p>
           <label className="forms-check">
             <input
@@ -149,15 +154,20 @@ function WebhookForm({
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
             />
-            <span>Queue notifications for new responses</span>
+            <span>Send a notification for each new response</span>
           </label>
-          <button className="button button-accent" disabled={busy}>
-            {busy ? "Saving…" : "Save webhook"}
-          </button>
+          <div>
+            <button className="button button-accent" disabled={busy}>
+              {busy ? "Saving…" : "Save notification settings"}
+            </button>
+          </div>
         </fieldset>
       </form>
-      <details>
-        <summary>Delivery format and security</summary>
+      <Disclosure summary="Technical details">
+        <p>
+          Use a public HTTPS endpoint. Redirects, private networks and
+          credentials in URLs are not supported.
+        </p>
         <p>
           The receiver verifies the HMAC-SHA256 signature in{" "}
           <code>X-RotaPress-Signature</code> over <code>timestamp.body</code>,
@@ -170,12 +180,12 @@ function WebhookForm({
           or enabled setting cancels older queued deliveries. A request already
           in flight may finish.
         </p>
-      </details>
-      <h3>Recent deliveries</h3>
+      </Disclosure>
+      <h3>Recent notifications</h3>
       {!saved.deliveries.length ? (
         <p className="muted">
-          No webhook deliveries yet. New responses appear after this webhook is
-          enabled.
+          Nothing sent yet. New responses appear here once sending is
+          switched on.
         </p>
       ) : (
         <ul className="forms-list">
@@ -194,10 +204,10 @@ function WebhookForm({
                 {delivery.errorCode && (
                   <p className="field-help">
                     {delivery.errorCode === "CONFIGURATION_CHANGED"
-                      ? "Cancelled after settings changed"
+                      ? "Cancelled because these settings changed"
                       : delivery.errorCode === "DELIVERY_NO_LONGER_AUTHORIZED"
-                        ? "Stopped because availability changed"
-                        : "Delivery was not acknowledged"}
+                        ? "Stopped because the feature was turned off"
+                        : "The other app did not confirm it"}
                   </p>
                 )}
               </div>
@@ -208,7 +218,7 @@ function WebhookForm({
                   disabled={busy}
                   onClick={() => retry(delivery.id)}
                 >
-                  Retry delivery
+                  Send again
                 </button>
               )}
             </li>

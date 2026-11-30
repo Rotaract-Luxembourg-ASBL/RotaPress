@@ -255,11 +255,13 @@ export function ChoiceCards<T extends string>({
   name,
   value,
   options,
+  disabled = false,
   onChange,
 }: {
   legend: string;
   name: string;
   value: T;
+  disabled?: boolean;
   options: {
     value: T;
     label: string;
@@ -269,7 +271,7 @@ export function ChoiceCards<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset className="settings-choices">
+    <fieldset className="settings-choices" disabled={disabled}>
       <legend>{legend}</legend>
       {options.map((option) => (
         <label

@@ -28,10 +28,10 @@ export function EventLumaPanel({
         className="event-retained-integration"
       >
         <details>
-          <summary>Saved Luma link (disabled)</summary>
+          <summary>Saved Luma link (Luma is turned off)</summary>
           <div className="panel form-stack">
             <p>
-              Luma is disabled for this club. The saved link is retained and is
+              Luma is turned off for this club. The saved link is kept and is
               not offered to visitors.
             </p>
             <LinkEditor
@@ -124,8 +124,8 @@ function LinkEditor({
     <>
       {!value.enabled && (
         <Notice kind="info">
-          Luma link mode is disabled for the club. An administrator can allow it
-          in Integrations. Drafts are retained.
+          Luma is turned off for the club. An administrator can turn it on in
+          Settings → Luma. Drafts are kept.
         </Notice>
       )}
       <p className="status-badge">

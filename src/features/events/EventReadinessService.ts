@@ -150,7 +150,7 @@ export class EventReadinessService {
         executor,
       );
       if (!external?.enabled)
-        registrationReasons.push("Enable Luma in club Integrations.");
+        registrationReasons.push("Turn on Luma in Settings → Luma.");
       if (!external?.published)
         registrationReasons.push(
           "Publish this event's Luma registration link.",

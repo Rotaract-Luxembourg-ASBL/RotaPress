@@ -691,6 +691,12 @@
   }
 }
 
+/* A heading above a list of panels, so headings never skip a level. */
+:is(.admin-layout, .admin-dialog) .settings-list-heading {
+  margin: 0.5rem 0 -0.25rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
 /* Scheduled tasks: one row per task with its state. */
 .admin-layout .settings-task-list {
   display: grid;
