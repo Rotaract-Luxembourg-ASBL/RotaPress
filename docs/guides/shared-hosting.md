@@ -188,10 +188,13 @@ page or written to logs. A new link stops every earlier one from working, and
 `rotapress-data/setup-link.txt` then holds a note instead of the old link. Setup
 still needs the owner to verify that email address.
 
-If the email cannot be sent, nothing changes and the earlier link keeps working.
-RotaPress sends at most three new links an hour, and the page accepts ten
-requests every 15 minutes. After the owner has set up the club, the page no longer
-offers new links; use [owner recovery](#advanced-operation) instead.
+A link less than ten minutes old is kept, because the owner may be using it: ask
+again after ten minutes if it did not arrive. If the email cannot be sent, nothing
+changes and the earlier link keeps working. RotaPress sends at most three new
+links an hour and ten a day. Each address can be entered five times every 15
+minutes, so requests with other addresses never block the owner's. After the
+owner has set up the club, the page no longer offers new links; use
+[owner recovery](#advanced-operation) instead.
 
 ## Existing databases and conflicts
 
@@ -320,7 +323,7 @@ an experienced operator.
 | --- | --- |
 | The install key is refused after it worked once | A key works once. Restart the application in Setup Node.js App for a new key |
 | "This setup link has expired, was replaced by a newer one or has already been used" | Email a new link from the status page ([If the setup link expired](#if-the-setup-link-expired)). Only the newest link works |
-| No email after choosing Email a new setup link | Check the spam folder and the owner email's spelling, then wait: RotaPress sends at most three links an hour. The status page's other lines show whether the website and database work; a failing email service is the same one the installer tested with **Send test email** |
+| No email after choosing Email a new setup link | Check the spam folder and the owner email's spelling. A link sent in the last ten minutes is kept instead of replaced; ask again after ten minutes. RotaPress sends at most three links an hour and ten a day. The status page's other lines show whether the website and database work; a failing email service is the same one the installer tested with **Send test email** |
 | "the installer works only over HTTPS" | The page was opened with `http://`. Open `https://your-domain/install` |
 | HTTPS shows Unavailable | The server could not open its own address (some hosts block this). If the padlock shows in your browser, continue |
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
@@ -360,11 +363,13 @@ setup links or email codes.
   ([If the setup link expired](#if-the-setup-link-expired)).
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
-- Client addresses: behind the host's proxy, RotaPress counts sign-in, form and
-  setup link limits per installation (`ROTAPRESS_PROXY=none`) until the host is
-  proven to overwrite `X-Real-IP`, so other visitors' requests count against the
-  owner's. Someone who knows the owner email can also trigger the hour's three
-  setup link emails, each replacing the previous link.
+- Client addresses: behind the host's proxy, RotaPress counts sign-in and form
+  limits per installation (`ROTAPRESS_PROXY=none`) until the host is proven to
+  overwrite `X-Real-IP`, so other visitors' requests count against the owner's.
+  Setup link requests are counted per entered address instead; only a flood of
+  300 requests in 15 minutes reaches their shared cap. Someone who knows the
+  owner email can trigger the day's ten setup link emails, each replacing a link
+  at least ten minutes old.
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when
   previews are unavailable.

@@ -30,14 +30,19 @@ export async function POST(request: Request) {
         400,
         "Enter the owner email address, for example owner@your-club.org.",
       );
+    const { email } = parsed.data;
     try {
-      // Per client behind a trusted proxy; per installation on shared hosting.
+      // Shared hosting sees every visitor as one client (ROTAPRESS_PROXY=none), so
+      // a low limit there would let anyone lock the owner out. The client cap only
+      // bounds floods; the low limit counts per address (stored hashed), which
+      // other addresses cannot use up and which says nothing about the owner.
       await services.limiter.consume(
-        "setup-link-request",
+        "setup-link-requests",
         authenticationAddress(request.headers, config.ROTAPRESS_PROXY),
-        10,
+        300,
         15 * 60,
       );
+      await services.limiter.consume("setup-link-address", email, 5, 15 * 60);
     } catch (error) {
       if (error instanceof DomainError && error.code === "RATE_LIMITED")
         throw new HttpError(
@@ -48,7 +53,6 @@ export async function POST(request: Request) {
     }
     if (await services.installation.isComplete())
       throw new HttpError(409, "This club is already set up. Sign in instead.");
-    const { email } = parsed.data;
     after(async () => {
       const outcome = await services.setupLinks
         .request(email)

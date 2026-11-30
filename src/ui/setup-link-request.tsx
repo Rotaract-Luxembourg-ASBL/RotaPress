@@ -25,7 +25,8 @@ export function SetupLinkRequest() {
     if (!field.current?.checkValidity()) {
       setState({
         kind: "error",
-        message: "Enter the owner email address, for example owner@your-club.org.",
+        message:
+          "Enter the owner email address, for example owner@your-club.org.",
       });
       field.current?.focus();
       return;
@@ -50,8 +51,8 @@ export function SetupLinkRequest() {
     >
       <h2 id={`${id}-heading`}>Email a new setup link</h2>
       <p>
-        A setup link works for one hour. If the owner’s link has expired or never
-        arrived, enter the owner email that was entered in the installer.
+        A setup link works for one hour. If the owner’s link has expired or
+        never arrived, enter the owner email that was entered in the installer.
         RotaPress emails a new private link to that address, and earlier links
         stop working. The link is never shown on this page.
       </p>
@@ -89,12 +90,14 @@ export function SetupLinkRequest() {
           <div className="notice notice-success">
             <p>
               <strong>Request received.</strong> If this is the owner email
-              entered in the installer, a new setup link is on its way to it.
-              Open it within one hour.
+              entered in the installer, a new setup link is on its way to it,
+              unless one was sent in the last ten minutes: then use that one.
+              Open the link within one hour.
             </p>
             <p>
               No email after ten minutes? Check the spam folder and the spelling
-              of the address. RotaPress sends at most three new links an hour.
+              of the address, then ask again. RotaPress sends at most one new
+              link every ten minutes, three an hour and ten a day.
             </p>
           </div>
         )}

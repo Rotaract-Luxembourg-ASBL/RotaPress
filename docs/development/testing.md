@@ -60,7 +60,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 
 | Group | Boundary                                                                                                                                                                                              |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C01   | Protected owner setup: identity, expiry, replay and races; a new setup link from the shared-hosting status page only to the recorded owner email, one answer for every address, replacing the old claim, kept on a failed email, at most three an hour |
+| C01   | Protected owner setup: identity, expiry, replay and races; a new setup link from the shared-hosting status page only to the recorded owner email, one answer for every address, requests limited per address so others cannot block the owner, replacing claims at least ten minutes old, kept on a failed email, at most three an hour and ten a day |
 | C02   | Current membership, roles, staff authentication method and settings scope                                                                                                                             |
 | C03   | Draft privacy, stale edits, publication and revision restoration                                                                                                                                      |
 | C04   | CMS sanitization, uploads and private media                                                                                                                                                           |
@@ -166,8 +166,9 @@ drops its databases and accounts afterwards, and writes a receipt to
 `.local/release-check/last.json`. It also checks the hosting
 checks before and after the key, that progress records hold no secrets, and the
 website's `/install` status page before and after a cron run, including **Email a
-new setup link** (one answer for every address; an email that cannot be sent keeps
-the installer's link and logs no address or link). It does not prove a
+new setup link** (one answer for every address; the minutes-old installer link is
+kept; an email that cannot be sent keeps the installer's link and logs no address
+or link). It does not prove a
 live host, cPanel's real `uapi`, Passenger, cron, GitHub Releases, public TLS or
 email delivery.
 

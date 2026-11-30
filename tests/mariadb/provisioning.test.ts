@@ -3,8 +3,10 @@ import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import mysql, { type Connection } from "mysql2/promise";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
+import { sql } from "drizzle-orm";
 import { cpanelClient } from "../../scripts/release/cpanel.mjs";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
+import { createMariaDbDatabase } from "../../src/infrastructure/database/mariadb/client";
 import { probeDatabase } from "../../scripts/hosting/probe_database.mjs";
 import { completeInstallation, prepareDatabase } from "../../scripts/release/install_steps.mjs";
 import {
@@ -30,6 +32,15 @@ const calls = () =>
   readFileSync(join(work, "uapi.log"), "utf8").trim().split("\n").filter(Boolean)
     .map((line) => JSON.parse(line) as { func: string });
 const record = () => JSON.parse(readFileSync(files.provisioning, "utf8"));
+/** A guard trigger's refusal (errno 1142), possibly wrapped by Drizzle. */
+const guarded = (error: unknown) => {
+  for (let current = error, depth = 0; current && typeof current === "object" && depth < 5; depth += 1) {
+    const candidate = current as { errno?: unknown; message?: unknown; cause?: unknown };
+    if (candidate.errno === 1142) return /Protected RotaPress record/u.test(String(candidate.message));
+    current = candidate.cause;
+  }
+  return false;
+};
 async function clean() {
   await root.query(`DROP DATABASE IF EXISTS \`${names.database}\``);
   for (const user of [names.migrator, names.runtime, "rptest_other"]) await root.query("DROP USER IF EXISTS ?@'%'", [user]);
@@ -168,26 +179,25 @@ describe("M06 automatic database setup through cPanel UAPI", () => {
     expect(readFileSync(files.runtime, "utf8")).not.toContain(names.migrator);
 
     // "Email a new setup link" runs as the website with the installer's grants:
-    // it may replace the open claim, but never create or remove the installation.
-    const website = await mysql.createConnection(mariaDbConnectionOptions(urls.runtimeUrl));
+    // its store may replace the open claim, but the account can never create or
+    // remove the installation.
+    const website = createMariaDbDatabase(urls.runtimeUrl, 1);
     try {
-      await configureMariaDbSession(website);
       const hash = "b".repeat(64);
-      const [replaced] = await website.query(
-        `UPDATE installation SET claim_hash = ?, claim_expires_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)
-         WHERE id = 1 AND completed_at IS NULL`,
-        [hash],
-      );
-      expect(replaced).toMatchObject({ affectedRows: 1 });
-      const [claims] = await root.query(`SELECT claim_hash AS hash FROM \`${names.database}\`.installation`);
-      expect(claims).toEqual([{ hash }]);
-      await expect(website.query("DELETE FROM installation")).rejects.toThrow(/Protected RotaPress record/u);
-      await expect(website.query(
-        "INSERT INTO installation (id, claim_hash, nominated_email, claim_expires_at) VALUES (2, ?, 'other@rotapress-example.org', UTC_TIMESTAMP(3))",
-        [hash],
-      )).rejects.toThrow(/Protected RotaPress record/u);
+      const expiresAt = new Date(Date.now() + 60 * 60_000);
+      const store = new DatabaseInstallationStore(website.db);
+      await store.transaction(async (session) => {
+        expect(await session.lockState()).toMatchObject({ nominatedEmail: "owner@rotapress-example.org", completedAt: null });
+        await session.replaceClaim(hash, expiresAt);
+      });
+      expect(await store.readState()).toMatchObject({ claimHash: hash, claimExpiresAt: expiresAt, completedAt: null });
+      await expect(website.db.execute(sql`DELETE FROM installation`)).rejects.toSatisfy(guarded);
+      await expect(website.db.execute(
+        sql`INSERT INTO installation (id, claim_hash, nominated_email, claim_expires_at)
+            VALUES (2, ${hash}, 'other@rotapress-example.org', UTC_TIMESTAMP(3))`,
+      )).rejects.toSatisfy(guarded);
     } finally {
-      await website.end();
+      await new Promise((done) => website.pool.end(done));
     }
   }, 180_000);
 });

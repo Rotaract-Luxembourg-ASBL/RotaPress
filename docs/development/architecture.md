@@ -77,7 +77,8 @@ an installation can acquire its first owner. No default password or hidden local
 login bypass exists. On shared hosting, until the first owner exists, the status
 page can email a replacement claim to the nominated address only: the restricted
 account updates the claim columns in a locked transaction that commits only once
-the server sender accepted the email, and the page answers the same for any address.
+the server sender accepted the email. Claims younger than ten minutes are kept,
+and the page answers the same for any address.
 
 The operator supplies the initial SMTP/Resend sender through protected server
 configuration before owner sign-in. Until installation completes, email codes

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +79,8 @@ describe("C01 setup link request endpoint", () => {
     expect(answers[0]).toEqual({ status: 202, body: '{"requested":true}', cache: "no-store" });
     expect(answers[1]).toEqual(answers[0]);
     expect(requestLink.mock.calls).toEqual([[owner], ["stranger@rotapress-example.org"]]);
-    expect(consume).toHaveBeenCalledWith("setup-link-request", "127.0.0.1", 10, 900);
+    expect(consume).toHaveBeenCalledWith("setup-link-requests", "127.0.0.1", 300, 900);
+    expect(consume).toHaveBeenCalledWith("setup-link-address", owner, 5, 900);
     const logged = log.mock.calls.flat();
     expect(logged).toEqual([
       '{"event":"setup_link_requested","outcome":"sent"}',
@@ -96,6 +97,30 @@ describe("C01 setup link request endpoint", () => {
     await runScheduled();
     expect(log).toHaveBeenCalledWith('{"event":"setup_link_requested","outcome":"failed"}');
     expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-private");
+  });
+
+  it("lets no other address lock the owner out on shared hosting", async () => {
+    const POST = await endpoint();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const buckets = new Map<string, number>();
+    consume.mockImplementation(async (scope, identity, max) => {
+      const key = `${scope}:${identity}`;
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+      if (buckets.get(key)! > max) throw await rateLimited();
+    });
+    // Every visitor shares one client key here (ROTAPRESS_PROXY=none).
+    for (let index = 0; index < 40; index++)
+      expect((await POST(post({ email: `made-up-${index}@rotapress-example.org` }))).status).toBe(202);
+    for (let attempt = 0; attempt < 5; attempt++)
+      expect((await POST(post({ email: "stranger@rotapress-example.org" }))).status).toBe(202);
+    expect((await POST(post({ email: "STRANGER@rotapress-example.org " }))).status).toBe(429);
+    // The owner's own address still gets through, and any address is limited alike.
+    expect((await POST(post({ email: owner }))).status).toBe(202);
+    await runScheduled();
+    expect(requestLink).toHaveBeenLastCalledWith(owner);
+    // Only a flood far beyond normal use reaches the shared cap.
+    buckets.set("setup-link-requests:127.0.0.1", 300);
+    expect((await POST(post({ email: owner }))).status).toBe(429);
   });
 
   it("refuses other origins, invalid addresses, too many requests and a club that is set up", async () => {
@@ -129,6 +154,24 @@ describe("C01 installer copy of the setup link", () => {
       expect(note).toContain("https://club.rotapress-example.org/install");
       expect(note).not.toContain("#setup=");
       if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  // Creating symbolic links on Windows needs extra rights; CI runs this on Linux.
+  it.skipIf(process.platform === "win32")("replaces a symbolic link itself and never writes through it", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rotapress-setup-link-"));
+    try {
+      const elsewhere = join(folder, "elsewhere.txt");
+      writeFileSync(elsewhere, "untouched", { mode: 0o600 });
+      const file = join(folder, "setup-link.txt");
+      symlinkSync(elsewhere, file);
+      await new SetupLinkFile(folder, "https://club.rotapress-example.org").replaced(new Date("2026-11-30T14:05:00.000Z"));
+      expect(readFileSync(elsewhere, "utf8")).toBe("untouched");
+      expect(lstatSync(file).isSymbolicLink()).toBe(false);
+      expect(readFileSync(file, "utf8")).toContain("no longer works");
+      expect(statSync(file).mode & 0o777).toBe(0o600);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
