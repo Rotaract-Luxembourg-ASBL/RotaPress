@@ -11,22 +11,45 @@ export async function eventDrawJourney(
   const origin = new URL(manager.url()).origin;
   expect((await visitor.request.get(endpoint)).status()).toBe(401);
   await manager.goto(`/admin/events/${eventId}?tab=prizes`);
-  await manager
-    .getByRole("tab", { name: "Prize gallery", exact: true })
-    .click();
+  const galleryTab = manager.getByRole("tab", {
+    name: "Prize gallery",
+    exact: true,
+  });
+  await galleryTab.click();
+  await expect(galleryTab).toHaveAttribute("aria-selected", "true");
   const prize = manager.getByRole("region", {
     name: "Prize editor",
     exact: true,
   });
-  await prize
-    .getByRole("textbox", { name: "Prize title", exact: true })
-    .fill("Synthetic demonstration prize");
-  await prize
-    .getByRole("textbox", { name: "Prize description", exact: true })
-    .fill("A practice prize with no real award.");
+  const prizeTitle = prize.getByRole("textbox", {
+    name: "Prize title",
+    exact: true,
+  });
+  const prizeDescription = prize.getByRole("textbox", {
+    name: "Prize description",
+    exact: true,
+  });
+  // Type only after the saved prizes and the event's features have loaded.
+  await expect(
+    manager
+      .getByRole("complementary", { name: "Saved prizes", exact: true })
+      .getByText("No prizes yet.", { exact: false }),
+  ).toBeVisible();
+  await expect(prizeTitle).toBeEditable();
+  await prizeTitle.fill("Synthetic demonstration prize");
+  await prizeDescription.fill("A practice prize with no real award.");
   await prize
     .getByRole("spinbutton", { name: "Quantity", exact: true })
     .fill("1");
+  // Switching prize views changes only the URL; the unsaved draft stays.
+  await manager
+    .getByRole("tab", { name: "Entries & review", exact: true })
+    .click();
+  await galleryTab.click();
+  await expect(prizeTitle).toHaveValue("Synthetic demonstration prize");
+  await expect(prizeDescription).toHaveValue(
+    "A practice prize with no real award.",
+  );
   await prize
     .getByRole("button", { name: "Create prize draft", exact: true })
     .click();
