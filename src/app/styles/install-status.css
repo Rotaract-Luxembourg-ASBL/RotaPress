@@ -79,3 +79,56 @@
   color: #2457c5;
   text-decoration: underline;
 }
+
+/* "Email a new setup link" while the owner has not set up the club. */
+.install-status-request {
+  margin-top: 24px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #d8dbe2;
+  border-radius: 8px;
+}
+
+.install-status-request h2 {
+  font-size: 22px;
+}
+
+.install-status-request > p {
+  margin-top: 8px;
+}
+
+.install-status-request form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  margin-top: 16px;
+}
+
+.install-status-request label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.install-status-request input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.install-status-request .button {
+  flex: 0 0 auto;
+}
+
+.install-status-request .notice {
+  margin: 16px 0 0;
+}
+
+.install-status-request .notice p + p {
+  margin-top: 6px;
+}
+
+@media (max-width: 480px) {
+  .install-status-request .button {
+    flex-basis: 100%;
+  }
+}
