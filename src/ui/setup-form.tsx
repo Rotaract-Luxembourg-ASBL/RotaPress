@@ -10,7 +10,7 @@ import { Icon } from "./icon";
 import { SetupFrame, SetupHelp, SetupEmailRequired } from "./setup-frame";
 import { SignOutButton } from "./sign-out-button";
 import { SetupWebsiteChoice } from "./setup-website-choice";
-import type { KitId } from "@/features/cms/kits/catalogue";
+import { kits, type KitId } from "@/features/cms/kits/catalogue";
 
 export function SetupForm() {
   const router = useRouter();
@@ -248,17 +248,13 @@ export function SetupForm() {
                       .join(", ")}
                   </p>
                   <p>
-                    {templateId === "rotaract-action"
-                      ? "Rotaract Action"
-                      : templateId === "rotary-service"
-                        ? "Rotary Service"
-                        : "Blank website"}{" "}
-                    · {settings.locale.toUpperCase()} · {settings.timezone}
+                    {templateId ? kits[templateId].name : "No template"} ·{" "}
+                    {settings.locale.toUpperCase()} · {settings.timezone}
                   </p>
                   <p>
-                    Your website stays private until you review and publish it.
-                    Next, in Settings, you can set up Google sign-in and choose
-                    how people sign in.
+                    {templateId
+                      ? "Your website goes live with this template as soon as you create the club. Edit any page later under Website."
+                      : "Your website opens with a simple welcome page as soon as you create the club. Add pages or choose a template later under Website."}
                   </p>
                   {me.setupClaimReady ? (
                     <p className="field-help">

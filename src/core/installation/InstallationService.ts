@@ -44,6 +44,11 @@ export class InstallationService<Tx> {
         input: unknown,
         tx: Tx,
       ): Promise<void>;
+      publishSelected(
+        actor: TrustedActor,
+        locale: unknown,
+        tx: Tx,
+      ): Promise<void>;
     },
   ) {}
 
@@ -96,6 +101,9 @@ export class InstallationService<Tx> {
           },
           session.tx,
         );
+        // The owner chose this website to go live: it is published through the
+        // normal reviewed publication, inside this same transaction.
+        await this.website.publishSelected(actor, identity.locale, session.tx);
       }
       await session.recordAudit({
         organizationId,

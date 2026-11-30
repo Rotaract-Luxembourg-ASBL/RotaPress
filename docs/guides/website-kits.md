@@ -6,13 +6,19 @@ pages, blocks, media, forms and publication controls as the rest of your website
 ## Use a template
 
 Fresh owner setup asks about your club, its public identity and its first website.
-Choosing Rotary Service or Rotaract Action creates the complete private website
-and selects its matching theme together with club creation. Review
-your selections before creating the club; Back preserves entered details. Blank
-website is available when you want to author everything yourself.
+Choosing the Rotary Template or Rotaract Template creates the complete website
+and publishes it together with club creation: theme, homepage, inner pages, menu,
+header, footer and the template's Contact form. Your website is live as soon as
+setup finishes, and every page stays editable. Review your selections before
+creating the club; Back preserves entered details.
 
-Setup never publishes pages or resets a previously installed website. Existing
-installations keep their current theme, edited pages and published content.
+**Start without a template** creates no pages. Visitors see a plain welcome page
+with your club name, tagline and description until you publish a homepage of
+your own or choose a template later.
+
+Setup publishes through the same reviewed website publication used afterwards,
+with saved versions and an audit record. It never resets a previously installed
+website. Existing installations keep their pages and published content.
 
 Open **Website → Templates** at `/admin/website?tab=templates`.
 
@@ -32,7 +38,8 @@ Open **Website → Templates** at `/admin/website?tab=templates`.
    Stale revisions and invalid references still reject publication. Ordinary page
    publication remains available in the page editor. See [publication guidance](website-publication.md).
 
-Saving settings or selecting a template leaves the public website unchanged.
+After setup, saving settings or selecting another template leaves the public
+website unchanged until you publish.
 Selecting the current template again preserves edited content and settings. When
 switching back to a previously used template, its existing copies are reused.
 Unrelated pages are never deleted by selection. **Pages → Collection** distinguishes
@@ -101,7 +108,8 @@ or participant records. New setup creates and binds a private Contact form when
 Forms is enabled and the author can edit forms. Review and publish it in Forms
 before publishing the website. Join falls back to the real membership entry point
 when no membership form is bound. No notification recipients or invented email
-addresses are configured.
+addresses are configured. Owner setup publishes this Contact form with the
+website, so messages reach the Response center from the first day.
 
 Calendar blocks inherit the club's configured time zone during complete setup.
 They use the existing audience-aware feed; templates create no calendars,
@@ -171,8 +179,8 @@ licensed font files. Carousel interaction follows the
 ## Template boundaries
 
 Templates do not change membership, feature availability, registration authority,
-provider credentials or uploaded media visibility. Selecting a template does not
-deploy or publish a website.
+provider credentials or uploaded media visibility. Outside first-time owner
+setup, selecting a template does not publish a website.
 Locale selection creates a variant in that locale; starting copy still needs actual
 translation. Google sign-in and Luma connections are set up separately in
 Settings.
