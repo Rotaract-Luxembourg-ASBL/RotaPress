@@ -16,7 +16,7 @@ export const emailDelivery = new EmailDelivery(
     undefined,
     serverEmail.localEnabled,
   ),
-  serverEmail.connection,
+  serverEmail.development,
 );
 export const calendarEmailPreferences = new CalendarEmailPreferences(
   db,

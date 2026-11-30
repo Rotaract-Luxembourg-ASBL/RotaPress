@@ -3,7 +3,7 @@ import { chmod, chown, lstat, mkdir } from "node:fs/promises";
 import { prepareHostedDatabase } from "./database.mjs";
 import { hostedEnvironment } from "./runtime.mjs";
 import { runtimeConfiguration } from "../../src/core/runtime_configuration.ts";
-import { serverEmailConfiguration } from "../../src/infrastructure/email/server_email_configuration.ts";
+import { senderFromSettings } from "../release/email_accounts.mjs";
 
 const children = new Set();
 let stopping = false;
@@ -55,18 +55,21 @@ async function main() {
     BETTER_AUTH_SECRET: "validation-only-placeholder-00000000",
     INTEGRATION_ENCRYPTION_KEY: "0".repeat(64),
   });
-  const email = serverEmailConfiguration(
-    process.env,
-    process.env.APP_URL,
-    "postgresql://rotapress_app:unused@database/rotapress",
-  );
-  if (!email.connection || !email.remoteEnabled || email.localEnabled)
+  // The sender from the hosting settings is saved in the database on start;
+  // the web process never receives its password or key.
+  const email = senderFromSettings(process.env);
+  if (
+    !email.sender ||
+    email.problems.length ||
+    process.env.EMAIL_REMOTE_DELIVERY_ENABLED !== "true"
+  )
     throw new Error("HOSTING_EMAIL_REQUIRED");
   const credentials = await prepareHostedDatabase({
     bootstrapUrl: process.env.BOOTSTRAP_DATABASE_URL,
     secret: process.env.ROTAPRESS_HOSTING_KEY,
     ownerEmail: process.env.ROTAPRESS_OWNER_EMAIL,
     claim: process.env.ROTAPRESS_SETUP_CLAIM,
+    sender: email.sender,
   });
   if (stopping) return;
   for (const directory of [

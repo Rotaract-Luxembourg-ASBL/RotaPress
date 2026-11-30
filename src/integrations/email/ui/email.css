@@ -236,3 +236,8 @@
     padding: 1rem;
   }
 }
+
+.email-secret-saved {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}

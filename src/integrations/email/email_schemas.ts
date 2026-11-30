@@ -100,7 +100,7 @@ export const connectionSaveSchema = z
   });
 export type ConnectionInput = z.infer<typeof connectionSaveSchema>;
 export const connectionActionSchema = z.strictObject({
-  id: z.uuid().nullable(),
+  id: z.uuid(),
   expectedVersion: z.number().int().min(0),
 });
 export const templateSaveSchema = z.strictObject({
@@ -116,6 +116,9 @@ export type EmailConnectionView = Omit<
   id: string;
   version: number;
   isDefault: boolean;
+  /** Saved by the installer (labelled "Set up during installation"). */
+  fromInstallation: boolean;
+  /** Whether a password or key is saved. The value itself is never returned. */
   hasSecret: boolean;
   verifiedAt: string | null;
 };
@@ -131,17 +134,9 @@ export type EmailWorkspace = {
   canManageConnections: boolean;
   encryptionReady: boolean;
   remoteEnabled: boolean;
+  /** Local development or tests: without an account in use, emails are captured, not delivered. */
+  developmentCapture: boolean;
   clubName: string;
-  server: {
-    provider: "smtp" | "resend" | "development" | null;
-    ready: boolean;
-    senderName: string | null;
-    senderEmail: string | null;
-    replyTo: string | null;
-    smtp: SmtpSettings | null;
-    hasSecret: boolean;
-    isDefault: boolean;
-  };
 };
 
 export const emailTemplateTargetSchema = z.strictObject({

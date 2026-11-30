@@ -332,7 +332,11 @@ export function UpdateSettings({
                 {
                   label: "Last update",
                   value: results[data.lastResult.kind] ?? "Update",
-                  hint: `${ago(data.lastResult.at, now)}. ${data.lastResult.message}${emailed[data.lastResult.notified]}`,
+                  hint: `${ago(data.lastResult.at, now)}. ${data.lastResult.message}${
+                    data.lastResult.notifyNote
+                      ? ` ${data.lastResult.notifyNote}`
+                      : emailed[data.lastResult.notified]
+                  }`,
                   icon: "refresh" as const,
                 },
               ]

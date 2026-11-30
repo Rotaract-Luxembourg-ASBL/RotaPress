@@ -28,7 +28,7 @@ export async function GET(request: Request) {
       }),
       features,
       installed,
-      setupEmailReady: emailDelivery.serverStatus().ready,
+      setupEmailReady: await emailDelivery.ready(null),
       setupClaimReady:
         !installed &&
         (await services.installation.acceptsClaim(

@@ -35,11 +35,9 @@ export function emailState(data: EmailWorkspace | undefined): State {
     return data.remoteEnabled
       ? { text: "Ready", tone: "success" }
       : { text: "Sending is off", tone: "warning" };
-  if (!data.server.provider) return { text: "Needs setup", tone: "warning" };
-  if (!data.server.ready) return { text: "Sending is off", tone: "warning" };
-  return data.server.provider === "development"
+  return data.developmentCapture
     ? { text: "Test mode", tone: "neutral" }
-    : { text: "Ready", tone: "success" };
+    : { text: "Needs setup", tone: "warning" };
 }
 
 export function googleState(data: GoogleAuthSettings | undefined): State {
@@ -111,9 +109,9 @@ export function SettingsHome() {
     return item ? (item.enabled ? on : off) : undefined;
   };
   const features = Object.values(me.features);
-  const sender =
-    email.data?.connections.find((item) => item.isDefault)?.senderEmail ??
-    email.data?.server.senderEmail;
+  const sender = email.data?.connections.find(
+    (item) => item.isDefault,
+  )?.senderEmail;
   const update = updates.data?.supported ? updates.data : undefined;
   return (
     <>

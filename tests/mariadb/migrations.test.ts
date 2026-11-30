@@ -69,6 +69,9 @@ describe("M01 MariaDB forward migrations on real MariaDB 11.4", () => {
     ["0000_foundation", 21, "before"],
     ["0001_protected_records", 2, "after"],
     ["0001_protected_records", 8, "before"],
+    // A dropped and an added check constraint (the installation email sender).
+    ["0010_installation_email_sender", 0, "after"],
+    ["0010_installation_email_sender", 4, "after"],
   ] as const)("resumes after interruption at %s statement %i (%s)", async (tag, index, phase) => {
     await expect(
       applyMariaDbMigrations(targets.rehearsalMigrator, { interrupt: interruptAt(tag, index, phase) }),

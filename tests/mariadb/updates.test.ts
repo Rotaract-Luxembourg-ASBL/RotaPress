@@ -81,6 +81,9 @@ function deps(overrides: Record<string, unknown> = {}) {
     freeBytes: () => null,
     appliedTags: async () => ledger,
     ownerEmails: async () => ["owner@club.example.org"],
+    // The account in use, as read from the database (email-import.test.ts reads a real one).
+    senderInUse: async () => ({ provider: "smtp", senderName: "Synthetic Club", senderEmail: "club@example.org", replyTo: "",
+      smtp: { host: "smtp.example.org", port: 587, username: "club" }, secret: "synthetic" }),
     send: vi.fn(async () => ({ ok: true, message: "sent" })),
     waitForWebsite: vi.fn(async () => true),
     // Never look for or signal a real process from a test.
@@ -103,9 +106,7 @@ beforeEach(async () => {
   ensurePrivateDirectory(files.directory);
   writeFileSync(files.runtime, envText({
     DATABASE_URL: "mariadb://cpuser_rotapressapp:synthetic@127.0.0.1:3306/cpuser_rotapress",
-    APP_URL: "https://club.example.org", EMAIL_PROVIDER: "smtp", EMAIL_FROM_ADDRESS: "club@example.org",
-    SMTP_HOST: "smtp.example.org", SMTP_PORT: "587", SMTP_USERNAME: "club", SMTP_PASSWORD: "synthetic",
-    EMAIL_FROM_NAME: "Synthetic Club",
+    APP_URL: "https://club.example.org", INTEGRATION_ENCRYPTION_KEY: "c".repeat(64), EMAIL_REMOTE_DELIVERY_ENABLED: "true",
   }));
   writeFileSync(files.migrator, envText({ MIGRATION_DATABASE_URL: "mariadb://cpuser_rotapressmigrator:synthetic@127.0.0.1:3306/cpuser_rotapress" }));
   feedFolder = join(work, "feed");
@@ -186,6 +187,15 @@ describe("M08 automatic updates", () => {
     // Only the email service's settings reach the mailer: no database or website secrets.
     expect(JSON.stringify(options.send.mock.calls)).not.toContain("synthetic@");
     expect(JSON.stringify(options.send.mock.calls)).toContain("smtp.example.org");
+  });
+
+  it("records in the update's status that the owner was not emailed when the database cannot be read", async () => {
+    publish("0.3.0", ["0000_base", "0001_next"]);
+    const options = deps({ senderInUse: async () => { throw new Error("database unreachable"); } });
+    expect((await runUpdater({ files, releaseRoot: current.folder, deps: options })).outcome).toBe("updated");
+    expect(readStatus(files).lastResult).toMatchObject({ kind: "updated", notified: "failed",
+      notifyNote: expect.stringContaining("could not read the email account from the database") });
+    expect(options.send).not.toHaveBeenCalled();
   });
 
   it("refuses an older release without downloading it", async () => {

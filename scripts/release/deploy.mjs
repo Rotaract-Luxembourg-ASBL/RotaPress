@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup } from "./backup.mjs";
+import { checkEmailSettings, importEmailSettings } from "./email_import.mjs";
 import { pointTo, readCurrent, releaseManifest, requestRestart } from "./layout.mjs";
 import { dataDirectory, dataFiles, readSettings } from "./settings.mjs";
 
@@ -58,6 +59,8 @@ async function activate() {
   if (!existsSync(files.runtime) || !existsSync(files.migrator))
     throw new Error("Install RotaPress through /install before automatic updates or deployments.");
   const migratorUrl = readSettings(files.migrator).MIGRATION_DATABASE_URL;
+  // Email settings an older installer left in rotapress.env must be importable before anything changes.
+  checkEmailSettings(files);
   const earlier = readState();
   const retry = earlier?.release === manifest.name && earlier.previous === previous && earlier.backup && existsSync(earlier.backup);
   const backup = retry ? earlier.backup
@@ -66,6 +69,10 @@ async function activate() {
   saveState(state);
   state.applied = await applyMariaDbMigrations(migratorUrl);
   saveState(state);
+  // The new website reads its email account only from the database. rotapress.env
+  // keeps the old values until the new release's update task removes them, so the
+  // running update task (the previous release) can still email the owners about this update.
+  await importEmailSettings({ files, migratorUrl, keepSettings: true });
   // Move the staged release into place only now: this process runs from it, and the
   // database driver loads modules lazily. Only Node built-ins are used after this.
   // A leftover folder of this name (an earlier failed run) is not live; replace it.

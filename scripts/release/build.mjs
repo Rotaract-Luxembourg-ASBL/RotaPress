@@ -86,7 +86,7 @@ copy("scripts/release/server.cjs", "server.js");
 writeFileSync(join(out, "rotapress.mjs"), `import "./app/scripts/release/cli.mjs";\n`);
 mkdirSync(join(out, "tmp"));
 for (const file of ["settings", "installer", "installer_http", "installer_pages", "installer_status_pages", "install_steps",
-  "install_job", "hosting_checks", "owner_email", "cpanel", "crontab", "provisioning", "gate", "backup", "backup_archive", "backup_task",
+  "install_job", "hosting_checks", "owner_email", "credential_envelope", "email_accounts", "email_import", "cpanel", "crontab", "provisioning", "gate", "backup", "backup_archive", "backup_task",
   "owner_recovery", "owner_recovery_task", "cli", "deploy",
   "layout", "updater", "update_manifest", "update_feed", "update_state", "update_steps", "update_notify"])
   copy(`scripts/release/${file}.mjs`);

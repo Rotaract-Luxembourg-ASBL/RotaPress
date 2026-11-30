@@ -25,9 +25,15 @@ export const emailConnection = mysqlTable(
   "email_connection",
   {
     id: uuidKey(),
-    organizationId: uuid("organization_id")
+    organizationId: uuid("organization_id").references(() => organization.id, {
+      onDelete: "cascade",
+    }),
+    source: varchar("source", {
+      length: 32,
+      enum: ["settings", "installation"],
+    })
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
+      .default("settings"),
     name: freeText("name").notNull(),
     provider: varchar("provider", {
       length: 32,
@@ -51,8 +57,12 @@ export const emailConnection = mysqlTable(
     check("email_connection_provider", sql`${t.provider} in ('smtp','resend')`),
     check("email_connection_version", sql`${t.version} > 0`),
     check(
+      "email_connection_source",
+      sql`${t.source} in ('settings','installation') and (${t.organizationId} is not null or ${t.source} = 'installation')`,
+    ),
+    check(
       "email_connection_verified_default",
-      sql`${t.isDefault} = 0 or ${t.verifiedAt} is not null`,
+      sql`${t.isDefault} = 0 or ${t.verifiedAt} is not null or ${t.source} = 'installation'`,
     ),
     check(
       "email_connection_settings",
