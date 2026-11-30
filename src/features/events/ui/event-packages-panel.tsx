@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import type { PackageWorkspace } from "../package_schemas";
@@ -13,6 +14,10 @@ export type PackageMutation = (
   body: unknown,
   message: string,
 ) => Promise<PackageWorkspace | undefined>;
+type Unsaved = { package: boolean; sources: Record<string, boolean> };
+
+const hasUnsaved = (unsaved: Unsaved) =>
+  unsaved.package || Object.values(unsaved.sources).some(Boolean);
 
 function PackageManager({
   eventId,
@@ -36,16 +41,25 @@ function PackageManager({
   const [sourceDirty, setSourceDirty] = useState<Record<string, boolean>>({});
   const [refreshVersion, setRefreshVersion] = useState(0);
   const dirty = packageDirty || Object.values(sourceDirty).some(Boolean);
-  const dirtyRef = useRef(dirty);
-  const loading = useRef(false);
-  const mutating = useRef(false);
+  // Updated as soon as a form reports, before this panel renders again, so a
+  // refresh that answers in between still sees the unsaved input.
+  const unsaved = useRef<Unsaved>({ package: false, sources: {} });
+  const operating = useRef(false);
+  // Every refresh and save takes a ticket; only the newest may replace the
+  // workspace, so a slow background response never overwrites newer data.
+  const ticket = useRef(0);
+  const endpoint = `/api/admin/events/${eventId}/packages`;
+  const reportPackageDirty = useCallback((value: boolean) => {
+    unsaved.current.package = value;
+    setPackageDirty(value);
+  }, []);
   const reportSourceDirty = useCallback((id: string, value: boolean) => {
+    unsaved.current.sources[id] = value;
     setSourceDirty((current) =>
       current[id] === value ? current : { ...current, [id]: value },
     );
   }, []);
   useEffect(() => {
-    dirtyRef.current = dirty;
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
   useEffect(() => {
@@ -54,38 +68,50 @@ function PackageManager({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const reload = useCallback(
-    async (discard = false) => {
-      if (loading.current || mutating.current || (dirtyRef.current && !discard))
-        return;
-      loading.current = true;
-      setBusy(true);
-      setError("");
-      try {
-        const updated = await request<PackageWorkspace>(
-          `/api/admin/events/${eventId}/packages`,
-        );
-        if (dirtyRef.current && !discard) return;
+  // A background refresh (opening the tab, returning to the window) never
+  // disables or remounts the forms, and it leaves them alone while anything is
+  // unsaved. Saved rows still remount when their saved version changes.
+  const refresh = useCallback(async () => {
+    if (operating.current || hasUnsaved(unsaved.current)) return;
+    const current = ++ticket.current;
+    try {
+      const updated = await request<PackageWorkspace>(endpoint);
+      if (current !== ticket.current || hasUnsaved(unsaved.current)) return;
+      // Render at once: a keystroke between this check and a later render
+      // would be lost when a newer saved version remounts its form.
+      flushSync(() => {
         setWorkspace(updated);
-        setRefreshVersion((current) => current + 1);
-      } catch (cause) {
-        setError(errorMessage(cause));
-      } finally {
-        loading.current = false;
-        setBusy(false);
-      }
-    },
-    [eventId],
-  );
+        setError("");
+      });
+    } catch (cause) {
+      if (current === ticket.current) setError(errorMessage(cause));
+    }
+  }, [endpoint]);
   useEffect(() => {
     if (!active) return;
-    const refresh = () => {
-      void reload();
+    const update = () => {
+      void refresh();
     };
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [active, reload]);
+    update();
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, [active, refresh]);
+  async function discardAndReload() {
+    ticket.current += 1;
+    operating.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setWorkspace(await request<PackageWorkspace>(endpoint));
+      // Reset the forms only after the person agreed to discard their input.
+      setRefreshVersion((version) => version + 1);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      operating.current = false;
+      setBusy(false);
+    }
+  }
   const selected = workspace.packages.find((item) => item.id === selectedId);
   function select(id: string) {
     if (id === selectedId) return;
@@ -94,18 +120,16 @@ function PackageManager({
     setSelectedId(id);
   }
   const mutate: PackageMutation = async (path, body, success) => {
-    mutating.current = true;
+    ticket.current += 1;
+    operating.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const updated = await request<PackageWorkspace>(
-        `/api/admin/events/${eventId}/packages${path}`,
-        {
-          method: "POST",
-          body: JSON.stringify(body),
-        },
-      );
+      const updated = await request<PackageWorkspace>(`${endpoint}${path}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
       setWorkspace(updated);
       setMessage(success);
       return updated;
@@ -113,7 +137,7 @@ function PackageManager({
       setError(errorMessage(cause));
       return undefined;
     } finally {
-      mutating.current = false;
+      operating.current = false;
       setBusy(false);
     }
   };
@@ -154,7 +178,7 @@ function PackageManager({
             )
           )
             return;
-          void reload(true);
+          void discardAndReload();
         }}
       >
         Reload packages
@@ -206,7 +230,7 @@ function PackageManager({
           disabled={disabled || busy}
           mutate={mutate}
           onSelected={setSelectedId}
-          onDirty={setPackageDirty}
+          onDirty={reportPackageDirty}
         />
       </div>
       <EventPackageSources

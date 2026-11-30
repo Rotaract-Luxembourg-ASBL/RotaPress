@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { MediaPickerScope } from "@/ui/media-picker-scope";
 import { Loading, Notice } from "@/ui/primitives";
@@ -72,8 +73,12 @@ function PrizeManager({
     try {
       const updated = await request<PrizeWorkspace>(endpoint);
       if (current !== ticket.current || dirtyRef.current) return;
-      setWorkspace(updated);
-      setError("");
+      // Render at once: a keystroke between this check and a later render
+      // would be lost when a newer saved version remounts the editor.
+      flushSync(() => {
+        setWorkspace(updated);
+        setError("");
+      });
     } catch (cause) {
       if (current === ticket.current) setError(errorMessage(cause));
     }

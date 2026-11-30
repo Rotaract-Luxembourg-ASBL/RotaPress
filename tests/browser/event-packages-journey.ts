@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { typeDuringHeldRefresh } from "./held-refresh";
 
 /** B01's existing Luma event: local package publication never visits a provider. */
 export async function eventPackagesJourney(
@@ -18,6 +19,17 @@ export async function eventPackagesJourney(
     ).toBeVisible();
   };
   await openPackages();
+  // A refresh that is still waiting for the server must not lock or reset the forms.
+  await typeDuringHeldRefresh(
+    manager,
+    `/admin/events/${eventId}?tab=packages`,
+    `/api/admin/events/${eventId}/packages`,
+    (page) =>
+      page
+        .getByRole("region", { name: "Package editor", exact: true })
+        .getByRole("textbox", { name: "Package title", exact: true }),
+    "Typed while the packages refresh",
+  );
   const sources = manager.getByRole("region", {
     name: "External checkout sources",
     exact: true,
@@ -58,12 +70,16 @@ export async function eventPackagesJourney(
     name: "Package editor",
     exact: true,
   });
-  await editor
-    .getByRole("textbox", { name: "Package title", exact: true })
-    .fill(title);
+  const packageTitle = editor.getByRole("textbox", {
+    name: "Package title",
+    exact: true,
+  });
+  await packageTitle.fill(title);
   await editor
     .getByRole("textbox", { name: "Package description", exact: true })
     .fill("An illustrative local offer. No actual purchase is made.");
+  // A lost value fails here, not as a missing save message later.
+  await expect(packageTitle).toHaveValue(title);
   await editor
     .getByRole("textbox", { name: "Price", exact: true })
     .fill("25.00");
