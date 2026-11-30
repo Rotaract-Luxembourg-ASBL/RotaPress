@@ -20,7 +20,8 @@ Adding a setting or changing a button's CSS alone does not resolve a confusing t
    duplicate controls, unexplained states and implementation concepts leaking
    into the interface. Use current data and permissions, not invented statistics.
 3. Choose a consistent screen structure. Put a feature's settings in its own
-   workspace. Reuse shared interactions; remove obsolete competing entry points.
+   workspace. Use the full page width (no narrow column caps); pair related
+   fields on wide screens and keep only paragraphs at about 70 characters. Reuse shared interactions; remove obsolete competing entry points.
 4. Implement the complete affected flow, including empty, loading, error,
    read-only and unsaved states. Preserve working services and server authority.
 5. Walk through it in a real browser at desktop and phone widths, using the
