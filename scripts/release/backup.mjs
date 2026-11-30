@@ -7,6 +7,7 @@ import {
   lstatSync,
   readdirSync,
   readFileSync,
+  rmSync,
 } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ import {
   mariaDbConnectionOptions,
 } from "../../db/mariadb/connection.mjs";
 import { applyMariaDbMigrations, readMariaDbMigrations } from "../mariadb/migrations.mjs";
+import { backupFormat as format, uploadNamePattern as uploadKey } from "./backup_archive.mjs";
 import { cronConfig, ensurePrivateDirectory, envText, readSettings, settingsPath, writePrivate } from "./settings.mjs";
 
 /*
@@ -26,11 +28,9 @@ import { cronConfig, ensurePrivateDirectory, envText, readSettings, settingsPath
  * installer account, then applies this release's newer migrations.
  */
 
-const format = "rotapress-mariadb-backup";
 // The migration ledger and fixed lock rows belong to the schema, not the club.
 const schemaTables = new Set(["rotapress_migration", "transaction_lock"]);
 const settingsNames = ["rotapress.env", "migrator.env", "cron.curl"];
-const uploadKey = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,8}$/u;
 
 const digest = () => createHash("sha256");
 const fileDigest = (path) => digest().update(readFileSync(path)).digest("hex");
@@ -86,13 +86,27 @@ function uploadsIn(directory) {
   });
 }
 
-/** Writes a complete backup folder; the manifest is written last. */
-export async function createBackup({ files, migratorUrl, release = {}, reason = "operator" }) {
+/**
+ * Writes a complete backup folder; the manifest is written last. `progress` hears
+ * "database", "uploads" and "settings" as each part starts, with the folder. A
+ * backup that stops removes its unfinished folder.
+ */
+export async function createBackup({ files, migratorUrl, release = {}, reason = "operator", progress = () => undefined }) {
   ensurePrivateDirectory(files.backups);
   const stamp = new Date().toISOString().replace(/[-:]/gu, "").replace(/\.\d+Z$/u, "Z");
   const folder = join(files.backups, `rotapress-${stamp}`);
   if (existsSync(folder)) throw new Error("A backup with this timestamp already exists; try again.");
   ensurePrivateDirectory(folder);
+  try {
+    return await writeBackup({ files, migratorUrl, release, reason, progress, folder });
+  } catch (error) {
+    rmSync(folder, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function writeBackup({ files, migratorUrl, release, reason, progress, folder }) {
+  progress("database", folder);
   const connection = await open(migratorUrl);
   const tables = {};
   let migrations;
@@ -126,9 +140,11 @@ export async function createBackup({ files, migratorUrl, release = {}, reason = 
     await once(output, "close").catch(() => undefined);
     await connection.end();
   }
+  progress("uploads", folder);
   const uploads = uploadsIn(files.uploads);
   ensurePrivateDirectory(join(folder, "uploads"));
   for (const upload of uploads) copyFileSync(join(files.uploads, upload.name), join(folder, "uploads", upload.name));
+  progress("settings", folder);
   ensurePrivateDirectory(join(folder, "settings"));
   for (const name of settingsNames) {
     const source = join(files.directory, name);
@@ -138,7 +154,8 @@ export async function createBackup({ files, migratorUrl, release = {}, reason = 
     format,
     version: 1,
     createdAt: new Date().toISOString(),
-    // "update" backups are pruned by later automatic updates; others are kept.
+    // "update" backups are pruned by later automatic updates and to make room for
+    // backups requested in Settings ("owner"); others are kept.
     reason,
     release,
     migrations: migrations.map(({ tag, position, checksum }) => ({ tag, position, checksum })),

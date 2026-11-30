@@ -1,17 +1,20 @@
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import mysql from "mysql2/promise";
+import { backupArchive, listBackups, withheldTables } from "./backup_archive.mjs";
 import { rehearseUpdates } from "./check_updates.mjs";
 
 /*
  * Rehearses a shared-hosting installation of a built release on the local MariaDB
  * container (node scripts/pnpm.mjs mariadb:prepare), with cPanel-shaped database
- * accounts: installer, website start, health, cron, status, backup, a fresh
- * restore, refusals and automatic updates (check_updates.mjs). The site is the
+ * accounts: installer, website start, health, cron, status, backup, a backup
+ * requested in Settings and made by the scheduled task, a fresh restore of its
+ * download, refusals and automatic updates (check_updates.mjs). The site is the
  * release archive extracted as the stable application folder. Synthetic data only;
  * servers bind to loopback; generated credentials are never printed.
  * Usage: node scripts/pnpm.mjs release:check [--keep]
@@ -270,20 +273,42 @@ try {
   check(status.installed && status.database === "current", "status reports a current database");
   const backup = JSON.parse(cli(data, ["backup"]));
   check(existsSync(join(backup.folder, "manifest.json")), "backup writes database, uploads and keys", `${backup.tables} tables`);
+  // Settings → Backups: the website writes the request; the scheduled task's run
+  // makes the backup (its update check fails quietly against a closed loopback feed).
+  writeFileSync(join(data, "backup-request.json"), JSON.stringify({ id: randomUUID(), action: "backup", requestedAt: new Date().toISOString() }));
+  cli(data, ["update", "--scheduled", "--data", data], { ROTAPRESS_UPDATE_FEED: "http://127.0.0.1:9/" });
+  const backupStatus = JSON.parse(readFileSync(join(data, "backup-status.json"), "utf8"));
+  const requested = listBackups(join(data, "backups")).find((entry) => entry.reason === "owner");
+  check(backupStatus.lastResult?.outcome === "created" && backupStatus.running === null && Boolean(requested) &&
+    !existsSync(join(data, "backup-request.json")), "scheduled task makes the backup requested in Settings", backupStatus.lastResult?.message);
+  // The owner's download, extracted as File Manager would, is what the restore below uses.
+  const downloads = join(work, "download");
+  mkdirSync(downloads);
+  const download = await backupArchive(join(data, "backups"), requested.name);
+  await pipeline(download.stream, createWriteStream(join(downloads, download.filename)));
+  execFileSync("tar", ["-xzf", download.filename], { cwd: downloads, windowsHide: true });
+  const extracted = join(downloads, download.filename.replace(/\.tar\.gz$/u, ""));
+  const downloadedSettings = readFileSync(join(extracted, "settings", "rotapress.env"), "utf8");
+  check(!existsSync(join(extracted, "settings", "migrator.env")) && !downloadedSettings.includes("DATABASE_URL") &&
+    !downloadedSettings.includes(decodeURIComponent(runtimeUrl.password)) && downloadedSettings.includes("BETTER_AUTH_SECRET"),
+  "backup download keeps the keys a restore needs, without the installer account or database password");
   server.child.kill();
   await server.exited;
 
   const second = await provision("rpcheck2_");
   const restored = join(work, "restored");
-  const restore = JSON.parse(cli(restored, ["restore", backup.folder], {
+  const restore = JSON.parse(cli(restored, ["restore", extracted], {
     ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl,
   }));
-  check(restore.tables === backup.tables, "restore loads every table into a fresh database");
+  check(restore.tables === backup.tables, "restore of the downloaded backup loads every table into a fresh database");
+  // A download leaves out sign-in sessions, codes and connection tokens: everyone signs in again.
   const [original, copy] = [await counts("rpcheck1_rotapress"), await counts(second.database)];
-  check(JSON.stringify(original) === JSON.stringify(copy), "restored row counts match the original");
+  const club = (all) => Object.fromEntries(Object.entries(all).filter(([table]) => !withheldTables.has(table)));
+  check(JSON.stringify(club(original)) === JSON.stringify(club(copy)) && [...withheldTables].every((table) => copy[table] === 0),
+    "restored row counts match the original, without sessions, codes or connection tokens");
   let refusal = "";
   try {
-    cli(restored, ["restore", backup.folder], { ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl });
+    cli(restored, ["restore", extracted], { ROTAPRESS_RESTORE_MIGRATOR_URL: second.migratorUrl, ROTAPRESS_RESTORE_RUNTIME_URL: second.runtimeUrl });
   } catch (error) {
     refusal = String(error.stderr ?? "");
   }

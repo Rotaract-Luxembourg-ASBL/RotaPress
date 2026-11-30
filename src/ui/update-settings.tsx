@@ -29,7 +29,7 @@ const emailed: Record<string, string> = {
   skipped: "",
 };
 
-function ago(iso: string, now: number) {
+export function ago(iso: string, now: number) {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
   if (minutes < 1) return "less than a minute ago";
   if (minutes < 120) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;

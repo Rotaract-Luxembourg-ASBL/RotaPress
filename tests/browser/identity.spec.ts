@@ -12,6 +12,7 @@ import { automationJourney } from "./automation-journey";
 import { apiSecurityJourney } from "./api-security-journey";
 import { adminHeaderJourney } from "./admin-header-journey";
 import { updateSettingsJourney } from "./updates-journey";
+import { backupSettingsJourney } from "./backups-journey";
 import {
   memberWorkspaceJourney,
   domainSettingsJourney,
@@ -454,6 +455,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   });
   await domainSettingsJourney(page, smokeOrigin);
   await updateSettingsJourney(page);
+  await backupSettingsJourney(page);
   await page.goto("/setup");
   await expect(page.getByText("Your club is already set up.")).toBeVisible();
   await page.goto("/admin");

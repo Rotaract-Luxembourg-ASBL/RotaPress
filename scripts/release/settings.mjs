@@ -68,6 +68,10 @@ export function dataFiles(directory) {
     updateStatus: join(directory, "update-status.json"),
     updateLock: join(directory, "update.lock"),
     releaseStarted: join(directory, "release-started.json"),
+    // Backups from Settings: the owner's request (written by the website) and the
+    // backup task's progress and result. The update lock serves both tasks.
+    backupRequest: join(directory, "backup-request.json"),
+    backupStatus: join(directory, "backup-status.json"),
     uploads: join(directory, "uploads"),
     backups: join(directory, "backups"),
   };

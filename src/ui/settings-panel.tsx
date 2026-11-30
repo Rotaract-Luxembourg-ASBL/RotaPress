@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DomainSettings } from "./domain-settings";
 import { UpdateSettings } from "./update-settings";
+import { BackupSettings } from "./backup-settings";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
+import type { BackupWorkspace } from "@/core/installation/BackupService";
 import { useEffect, useState, type FormEvent } from "react";
 import { type AdminSettings, errorMessage, request, useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
@@ -144,7 +146,7 @@ function SettingsForm({
 export function SettingsPanel() {
   const params = useSearchParams();
   const [panel, setPanel] = useState(
-    ["general", "website", "security", "domains", "communications", "updates"].includes(
+    ["general", "website", "security", "domains", "communications", "updates", "backups"].includes(
       params.get("tab") ?? "",
     )
       ? params.get("tab")!
@@ -152,9 +154,11 @@ export function SettingsPanel() {
   );
   const [dirty, setDirty] = useState(false);
   const me = useCurrentUser();
-  // Updates exist only for prebuilt releases on shared Node hosting.
+  // Updates and backups exist only for prebuilt releases on shared Node hosting.
   const updates = useResource<UpdateWorkspace>("/api/admin/settings/updates");
   const updatesSupported = updates.data?.supported === true;
+  const backups = useResource<BackupWorkspace>("/api/admin/settings/backup");
+  const backupsSupported = backups.data?.supported === true;
   const tabs = [
     ["general", "Club & region"],
     ["website", "Website & SEO"],
@@ -162,6 +166,7 @@ export function SettingsPanel() {
     ["domains", "Domains"],
     ["communications", "Forms & notifications"],
     ...(updatesSupported || panel === "updates" ? [["updates", "Updates"]] : []),
+    ...(backupsSupported || panel === "backups" ? [["backups", "Backups"]] : []),
   ];
   function navigate(value: string) {
     if (dirty && !window.confirm("Leave without saving your settings?")) return;
@@ -242,6 +247,21 @@ export function SettingsPanel() {
                 data={updates.data?.supported ? updates.data : undefined}
                 error={updates.error}
                 refresh={updates.refresh}
+              />
+            ))}
+          {panel === "backups" &&
+            (backups.data && !backupsSupported ? (
+              <Notice kind="info">
+                This installation is backed up by its hosting, not from Settings.
+                Docker installations use the backup and restore commands in the
+                hosting guide.
+              </Notice>
+            ) : (
+              <BackupSettings
+                data={backups.data?.supported ? backups.data : undefined}
+                error={backups.error}
+                refresh={backups.refresh}
+                openUpdates={() => navigate("updates")}
               />
             ))}
           {panel === "communications" && (
