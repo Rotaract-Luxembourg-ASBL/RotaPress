@@ -50,7 +50,9 @@ function RulesEditor({
         <span>{title}</span>
       </label>
       {!earlier.length && (
-        <p className="field-help">Add an earlier question to build a rule.</p>
+        <p className="field-help">
+          Conditions use an earlier question. This is the first one.
+        </p>
       )}
       {value && (
         <>
@@ -65,8 +67,8 @@ function RulesEditor({
                 })
               }
             >
-              <option value="all">All conditions (AND)</option>
-              <option value="any">Any condition (OR)</option>
+              <option value="all">All conditions</option>
+              <option value="any">Any condition</option>
             </select>
           </label>
           {value.rules.map((rule, index) => {
@@ -257,12 +259,12 @@ export function FieldLogicEditor({
         open={Boolean(visibility || field.requiredWhen)}
       >
         <summary>
-          Question rules{visibility || field.requiredWhen ? " · Enabled" : ""}
+          Conditions{visibility || field.requiredWhen ? " · On" : ""}
         </summary>
         <div className="forms-condition form-stack">
           <p className="field-help">
-            Show a follow-up question or make an answer required based on
-            earlier answers. Combine up to six conditions using All or Any.
+            Show this question, or make it required, only when earlier answers
+            match.
           </p>
           <RulesEditor
             title="Show only when conditions match"
@@ -286,7 +288,7 @@ export function FieldLogicEditor({
         field.type,
       ) && (
         <details className="forms-advanced">
-          <summary>Answer validation</summary>
+          <summary>Answer limits</summary>
           <div className="forms-two-fields">
             {(field.type === "number"
               ? [

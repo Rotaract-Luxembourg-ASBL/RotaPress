@@ -8,19 +8,43 @@ visitor submitted.
 ## Author a form
 
 Open `/admin/forms`, choose **New form**, search the template gallery and try a
-template before creating a private draft.
+template before creating a private draft. The gallery starts with the everyday
+forms: **Contact**, **Membership interest** (no account needed; it collects
+interest only) and **Event sign-up** (names, guests and dietary needs; it does not
+limit places, which event registration does). **Membership application** is the
+form for applicants who sign in and are reviewed as members.
 
-The canvas shows the form beside its question properties. Insert questions at a
-chosen position, drag or use buttons to reorder, and use Undo/Redo while editing.
-Supported questions include short/long text, email, phone, dropdown, single and
-multiple choice, checkbox, date, time, consent, number, website and rating.
-Headings and page breaks organize up to 60 elements into up to ten pages.
-Choice questions support up to 30 distinct options. The Design tab controls
-themes, corners and spacing; individual questions can use full or half width.
+The **Build** tab shows the form as visitors will see it, with the selected
+question's settings beside it. **Add question** opens the list of question types;
+the round plus under a question adds one at that position. A new question opens
+with its wording selected, ready to be typed over.
 
-Each field has a label, help text and required setting. Use the consent label
-and help text for the wording visitors should read. Required consent must be
-checked. The published wording is retained with the response.
+Every question card has its own buttons: move up, move down, duplicate and
+delete. Deleting needs no confirmation because **Undo** brings the question back.
+To reorder, use those arrows, drag the handle, or focus the handle and press the
+up and down arrow keys. A question with conditions has to stay after the question
+it depends on, and the builder says so when a move is not possible.
+
+| Question type | What the visitor does |
+| --- | --- |
+| Short text, Long text | Types a few words or a longer message |
+| Email, Phone, Website link | Gives a contact detail, checked for its format |
+| Choose one, Dropdown | Picks one option, shown as a list or a menu |
+| Checkboxes | Ticks every option that applies |
+| Tick box, Consent | Ticks one box; consent keeps your exact wording |
+| Number, Rating, Date, Time | Gives a number, a score from 1 to 5 or 10, a day or a time |
+| Heading and text, New page | No answer: introduces a section or starts the next step |
+
+Choices are edited one per row, with their own add, move and delete buttons, up to
+30 per question. A form holds up to 60 items on up to ten pages. The Design tab
+controls themes, corners and spacing.
+
+Each question has its wording, answer type, an **Answer is required** tick box and
+help text shown under the question. **More options** holds an example answer and
+the width (full or half). **Conditions** and **Answer limits** stay folded until
+needed. Use the consent wording and help text for exactly what visitors should
+read. Required consent must be ticked. The published wording is retained with the
+response.
 
 A question can appear or become required when earlier answers meet All/Any
 conditions. Text, choice, multiple-selection and numeric comparisons are available.

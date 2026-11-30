@@ -1,45 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormDefinition, FormField } from "../form_schemas";
-import { fieldTypes } from "../form_schemas";
-import { isContentElement, MAX_FORM_ELEMENTS } from "../form_elements";
-import { FieldEditor, fieldLabels } from "./field-editor";
+import {
+  formSizeSummary,
+  isContentElement,
+  MAX_FORM_ELEMENTS,
+} from "../form_elements";
+import { FieldEditor } from "./field-editor";
+import { fieldGroups, fieldHints, fieldLabels } from "./field-names";
 import { FormDetails } from "./form-edit-panels";
 import { PublicFields } from "./public-fields";
 import { appearanceAttributes } from "./form-pages";
 import { Icon } from "@/ui/icon";
 import { Dialog } from "@/ui/dialog";
 
-const groups = [
-  {
-    title: "Contact & text",
-    types: ["text", "textarea", "email", "phone", "url"],
-  },
-  {
-    title: "Choices & numbers",
-    types: ["choice", "radio", "multiselect", "checkbox", "rating", "number"],
-  },
-  { title: "Date & consent", types: ["date", "time", "consent"] },
-  { title: "Structure", types: ["heading", "page_break"] },
-];
-const hints: Record<FormField["type"], string> = {
-  text: "A short answer",
-  textarea: "A longer message",
-  email: "A valid email address",
-  phone: "Contact telephone number",
-  url: "A website or portfolio link",
-  choice: "Choose from a dropdown",
-  radio: "Choose one visible option",
-  multiselect: "Choose several options",
-  checkbox: "One yes/no checkbox",
-  rating: "A score from 1 to 5 or 10",
-  number: "A number with optional limits",
-  date: "Pick a calendar date",
-  time: "Choose a time of day",
-  consent: "Agree to your exact wording",
-  heading: "Introduce a section with text",
-  page_break: "Start the next step of your form",
-};
+type CardAction = "reorder" | "up" | "down";
 
 export function FormBuildPanel({
   draft,
@@ -59,22 +34,48 @@ export function FormBuildPanel({
   onSelect: (id: string | null) => void;
   onChange: (draft: FormDefinition) => void;
   onUpdate: (index: number, field: FormField) => void;
-  onMove: (index: number, target: number) => void;
+  onMove: (index: number, target: number) => boolean;
   onRemove: (index: number) => void;
   onDuplicate: (index: number) => void;
-  onAdd: (type: FormField["type"], at: number) => void;
+  onAdd: (type: FormField["type"], at: number) => string | null;
 }) {
   const [inserting, setInserting] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [dragged, setDragged] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const list = useRef<HTMLOListElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const refocus = useRef<{ id: string; action: CardAction } | null>(null);
   const index = draft.fields.findIndex((field) => field.id === selected);
   const field = draft.fields[index];
+  const full = draft.fields.length >= MAX_FORM_ELEMENTS;
+  const order = draft.fields.map((item) => item.id).join(" ");
+
+  // Moving a card re-inserts it in the page, which drops keyboard focus.
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const card = Array.from(list.current?.children ?? []).find(
+      (item) => item.getAttribute("data-question") === target.id,
+    );
+    const button = card?.querySelector<HTMLButtonElement>(
+      `[data-action="${target.action}"]`,
+    );
+    (button && !button.disabled
+      ? button
+      : card?.querySelector<HTMLButtonElement>('[data-action="reorder"]')
+    )?.focus();
+  }, [order]);
+
   function addAt(position: number) {
     setSearch("");
     setInserting(position);
   }
   function select(id: string | null) {
+    setAdded(null);
     onSelect(id);
     if (window.innerWidth < 1100)
       requestAnimationFrame(() =>
@@ -83,39 +84,46 @@ export function FormBuildPanel({
           ?.scrollIntoView({ block: "start", behavior: "smooth" }),
       );
   }
+  function move(position: number, target: number, action: CardAction) {
+    if (target < 0 || target >= draft.fields.length) return;
+    const item = draft.fields[position];
+    if (!onMove(position, target)) {
+      setAnnouncement(`${item.label} could not be moved there.`);
+      return;
+    }
+    refocus.current = { id: item.id, action };
+    setAnnouncement(
+      `${item.label} moved to position ${target + 1} of ${draft.fields.length}.`,
+    );
+  }
+  const matches = (type: FormField["type"]) =>
+    `${fieldLabels[type]} ${fieldHints[type]}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
   return (
     <div className="form-studio">
       <section className="form-canvas-workspace" aria-label="Form canvas">
         <div className="form-canvas-toolbar">
           <div>
             <strong>Your form</strong>
-            <span>
-              {
-                draft.fields.filter((item) => !isContentElement(item.type))
-                  .length
-              }{" "}
-              questions ·{" "}
-              {1 +
-                draft.fields.filter((item) => item.type === "page_break")
-                  .length}{" "}
-              {draft.fields.some((field) => field.type === "page_break")
-                ? "pages"
-                : "page"}
-            </span>
+            <span>{formSizeSummary(draft.fields)}</span>
           </div>
           <button
             type="button"
             className="button button-outline"
-            disabled={disabled || draft.fields.length >= MAX_FORM_ELEMENTS}
+            disabled={disabled || full}
             onClick={() => addAt(draft.fields.length)}
           >
             <Icon name="plus" />
-            Add element
+            Add question
           </button>
         </div>
-        <p className="field-help">
-          Select a question to edit it. Drag its handle to reorder, or use Move
-          up and Move down in the editor.
+        <p className="field-help" id="form-reorder-help">
+          Select a question to change it. Move it with its arrows, by dragging
+          its handle, or with the arrow keys on the handle.
+        </p>
+        <p className="forms-visually-hidden" role="status">
+          {announcement}
         </p>
         <div
           className="form-canvas-sheet forms-public"
@@ -138,11 +146,13 @@ export function FormBuildPanel({
           <ol
             className="form-canvas-elements"
             data-layout={draft.layout ?? "stacked"}
+            ref={list}
           >
             {draft.fields.map((item, position) => (
               <li
                 key={item.id}
                 className="form-canvas-element"
+                data-question={item.id}
                 data-selected={selected === item.id}
                 data-drop-position={
                   dropTarget === position &&
@@ -180,9 +190,12 @@ export function FormBuildPanel({
                   <button
                     className="form-drag-handle"
                     type="button"
+                    data-action="reorder"
                     draggable={!disabled}
                     disabled={disabled}
-                    aria-label={`Drag ${item.label} to reorder`}
+                    aria-label={`Reorder ${item.label}`}
+                    aria-describedby="form-reorder-help"
+                    title="Drag to move, or use the arrow keys"
                     onDragStart={(event) => {
                       setDragged(position);
                       event.dataTransfer.effectAllowed = "move";
@@ -192,9 +205,20 @@ export function FormBuildPanel({
                       setDragged(null);
                       setDropTarget(null);
                     }}
+                    onKeyDown={(event) => {
+                      const step =
+                        event.key === "ArrowUp"
+                          ? -1
+                          : event.key === "ArrowDown"
+                            ? 1
+                            : 0;
+                      if (!step) return;
+                      event.preventDefault();
+                      move(position, position + step, "reorder");
+                    }}
                     onClick={() => select(item.id)}
                   >
-                    <Icon name="more" />
+                    <Icon name="grip" strokeWidth={2.6} />
                   </button>
                   <button
                     className="form-canvas-select"
@@ -206,10 +230,59 @@ export function FormBuildPanel({
                     {(item.condition ||
                       item.visibility ||
                       item.requiredWhen) && (
-                      <span className="forms-badge">Rules</span>
+                      <span className="forms-badge">Conditions</span>
                     )}
-                    <Icon name="edit" />
                   </button>
+                  <div
+                    className="form-canvas-tools"
+                    role="group"
+                    aria-label={`Actions for ${item.label}`}
+                  >
+                    <button
+                      type="button"
+                      className="forms-icon-button"
+                      data-action="up"
+                      disabled={disabled || position === 0}
+                      aria-label={`Move ${item.label} up`}
+                      title="Move up"
+                      onClick={() => move(position, position - 1, "up")}
+                    >
+                      <Icon name="up" />
+                    </button>
+                    <button
+                      type="button"
+                      className="forms-icon-button"
+                      data-action="down"
+                      disabled={
+                        disabled || position === draft.fields.length - 1
+                      }
+                      aria-label={`Move ${item.label} down`}
+                      title="Move down"
+                      onClick={() => move(position, position + 1, "down")}
+                    >
+                      <Icon name="down" />
+                    </button>
+                    <button
+                      type="button"
+                      className="forms-icon-button"
+                      disabled={disabled || full}
+                      aria-label={`Duplicate ${item.label}`}
+                      title="Duplicate"
+                      onClick={() => onDuplicate(position)}
+                    >
+                      <Icon name="duplicate" />
+                    </button>
+                    <button
+                      type="button"
+                      className="forms-icon-button"
+                      disabled={disabled || draft.fields.length <= 1}
+                      aria-label={`Delete ${item.label}`}
+                      title="Delete"
+                      onClick={() => onRemove(position)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </div>
                 </div>
                 <div
                   className="form-canvas-field"
@@ -219,7 +292,7 @@ export function FormBuildPanel({
                     <div className="form-canvas-break">
                       <Icon name="outline" />
                       <strong>{item.label}</strong>
-                      <span>Next page</span>
+                      <span>A new page starts here</span>
                     </div>
                   ) : (
                     <div inert>
@@ -242,10 +315,9 @@ export function FormBuildPanel({
                 <button
                   className="form-insert-here"
                   type="button"
-                  aria-label={`Insert after ${item.label}`}
-                  disabled={
-                    disabled || draft.fields.length >= MAX_FORM_ELEMENTS
-                  }
+                  aria-label={`Add a question after ${item.label}`}
+                  title="Add a question here"
+                  disabled={disabled || full}
                   onClick={() => addAt(position + 1)}
                 >
                   <Icon name="plus" />
@@ -260,14 +332,16 @@ export function FormBuildPanel({
         <div className="forms-actions">
           <button
             className="button button-outline"
-            disabled={disabled || draft.fields.length >= MAX_FORM_ELEMENTS}
+            disabled={disabled || full}
             onClick={() => addAt(draft.fields.length)}
           >
             <Icon name="plus" />
-            Add element
+            Add question
           </button>
           <span className="field-help">
-            {draft.fields.length}/{MAX_FORM_ELEMENTS} elements · Up to 10 pages
+            {full
+              ? `This form has the most items it can hold (${MAX_FORM_ELEMENTS}).`
+              : `${draft.fields.length} of ${MAX_FORM_ELEMENTS} items used`}
           </span>
         </div>
       </section>
@@ -282,12 +356,9 @@ export function FormBuildPanel({
             field={field}
             earlier={draft.fields.slice(0, index)}
             index={index}
-            count={draft.fields.length}
             disabled={disabled}
+            focusLabel={added === field.id}
             onChange={(next) => onUpdate(index, next)}
-            onMove={(direction) => onMove(index, index + direction)}
-            onRemove={() => onRemove(index)}
-            onDuplicate={() => onDuplicate(index)}
           />
         ) : (
           <fieldset className="forms-fieldset" disabled={disabled}>
@@ -296,24 +367,22 @@ export function FormBuildPanel({
         )}
       </aside>
       {inserting !== null && (
-        <Dialog title="Add an element" onClose={() => setInserting(null)}>
+        <Dialog
+          title="Add a question"
+          onClose={() => setInserting(null)}
+          initialFocusRef={searchBox}
+        >
           <div className="form-element-picker">
-            <p>Choose a question or add structure to your form.</p>
             <input
               type="search"
-              aria-label="Find an element"
-              placeholder="Search questions and layout…"
+              ref={searchBox}
+              aria-label="Find a question type"
+              placeholder="Search, for example “email” or “choice”"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            {groups.map((group) => {
-              const types = fieldTypes.filter(
-                (type) =>
-                  group.types.includes(type) &&
-                  `${fieldLabels[type]} ${hints[type]}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-              );
+            {fieldGroups.map((group) => {
+              const types = group.types.filter(matches);
               return types.length ? (
                 <section key={group.title}>
                   <h3>{group.title}</h3>
@@ -323,23 +392,21 @@ export function FormBuildPanel({
                         key={type}
                         type="button"
                         onClick={() => {
-                          onAdd(type, inserting);
+                          setAdded(onAdd(type, inserting));
                           setInserting(null);
                         }}
                       >
                         <strong>{fieldLabels[type]}</strong>
-                        <span>{hints[type]}</span>
+                        <span>{fieldHints[type]}</span>
                       </button>
                     ))}
                   </div>
                 </section>
               ) : null;
             })}
-            {!fieldTypes.some((type) =>
-              `${fieldLabels[type]} ${hints[type]}`
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            ) && <p>No matching elements. Try “choice” or “page”.</p>}
+            {!fieldGroups.some((group) => group.types.some(matches)) && (
+              <p>Nothing matches. Try “choice”, “date” or “page”.</p>
+            )}
           </div>
         </Dialog>
       )}

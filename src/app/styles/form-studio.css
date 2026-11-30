@@ -412,3 +412,108 @@
     grid-template-columns: 1fr;
   }
 }
+/* Question cards: move, copy and delete where the question is. */
+.forms-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.forms-icon-button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--muted);
+}
+.forms-icon-button svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.forms-icon-button:hover:not(:disabled),
+.forms-icon-button:focus-visible {
+  border-color: var(--line);
+  background: #fff;
+  color: inherit;
+}
+.forms-icon-button:disabled {
+  opacity: 0.35;
+}
+.form-canvas-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.form-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  border-radius: 0.35rem;
+  color: var(--muted);
+  touch-action: none;
+}
+.form-drag-handle:hover,
+.form-drag-handle:focus-visible {
+  background: #fff;
+  color: inherit;
+}
+.form-canvas-select {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.form-canvas-element-bar {
+  gap: 0.25rem;
+}
+.forms-field-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.forms-field-editor-heading h2 {
+  margin: 0;
+}
+.forms-choice-editor {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.forms-choice-editor legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.forms-choice-editor ol {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.forms-choice-editor li {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.forms-choice-editor li input {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0.25rem;
+}
+.forms-choice-editor > .button {
+  justify-self: start;
+}

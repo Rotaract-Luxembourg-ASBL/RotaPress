@@ -6,7 +6,7 @@ export async function formTemplateJourney(page: Page, visitor: Page) {
   await page.goto("/admin/forms");
   await page.getByRole("button", { name: "New form", exact: true }).click();
   const templates = page.getByRole("group", { name: "Form templates" });
-  await expect(templates.getByRole("button")).toHaveCount(12);
+  await expect(templates.getByRole("button")).toHaveCount(14);
   await templates.getByRole("button", { name: /^Volunteer interest / }).click();
   await page.getByRole("button", { name: /^Continue with/ }).click();
   await expect(page.locator(".forms-template-description")).toContainText(
@@ -96,12 +96,12 @@ export async function formTemplateJourney(page: Page, visitor: Page) {
     .click();
   const copy = page.locator(".forms-field-editor").filter({
     has: page
-      .getByRole("textbox", { name: "Field label", exact: true })
+      .getByRole("textbox", { name: "Question", exact: true })
       .and(page.locator('input[value="Phone number (copy)"]')),
   });
   await expect(copy).toHaveCount(1);
   await copy
-    .getByRole("textbox", { name: "Field label", exact: true })
+    .getByRole("textbox", { name: "Question", exact: true })
     .fill("Alternative phone");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
@@ -115,7 +115,7 @@ export async function formTemplateJourney(page: Page, visitor: Page) {
     .click();
   await expect(
     page
-      .getByRole("textbox", { name: "Field label", exact: true })
+      .getByRole("textbox", { name: "Question", exact: true })
       .and(page.locator('input[value="Alternative phone"]')),
   ).toBeVisible();
   const saved = (await page.request

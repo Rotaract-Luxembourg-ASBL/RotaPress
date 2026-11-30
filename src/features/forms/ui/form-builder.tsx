@@ -13,16 +13,39 @@ import type { FormDto } from "../form_types";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
-import { fieldLabels } from "./field-editor";
+import { newQuestionLabels } from "./field-names";
 import { Icon } from "@/ui/icon";
 import { DraftPreview, FormSharePanel } from "./form-edit-panels";
 import { FormBuildPanel } from "./form-canvas";
 import { FormDesignPanel } from "./form-design-panel";
-import { hasOptions, MAX_FORM_ELEMENTS } from "../form_elements";
+import {
+  hasOptions,
+  isContentElement,
+  MAX_FORM_ELEMENTS,
+} from "../form_elements";
 import { FormSettingsPanel } from "./form-settings";
 import { ScopedEmailTemplates } from "@/integrations/email/ui/scoped-email-templates";
 import { FormArchiveAction, formArchiveMessage } from "./form-archive-action";
 import { ruleSources } from "../form_logic";
+
+/** Says which question a draft cannot be saved with, and what to do about it. */
+function saveProblem(
+  path: PropertyKey[],
+  message: string,
+  draft: FormDefinition,
+): string {
+  if (path[0] !== "fields" || typeof path[1] !== "number")
+    return path[0] === "title" ? "Give your form a title." : message;
+  const field = draft.fields[path[1]];
+  const name = `${field && isContentElement(field.type) ? "Item" : "Question"} ${path[1] + 1}${field?.label.trim() ? ` (“${field.label.trim()}”)` : ""}`;
+  if (path[2] === "label") return `${name} needs its wording.`;
+  if (
+    path[2] === "options" ||
+    (field && hasOptions(field.type) && !field.options.length)
+  )
+    return `${name}: fill in or delete the empty choice, and keep at least one.`;
+  return `${name}: ${message}`;
+}
 
 function Builder({
   initial,
@@ -43,6 +66,8 @@ function Builder({
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // Only a failed save or publish can be resolved by loading the saved draft.
+  const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState<string>();
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft);
   const canEdit = saved.event ? saved.event.canEdit : true;
@@ -76,6 +101,12 @@ function Builder({
     };
   }, [dirty, emailDirty]);
 
+  /** A problem the person can fix on this screen, without reloading. */
+  function explain(text: string) {
+    setFailed(false);
+    setError(text);
+  }
+
   function change(next: FormDefinition) {
     setPast((items) => [...items.slice(-39), draft]);
     setFuture([]);
@@ -85,21 +116,22 @@ function Builder({
 
   async function operate(operation: "save" | "publish") {
     setError(undefined);
+    setFailed(false);
     setMessage(undefined);
     if (operation === "save" || dirty) {
       const result = formDefinitionSchema.safeParse(draft);
       if (!result.success) {
-        setError(
-          result.error.issues
-            .map((issue) => {
-              const index =
-                issue.path[0] === "fields" && typeof issue.path[1] === "number"
-                  ? issue.path[1] + 1
-                  : null;
-              return `${index ? `Field ${index}: ` : ""}${issue.message}`;
-            })
-            .join(" "),
-        );
+        const first = result.error.issues[0];
+        const position =
+          first.path[0] === "fields" && typeof first.path[1] === "number"
+            ? first.path[1]
+            : null;
+        // Open the question that needs attention instead of only naming it.
+        if (position !== null) {
+          setSelected(draft.fields[position]?.id ?? null);
+          setTab("build");
+        }
+        setError(saveProblem(first.path, first.message, draft));
         return;
       }
     }
@@ -138,6 +170,7 @@ function Builder({
       );
     } catch (cause) {
       setError(`${errorMessage(cause)} Your entered changes are still here.`);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -156,8 +189,8 @@ function Builder({
             !field.options.includes(String(candidate.condition!.equals))),
       )
     ) {
-      setError(
-        "A follow-up question uses this answer. Update its visibility condition before changing this field's type or removing that choice.",
+      explain(
+        "Another question is shown or required depending on this answer. Change that question's conditions before changing this answer type or choice.",
       );
       return;
     }
@@ -182,8 +215,9 @@ function Builder({
     setSelected(fields[index + 1].id);
   }
 
-  function moveField(index: number, target: number) {
-    if (index === target || target < 0 || target >= draft.fields.length) return;
+  function moveField(index: number, target: number): boolean {
+    if (index === target || target < 0 || target >= draft.fields.length)
+      return false;
     const fields = [...draft.fields];
     const [moved] = fields.splice(index, 1);
     fields.splice(target, 0, moved);
@@ -197,13 +231,14 @@ function Builder({
         ),
       )
     ) {
-      setError(
-        "A conditional field must stay after the field it depends on. Change its condition before moving it here.",
+      explain(
+        "A question with conditions must stay after the question it depends on. Change its conditions before moving it here.",
       );
-      return;
+      return false;
     }
     setError(undefined);
     change({ ...draft, fields });
+    return true;
   }
 
   function removeField(index: number) {
@@ -212,8 +247,8 @@ function Builder({
         ruleSources(field).includes(draft.fields[index].id),
       )
     ) {
-      setError(
-        "Another field depends on this answer. Remove that condition before removing this field.",
+      explain(
+        "Another question is shown or required depending on this answer. Remove that condition before deleting this question.",
       );
       return;
     }
@@ -226,8 +261,8 @@ function Builder({
     );
   }
 
-  function addField(newType: FormField["type"], at: number) {
-    if (draft.fields.length >= MAX_FORM_ELEMENTS) return;
+  function addField(newType: FormField["type"], at: number): string | null {
+    if (draft.fields.length >= MAX_FORM_ELEMENTS) return null;
     const id = `field_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
     setSelected(id);
     change({
@@ -237,15 +272,16 @@ function Builder({
         {
           id,
           type: newType,
-          label: fieldLabels[newType],
+          label: newQuestionLabels[newType],
           description: "",
           required: false,
-          options: hasOptions(newType) ? ["First option", "Second option"] : [],
+          options: hasOptions(newType) ? ["First choice", "Second choice"] : [],
           condition: null,
         },
         ...draft.fields.slice(at),
       ],
     });
+    return id;
   }
 
   const canRead = saved.event
@@ -435,20 +471,22 @@ function Builder({
       {error && (
         <Notice>
           {error}{" "}
-          <button
-            className="inline-button"
-            onClick={() => {
-              if (
-                !dirty ||
-                window.confirm(
-                  "Replace your entered changes with the latest saved draft?",
+          {failed && (
+            <button
+              className="inline-button"
+              onClick={() => {
+                if (
+                  !dirty ||
+                  window.confirm(
+                    "Replace your entered changes with the latest saved draft?",
+                  )
                 )
-              )
-                reload();
-            }}
-          >
-            Reload saved version
-          </button>
+                  reload();
+              }}
+            >
+              Reload saved version
+            </button>
+          )}
         </Notice>
       )}
       {message && <Notice kind="success">{message}</Notice>}

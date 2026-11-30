@@ -1,148 +1,103 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { FieldLogicEditor } from "./field-logic-editor";
-import { fieldTypes, type FormField } from "../form_schemas";
+import { ChoiceListEditor } from "./choice-list-editor";
 import {
-  hasOptions,
-  isContentElement,
-  MAX_FORM_ELEMENTS,
-} from "../form_elements";
-
-export const fieldLabels: Record<FormField["type"], string> = {
-  text: "Short text",
-  email: "Email address",
-  phone: "Phone number",
-  textarea: "Long text",
-  choice: "Choice",
-  checkbox: "Checkbox",
-  date: "Date",
-  consent: "Consent",
-  number: "Number",
-  radio: "Single choice",
-  multiselect: "Multiple choice",
-  url: "Website address",
-  time: "Time",
-  rating: "Rating",
-  heading: "Heading & text",
-  page_break: "Page break",
-};
+  acceptsPlaceholder,
+  fieldGroups,
+  fieldLabels,
+  labelName,
+} from "./field-names";
+import type { FormField } from "../form_schemas";
+import { hasOptions, isContentElement } from "../form_elements";
 
 export function FieldEditor({
   field,
   earlier,
   index,
-  count,
   disabled,
+  focusLabel,
   onChange,
-  onMove,
-  onRemove,
-  onDuplicate,
 }: {
   field: FormField;
   earlier: FormField[];
   index: number;
-  count: number;
   disabled: boolean;
+  /** A question that was just added starts with its wording selected. */
+  focusLabel: boolean;
   onChange: (next: FormField) => void;
-  onMove: (direction: -1 | 1) => void;
-  onRemove: () => void;
-  onDuplicate: () => void;
 }) {
+  const label = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusLabel) return;
+    label.current?.focus();
+    label.current?.select();
+  }, [focusLabel]);
+  const question = !isContentElement(field.type);
+  const hasMore = question && (field.width ?? "auto") !== "auto";
   return (
-    <details className="forms-field-editor" open>
-      <summary>
-        <span>
-          {index + 1}. {field.label || "Untitled field"}
-        </span>
+    <section className="forms-field-editor" aria-label="Question settings">
+      <header className="forms-field-editor-heading">
+        <h2>
+          {question ? "Question" : "Item"} {index + 1}
+        </h2>
         <span className="forms-badge">{fieldLabels[field.type]}</span>
-      </summary>
+      </header>
       <fieldset disabled={disabled} className="form-stack forms-fieldset">
-        <div className="forms-two-fields">
-          <label>
-            Field label
-            <input
-              value={field.label}
-              maxLength={200}
-              onChange={(event) =>
-                onChange({ ...field, label: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Field type
-            <select
-              value={field.type}
-              onChange={(event) => {
-                const type = event.target.value as FormField["type"];
-                onChange({
-                  ...field,
-                  type,
-                  validation: undefined,
-                  ratingScale: undefined,
-                  required: isContentElement(type) ? false : field.required,
-                  requiredWhen: isContentElement(type)
-                    ? undefined
-                    : field.requiredWhen,
-                  visibility:
-                    type === "page_break" ? undefined : field.visibility,
-                  condition: type === "page_break" ? null : field.condition,
-                  options: hasOptions(type)
-                    ? field.options.length
-                      ? field.options
-                      : ["First option", "Second option"]
-                    : [],
-                });
-              }}
-            >
-              {fieldTypes.map((type) => (
-                <option key={type} value={type}>
-                  {fieldLabels[type]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         <label>
-          Help text
-          <textarea
-            rows={2}
-            maxLength={1500}
-            value={field.description}
+          {labelName(field.type)}
+          <input
+            ref={label}
+            value={field.label}
+            maxLength={200}
             onChange={(event) =>
-              onChange({ ...field, description: event.target.value })
+              onChange({ ...field, label: event.target.value })
             }
           />
         </label>
+        <label>
+          Answer type
+          <select
+            value={field.type}
+            onChange={(event) => {
+              const type = event.target.value as FormField["type"];
+              onChange({
+                ...field,
+                type,
+                validation: undefined,
+                ratingScale: undefined,
+                required: isContentElement(type) ? false : field.required,
+                requiredWhen: isContentElement(type)
+                  ? undefined
+                  : field.requiredWhen,
+                visibility:
+                  type === "page_break" ? undefined : field.visibility,
+                condition: type === "page_break" ? null : field.condition,
+                options: hasOptions(type)
+                  ? field.options.length
+                    ? field.options
+                    : ["First choice", "Second choice"]
+                  : [],
+              });
+            }}
+          >
+            {fieldGroups.map((group) => (
+              <optgroup key={group.title} label={group.title}>
+                {group.types.map((type) => (
+                  <option key={type} value={type}>
+                    {fieldLabels[type]}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         {hasOptions(field.type) && (
-          <label>
-            Choices, one per line
-            <textarea
-              rows={4}
-              value={field.options.join("\n")}
-              onChange={(event) =>
-                onChange({ ...field, options: event.target.value.split("\n") })
-              }
-            />
-            <span className="field-help">
-              Use up to 30 distinct choices. Remove empty lines before saving.
-            </span>
-          </label>
-        )}
-        {!isContentElement(field.type) && (
-          <label className="forms-check">
-            <input
-              type="checkbox"
-              checked={field.required}
-              onChange={(event) =>
-                onChange({ ...field, required: event.target.checked })
-              }
-            />
-            <span>
-              {field.type === "consent"
-                ? "Consent is required"
-                : "Answer is required"}
-            </span>
-          </label>
+          <ChoiceListEditor
+            options={field.options}
+            onChange={(options) => onChange({ ...field, options })}
+          />
         )}
         {field.type === "rating" && (
           <label>
@@ -161,48 +116,77 @@ export function FieldEditor({
             </select>
           </label>
         )}
-        {!isContentElement(field.type) && (
-          <div className="form-stack">
-            <label>
-              Question width
-              <select
-                value={field.width ?? "auto"}
-                onChange={(event) =>
-                  onChange({
-                    ...field,
-                    width: event.target.value as FormField["width"],
-                  })
-                }
-              >
-                <option value="auto">Use form layout</option>
-                <option value="full">Full width</option>
-                <option value="half">Half width on wide screens</option>
-              </select>
-            </label>
-            {["text", "textarea", "email", "phone", "url", "number"].includes(
-              field.type,
-            ) && (
-              <label>
-                Placeholder
-                <input
-                  maxLength={160}
-                  value={field.placeholder ?? ""}
-                  onChange={(event) =>
-                    onChange({ ...field, placeholder: event.target.value })
-                  }
-                />
-                <span className="field-help">
-                  An example answer. The label stays visible.
-                </span>
-              </label>
-            )}
-          </div>
+        {question && (
+          <label className="forms-check">
+            <input
+              type="checkbox"
+              checked={field.required}
+              onChange={(event) =>
+                onChange({ ...field, required: event.target.checked })
+              }
+            />
+            <span>
+              {field.type === "consent"
+                ? "Consent is required"
+                : "Answer is required"}
+            </span>
+          </label>
         )}
-        {field.type === "consent" && (
-          <p className="field-help">
-            Write the exact consent wording in the field label and help text.
-            The published wording is kept with each submission.
-          </p>
+        <label>
+          {field.type === "heading" ? "Text under the heading" : "Help text"}
+          <textarea
+            rows={2}
+            maxLength={1500}
+            value={field.description}
+            onChange={(event) =>
+              onChange({ ...field, description: event.target.value })
+            }
+          />
+          {question && (
+            <span className="field-help">
+              {field.type === "consent"
+                ? "Shown under the wording and kept with every response."
+                : "Shown under the question."}
+            </span>
+          )}
+        </label>
+        {question && (
+          <details className="forms-advanced" open={hasMore || undefined}>
+            <summary>More options</summary>
+            <div className="form-stack forms-advanced-content">
+              {acceptsPlaceholder(field.type) && (
+                <label>
+                  Example answer
+                  <input
+                    maxLength={160}
+                    value={field.placeholder ?? ""}
+                    onChange={(event) =>
+                      onChange({ ...field, placeholder: event.target.value })
+                    }
+                  />
+                  <span className="field-help">
+                    Shown in grey inside the empty box.
+                  </span>
+                </label>
+              )}
+              <label>
+                Width
+                <select
+                  value={field.width ?? "auto"}
+                  onChange={(event) =>
+                    onChange({
+                      ...field,
+                      width: event.target.value as FormField["width"],
+                    })
+                  }
+                >
+                  <option value="auto">Same as the form</option>
+                  <option value="full">Full width</option>
+                  <option value="half">Half width on wide screens</option>
+                </select>
+              </label>
+            </div>
+          </details>
         )}
         {field.type !== "page_break" && (
           <FieldLogicEditor
@@ -211,41 +195,7 @@ export function FieldEditor({
             onChange={onChange}
           />
         )}
-        <div className="forms-field-tools">
-          <button
-            type="button"
-            disabled={count >= MAX_FORM_ELEMENTS}
-            onClick={onDuplicate}
-            aria-label={`Duplicate ${field.label || "field"}`}
-          >
-            Duplicate field
-          </button>
-          <button
-            type="button"
-            disabled={index === 0}
-            onClick={() => onMove(-1)}
-            aria-label={`Move ${field.label || "field"} up`}
-          >
-            Move up
-          </button>
-          <button
-            type="button"
-            disabled={index === count - 1}
-            onClick={() => onMove(1)}
-            aria-label={`Move ${field.label || "field"} down`}
-          >
-            Move down
-          </button>
-          <button
-            type="button"
-            disabled={count <= 1}
-            onClick={onRemove}
-            aria-label={`Remove ${field.label || "field"}`}
-          >
-            Remove field
-          </button>
-        </div>
       </fieldset>
-    </details>
+    </section>
   );
 }
