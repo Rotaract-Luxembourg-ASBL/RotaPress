@@ -46,10 +46,19 @@ jobs:
           version="${base%.*}.$(git rev-list --count --first-parent "$SHA")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           git fetch --quiet origin main
+          # Right after CI completes, the runs list can still omit it as successful
+          # (seen on 5bb026c, 5 s later), so ask again for up to a minute.
+          ci_passed() {
+            for attempt in 1 2 3 4 5 6 7; do
+              [ "$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success --json databaseId --jq length)" != "0" ] && return 0
+              [ "$attempt" = 7 ] || sleep 10
+            done
+            return 1
+          }
           publish=true
           if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
             echo "A newer commit is on main; its own run publishes it."; publish=false
-          elif [ "$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success --json databaseId --jq length)" = "0" ]; then
+          elif ! ci_passed; then
             echo "CI has not passed for $SHA."; exit 1
           elif [ "$(node -p 'require("./scripts/release/update-keys.json").keys.length')" = "0" ]; then
             echo "No signing key in scripts/release/update-keys.json yet; merge the change that signing.mjs setup made."; publish=false
