@@ -84,6 +84,8 @@ async function installed(page: Page, current: Installer) {
   await expect(page.getByText("Not set up yet")).toBeVisible();
   await expect(page.locator("#cron-command")).toContainText("cron.curl");
   await expect(page.locator("#setup-link")).toContainText("https://club.rotapress-example.org/setup#setup=");
+  // An expired link is renewed from the status page, without Terminal.
+  await expect(page.locator("main")).toContainText("Link expired? Open https://club.rotapress-example.org/install and choose Email a new setup link.");
   await expect(page.locator("main")).toContainText("The website account can only read and change club data");
   // The synthetic SMTP server does not exist: the link stays on the page and in the private file.
   await expect(page.locator("main")).toContainText("The setup email could not be sent.");

@@ -119,6 +119,8 @@ export const sendSetupEmail = (site, setupLink, dependencies) =>
       "",
       setupLink,
       "",
+      `If it expires, open ${site.appUrl}/install and choose Email a new setup link. RotaPress then emails a new link to this address.`,
+      "",
       "Do not forward this email. If you did not install RotaPress, you can ignore it: the link only works together with access to this mailbox.",
     ].join("\n"),
   }, dependencies);

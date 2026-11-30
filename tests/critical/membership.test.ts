@@ -24,6 +24,7 @@ import { OrganizationService } from "../../src/core/organization/OrganizationSer
 import { MembershipService } from "../../src/features/members/MembershipService";
 import type { Database } from "../../src/infrastructure/database/client";
 import { installationEmailChecks } from "./installation-email-cases";
+import { installationLinkChecks } from "./installation-link-cases";
 import { installationTemplateChecks } from "./installation-template-cases";
 import { defaultClubProfile } from "../../src/core/organization/club_profile";
 import { membershipWorkspaceChecks } from "./membership-workspace-cases";
@@ -41,6 +42,7 @@ let authorization: AuthorizationService;
 let installationService: InstallationService<Transaction>;
 let members: MembershipService;
 installationEmailChecks(() => ({ db, actor: syntheticActor, prepareClaim }));
+installationLinkChecks(() => ({ db, actor: syntheticActor, prepareClaim }));
 installationTemplateChecks(() => ({
   db,
   authorization,
