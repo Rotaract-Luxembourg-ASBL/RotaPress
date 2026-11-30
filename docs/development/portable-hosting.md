@@ -411,6 +411,15 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   a time; results go to `update-status.json` and to the owners by email. The
   website writes only `update-settings.json` (automatic on or off) and
   `update-request.json` (Update now), from Settings → Updates (owners only).
+- **Backups from Settings** (`backup_task.mjs`, `backup_archive.mjs`): the website
+  writes `backup-request.json` (Back up now, owners only); the same scheduled run
+  takes it after its update work under the update lock, checks free disk space,
+  runs `createBackup` with the installer account and records progress and the
+  result in `backup-status.json`. At most 10 backups are kept by deleting only the
+  oldest automatic (before-update) ones. The website lists finished backups and
+  streams an owner's download (recent sign-in, audited, `no-store`) as a `.tar.gz`
+  that `restore` accepts once extracted, without `migrator.env` or the database
+  address and password.
 
 ### Phase 4: acceptance on `dev`
 

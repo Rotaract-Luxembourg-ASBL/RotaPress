@@ -10,6 +10,8 @@ import { MemberAccountService } from "@/features/members/MemberAccountService";
 import { DomainService } from "@/core/organization/DomainService";
 import { UpdateService } from "@/core/installation/UpdateService";
 import { UpdateFiles } from "@/infrastructure/hosting/update_files";
+import { BackupService } from "@/core/installation/BackupService";
+import { BackupFiles } from "@/infrastructure/hosting/backup_files";
 import { db } from "@/infrastructure/database/client";
 import { AuthorizationService } from "@/core/authorization/AuthorizationService";
 import { FeatureService } from "@/core/features/FeatureService";
@@ -215,6 +217,10 @@ const eventWebsite = new EventWebsiteService(
   cms,
   lumaLinks,
 );
+const updateFiles =
+  config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
+    ? new UpdateFiles(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT)
+    : null;
 const calendarReader = new CalendarReader(db, () =>
   eventWebsite.publicList("en"),
 );
@@ -249,13 +255,16 @@ export const services = {
   eventDirectory,
   account: new MemberAccountService(db),
   domains: new DomainService(db, authorization, config.APP_URL),
-  // Automatic updates exist only for prebuilt releases on shared Node hosting.
-  updates: new UpdateService(
+  // Automatic updates and backups from Settings exist only for prebuilt releases
+  // on shared Node hosting; Docker keeps its own documented backup.
+  updates: new UpdateService(db, authorization, updateFiles),
+  backups: new BackupService(
     db,
     authorization,
     config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
-      ? new UpdateFiles(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT)
+      ? new BackupFiles(config.ROTAPRESS_DATA_DIR, config.BETTER_AUTH_SECRET)
       : null,
+    updateFiles,
   ),
   purchases,
   eventEntries,

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup, restoreBackup } from "./backup.mjs";
+import { runBackupRequest } from "./backup_task.mjs";
 import { schemaState } from "./gate.mjs";
 import { recoverOwner } from "./owner_recovery.mjs";
 import { cronCommand, dataDirectory, dataFiles, readSettings, releaseRoot, updateCommand } from "./settings.mjs";
@@ -22,7 +23,8 @@ const usage = `Usage: node scripts/release/cli.mjs <command>
                          ROTAPRESS_RESTORE_RUNTIME_URL, optional ROTAPRESS_RESTORE_SITE_URL)
   update                 Install the latest signed release now (backup, migrations, switch, check)
   update --scheduled     The scheduled task's run: finish database updates, check and install
-                         automatic updates, quietly (--data <folder> names the data folder)
+                         automatic updates, then make a backup requested in Settings, quietly
+                         (--data <folder> names the data folder)
   cron                   Print the scheduled task commands
   recover-owner <email>  Revoke the owner's sessions and issue a 15-minute recovery claim`;
 
@@ -67,8 +69,14 @@ async function main() {
   if (command === "cron")
     return process.stdout.write(`${cronCommand(files)}\n${updateCommand(files) ?? "Automatic updates: see the automatic updates guide."}\n`);
   if (command === "update") {
-    const result = await runUpdater({ files, releaseRoot, request: values.scheduled ? undefined : { action: "update" } });
-    // The scheduled task stays quiet: owners receive results by email and in Settings, Updates.
+    let result;
+    try {
+      result = await runUpdater({ files, releaseRoot, request: values.scheduled ? undefined : { action: "update" } });
+    } finally {
+      // Then a backup asked for in Settings → Backups, under the same lock.
+      if (values.scheduled) await runBackupRequest({ files, release: release() });
+    }
+    // The scheduled task stays quiet: owners receive results by email and in Settings.
     return values.scheduled ? undefined : print(result);
   }
   if (command === "backup") {

@@ -70,8 +70,9 @@ and accounts through cPanel, checks the hosting in the browser and shows install
 progress, a cron endpoint with a status page, backup, restore, gated deployment
 and signed automatic updates run by the scheduled task is described in
 [shared hosting](../guides/shared-hosting.md); live acceptance on the maintainers'
-`dev` site is next, and no signed release has been published yet. Restores and
-owner recovery on shared hosting still need Terminal or SSH.
+`dev` site is next, and no signed release has been published yet. Owners make
+and download backups in Settings → Backups through the same scheduled task.
+Restores and owner recovery on shared hosting still need Terminal or SSH.
 
 ## Release priorities
 

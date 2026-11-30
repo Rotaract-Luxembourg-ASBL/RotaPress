@@ -220,6 +220,41 @@ database. Migrations are forward-only: to go back after an update that changed
 the database, restore the backup taken before it together with the previous
 release.
 
+## Back up
+
+The owner makes backups in **Settings → Backups**, without Terminal. They run
+from the update task ([Add the update task](automatic-updates.md#add-the-update-task)),
+so add it first; administrators see the same page without its buttons.
+
+1. Choose **Back up now**. Within five minutes the update task checks the free
+   disk space and saves the database, the uploaded files and the website's keys
+   from one moment to `rotapress-data/backups`. The page shows its progress; you
+   can leave it. The website keeps working.
+2. The backup appears under **Saved backups** with its date, size and what it
+   holds. **Download** saves it to your computer as
+   `rotapress-backup-<date>.tar.gz`. Downloading needs a sign-in from the last 12
+   hours (choose **Confirm your identity** otherwise) and is recorded in the
+   audit log, as is each request.
+
+The list also shows the backups taken automatically before updates and those
+made with `node rotapress.mjs backup`. RotaPress keeps at most 10. When there are
+more, it deletes the oldest backups taken before updates; it never deletes
+backups made with **Back up now** or in Terminal. When those alone reach 10,
+**Back up now** explains that you need to delete some first: download the ones
+you want to keep, then delete their folders in File Manager under
+`rotapress-data/backups`.
+
+A download is private: it holds every member's details and the keys a
+[restore](#advanced-operation) needs (sign-in secret, the key that protects
+stored service passwords, the email sender and the scheduled-jobs key). It never
+holds the database passwords or the installer account; a restore creates new
+ones. Keep downloads offline or in encrypted storage. Downloads are streamed from
+the private data folder through an owner-only address that cannot be guessed and
+is never cached; nothing is placed under `public_html`.
+
+Docker installations do not show Backups; they use the
+[hosting guide's backup and restore](hosting.md#updates-and-backups).
+
 ## Automated deployment from GitHub
 
 The repository's **Deploy dev** workflow deploys `main` to one site after CI
@@ -264,7 +299,8 @@ node rotapress.mjs recover-owner owner@your-club.org
 **Backups** contain every table from one consistent snapshot, the private uploads
 and the keys needed to decrypt stored credentials. Treat a backup folder as
 secret, keep copies off the server, and include `rotapress-data` in your host's
-own backups.
+own backups. Owners can also make and download backups in
+[Settings → Backups](#back-up).
 
 **Owner recovery** revokes the owner's sessions and writes a 15-minute claim to
 `rotapress-data/recovery-claim.txt`. The owner signs in again with their verified
@@ -280,6 +316,10 @@ ROTAPRESS_RESTORE_MIGRATOR_URL='mariadb://cpuser_rotapressmigrator:…@localhost
 ROTAPRESS_RESTORE_RUNTIME_URL='mariadb://cpuser_rotapressapp:…@localhost:3306/cpuser_rotapress' \
 node rotapress.mjs restore ~/rotapress-data/backups/rotapress-20261129T153000Z
 ```
+
+To restore a downloaded backup, upload the `.tar.gz` file and choose **Extract**
+in File Manager (or run `tar -xzf rotapress-backup-<date>.tar.gz`), then pass the
+extracted `rotapress-backup-<date>` folder to `restore`.
 
 Set `ROTAPRESS_RESTORE_SITE_URL` to move the club to another address. RotaPress
 migrates the empty database to the backup's schema, loads every row, applies any
@@ -299,6 +339,8 @@ an experienced operator.
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
 | The installer page appears after installing | Another application process is still starting. Wait a moment or restart the application |
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
+| Settings → Backups says there is not enough free disk space | The backup needs about the size of the uploads plus twice the database, and 100 MB more. Download old backups and delete them in File Manager (`rotapress-data/backups`), or ask your host for more space |
+| A requested backup does not start | The update task makes it on its next run; while an update runs, it waits. Check that Settings → Updates does not say the task has stopped |
 | Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
 | After re-creating the application, the website still shows the old version | The web server (LiteSpeed) keeps the old process; Restart does not replace it. The update task ends it within five minutes ([automatic updates](automatic-updates.md#update-by-uploading-a-version)) |
 | Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
@@ -327,8 +369,11 @@ setup links or email codes.
   reach the cPanel program, so the installer says so and you create the database
   in MySQL Databases ([Without cPanel's database tools](#without-cpanels-database-tools)).
   RotaPress does not accept cPanel passwords or API tokens instead.
-- Backups on demand, restores and owner recovery still need Terminal or SSH.
-  Updates run from the update task ([automatic updates](automatic-updates.md)).
+- Restores and owner recovery still need Terminal or SSH. Backups on demand
+  ([Settings → Backups](#back-up)) and updates
+  ([automatic updates](automatic-updates.md)) run from the update task.
+- The free-space check reads the server's disk; a hosting plan's quota may be
+  lower. A backup that runs out of space stops and removes what it wrote.
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
 - Client addresses: behind the host's proxy, RotaPress counts sign-in and form

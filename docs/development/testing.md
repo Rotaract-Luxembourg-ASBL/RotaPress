@@ -74,7 +74,7 @@ layer owning the behavior, with real PostgreSQL for constraints and scoped data.
 | C12   | Portable container startup, migration replay, restricted roles, claim expiry, HTTPS, database-plus-files restore and overwrite refusal; public deployment acceptance is separate                      |
 | C13   | Calendar audiences, time zones, recurrence, import safety and owned subscriptions                                                                                                                     |
 | C14   | API/MCP availability, scoped keys and OAuth, current-session revocation, safe source reads, private imports/media/previews, event preparation and direct scoped actions, closed outputs and contract parity |
-| C15   | Shared Node hosting: cron endpoint with key-only access, rate-limited refusals, one bounded batch at a time and no details in responses; Settings → Updates requests and switches by owners only, status without owner addresses or backup paths |
+| C15   | Shared Node hosting: cron endpoint with key-only access, rate-limited refusals, one bounded batch at a time and no details in responses; Settings → Updates requests and switches by owners only, status without owner addresses or backup paths; Settings → Backups requests and downloads by owners only (downloads need a recent sign-in, are never cached and use identifiers that cannot be built from a date), a fixed request file that replaces a link instead of writing through it, listings without paths and downloads without the installer account or database password |
 
 Fix a confirmed authorization bypass, exposure or corruption with a focused
 regression. Do not disable a security assertion to complete a slice.
@@ -84,7 +84,9 @@ regressions, dependency checks and evidence needed for an assessment.
 ## Browser journeys
 
 - **B01**, `tests/browser/identity.spec.ts`: protected installation, real email OTP,
-  private setup-link exchange, membership, AI/API/MCP connections and scoped administration/event/guest workflows.
+  private setup-link exchange, membership, AI/API/MCP connections and scoped administration/event/guest workflows,
+  ending with Settings → Updates and Settings → Backups (Back up now by keyboard, the list at desktop and phone
+  widths and a keyboard download through the owner-only route).
 - **B02**, `tests/browser/cms.spec.ts`: visual editing, publication, media, forms,
   website templates and calendar interactions.
 
@@ -140,6 +142,7 @@ both engines.
 | M06   | Installer database setup through a `uapi` stand-in: exact grants, resume without new accounts or passwords, approved reuse of an inspected empty database, refusal of tables and foreign accounts, refused cPanel steps without secrets, completion after an interrupted migration |
 | M07   | Installer hosting checks: MariaDB version from the server greeting, storage and quota, process isolation, HTTPS proof without private addresses, cPanel prefix, limits, quotas and conflicts, no account details before the key; installation progress with sanitized failures, one job at a time and interruption |
 | M08   | Automatic updates with a local release feed (`tests/release/release-feed.mjs`): Ed25519 manifest signatures and trusted keys, refusal of older versions, other builds, pre-releases, Node mismatches and changed history, signed checksum, GitHub-only redirects, installation and owner email, return to the previous release when no migration ran, no return after migrations, retry after a stopped activation, automatic updates off with Update now, finishing a pending database update, one updater at a time; the maintainer's signing setup against a GitHub CLI stand-in (backup first, key on standard input only, public-key pull request, publishing switched on last, refusal when a key exists) |
+| M09   | Backups requested in Settings (`backup_task.mjs`): only a regular, recent request file is taken and a link is never followed; free disk space checked first; at most 10 backups, deleting only the oldest taken before updates and refusing when owner or Terminal backups fill the limit; waits while an update holds the lock; progress and plain results without paths; an unexpected stop reported by its code only; a stopped backup removes its unfinished folder |
 | Parity | Both Drizzle schema trees expose the same tables, properties, nullability, defaults, keys and constraints |
 | C01   | Better Auth email OTP and persisted session; protected owner setup, claim races and rollback |
 
@@ -156,7 +159,10 @@ MariaDB container with cPanel-shaped accounts. It extracts the archive as the
 stable application folder and covers the key-gated installer with automatic
 database setup through `tests/release/fake-uapi.mjs` (a refused cPanel step, then
 a retry), website start and `/api/health`, the cron endpoint, status, backup, a
-fresh restore and the refusals. It then rehearses automatic updates
+backup requested as Settings → Backups does and made by the real scheduled-task
+command, its download archive (extracted with `tar`, without the installer account
+or database password), a fresh restore of that download and the refusals. It then
+rehearses automatic updates
 (`scripts/release/check_updates.mjs`) with a throwaway signing key, the local
 release feed and a Passenger stand-in that restarts on `tmp/restart.txt`: a newer
 signed release is installed through the real `update` command (backup,

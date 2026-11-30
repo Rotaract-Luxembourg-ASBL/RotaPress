@@ -37,7 +37,8 @@ Docker installations update with a new image instead ([Host your club](hosting.m
   checking and emails the owner. See [When an update fails](#when-an-update-fails).
 - **Your files.** Updates never touch `rotapress-data`: settings, uploads and
   backups stay where they are. The updater keeps the current and the previous
-  version in `rotapress/releases` and the three newest update backups.
+  version in `rotapress/releases` and the three newest update backups, which the
+  owner can download in Settings → Backups.
 
 ## The application folder
 
@@ -124,7 +125,8 @@ Emails never contain passwords, keys or links that sign you in.
 
 A backup can only be restored with Terminal or SSH (see
 [advanced operation](shared-hosting.md#advanced-operation)); ask your hosting
-support if your plan has neither.
+support if your plan has neither. The same update task also makes the backups
+the owner asks for in [Settings → Backups](shared-hosting.md#back-up).
 
 ## Update by uploading a version
 
