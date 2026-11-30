@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { MediaPickerScope } from "@/ui/media-picker-scope";
 import { Loading, Notice } from "@/ui/primitives";
@@ -42,6 +43,9 @@ function PrizeManager({
   const [refreshVersion, setRefreshVersion] = useState(0);
   const dirtyRef = useRef(dirty);
   const operating = useRef(false);
+  // Every refresh and save takes a ticket; only the newest may replace the
+  // workspace, so a slow background response never overwrites newer data.
+  const ticket = useRef(0);
   const endpoint = `/api/admin/events/${event.id}/prizes`;
   const enabled = moduleState === "enabled";
   const selected = workspace.items.find((item) => item.id === selectedId);
@@ -59,41 +63,54 @@ function PrizeManager({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const reload = useCallback(
-    async (discard = false) => {
-      if (operating.current || (dirtyRef.current && !discard)) return;
-      operating.current = true;
-      setBusy(true);
-      setError("");
-      try {
-        const updated = await request<PrizeWorkspace>(endpoint);
-        if (dirtyRef.current && !discard) return;
+  // A background refresh (opening the tab, a feature change, returning to the
+  // window) never disables the form, and it leaves the editor alone while the
+  // person has unsaved input. Disabling the form here dropped text typed just
+  // as the refresh started.
+  const refresh = useCallback(async () => {
+    if (operating.current || dirtyRef.current) return;
+    const current = ++ticket.current;
+    try {
+      const updated = await request<PrizeWorkspace>(endpoint);
+      if (current !== ticket.current || dirtyRef.current) return;
+      // Render at once: a keystroke between this check and a later render
+      // would be lost when a newer saved version remounts the editor.
+      flushSync(() => {
         setWorkspace(updated);
-        // A passive refresh must not remount an unchanged editor. Reset local
-        // input only after the user explicitly agrees to discard it.
-        if (discard) {
-          reportDirty(false);
-          setRefreshVersion((current) => current + 1);
-        }
-      } catch (cause) {
-        setError(errorMessage(cause));
-      } finally {
-        operating.current = false;
-        setBusy(false);
-      }
-    },
-    [endpoint, reportDirty],
-  );
+        setError("");
+      });
+    } catch (cause) {
+      if (current === ticket.current) setError(errorMessage(cause));
+    }
+  }, [endpoint]);
   useEffect(() => {
     if (!active) return;
-    const refresh = () => {
-      void reload();
+    const update = () => {
+      void refresh();
     };
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [active, moduleState, reload]);
+    update();
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, [active, moduleState, refresh]);
+  async function discardAndReload() {
+    ticket.current += 1;
+    operating.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setWorkspace(await request<PrizeWorkspace>(endpoint));
+      // Reset local input only after the person agreed to discard it.
+      reportDirty(false);
+      setRefreshVersion((version) => version + 1);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      operating.current = false;
+      setBusy(false);
+    }
+  }
   const mutate: PrizeMutation = async (path, body, success) => {
+    ticket.current += 1;
     operating.current = true;
     setBusy(true);
     setError("");
@@ -197,7 +214,7 @@ function PrizeManager({
                 !window.confirm("Reload prizes and discard unsaved changes?")
               )
                 return;
-              void reload(true);
+              void discardAndReload();
             }}
           >
             Reload prizes
