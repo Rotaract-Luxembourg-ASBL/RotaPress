@@ -7,9 +7,7 @@ import {
   invitation,
   gallery,
   heading,
-  calendar,
   directory,
-  linkButton,
   type RecipeContext,
 } from "./recipe_helpers";
 
@@ -115,10 +113,8 @@ export function homeRecipe(context: RecipeContext) {
           },
         ],
       });
-  const schedule = calendar(context, "This month at the club");
-  const calendarLink = context.links?.calendar
-    ? [linkButton("Explore the calendar", context.links.calendar, true)]
-    : [];
+  // Events and partners appear once the club publishes some. The calendar has
+  // its own page, so a new homepage carries no empty tools.
   return document(
     context,
     action
@@ -126,13 +122,11 @@ export function homeRecipe(context: RecipeContext) {
           hero,
           events("Coming up next", 1),
           benefits,
-          collection(context, "Ideas in action"),
           intro,
-          ...schedule,
-          ...calendarLink,
-          directory("Stronger together", "partner"),
+          collection(context, "Ideas in action"),
           heading("A glimpse of club life"),
           gallery(context),
+          directory("Stronger together", "partner"),
           invitation(context),
         ]
       : [
@@ -141,8 +135,6 @@ export function homeRecipe(context: RecipeContext) {
           intro,
           collection(context, "Service in practice"),
           events("Come together"),
-          ...schedule,
-          ...calendarLink,
           directory("Stronger together", "partner"),
           invitation(context),
         ],

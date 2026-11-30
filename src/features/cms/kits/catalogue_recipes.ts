@@ -11,7 +11,6 @@ import {
   events,
   calendar,
   directory,
-  linkButton,
   type RecipeContext,
 } from "./recipe_helpers";
 
@@ -20,33 +19,41 @@ export function catalogueRecipe(
   context: RecipeContext,
 ) {
   const action = context.kit === "rotaract-action";
+  const photoAlt = [
+    "A garden with raised growing beds",
+    "Young plants growing in soil",
+    "Herbs growing in bamboo containers",
+  ];
   const image = (index: number, caption = "") =>
     photo(context, index)
       ? [
           block("Image", {
             assetId: photo(context, index),
-            alt: [
-              "Garden with growing beds",
-              "Young plants growing in soil",
-              "Herbs in bamboo containers",
-            ][index % 3],
+            alt: photoAlt[index % 3],
             caption,
             aspectRatio: "wide",
             corners: "soft",
           }),
         ]
       : [];
-  const story = (title: string, body: string) =>
+  /** An image-and-text section; each page names its own label, photo and link. */
+  const story = (
+    eyebrow: string,
+    title: string,
+    body: string,
+    index: number,
+    button?: { label: string; href?: string },
+  ) =>
     block("FeatureSection", {
-      eyebrow: "Our story",
+      eyebrow,
       title,
       body,
-      assetId: photo(context, 1),
-      alt: "Young plants growing in soil",
+      assetId: photo(context, index),
+      alt: photoAlt[index % 3],
       imagePosition: action ? "right" : "left",
       items: [],
-      buttonLabel: "",
-      buttonHref: "",
+      buttonLabel: button?.href ? button.label : "",
+      buttonHref: button?.href ?? "",
     });
   const contactAction = block("CallToAction", {
     title: "Have an idea to share?",
@@ -66,8 +73,11 @@ export function catalogueRecipe(
           !action,
         ),
         story(
+          "Our story",
           "People make the difference.",
           "We value curiosity, consideration and practical involvement. Getting to know each other is part of discovering what we can do together.",
+          2,
+          { label: "Meet our team", href: context.links?.team },
         ),
         block("Cards", {
           items: [
@@ -91,12 +101,6 @@ export function catalogueRecipe(
             },
           ],
         }),
-        text(
-          "<h2>Our story, in our own words</h2><p>We believe that community grows through the time people give to one another. Our story continues with every conversation and every shared idea.</p>",
-        ),
-        ...(context.links?.team
-          ? [linkButton("Meet our team", context.links.team, true)]
-          : []),
         invitation(context),
       ]);
     case "project-detail":
@@ -144,20 +148,11 @@ export function catalogueRecipe(
           action
             ? "Make time for good company."
             : "Come together. Get involved.",
-          "Find an opportunity to meet the club and take part.",
+          "Find an opportunity to meet the club and take part. New dates appear here as soon as they are announced.",
           "Events & activities",
           !action,
         ),
         events("Upcoming activities", 12),
-        ...(context.links?.calendar
-          ? [
-              linkButton(
-                "See the community calendar",
-                context.links.calendar,
-                true,
-              ),
-            ]
-          : []),
         block("EventCollection", {
           title: "Past activities",
           introduction: "",
@@ -165,7 +160,14 @@ export function catalogueRecipe(
           limit: 6,
           layout: "list",
         }),
-        contactAction,
+        context.links?.calendar
+          ? block("CallToAction", {
+              title: "Plan ahead with the club calendar.",
+              text: "See meetings, activities and events month by month.",
+              label: "Open the calendar",
+              href: context.links.calendar,
+            })
+          : contactAction,
       ]);
     case "calendar":
       return document(context, [
@@ -210,7 +212,6 @@ export function catalogueRecipe(
         ),
         directory("Meet our team", "team"),
         invitation(context),
-        contactAction,
       ]);
     case "event-detail":
       return document(context, [
@@ -271,8 +272,10 @@ export function catalogueRecipe(
           !action,
         ),
         story(
+          "Why join",
           "There's more to discover together.",
           "Share an interest, try a new activity and meet people who care about their community. Talk with the club about the expectations and opportunities of membership.",
+          0,
         ),
         block("Programme", {
           title: "Your first steps",
@@ -333,10 +336,6 @@ export function catalogueRecipe(
         ),
         block("Columns", {
           ratio: action ? "balanced" : "wide-right",
-          design: {
-            spacing: "comfortable",
-            responsive: { mobile: { spacing: "compact" } },
-          },
           left: [
             block("Cards", {
               items: [
@@ -391,8 +390,10 @@ export function catalogueRecipe(
         directory("Our partners", "partner"),
         directory("Our sponsors", "sponsor"),
         story(
+          "Work with us",
           "A conversation can open possibilities.",
           "Interested in helping a project, sharing expertise or supporting an activity? Talk with the club about a meaningful way to contribute.",
+          2,
         ),
         contactAction,
       ]);

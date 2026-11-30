@@ -149,7 +149,7 @@ export function copyPageTemplate(id: PageTemplateId): CmsData {
           id: crypto.randomUUID(),
           version: 1,
           title: "It starts with a conversation.",
-          text: "A synthetic starter for your club's invitation. Replace this copy with your own welcome.",
+          text: "Invite people to visit an activity, get in touch or apply to join. Replace this text with your own welcome.",
           label: "Apply to join",
           href: "/membership",
         },
