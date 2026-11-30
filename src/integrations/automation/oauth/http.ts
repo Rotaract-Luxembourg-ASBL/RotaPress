@@ -1,11 +1,11 @@
 import "server-only";
 import { z } from "zod";
-import { authenticationHandler, auth } from "@/core/auth/server";
+import { authenticationHandler, auth, visitorLimits } from "@/core/auth/server";
 import { authenticationAddress } from "@/core/auth/request_address";
+import { targetQuotas } from "@/core/auth/visitor_limits";
 import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { readBoundedBody } from "@/core/http";
-import { services } from "@/composition/services";
 import { oauthAccess, automationAvailability } from "@/composition/automation";
 import { automationResource } from "@/core/auth/automation_oauth";
 import { db } from "@/infrastructure/database/client";
@@ -32,6 +32,19 @@ const revokeInput = z.strictObject({
   client_id: z.string().min(1).max(200).optional(),
   client_secret: z.string().min(1).max(300).optional(),
 });
+
+/** Without the trusted proxy, each client has its own bucket per protocol step;
+ * Better Auth's installation-wide cap for the step is checked afterwards. */
+async function limitClient(
+  path: keyof typeof targetQuotas.oauth,
+  clientId: string | null | undefined,
+) {
+  await visitorLimits.byTarget(
+    `oauth-client:${path}`,
+    clientId ?? "",
+    targetQuotas.oauth[path],
+  );
+}
 
 function problem(error = "invalid_request", status = 400) {
   return Response.json(
@@ -62,7 +75,10 @@ export async function oauthProtocolRequest(
     const address = authenticationAddress(headers, config.ROTAPRESS_PROXY);
     headers.set("x-real-ip", address);
     headers.set("x-forwarded-for", address);
-    await services.limiter.consume("oauth-protocol", address, 120);
+    await visitorLimits.byAddress(headers, "oauth-protocol", {
+      max: 120,
+      window: 60,
+    });
     let forwarded: Request;
     if (path === "/oauth2/authorize" && request.method === "GET") {
       const params = url.searchParams;
@@ -78,6 +94,7 @@ export async function oauthProtocolRequest(
         (params.has("scope") && !params.get("scope")?.trim())
       )
         return problem();
+      await limitClient(path, params.get("client_id"));
       // An omitted scope uses Better Auth's registered client defaults. Never
       // replace an explicitly requested subset with more allowed actions.
       // Offer renewal even for clients that request only an application action.
@@ -117,6 +134,11 @@ export async function oauthProtocolRequest(
         // the stored refresh grant and client-resource registration.
         parsed.resource = automationResource;
       }
+      // Clients authenticate with client_secret_post or none: the id is in the body.
+      await limitClient(
+        path === "/oauth2/token" ? path : "/oauth2/revoke",
+        parsed.client_id,
+      );
       headers.delete("cookie");
       headers.delete("content-length");
       headers.set("content-type", "application/x-www-form-urlencoded");

@@ -91,8 +91,8 @@ async function signIn(
   }
   let response = await sendCode();
   if (response.status() === 429) {
-    // All loopback clients share the real server bucket. Respect its retry
-    // interval when this multi-account journey consumes the five-code budget.
+    // Without a trusted proxy all clients share the installation-wide cap.
+    // Respect its retry interval if this multi-account journey reaches it.
     const retrySeconds = Number(response.headers()["x-retry-after"]);
     expect(retrySeconds).toBeGreaterThan(0);
     expect(retrySeconds).toBeLessThanOrEqual(60);

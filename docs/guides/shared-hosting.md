@@ -331,9 +331,14 @@ setup links or email codes.
   Updates run from the update task ([automatic updates](automatic-updates.md)).
 - One application process with bounded memory; no Redis, workers or extra
   services. The cron task wakes the application if the host stopped it.
-- Client addresses: behind the host's proxy, RotaPress counts sign-in and form
-  limits per installation (`ROTAPRESS_PROXY=none`) until the host is proven to
-  overwrite `X-Real-IP`.
+- Client addresses: behind the host's proxy RotaPress cannot learn a visitor's
+  address (`ROTAPRESS_PROXY=none`) and ignores forwarding headers until the host
+  is proven to overwrite one. Sign-in limits count per email address, AI client
+  connections per client, each under a larger cap for the whole club, so a flood
+  against one address does not stop anyone else signing in. A flood spread over
+  many addresses can fill that cap for a minute; keep the host's or Cloudflare's
+  abuse protection on. Public forms and calendar feeds keep one limit for the
+  club ([rate limits](../development/security-testing.md#rate-limits-without-a-trustworthy-address)).
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when
   previews are unavailable.

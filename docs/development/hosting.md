@@ -101,8 +101,13 @@ The app and PostgreSQL have no host ports in `compose.production.yaml`.
 `ROTAPRESS_PROXY=trusted` enables per-client authentication rate limits using one
 valid `X-Real-IP`. Enable it only when the app is reachable solely through an
 edge that overwrites that header. Forwarding chains are ignored. Otherwise leave
-`ROTAPRESS_PROXY=none` to keep the conservative shared bucket. Never expose a
-trusted-mode app port directly. Validate any additional proxy/CDN trust boundary.
+`ROTAPRESS_PROXY=none`: every forwarding header is ignored, and sign-in, OAuth and
+automation limits count per target instead (the email address, OAuth client or
+credential a request names) under a larger cap for the whole installation, so
+one visitor cannot use up a limit for everyone. See
+[rate limits without a trustworthy address](security-testing.md#rate-limits-without-a-trustworthy-address).
+Never expose a trusted-mode app port directly. Validate any additional proxy/CDN
+trust boundary.
 
 - **Docker VPS:** Compose provisions the app, PostgreSQL, proxy and persistent disks.
 - **Coolify/Dokploy or an existing Docker proxy:** retain web/database and volumes,

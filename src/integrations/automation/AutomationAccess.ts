@@ -13,7 +13,7 @@ import type { RequestLimiter } from "@/core/RequestLimiter";
 import type { Database } from "@/infrastructure/database/client";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import { config } from "@/core/config";
-import { authenticationAddress } from "@/core/auth/request_address";
+import { targetQuotas, VisitorLimits } from "@/core/auth/visitor_limits";
 import {
   automationScopeSchema,
   connectionInput,
@@ -146,12 +146,21 @@ export class AutomationAccess {
     request: Request,
     options: { transport: AutomationTransport; consumeQuota?: boolean },
   ): Promise<AutomationPrincipal> {
-    if (options.consumeQuota !== false)
-      await this.limiter.consume(
-        "automation-auth",
-        authenticationAddress(request.headers, config.ROTAPRESS_PROXY),
-        240,
+    if (options.consumeQuota !== false) {
+      // Per client address behind the trusted proxy; otherwise per presented
+      // credential, with an installation-wide cap.
+      const visitors = new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY);
+      await visitors.byAddress(request.headers, "automation-auth", {
+        max: 240,
+        window: 60,
+      });
+      await visitors.byTarget(
+        "automation-auth-credential",
+        request.headers.get("authorization") ?? "",
+        targetQuotas.automationCredential,
+        targetQuotas.automationInstallation,
       );
+    }
     const oauthBearer = /^Bearer (rpo_[A-Za-z0-9_-]{20,200})$/.exec(
       request.headers.get("authorization") ?? "",
     );

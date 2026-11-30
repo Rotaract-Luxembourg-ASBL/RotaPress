@@ -30,6 +30,15 @@ import {
   sendVerificationEmail,
   withVerificationDelivery,
 } from "./verification_delivery";
+import { RequestLimiter } from "../RequestLimiter";
+import { authenticationRateRules, VisitorLimits } from "./visitor_limits";
+import { emailCodeRefusal } from "./email_code_limits";
+
+/** Sign-in, OAuth and automation limits for visitors who are not signed in. */
+export const visitorLimits = new VisitorLimits(
+  new RequestLimiter(db),
+  config.ROTAPRESS_PROXY,
+);
 
 function createAuth(google: GoogleProviderConfiguration | null) {
   async function currentGoogleFlow() {
@@ -142,12 +151,9 @@ function createAuth(google: GoogleProviderConfiguration | null) {
       storage: "database",
       window: 60,
       max: 100,
-      customRules: {
-        "/email-otp/send-verification-otp": { window: 60, max: 5 },
-        "/sign-in/email-otp": { window: 60, max: 10 },
-        "/sign-in/social": { window: 60, max: 10 },
-        "/callback/google": { window: 60, max: 20 },
-      },
+      // Per client address behind the trusted proxy; otherwise installation-wide
+      // caps, with per-target buckets checked first (see visitor_limits.ts).
+      customRules: authenticationRateRules(config.ROTAPRESS_PROXY),
     },
     plugins: [
       oauthProvider(oauthOptions),
@@ -189,8 +195,11 @@ export async function authenticationHandler(
   if (
     path === "/api/auth/email-otp/send-verification-otp" ||
     path === "/api/auth/sign-in/email-otp"
-  )
+  ) {
     await signInPolicy.requireEmailSignIn();
+    const refusal = await emailCodeRefusal(visitorLimits, request);
+    if (refusal) return refusal;
+  }
   // Only the scoped, session-bound integration service may manage API keys.
   if (path.startsWith("/api/auth/api-key/"))
     throw new DomainError(
