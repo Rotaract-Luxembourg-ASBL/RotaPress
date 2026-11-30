@@ -90,7 +90,6 @@ import { LumaReconciliationRunner } from "@/integrations/luma/LumaReconciliation
 import { LumaWebhookService } from "@/integrations/luma/LumaWebhookService";
 
 const authorization = new AuthorizationService(db);
-const limiter = new RequestLimiter(db);
 const testStorage = new URL(config.DATABASE_URL).pathname === "/rotapress_test";
 const dataDirectory = testStorage ? undefined : config.ROTAPRESS_DATA_DIR;
 const storagePath = testStorage
@@ -394,5 +393,5 @@ export const services = {
     config.APP_URL,
   ),
   notifications: new FormNotificationRunner(db, mailer, config.APP_URL),
-  limiter,
+  limiter: new RequestLimiter(db),
 };
