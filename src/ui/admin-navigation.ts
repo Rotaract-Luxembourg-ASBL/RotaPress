@@ -6,12 +6,7 @@ export type AdminDestination = {
   label: string;
   icon: IconName;
   group:
-    | ""
-    | "Website"
-    | "Activities"
-    | "Community"
-    | "Administration"
-    | "Settings";
+    "" | "Website" | "Activities" | "Community" | "Administration" | "Settings";
   keywords?: string;
 };
 
@@ -151,11 +146,18 @@ export function adminCommands(me: CurrentUser): AdminDestination[] {
   if (me.capabilities.includes("integrations.manage")) {
     destinations.push(
       {
-        href: "/admin/integrations",
+        href: "/admin/settings/features",
         label: "Features",
         icon: "overview",
         group: "Settings",
-        keywords: "turn on off events forms calendar projects integrations",
+        keywords: "turn on off events forms calendar projects",
+      },
+      {
+        href: "/admin/integrations",
+        label: "Apps",
+        icon: "plug",
+        group: "Settings",
+        keywords: "integrations connect apps catalogue marketplace",
       },
       {
         href: "/admin/integrations/email",
@@ -180,7 +182,7 @@ export function adminCommands(me: CurrentUser): AdminDestination[] {
       },
       {
         href: "/admin/integrations/mcp",
-        label: "AI assistants",
+        label: "AI assistants (MCP)",
         icon: "spark",
         group: "Settings",
         keywords: "MCP ChatGPT Claude permissions connections",

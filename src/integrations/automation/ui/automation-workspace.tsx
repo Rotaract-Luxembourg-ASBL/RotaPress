@@ -86,7 +86,7 @@ export function AutomationWorkspace({
         description={
           rest
             ? "Let scripts and other software work with your club's content using an access key."
-            : "Connect ChatGPT, Claude or another AI assistant and choose what it may do."
+            : "Connect ChatGPT, Claude or another AI assistant and choose what it may do. MCP (Model Context Protocol) is the standard AI apps use to connect."
         }
       />
       {error ? (
@@ -112,8 +112,8 @@ export function AutomationWorkspace({
               Create a connection below and choose what the assistant may do.
             </li>
             <li>
-              In your AI app, add RotaPress with the address below, then sign
-              in and approve.
+              In your AI app, add RotaPress with the address below, then sign in
+              and approve.
             </li>
             <li>
               Ask the assistant what it can do in RotaPress and compare that
@@ -201,8 +201,8 @@ export function AutomationWorkspace({
               <span>
                 <strong>Sign in and approve · recommended</strong>
                 <span>
-                  You approve the assistant in RotaPress. Works with ChatGPT
-                  and Claude (OAuth).
+                  You approve the assistant in RotaPress. Works with ChatGPT and
+                  Claude (OAuth).
                 </span>
               </span>
             </label>

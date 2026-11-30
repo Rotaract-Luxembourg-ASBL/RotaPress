@@ -5,8 +5,11 @@ type Issued = { id: string; key: string };
 
 /** Visible, separate credential flows with a real owner session; no secret is logged. */
 export async function integrationCredentialsJourney(owner: Page) {
-  await owner.goto("/admin/settings");
-  await owner.getByRole("link", { name: /^Other apps \(API\)/ }).click();
+  await owner.goto("/admin/integrations");
+  await owner
+    .getByRole("article", { name: "Other apps (API)", exact: true })
+    .getByRole("link")
+    .click();
   await expect(
     owner.getByRole("heading", { name: "Other apps (API)", exact: true }),
   ).toBeVisible();
@@ -68,9 +71,9 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Test MCP connection", exact: true }),
   ).toHaveCount(0);
   await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
-  await expect(owner.getByLabel("Name for this key", { exact: true })).toHaveValue(
-    "Synthetic REST script",
-  );
+  await expect(
+    owner.getByLabel("Name for this key", { exact: true }),
+  ).toHaveValue("Synthetic REST script");
   const created = owner.waitForResponse(
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );
@@ -147,10 +150,13 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toContainText("Exact HTTPS host only");
   await capture(owner, "rest-tokens");
 
-  await owner.goto("/admin/settings");
-  await owner.getByRole("link", { name: /^AI assistants/ }).click();
+  await owner.goto("/admin/integrations");
+  await owner
+    .getByRole("article", { name: "AI assistants (MCP)", exact: true })
+    .getByRole("link")
+    .click();
   await expect(
-    owner.getByRole("heading", { name: "AI assistants", exact: true }),
+    owner.getByRole("heading", { name: "AI assistants (MCP)", exact: true }),
   ).toBeVisible();
   await owner
     .getByRole("button", { name: "Turn on AI assistants", exact: true })
