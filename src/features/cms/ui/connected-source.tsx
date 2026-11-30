@@ -52,19 +52,19 @@ export function ConnectedSource({
       <span
         className={`editor-connection-status is-${enabled ? tone : "attention"}`}
       >
-        {enabled ? status : "Feature disabled"}
+        {enabled ? status : "Turned off"}
       </span>
       <p>
         {enabled
           ? description
-          : `${name} is disabled in Integrations. This block keeps its settings. An administrator can enable it there.`}
+          : `${name} is turned off in Settings → Features. This block keeps its settings. An administrator can turn it on there.`}
       </p>
       {enabled && children}
       {(destination || (enabled && onRefresh)) && (
         <div className="editor-connection-actions">
           {destination && (
             <Link href={destination} target="_blank" rel="noopener noreferrer">
-              {enabled ? (action ?? `Open ${name}`) : "Open Integrations"}
+              {enabled ? (action ?? `Open ${name}`) : "Open Features"}
               <Icon name="external" width={14} height={14} />
             </Link>
           )}

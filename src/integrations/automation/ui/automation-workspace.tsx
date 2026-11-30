@@ -1,9 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useState, type KeyboardEvent } from "react";
 import { useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
-import { StatusBadge } from "@/ui/collection";
+import { SettingsBack } from "@/ui/settings-widgets";
 import type { operationCatalogue } from "../catalogue";
 import type {
   AutomationAvailabilityState,
@@ -14,6 +13,7 @@ import { ExistingConnections } from "../oauth/existing-connections";
 import { TokenSettings } from "./token-settings";
 import { AutomationDocs } from "./automation-docs";
 import { ClientInstructions } from "./client-instructions";
+import { TransportStatus, transportNames } from "./transport-status";
 
 export function AutomationWorkspace({
   transport,
@@ -80,21 +80,27 @@ export function AutomationWorkspace({
   }
   return (
     <div className="automation-workspace">
-      <Link href="/admin/integrations">← Integrations</Link>
+      <SettingsBack />
       <PageHeading
-        title={rest ? "REST API" : "MCP"}
+        title={transportNames[transport].page}
         description={
           rest
-            ? "Create API tokens, explore endpoints and send real requests from this workspace."
-            : "Connect your AI assistant, choose its permissions and learn how to use your tools."
+            ? "Let scripts and other software work with your club's content using an access key."
+            : "Connect ChatGPT, Claude or another AI assistant and choose what it may do."
         }
-      >
-        {state && (
-          <StatusBadge tone={state.enabled ? "success" : "neutral"}>
-            {state.enabled ? "Enabled" : "Disabled"}
-          </StatusBadge>
-        )}
-      </PageHeading>
+      />
+      {error ? (
+        <Notice>
+          {error}{" "}
+          <button className="inline-button" onClick={refresh}>
+            Try again
+          </button>
+        </Notice>
+      ) : !state ? (
+        <Loading />
+      ) : (
+        <TransportStatus state={state} refresh={refresh} />
+      )}
       {!rest && (
         <section
           className="panel"
@@ -147,30 +153,9 @@ export function AutomationWorkspace({
           </span>
         )}
       </div>
-      {error ? (
-        <Notice>
-          {error}{" "}
-          <button className="inline-button" onClick={refresh}>
-            Reload status
-          </button>
-        </Notice>
-      ) : !state ? (
-        <Loading />
-      ) : (
-        !state.enabled && (
-          <Notice kind="info">
-            {rest ? "REST API" : "MCP"} is disabled. You can prepare credentials
-            and read documentation.{" "}
-            <Link href="/admin/integrations">
-              Enable {rest ? "REST API" : "MCP"} in Integrations
-            </Link>{" "}
-            before connecting or sending requests.
-          </Notice>
-        )
-      )}
       <div
         role="tablist"
-        aria-label={`${rest ? "REST API" : "MCP"} sections`}
+        aria-label={`${transportNames[transport].page} sections`}
         className="integration-tabs"
       >
         {tabs.map((item, index) => (

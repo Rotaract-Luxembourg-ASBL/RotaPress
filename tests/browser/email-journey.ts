@@ -14,14 +14,12 @@ export async function emailJourney(page: Page, anonymous: Page) {
   expect(
     (await anonymous.request.get("/api/admin/integrations/email")).status(),
   ).toBe(401);
-  await page.goto("/admin/integrations");
-  const overview = page.getByRole("article", { name: "Email", exact: true });
-  await expect(overview).toContainText(
-    "Development capture · Server environment",
-  );
-  await page.getByRole("link", { name: "Open Email", exact: true }).click();
+  await page.goto("/admin/settings");
+  const overview = page.getByRole("link", { name: /^Email sending/ });
+  await expect(overview).toContainText("Test mode");
+  await overview.click();
   await expect(
-    page.getByRole("heading", { name: "Email", exact: true }),
+    page.getByRole("heading", { name: "Email sending", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Development email capture", { exact: true }),
@@ -238,12 +236,11 @@ async function disabledEnvironmentJourney(page: Page) {
     });
   });
   try {
-    await page.goto("/admin/integrations");
-    const overview = page.getByRole("article", { name: "Email", exact: true });
-    await expect(overview).toContainText("SMTP · Server environment");
-    await expect(overview).toContainText("Delivery disabled");
+    await page.goto("/admin/settings");
+    const overview = page.getByRole("link", { name: /^Email sending/ });
+    await expect(overview).toContainText("Sending is off");
     await expect(overview).toContainText("community@example.test");
-    await page.getByRole("link", { name: "Open Email", exact: true }).click();
+    await overview.click();
     const server = page.getByRole("article", {
       name: "Server email connection",
       exact: true,

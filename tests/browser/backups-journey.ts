@@ -18,7 +18,7 @@ export async function backupSettingsJourney(owner: Page) {
   rmSync(join(data, "backup-status.json"), { force: true });
   writeFileSync(join(data, "update-status.json"), JSON.stringify({ format: 1, taskSeenAt: new Date().toISOString() }));
   await owner.goto("/admin/settings?tab=backups");
-  await expect(owner.getByRole("heading", { name: "Back up your club's website", exact: true })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Backups", exact: true })).toBeVisible();
   await expect(owner.getByText("There is no backup yet.", { exact: true })).toBeVisible();
   await expect(owner.getByText(/^No backups yet\. Choose Back up now/u)).toBeVisible();
 
@@ -36,8 +36,11 @@ export async function backupSettingsJourney(owner: Page) {
   writeFileSync(join(data, "backup-status.json"), JSON.stringify({ format: 1, running: null,
     lastResult: { at: new Date().toISOString(), outcome: "created", message: "Backed up the database (2 tables) and 2 uploaded files." } }));
   await owner.goto("/admin/settings?tab=backups");
-  await expect(owner.getByText(/^Backed up, less than a minute ago\. Backed up the database/u)).toBeVisible();
-  await expect(owner.getByText(/: the database \(7 tables, 8 records\) and 2 uploaded files, from RotaPress 0\.1\.40$/u)).toBeVisible();
+  await expect(owner.getByText(/^less than a minute ago\. Backed up the database/u)).toBeVisible();
+  const facts = owner.getByRole("list", { name: "What this backup holds", exact: true });
+  await expect(facts.getByText("7 tables, 8 records", { exact: true })).toBeVisible();
+  await expect(facts.getByText("2 uploaded files", { exact: true })).toBeVisible();
+  await expect(facts.getByText("RotaPress 0.1.40", { exact: true })).toBeVisible();
   const link = owner.getByRole("link", { name: /^Download the backup from /u });
   await expect(link).toHaveCount(1);
   await expect(owner.getByRole("button", { name: "Back up now", exact: true })).toBeEnabled();

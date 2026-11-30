@@ -33,6 +33,18 @@ const paths = {
   user: "M20 21v-2a6 6 0 0 0-6-6h-4a6 6 0 0 0-6 6v2M12 9a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
   forms: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h3",
   controls: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6",
+  next: "m9 6 6 6-6 6",
+  alert: "M12 9v4M12 16.5h.01M12 3 2 20h20z",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v6M12 7.5h.01",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  download: "M12 3v12M7 10l5 5 5-5M4 20h16",
+  shield: "M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
+  globe:
+    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18",
+  key: "M8 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 11h9M18 11v4M15 11v3",
+  plug: "M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3",
+  spark: "m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z",
 } as const;
 
 export type IconName = keyof typeof paths;

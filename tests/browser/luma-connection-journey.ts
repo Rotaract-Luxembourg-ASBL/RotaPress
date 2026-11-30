@@ -35,10 +35,8 @@ export async function lumaConnectionJourney(
       })
     ).status(),
   ).toBe(403);
-  await owner.goto("/admin/integrations");
-  await owner
-    .getByRole("link", { name: "Configure Luma", exact: true })
-    .click();
+  await owner.goto("/admin/settings");
+  await owner.getByRole("link", { name: /^Luma/ }).click();
   await expect(owner).toHaveURL(/\/admin\/integrations\/luma$/);
   const panel = owner.getByRole("region", {
     name: "Luma API connection",
@@ -110,14 +108,12 @@ export async function lumaConnectionJourney(
   ).toBeVisible();
   await expect(panel.getByText(/not live Luma verification/)).toBeVisible();
   await owner
-    .getByRole("link", { name: "All integrations", exact: true })
+    .getByRole("main")
+    .getByRole("link", { name: "Settings", exact: true })
     .click();
-  const card = owner.getByRole("article", { name: "Luma", exact: true });
-  await expect(card.getByText("Enabled", { exact: true })).toBeVisible();
-  await expect(
-    card.getByText("Synthetic connection checked", { exact: true }),
-  ).toBeVisible();
-  // The catalogue never renders a credential field or mislabels a fixture as live.
+  const card = owner.getByRole("link", { name: /^Luma/ });
+  await expect(card.getByText("On", { exact: true })).toBeVisible();
+  // The Settings home never renders a credential field.
   await expect(owner.locator('input[type="password"]')).toHaveCount(0);
   for (const [device, width] of [
     ["desktop", 1440],
@@ -135,7 +131,7 @@ export async function lumaConnectionJourney(
       mask: [owner.locator(".admin-account")],
     });
   }
-  await card.getByRole("link", { name: "Configure Luma", exact: true }).click();
+  await card.click();
   await expect(
     panel.getByText("Calendar access checked", { exact: true }),
   ).toBeVisible();

@@ -8,7 +8,7 @@ calendar and events.
 
 ## Registration links
 
-Enable Luma in **Integrations** and configure it inside the relevant event.
+Turn Luma on in **Settings → Luma** and configure it inside the relevant event.
 A validated HTTPS event link can support external registration without API
 credentials. Save the link draft, review it, then publish it deliberately.
 Publishing selects external registration authority; it does not import guests.
@@ -25,7 +25,7 @@ links and credentials, leaves copied packages unpublished and disables checkout.
 
 ## Connections
 
-Manage the API connection in **Integrations → Luma**. Authorized staff can save
+Manage the API connection in **Settings → Luma**. Authorized staff can save
 credentials, review a calendar check, replace or disconnect a connection, and see
 masked status. Credentials are encrypted with `INTEGRATION_ENCRYPTION_KEY` and
 are never returned through administration responses.

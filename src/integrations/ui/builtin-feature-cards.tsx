@@ -1,15 +1,25 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useId, useState } from "react";
 import {
   featureCatalogue,
+  type FeatureKey,
   type FeatureState,
 } from "@/core/features/feature_catalogue";
 import { request, errorMessage, useResource } from "@/ui/api";
+import { StatusBadge } from "@/ui/collection";
 import { Dialog } from "@/ui/dialog";
+import { Icon, type IconName } from "@/ui/icon";
 import { Loading, Notice } from "@/ui/primitives";
-import { IntegrationCard } from "./integration-card";
 
-function FeatureCard({
+const icons: Record<FeatureKey, IconName> = {
+  events: "ticket",
+  forms: "forms",
+  calendar: "calendar",
+  projects: "image",
+};
+
+function FeatureRow({
   state,
   refresh,
 }: {
@@ -17,43 +27,53 @@ function FeatureCard({
   refresh: () => void;
 }) {
   const feature = featureCatalogue[state.key];
+  const titleId = useId();
   const [review, setReview] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const action = `Turn ${state.enabled ? "off" : "on"} ${feature.name}`;
   return (
-    <>
-      <IntegrationCard
-        name={feature.name}
-        category="Built-in feature"
-        description={feature.description}
-        icon={state.key === "forms" ? "forms" : "calendar"}
-        enabled={state.enabled}
-        state={state.enabled ? "Enabled" : "Disabled"}
-        connection={
-          <p>
-            {state.enabled
-              ? "Ready to use. No external account needed."
-              : "Saved content and settings are kept. Enable to use this feature."}
-          </p>
-        }
-        settingsHref={state.enabled ? feature.href : undefined}
-        settingsLabel="Manage"
-      >
+    <article className="feature-row" aria-labelledby={titleId}>
+      <span className="settings-link-icon" aria-hidden="true">
+        <Icon name={icons[state.key]} />
+      </span>
+      <div className="feature-row-copy">
+        <h2 id={titleId}>{feature.name}</h2>
+        <p>
+          {state.enabled
+            ? feature.description
+            : `${feature.description} Turned off; your saved content is kept.`}
+        </p>
+      </div>
+      <StatusBadge tone={state.enabled ? "success" : "neutral"}>
+        {state.enabled ? "On" : "Off"}
+      </StatusBadge>
+      <div className="feature-row-actions">
+        {state.enabled && (
+          <Link
+            href={feature.href}
+            className="button button-outline"
+            aria-label={`Open ${feature.name}`}
+          >
+            Open
+          </Link>
+        )}
         <button
           className={`button ${state.enabled ? "button-outline" : "button-accent"}`}
+          aria-label={action}
           onClick={() => {
             setReview(true);
             setConfirmed(false);
             setError(undefined);
           }}
         >
-          {state.enabled ? "Disable" : "Enable"} {feature.name}
+          {state.enabled ? "Turn off" : "Turn on"}
         </button>
-      </IntegrationCard>
+      </div>
       {review && (
         <Dialog
-          title={`Review ${feature.name} availability`}
+          title={`${action}?`}
           onClose={() => setReview(false)}
           canClose={() => !busy}
         >
@@ -62,10 +82,10 @@ function FeatureCard({
               {state.enabled ? feature.disableImpact : feature.enableImpact}
             </p>
             <p>
-              This applies to the whole club. Content, permissions, revisions
-              and saved settings are retained. Previously queued notifications
-              and scheduled event work will need a new review; enabling does not
-              replay them.
+              This applies to the whole club. Your content, permissions and
+              settings are kept. Notifications and scheduled event work that
+              were waiting are not sent later; review them after turning the
+              feature on again.
             </p>
             {error && (
               <Notice>
@@ -89,8 +109,7 @@ function FeatureCard({
                 disabled={busy}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
-              I confirm this change and its effect on dependent features for the
-              whole club.
+              I understand this changes {feature.name} for the whole club.
             </label>
             <button
               className="button button-accent"
@@ -118,12 +137,12 @@ function FeatureCard({
                 }
               }}
             >
-              {busy ? "Saving…" : `Confirm ${feature.name} availability`}
+              {busy ? "Saving…" : action}
             </button>
           </div>
         </Dialog>
       )}
-    </>
+    </article>
   );
 }
 
@@ -141,11 +160,15 @@ export function BuiltinFeatureCards() {
       </Notice>
     );
   if (!data) return <Loading />;
-  return data.features.map((state) => (
-    <FeatureCard
-      key={`${state.key}-${state.version}`}
-      state={state}
-      refresh={refresh}
-    />
-  ));
+  return (
+    <div className="feature-list">
+      {data.features.map((state) => (
+        <FeatureRow
+          key={`${state.key}-${state.version}`}
+          state={state}
+          refresh={refresh}
+        />
+      ))}
+    </div>
+  );
 }

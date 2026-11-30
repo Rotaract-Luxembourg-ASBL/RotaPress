@@ -1,4 +1,4 @@
-/* The same section navigation for settings, website management and calendars. */
+/* The same section navigation for website management and calendars. */
 .admin-layout .admin-section-nav {
   display: grid;
   gap: 0.2rem;
@@ -38,13 +38,6 @@
 .admin-section-nav > button > span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.integration-section {
-  margin-top: 1.75rem;
-}
-.integration-section > p {
-  margin-block: 0.4rem 1.25rem;
-  font-size: 0.875rem;
 }
 .calendar-schedule-workspace > .admin-collection {
   margin-bottom: 1.5rem;

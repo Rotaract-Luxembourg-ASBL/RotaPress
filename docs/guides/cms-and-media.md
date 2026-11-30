@@ -94,8 +94,8 @@ Rich text is sanitized on the server. Scripts cannot execute in ordinary text
 blocks or uploads. Unknown block versions are rejected. Publication also checks
 current scope, media visibility, referenced forms and feature availability.
 
-**Club details** displays selected public information from **Settings → Club &
-region**, including district/club numbers, location, contact details, charter date,
+**Club details** displays selected public information from **Settings → Club
+details**, including district/club numbers, location, contact details, charter date,
 sponsoring club, meetings and Polaris. Choose a list or columns and hide labels
 when appropriate. Empty values are omitted. It works in pages and shared parts;
 updating saved club identity updates connected blocks immediately. This is public
@@ -194,7 +194,7 @@ appearance tabs preserves entered changes. **Save settings** beside the title
 keeps a private draft; its status distinguishes unsaved changes, a saved draft and
 settings that match the published website. **Preview website** reviews the saved
 result; **Publish website** remains a separate reviewed action. Club name and
-contact details have one editor under **Settings → Club & region**.
+contact details have one editor under **Settings → Club details**.
 
 A template switch preserves existing custom content and explicit branding. It does
 not change membership, provider credentials, feature activation or image visibility.

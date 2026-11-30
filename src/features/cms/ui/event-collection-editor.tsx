@@ -46,7 +46,7 @@ function EventCollectionPreview(props: PuckBlocks["EventCollection"]) {
       </header>
       {!features.events ? (
         <p>
-          Events is disabled in Integrations. This block and its settings are
+          Events is turned off in Settings → Features. This block and its settings are
           retained.
         </p>
       ) : error ? (

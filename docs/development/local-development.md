@@ -71,7 +71,7 @@ remain separate in ignored `.local/` files.
 The first SMTP/Resend sender is configured in the **server environment before
 sign-in**, using [these settings](../guides/email-setup.md). Administration can
 select a replacement sender after installation. Google is configured in
-**Administration → Integrations**. Neither provider credentials nor server mail
+**Settings → Google sign-in**. Neither provider credentials nor server mail
 credentials are exposed in the public setup form.
 
 Choose real server email, or explicitly opt into `setup --development-mail` for
@@ -130,7 +130,7 @@ setup. See the
 [product identity and reusable brand assets](../guides/rotapress-brand.md).
 
 The generic club accepts email verification. Configure Google from
-**Integrations → Google sign-in**; see [setup and security](../guides/google-authentication.md).
+**Settings → Google sign-in**; see [setup and security](../guides/google-authentication.md).
 Google configuration and the club's platform-wide sign-in policy are separate;
 a linked Google account does not turn an email-authenticated session into a Google session. Validate a
 configured Google or Luma connection with the actual provider before relying on

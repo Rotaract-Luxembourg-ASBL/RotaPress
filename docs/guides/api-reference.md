@@ -1,10 +1,10 @@
 # REST API reference and live tester
 
-Open **Integrations → REST API → API tokens, docs & tester**. This integration
+Open **Settings → Other apps (API)**. This page
 has two sections: **API tokens** and **Documentation & tester**. The direct path
 is `/admin/integrations/rest`; append `?tab=docs` to open the reference.
 
-1. Enable **REST API** in Integrations. It defaults to disabled. A current owner
+1. Choose **Turn on API access** at the top of the page. It starts turned off. A current owner
    or administrator can generate a token even while access is disabled.
 2. In **API tokens**, enter a recognizable name and expiry. Choose actions by
    group, or use **Select all**, **Clear all**, **Read only** or **Website drafts**.

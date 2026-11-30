@@ -1,6 +1,6 @@
 # Google sign-in integration
 
-Manage Google at **Integrations → Google sign-in**, `/admin/integrations/google`.
+Manage Google at **Settings → Google sign-in**, `/admin/integrations/google`.
 The integration uses the existing Better Auth identity system. Google authentication
 does not approve membership, assign a role or grant access to an event or guest record.
 
@@ -22,12 +22,12 @@ does not approve membership, assign a role or grant access to an event or guest 
    callback and session creation can record a verification time.
 
 For Google-only access, the owner first signs in successfully using
-the current Google configuration, then changes **Settings → Sign-in & security →
-Allowed sign-in methods**. This is the platform-wide login choice for staff,
+the current Google configuration, then changes **Settings → Sign-in options →
+Sign-in method**. This is the platform-wide login choice for staff,
 members and guests. The server rechecks the current provider revision inside the
 settings transaction.
 Choose **Google only** to disable email-code requests, email-code sign-in and use
-of existing email sessions. Choose **Email verification or Google** to allow both
+of existing email sessions. Choose **Email code or Google** to allow both
 methods (Google also needs an enabled integration). Linked Google accounts do not
 turn email sessions into Google sessions. The protected local owner recovery
 procedure is documented in
@@ -45,7 +45,7 @@ explanation match the destination: membership, staff workspace, calendar or AI
 connection. Identity confirmation has its own explanation. Google cancellation
 returns to the same supported destination so the person can retry.
 
-In **Settings → Sign-in & security**, customize the staff workspace's welcome
+In **Settings → Sign-in options**, customize the staff workspace's welcome
 heading, message and label, and the Google button for all installed-club login
 screens (light, dark or neutral; rounded, pill or square).
 The Google mark and sign-in wording are retained. These settings save immediately;
@@ -59,7 +59,7 @@ separate.
 
 ### Managed accounts or personal Gmail
 
-In **Integrations → Google sign-in**, leave **Managed Google domain** empty to
+In **Settings → Google sign-in**, leave **Managed Google domain** empty to
 accept any Google account, including Gmail. Enter a domain such as `your-club.example`
 to require managed accounts for that domain. Do not include `@` or a URL.
 This applies to all Google sign-ins. When Google only is selected, members and
@@ -99,7 +99,7 @@ Membership and staff approval are always separate.
   the owner must deliberately restore email-or-Google policy first.
 - Google credentials are managed only in this integration. Environment credentials
   cannot enable Google or reactivate a disconnected connection. When upgrading an
-  older installation that used environment credentials, save them in Integrations
+  older installation that used environment credentials, save them in Settings → Google sign-in
   and keep a verified email owner session until setup is complete. Sessions without
   a recorded provider revision must sign in again.
 

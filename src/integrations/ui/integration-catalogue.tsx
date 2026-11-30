@@ -1,84 +1,38 @@
 "use client";
 import { PageHeading, Notice } from "@/ui/primitives";
 import { useCurrentUser } from "@/ui/admin-shell";
-import { LumaIntegrationCard } from "../luma/ui/luma-integration-card";
+import { CheckList, Disclosure, SettingsBack } from "@/ui/settings-widgets";
 import { BuiltinFeatureCards } from "./builtin-feature-cards";
-import { GoogleIntegrationCard } from "../google/ui/google-integration-card";
-import { EmailIntegrationCard } from "../email/ui/email-integration-card";
-import { SummaryStats } from "@/ui/collection";
-import { AutomationCard } from "../automation/ui/automation-card";
 
+/** Settings → Features: the tools a club chooses to use. Connected apps have their own pages. */
 export function IntegrationCatalogue() {
-  const { capabilities, features } = useCurrentUser();
-  const enabled = Object.values(features).filter(Boolean).length;
+  const { capabilities } = useCurrentUser();
   return (
-    <>
+    <div className="settings-section">
+      <SettingsBack />
       <PageHeading
-        title="Integrations"
-        description="Choose the built-in features and connected services your club uses."
+        title="Features"
+        description="Choose the tools your club uses. Turn one off to hide it; nothing is deleted."
       />
       {capabilities.includes("integrations.manage") ? (
         <>
-          <SummaryStats
-            label="Feature counts"
-            items={[
-              {
-                label: "Built-in features",
-                value: Object.keys(features).length,
-                hint: "Included with this installation",
-                icon: "overview",
-              },
-              {
-                label: "Enabled",
-                value: enabled,
-                hint: "Available to authorized staff",
-                icon: "check",
-              },
-              {
-                label: "Disabled",
-                value: Object.keys(features).length - enabled,
-                hint: "Saved content is retained",
-                icon: "archive",
-              },
-            ]}
-          />
-          <section
-            className="integration-section"
-            aria-labelledby="builtin-features-title"
-          >
-            <h2 id="builtin-features-title">Built-in features</h2>
-            <p className="muted">
-              Choose the tools your club uses. No external account is required.
-            </p>
-            <div className="integration-grid" aria-label="Built-in features">
-              <BuiltinFeatureCards />
-            </div>
-          </section>
-          <section
-            className="integration-section"
-            aria-labelledby="connected-services-title"
-          >
-            <h2 id="connected-services-title">Connected services</h2>
-            <p className="muted">
-              Configure sign-in, registration providers and email delivery.
-            </p>
-            <div className="integration-grid" aria-label="Connected services">
-              <LumaIntegrationCard />
-              <GoogleIntegrationCard />
-              <EmailIntegrationCard />
-              <AutomationCard />
-            </div>
-          </section>
-          <p className="integration-catalogue-note">
-            Disabled features are hidden from administration navigation. Your
-            website, media, membership permissions and club settings stay
-            available. Event managers still choose features separately for each
-            event.
-          </p>
+          <BuiltinFeatureCards />
+          <Disclosure summary="What turning a feature off does">
+            <CheckList
+              items={[
+                "The feature disappears from the administration menu and its public pages pause.",
+                "Your website, media, members and club settings stay available.",
+                "Saved content and settings are kept and come back when you turn it on again.",
+                "Event managers still choose the parts they need for each event.",
+              ]}
+            />
+          </Disclosure>
         </>
       ) : (
-        <Notice>Your current club role cannot manage integrations.</Notice>
+        <Notice>
+          Only an owner or administrator can turn features on or off.
+        </Notice>
       )}
-    </>
+    </div>
   );
 }

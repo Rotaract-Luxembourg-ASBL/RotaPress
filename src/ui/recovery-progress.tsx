@@ -194,8 +194,8 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
         <h2>Owner access recovered</h2>
         <p>
           Your other sessions, API keys and AI connections were signed out, and
-          your access is restored. Connect AI clients again under Integrations
-          if you use them.
+          your access is restored. Connect AI assistants and other apps again
+          in Settings if you use them.
         </p>
         <Link href="/admin" className="button button-accent">
           Open administration <Arrow />
@@ -215,7 +215,7 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
           <li>Every other device and browser signed in as {email} is signed out.</li>
           <li>
             Your API keys and AI connections stop working; connect them again
-            under Integrations afterwards.
+            in Settings afterwards.
           </li>
           <li>
             The club’s sign-in method, your role and the club’s members do not

@@ -82,7 +82,7 @@ and for the owner the exact commands for your hosting account.
   3. Paste the command and choose **Add New Cron Job**.
 
 After five minutes, reload **Settings → Updates**: the box disappears once both
-tasks have run, and **Last check** shows the result. Administrators see whether the
+tasks have run, and **Last checked** shows the result. Administrators see whether the
 tasks run; only the owner sees the commands and can add them.
 
 The command looks like this (your Node.js path and home folder appear instead):
@@ -102,8 +102,9 @@ The club's owner and administrators see:
 
 - **Installed version** and whether RotaPress is up to date, or which version is
   available, with a link to its release notes;
-- **Last check** and **Last update**, with what happened and whether the owner
-  was emailed;
+- **Last checked** (when, and what it found) and **Last update**, with what
+  happened and whether the owner was emailed. If no check has run for more than
+  half a day, the page says when it last checked instead of "up to date";
 - the progress of a running update (it refreshes on its own).
 
 Only the owner can change anything:

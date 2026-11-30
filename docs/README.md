@@ -64,7 +64,7 @@ before opening an issue or pull request.
 - [REST/MCP extension contract](development/automation.md): operations, schemas, prompts and compatibility checks.
 - [AI workflows](development/automation-workflows.md): website and event preparation.
 - [REST/MCP security](development/automation-security.md): authorization and data boundaries.
-- [Product UX rules](development/product-ux.md) and [shared administration workspaces](development/admin-workspaces.md).
+- [Product UX rules](development/product-ux.md), the [Settings structure and wording guide](development/settings-and-wording.md) and [shared administration workspaces](development/admin-workspaces.md).
 - [Calendar provider contributions](contributing/calendar-providers.md).
 - [Website template authoring](../skills/rotapress-website-template/SKILL.md).
 - [Roadmap](development/roadmap.md): current limitations and planned work.

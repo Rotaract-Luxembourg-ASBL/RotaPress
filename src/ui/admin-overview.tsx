@@ -42,16 +42,10 @@ export function AdminOverview() {
       visible: can("cms.edit"),
     },
     {
-      title: "Integrations",
-      href: "/admin/integrations",
-      icon: "settings",
-      visible: can("integrations.manage"),
-    },
-    {
-      title: "Club settings",
+      title: "Settings",
       href: "/admin/settings",
       icon: "controls",
-      visible: can("settings.manage"),
+      visible: can("settings.manage") || can("integrations.manage"),
     },
   ];
   const availableShortcuts = shortcuts.filter((item) => item.visible);

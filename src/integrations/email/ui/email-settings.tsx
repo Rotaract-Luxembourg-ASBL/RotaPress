@@ -1,11 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useRef, useState, type MouseEvent } from "react";
 import { PageHeading, Notice, Loading } from "@/ui/primitives";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
+import { SettingsBack } from "@/ui/settings-widgets";
 import { EmailConnectionDialog } from "./email-connection-dialog";
 import { EmailTemplateEditor } from "./email-template-editor";
 import {
@@ -92,10 +92,10 @@ export function EmailSettings() {
   const row = data.templates.find((t) => t.key === template)!;
   return (
     <div className="email-workspace">
-      <Link href="/admin/integrations">← Integrations</Link>
+      <SettingsBack />
       <PageHeading
-        title="Email"
-        description="Choose how emails are delivered and make them feel like your community."
+        title="Email sending"
+        description="Choose who your emails come from and how they look."
       />
       <div className="email-sending-summary">
         <Icon name="mail" />

@@ -25,7 +25,7 @@ Sensitive team and lifecycle changes require current authorization and review.
 Use **Event features** to enable or suspend a tool later. Disabling a dependency
 requires review of affected features. Records remain retained; re-enabling the
 parent does not silently reactivate dependents or replay old notifications.
-Club-wide availability in Integrations also applies on the server.
+Club-wide availability in Settings → Features also applies on the server.
 
 ## Design and publish
 

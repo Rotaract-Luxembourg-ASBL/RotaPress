@@ -1,6 +1,6 @@
 # Email delivery and templates
 
-Open **Administration → Integrations → Email**. This is the single workspace for
+Open **Settings → Email sending**. This is the single workspace for
 delivery connections and email content. Better Auth sign-in codes, form response
 alerts and Calendar notifications all use the same application mailer.
 

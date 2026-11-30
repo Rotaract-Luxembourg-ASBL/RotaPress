@@ -57,7 +57,7 @@ underlying collection. Counts must follow the same authorization as the records.
 | Website             | Counts follow the selected collection and language. Published includes pages with unpublished edits.                                                                                                    |
 | Media               | Public/private counts reflect visibility; administration uploads default to public.                                                                                                                         |
 | Response center     | Counts cover all matching result pages, including form, status, search and date filters. People are grouped only from the current result page.                                                          |
-| Integrations        | Enabled/disabled counts describe built-in features, not successful provider delivery or live-provider verification.                                                                                     |
+| Settings            | On/off states describe features and connected apps, not successful provider delivery or live-provider verification.                                                                                      |
 
 Overview combines a compact status strip, **Needs attention**, **Continue editing**,
 **Coming up** and links to each setting's existing owner. New responses and pending

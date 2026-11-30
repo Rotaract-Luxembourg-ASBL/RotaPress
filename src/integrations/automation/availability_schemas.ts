@@ -12,19 +12,8 @@ export const availabilityChange = z.strictObject({
   expectedVersion: z.int().nonnegative(),
   confirmed: z.literal(true),
 });
+/** Protocol names, used in messages to people connecting software. */
 export const transportDescriptions = {
-  rest: {
-    name: "REST API",
-    description:
-      "Connect scripts and applications with documented, scoped HTTP operations.",
-    href: "/admin/integrations/rest",
-    settingsLabel: "API tokens, docs & tester",
-  },
-  mcp: {
-    name: "MCP",
-    description:
-      "Add RotaPress to an AI client's MCP apps or plugins to manage requested content and club operations within chosen permissions.",
-    href: "/admin/integrations/mcp",
-    settingsLabel: "Connections & setup guide",
-  },
+  rest: { name: "REST API" },
+  mcp: { name: "MCP" },
 } as const;

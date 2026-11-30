@@ -38,7 +38,7 @@ private pages and matching theme, or choose a blank website. After setup,
 **Website → Templates** lets you select an editable website template.
 
 Email must work before the first owner signs in. The sender appears afterward
-in **Integrations → Email** as server configuration, with credentials hidden.
+in **Settings → Email sending** as server configuration, with credentials hidden.
 You can add a different sender in administration later. See
 [email setup](email-setup.md) for sender verification and provider requirements.
 The hosting recipe contains no development email service.

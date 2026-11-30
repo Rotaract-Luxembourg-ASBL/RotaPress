@@ -272,8 +272,8 @@ export function EventFormsPanel({
         )}
         {!features.forms ? (
           <p className="muted">
-            Forms are turned off for this club. An administrator can enable them
-            in Integrations to use event forms and free registration.
+            Forms are turned off for this club. An administrator can turn them
+            on in Settings → Features to use event forms and free registration.
           </p>
         ) : !data ? (
           <Loading />

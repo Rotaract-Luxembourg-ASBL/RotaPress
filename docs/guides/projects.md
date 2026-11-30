@@ -69,7 +69,7 @@ create or publish the linked content.
 
 ## Availability and connected assistants
 
-Administrators can disable Projects in **Integrations**. This pauses its private
+Administrators can turn Projects off in **Settings → Features**. This pauses its private
 operations, public directory, stories and website blocks while preserving saved
 records. Re-enabling restores the previously published stories.
 
