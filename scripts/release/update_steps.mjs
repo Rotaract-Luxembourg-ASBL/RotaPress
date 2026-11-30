@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync, statfsSync
 import { basename, dirname, join, relative, sep } from "node:path";
 import mysql from "mysql2/promise";
 import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
+import { backupNamePattern } from "./backup_archive.mjs";
 
 /*
  * The host-side steps of an automatic update, kept apart from the decisions in
@@ -213,7 +214,7 @@ export function runningWebsite(files) {
 export function pruneUpdateBackups(files, keep = 3) {
   if (!existsSync(files.backups)) return;
   const updates = readdirSync(files.backups)
-    .filter((name) => /^rotapress-\d{8}T\d{6}Z$/u.test(name))
+    .filter((name) => backupNamePattern.test(name))
     .filter((name) => readJson(join(files.backups, name, "manifest.json"))?.reason === "update")
     .sort();
   for (const name of updates.slice(0, Math.max(0, updates.length - keep)))

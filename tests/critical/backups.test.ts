@@ -249,6 +249,21 @@ describe("C15 backups from Settings on shared Node hosting", () => {
     expect(await service(owner).workspace(actor())).toMatchObject({ task: { state: "late" } });
   });
 
+  it("lists and downloads a backup made in the same second as another", async () => {
+    writeSyntheticBackup(backups, "rotapress-20261130T120000Z-02", { reason: "update", createdAt: "2026-11-30T12:00:00.800Z" });
+    const workspace = await service(owner).workspace(actor());
+    if (!workspace.supported) throw new Error("expected backups");
+    expect(workspace.backups.map((backup) => [backup.createdAt, backup.kind])).toEqual([
+      ["2026-11-30T12:00:00.800Z", "update"], ["2026-11-30T12:00:00.000Z", "owner"], ["2026-11-29T08:00:00.000Z", "update"]]);
+    expect(new Set(workspace.backups.map((backup) => backup.id)).size).toBe(3);
+    const download = await service(owner).download(actor(), workspace.backups[0]!.id!);
+    expect(download.filename).toBe("rotapress-backup-20261130T120000Z-02.tar.gz");
+    const entries = readArchive(await buffer(download.stream));
+    expect(entries.has("rotapress-backup-20261130T120000Z-02/manifest.json")).toBe(true);
+    expect(JSON.parse(String(entries.get("rotapress-backup-20261130T120000Z-02/manifest.json"))).createdAt)
+      .toBe("2026-11-30T12:00:00.800Z");
+  });
+
   it("does not exist outside prebuilt releases", async () => {
     expect(await service(owner, null).workspace(actor())).toEqual({ supported: false });
     await expect(service(owner, null).request(actor(), {})).rejects.toMatchObject({ status: 404 });

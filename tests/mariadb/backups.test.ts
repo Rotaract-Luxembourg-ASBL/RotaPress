@@ -2,11 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBackup } from "../../scripts/release/backup.mjs";
-import { listBackups } from "../../scripts/release/backup_archive.mjs";
+import { createBackup, reserveBackupFolder } from "../../scripts/release/backup.mjs";
+import { backupNamePattern, listBackups } from "../../scripts/release/backup_archive.mjs";
 import { backupLimit, readBackupStatus, runBackupRequest } from "../../scripts/release/backup_task.mjs";
 import { dataFiles } from "../../scripts/release/settings.mjs";
 import { acquireUpdateLock } from "../../scripts/release/update_state.mjs";
+import { pruneUpdateBackups } from "../../scripts/release/update_steps.mjs";
 import { writeSyntheticBackup } from "../support/backup-fixture";
 
 /*
@@ -207,5 +208,26 @@ describe("M09 backups requested in Settings", () => {
   it("removes an unfinished backup folder when the backup stops", async () => {
     await expect(createBackup({ files, migratorUrl: "mariadb://migrator:x@127.0.0.1:1/club" })).rejects.toThrow();
     expect(readdirSync(files.backups)).toEqual([]);
+  });
+
+  it("gives backups started in the same second their own folders, in time order", () => {
+    // A backup in Terminal, then one before an update, then Back up now, all within one second.
+    const second = new Date("2026-11-30T12:00:00.250Z");
+    const folders = [0, 1, 2].map(() => reserveBackupFolder(files.backups, second).split(/[\\/]/u).at(-1)!);
+    expect(folders).toEqual(["rotapress-20261130T120000Z", "rotapress-20261130T120000Z-02", "rotapress-20261130T120000Z-03"]);
+    expect(folders.every((name) => backupNamePattern.test(name))).toBe(true);
+    for (const [index, name] of folders.entries())
+      writeSyntheticBackup(files.backups, name, { reason: index === 0 ? "operator" : "update" });
+    // Newest first, so retention and the list see the later backups as newer.
+    expect(listBackups(files.backups).map((backup) => backup.name)).toEqual([...folders].reverse());
+    // An older updater's pruning keeps the newest update backup and never touches Terminal backups.
+    pruneUpdateBackups(files, 1);
+    expect(readdirSync(files.backups).sort()).toEqual([folders[0], folders[2]]);
+    // A name that is taken by something else (a file, for example) is skipped too.
+    writeFileSync(join(files.backups, "rotapress-20261130T120000Z-04"), "");
+    expect(reserveBackupFolder(files.backups, second)).toMatch(/rotapress-20261130T120000Z-02$/u);
+    expect(reserveBackupFolder(files.backups, second)).toMatch(/rotapress-20261130T120000Z-05$/u);
+    for (const name of ["rotapress-20261130T120000Z-2", "rotapress-20261130T120000Z-100", "rotapress-20261130T120000Z-ab"])
+      expect(backupNamePattern.test(name)).toBe(false);
   });
 });
