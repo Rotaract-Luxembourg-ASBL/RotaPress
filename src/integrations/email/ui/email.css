@@ -21,10 +21,6 @@
 .email-customize-start {
   padding: 1.5rem;
 }
-.email-workspace > a {
-  display: inline-block;
-  margin-bottom: 1.25rem;
-}
 .email-sending-summary {
   display: flex;
   align-items: center;

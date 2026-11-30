@@ -17,8 +17,8 @@ operation schemas, examples and real requests. See [AI client setup](mcp-clients
 for connection choices and the MCP protocol reference, or follow the
 [OAuth guide](automation-oauth.md) to connect through an assistant's MCP/apps/plugins UI.
 
-1. Sign in as an approved owner or administrator. Open **Integrations**, enable
-   **MCP**, then select **Connections & setup guide** on its card.
+1. Sign in as an approved owner or administrator. Open **Settings → AI
+   assistants** and choose **Turn on AI assistants**.
 2. Choose ChatGPT or Claude to fill OAuth connection settings automatically, then
    choose permitted actions. Other apps use Advanced for their exact callback.
    Alternatively, create a dedicated MCP access key for protected bearer clients.
@@ -349,8 +349,8 @@ Use administration for unpublishing, hiding images or deletion.
 
 ## REST API
 
-REST uses `/api/v1` and its own API tokens. Open **Integrations → REST API →
-API tokens, docs & tester** to generate one, read the endpoint documentation and
+REST uses `/api/v1` and its own API tokens. Open **Settings → Other apps
+(API)** to generate one, read the endpoint documentation and
 use the live tester. MCP keys and OAuth tokens cannot authorize REST. Cookies
 alone cannot authorize it either. Enable **REST API** before making requests.
 

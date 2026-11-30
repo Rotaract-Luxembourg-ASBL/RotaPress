@@ -95,9 +95,9 @@ export async function eventLumaJourney(
     (await manager.request.get("/api/admin/integrations/luma")).status(),
   ).toBe(403);
   expect((await visitor.request.get(url)).status()).toBe(404);
-  await owner.goto("/admin/integrations");
-  const availability = owner.getByRole("article", {
-    name: "Luma",
+  await owner.goto("/admin/integrations/luma");
+  const availability = owner.getByRole("region", {
+    name: "Luma link mode",
     exact: true,
   });
   await availability
@@ -302,11 +302,11 @@ export async function eventLumaJourney(
   ).toHaveCount(0);
   // A club-wide disable is immediate but preserves the event's page and link draft.
   await lumaConnectionJourney(owner, manager, visitor, browser, signIn);
-  await owner
-    .getByRole("link", { name: "All integrations", exact: true })
-    .click();
+  await owner.goto("/admin/integrations/luma");
   await expect(
-    availability.getByText("No API key saved", { exact: true }),
+    owner
+      .getByRole("region", { name: "Luma API connection", exact: true })
+      .getByText("No API key saved", { exact: true }),
   ).toBeVisible();
   await availability
     .getByRole("button", { name: "Disable Luma", exact: true })

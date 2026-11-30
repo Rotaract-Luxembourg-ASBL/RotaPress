@@ -2,7 +2,7 @@
 
 Configure one server sender before opening owner setup. It delivers the first
 owner's verification code, so it cannot depend on access to administration.
-After installation, **Administration → Integrations → Email** shows this as
+After installation, **Settings → Email sending** shows this as
 **Server sender**. The owner can keep it or select a tested admin connection.
 
 ```mermaid

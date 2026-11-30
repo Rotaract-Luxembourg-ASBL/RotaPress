@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import { authClient } from "@/core/auth/client";
 import {
   googleAuthSaveSchema,
@@ -10,6 +16,7 @@ import {
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
+import { SettingsBack } from "@/ui/settings-widgets";
 import { GoogleSetupGuide } from "./google-setup-guide";
 import {
   GoogleSettingsReview,
@@ -19,7 +26,13 @@ import {
 const endpoint = "/api/admin/integrations/google";
 const returnPath = "/admin/integrations/google";
 
-function GoogleSettingsEditor({ initial }: { initial: GoogleAuthSettings }) {
+function GoogleSettingsEditor({
+  initial,
+  leaveRef,
+}: {
+  initial: GoogleAuthSettings;
+  leaveRef: RefObject<() => boolean>;
+}) {
   const [saved, setSaved] = useState(initial);
   const [clientId, setClientId] = useState(initial.clientId);
   const [hostedDomain, setHostedDomain] = useState(initial.hostedDomain);
@@ -50,6 +63,13 @@ function GoogleSettingsEditor({ initial }: { initial: GoogleAuthSettings }) {
         window.confirm("Leave without saving your entered Google credentials?"))
     );
   }
+  // The Settings link above the heading asks before dropping entered credentials.
+  useEffect(() => {
+    leaveRef.current = canLeave;
+    return () => {
+      leaveRef.current = () => true;
+    };
+  });
   function accept(next: GoogleAuthSettings) {
     setSaved(next);
     setClientId(next.clientId);
@@ -175,15 +195,6 @@ function GoogleSettingsEditor({ initial }: { initial: GoogleAuthSettings }) {
       aria-busy={busy}
     >
       <div className="button-row">
-        <Link
-          href="/admin/integrations"
-          className="button button-outline"
-          onClick={(event) => {
-            if (!canLeave()) event.preventDefault();
-          }}
-        >
-          All integrations
-        </Link>
         <button
           type="button"
           className="button button-outline"
@@ -459,14 +470,16 @@ export function GoogleSettings() {
   const { data, error, refresh } = useResource<GoogleAuthSettings>(
     allowed ? endpoint : null,
   );
+  const leaveRef = useRef<() => boolean>(() => true);
   return (
-    <>
+    <div className="settings-section">
+      <SettingsBack confirmLeave={() => leaveRef.current()} />
       <PageHeading
-        title="Google sign-in settings"
-        description="Configure Google authentication, enable it deliberately and verify it with a real sign-in."
+        title="Google sign-in"
+        description="Let people sign in with their Google account instead of an email code."
       />
       {!allowed ? (
-        <Notice>Your current club role cannot manage integrations.</Notice>
+        <Notice>Only an owner or administrator can set up Google sign-in.</Notice>
       ) : error ? (
         <Notice>
           {error}{" "}
@@ -477,8 +490,8 @@ export function GoogleSettings() {
       ) : !data ? (
         <Loading />
       ) : (
-        <GoogleSettingsEditor initial={data} />
+        <GoogleSettingsEditor initial={data} leaveRef={leaveRef} />
       )}
-    </>
+    </div>
   );
 }

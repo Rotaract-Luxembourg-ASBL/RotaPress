@@ -42,7 +42,7 @@ function ProjectCollectionPreview(props: PuckBlocks["ProjectCollection"]) {
       </header>
       {!features.projects ? (
         <p>
-          Projects is disabled in Integrations. This section keeps its settings.
+          Projects is turned off in Settings → Features. This section keeps its settings.
         </p>
       ) : error ? (
         <ConnectionError error={error} onRetry={refresh} />

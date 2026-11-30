@@ -23,8 +23,8 @@ export async function IntegrationPage({
   if (!access?.capabilities.includes("integrations.manage"))
     return (
       <section className="panel">
-        <h1>{transport === "rest" ? "REST API" : "MCP"}</h1>
-        <p>An approved owner or administrator can manage this integration.</p>
+        <h1>{transport === "rest" ? "Other apps (API)" : "AI assistants"}</h1>
+        <p>Only an owner or administrator can manage connected apps.</p>
       </section>
     );
   return (

@@ -8,8 +8,8 @@
     "composition": "70d7e884413e6e7275aa076e67aa5038808912c01f143679383e90259fceac3d",
     "core": "3f2970b9732b0d8dcb8f4e09c6cdb5f5c3a50d57bbb9e92be38289065a4a0e9c",
     "features/calendar": "5f5b159f49caab465b1017e71b5634f45624cbdf4782159f59373b14f764cf65",
-    "features/cms": "e7e94d32e528d892ebbcc7e50fb3d77a6d13a7b7a1778fd02d95f9ba84a7fd05",
-    "features/events": "f5367dc2704f2050ae7ab5624d284d950923e0c99feb40346d2c4195dff9f4e3",
+    "features/cms": "6064adf9a9ed8e3462a4c17e96e943a0cb60846f0ef500008fb699f70899ad27",
+    "features/events": "8d99b9ca0a81389708d88a648a9938e68d231cf1ab079875c687cfb72c96dbda",
     "features/forms": "70dc93839ca942ea096d636a5e2782ebb548e81630279c87c24d294b604e5555",
     "features/guests": "46d7808225be13818c8091790e496a7b74482920ebb772eab725cdda3c79888d",
     "features/media": "f49bc2f3d7d8d9a08279e012b9cb0d0e6a64980db933b7cd3c65fc9bc9948f63",
@@ -17,10 +17,10 @@
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "456f4df5a28bc8b0ccd77b4722dde34ff7226652f9351c7404f35103574af417",
-    "integrations/automation": "20f0244db488ecaa0c16a744fab6fa5e8a0dca03bdc5ad6d89530b59805b9f86",
-    "integrations/email": "a8b85cd64c3cdb01029460e992723b120a0601352c7b0843a0aaaad4ad45135d",
-    "integrations/google": "83884a2f24ac605854937a659cee7f6bc789db93ef46f7b19d9c9fbc2a66e8f8",
-    "integrations/luma": "bf38bbbb664ebd849d92d5f95797fb398ea0c31e0f3637c92cb1094797193a93",
-    "integrations/ui": "61e76f8036e15ea3e448890b8ff6a236edda0799bae50d208c54ae7af94cbd29"
+    "integrations/automation": "f4ade274ed02d5084a3ee4dd2386711f6a2c0ccab87157a7a1fe39450756d575",
+    "integrations/email": "146ef6cbc8247409d26839a9ff12202922ea43e8ecf1c38a9d5de3dc6ca59e4f",
+    "integrations/google": "b18fc7e9791710c31e392c68d2fc5f0d323499acdd98fc1a347ffe974f2600a0",
+    "integrations/luma": "8038d8a7a8d29df529b6ef8106b089c7e68c7ed00da655a91153202acbb74a93",
+    "integrations/ui": "d4f8e18bebc9ee51b19cd2ccf0c13e099ea78ee2e73c9619b4f499363d218323"
   }
 }

@@ -102,8 +102,11 @@ export function AdminShell({
 
   const links = adminDestinations(me);
   const commands = adminCommands(me);
+  // Features and connected apps are pages of Settings at their original addresses.
   const active = (href: string) =>
-    pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
+    pathname === href ||
+    (href !== "/admin" && pathname.startsWith(`${href}/`)) ||
+    (href === "/admin/settings" && pathname.startsWith("/admin/integrations"));
 
   // The editor keeps the authenticated context while owning the entire viewport.
   // Server layout and feature services still enforce the same access boundaries.
@@ -141,8 +144,8 @@ export function AdminShell({
             <section className="panel empty-state">
               <h1>Events is disabled</h1>
               <p>
-                Saved content and history are kept. An administrator can enable
-                Events in Integrations.
+                Saved content and history are kept. An administrator can turn
+                Events on in Settings → Features.
               </p>
               <Link href="/admin/events" className="button button-outline">
                 Back to events
@@ -229,7 +232,7 @@ export function AdminShell({
                 <h1>{featureCatalogue[unavailable].name} is disabled</h1>
                 <p>
                   Saved content and history are kept. An administrator can
-                  enable this feature in Integrations.
+                  turn this feature on in Settings → Features.
                 </p>
                 {me.capabilities.includes("integrations.manage") && (
                   <Link

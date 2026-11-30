@@ -21,24 +21,36 @@ export async function automationAvailabilityJourney(
   ).toBe(401);
   expect((await anonymous.get("/api/v1/capabilities")).status()).toBe(409);
   expect((await anonymous.get("/api/mcp")).status()).toBe(409);
-  await owner.goto("/admin/integrations");
-  for (const name of ["REST API"]) {
-    await owner
-      .getByRole("button", { name: `Enable ${name}`, exact: true })
-      .click();
-    await owner
-      .getByRole("button", { name: `Confirm enable ${name}`, exact: true })
-      .click();
-    await expect(
-      owner.getByRole("button", { name: `Disable ${name}`, exact: true }),
-    ).toBeVisible();
-  }
+  // Each kind of access is switched on its own page; the Settings home shows both states.
+  await owner.goto("/admin/integrations/rest");
+  await owner
+    .getByRole("button", { name: "Turn on API access", exact: true })
+    .click();
+  await owner
+    .getByRole("dialog", { name: "Turn on API access?", exact: true })
+    .getByRole("button", { name: "Turn on API access", exact: true })
+    .click();
+  await expect(
+    owner.getByRole("button", { name: "Turn off API access", exact: true }),
+  ).toBeVisible();
   await owner.reload();
   await expect(
-    owner.getByRole("button", { name: "Disable REST API", exact: true }),
+    owner.getByRole("button", { name: "Turn off API access", exact: true }),
+  ).toBeVisible();
+  await owner.goto("/admin/integrations/mcp");
+  await expect(
+    owner.getByRole("button", { name: "Turn on AI assistants", exact: true }),
+  ).toBeVisible();
+  await owner.goto("/admin/settings");
+  await expect(
+    owner
+      .getByRole("link", { name: /^Other apps \(API\)/ })
+      .getByText("On", { exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("button", { name: "Enable MCP", exact: true }),
+    owner
+      .getByRole("link", { name: /^AI assistants/ })
+      .getByText("Off", { exact: true }),
   ).toBeVisible();
   await owner.setViewportSize({ width: 390, height: 844 });
   expect(

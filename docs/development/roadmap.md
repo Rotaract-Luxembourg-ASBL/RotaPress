@@ -90,7 +90,7 @@ expired setup link before the first owner is renewed from the status page.
 ## Integration and hosting limits
 
 Content automation supplies versioned REST, MCP tools/resources/prompts and scoped,
-expiring staff connections. REST API and MCP are separately enabled in Integrations
+expiring staff connections. REST API and MCP are separately turned on in Settings
 and both default to disabled. REST has its own token management, endpoint
 documentation and live tester. MCP has separate OAuth/access-key connections, a
 setup guide and tool tests; credentials cannot cross integrations except that an

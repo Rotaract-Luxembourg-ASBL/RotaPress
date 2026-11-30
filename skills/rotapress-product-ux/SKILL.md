@@ -5,7 +5,9 @@ description: Design, implement or review RotaPress administration and member wor
 
 # RotaPress product UX
 
-Read [the product UX rules](../../docs/development/product-ux.md) before changing a workflow.
+Read [the product UX rules](../../docs/development/product-ux.md) before changing a workflow,
+and the [Settings structure and wording guide](../../docs/development/settings-and-wording.md)
+before touching Settings, connected apps or any wording.
 Use AGENTS.md for project rules and docs/development/roadmap.md for current limits.
 Design a coherent product that a first-time club volunteer can understand.
 Adding a setting or changing a button's CSS alone does not resolve a confusing task.
@@ -22,7 +24,8 @@ Adding a setting or changing a button's CSS alone does not resolve a confusing t
 4. Implement the complete affected flow, including empty, loading, error,
    read-only and unsaved states. Preserve working services and server authority.
 5. Walk through it in a real browser at desktop and phone widths, using the
-   visible labels. Check keyboard access, menu dismissal, focus return, overflow,
+   visible labels. Look at the result: if a page reads as paragraphs, rows of
+   label-and-sentence or a dropdown for two choices, it is not finished. Check keyboard access, menu dismissal, focus return, overflow,
    save/publish boundaries and preservation of entered changes.
 6. Update affected principal browser journeys and run focused checks. Record
    actual results and remaining limitations in the pull request or local handover.
@@ -44,7 +47,18 @@ Adding a setting or changing a button's CSS alone does not resolve a confusing t
 - Distinguish saved drafts from published content in plain language. Do not expose
   revisions, IDs or internal feature wiring as prerequisites to ordinary work.
 - Settings have one owner. Link to that owner from related screens instead of
-  making another independently editable copy.
+  making another independently editable copy. All of them are reached from the
+  one Settings home; a connected app's on/off switch lives on that app's page.
+- A screen is an interface, not a document. Never drop paragraphs onto a page:
+  at most two short sentences together in the main flow. Show state with the
+  shared components in `src/ui/settings-widgets.tsx`: status header, fact tiles,
+  switch, choice cards, step progress, rows with chips and their own button.
+  Fold background into a labelled disclosure, as short points or numbered steps.
+- Write for a club volunteer. Use the glossary in the wording guide: Settings,
+  Features, connected app, AI assistant, access key, permissions, turn on/off.
+  Keep engineering terms (API, MCP, OAuth, webhook, SMTP, token, scope) out of
+  headings and main text; they belong in a folded Technical details section.
+- Say when a state was last checked, and name buttons after what they do.
 - Routine reversible edits do not need repeated confirmations. Confirm actions
   whose consequences need review, stating what changes and what can be recovered.
 - Keep administration styling independent of public branding, and preserve

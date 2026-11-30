@@ -9,6 +9,7 @@ import {
 /** B02: real owner edits, publication, dynamic identity and an opaque JavaScript frame. */
 export async function clubContentJourney(owner: Page, visitor: Page) {
   await owner.goto("/admin/settings");
+  await owner.getByRole("link", { name: /^Club details/ }).click();
   await owner.getByLabel("District number", { exact: true }).fill("2160");
   await owner.getByLabel("City", { exact: true }).fill("Example town");
   await owner.getByLabel("Country", { exact: true }).fill("Luxembourg");
@@ -42,8 +43,10 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
     });
   }
   await owner
-    .getByRole("button", { name: "Sign-in & security", exact: true })
+    .getByRole("main")
+    .getByRole("link", { name: "Settings", exact: true })
     .click();
+  await owner.getByRole("link", { name: /^Sign-in options/ }).click();
   await owner.getByLabel("Google button color").selectOption("dark");
   await owner.getByLabel("Google button shape").selectOption("pill");
   await owner

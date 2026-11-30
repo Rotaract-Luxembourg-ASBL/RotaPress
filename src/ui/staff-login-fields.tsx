@@ -12,11 +12,11 @@ export function StaffLoginFields({
 }) {
   return (
     <div className="form-stack">
-      <h2>Google sign-in appearance</h2>
+      <h2>Sign-in page with Google only</h2>
       <p className="field-help">
-        Every Google-only sign-in page uses these settings and your published
-        club logo. Account restrictions are managed in Integrations → Google
-        sign-in.
+        Shown on the sign-in page when Google only is chosen, with your
+        published club logo. Which Google accounts may sign in is set under
+        Google sign-in.
       </p>
       <label>
         Sign-in label

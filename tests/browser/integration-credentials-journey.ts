@@ -5,15 +5,10 @@ type Issued = { id: string; key: string };
 
 /** Visible, separate credential flows with a real owner session; no secret is logged. */
 export async function integrationCredentialsJourney(owner: Page) {
-  await owner.goto("/admin/integrations");
-  await owner
-    .getByRole("link", {
-      name: "API tokens, docs & tester REST API",
-      exact: true,
-    })
-    .click();
+  await owner.goto("/admin/settings");
+  await owner.getByRole("link", { name: /^Other apps \(API\)/ }).click();
   await expect(
-    owner.getByRole("heading", { name: "REST API", exact: true }),
+    owner.getByRole("heading", { name: "Other apps (API)", exact: true }),
   ).toBeVisible();
   await expect(
     owner.getByRole("heading", { name: "Connect with OAuth" }),
@@ -152,19 +147,20 @@ export async function integrationCredentialsJourney(owner: Page) {
   ).toContainText("Exact HTTPS host only");
   await capture(owner, "rest-tokens");
 
-  await owner.goto("/admin/integrations");
-  await owner.getByRole("button", { name: "Enable MCP", exact: true }).click();
-  await owner
-    .getByRole("button", { name: "Confirm enable MCP", exact: true })
-    .click();
+  await owner.goto("/admin/settings");
+  await owner.getByRole("link", { name: /^AI assistants/ }).click();
   await expect(
-    owner.getByRole("button", { name: "Disable MCP", exact: true }),
+    owner.getByRole("heading", { name: "AI assistants", exact: true }),
   ).toBeVisible();
   await owner
-    .getByRole("link", { name: "Connections & setup guide MCP", exact: true })
+    .getByRole("button", { name: "Turn on AI assistants", exact: true })
+    .click();
+  await owner
+    .getByRole("dialog", { name: "Turn on AI assistants?", exact: true })
+    .getByRole("button", { name: "Turn on AI assistants", exact: true })
     .click();
   await expect(
-    owner.getByRole("heading", { name: "MCP", exact: true }),
+    owner.getByRole("button", { name: "Turn off AI assistants", exact: true }),
   ).toBeVisible();
   await expect(
     owner.getByRole("heading", { name: "Connect with OAuth", exact: true }),

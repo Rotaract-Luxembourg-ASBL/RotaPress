@@ -112,14 +112,9 @@ export async function googleAuthJourney(
   };
   try {
     expect((await visitor.request.get(endpoint)).status()).toBe(401);
-    await owner.goto("/admin/integrations");
-    const card = owner.getByRole("article", {
-      name: "Google sign-in",
-      exact: true,
-    });
-    await expect(
-      card.getByText("Not configured", { exact: true }),
-    ).toBeVisible();
+    await owner.goto("/admin/settings");
+    const card = owner.getByRole("link", { name: /^Google sign-in/ });
+    await expect(card.getByText("Not set up", { exact: true })).toBeVisible();
     for (const [device, width] of [
       ["desktop", 1440],
       ["phone", 390],
@@ -135,9 +130,7 @@ export async function googleAuthJourney(
       });
     }
     if (viewport) await owner.setViewportSize(viewport);
-    await card
-      .getByRole("link", { name: "Set up Google sign-in", exact: true })
-      .click();
+    await card.click();
     await expect(owner).toHaveURL(/\/admin\/integrations\/google$/);
     await expect(connection.locator(".status-badge")).toHaveText(
       "Not configured",
@@ -274,9 +267,9 @@ export async function googleAuthJourney(
       });
     }
     await owner.goto("/admin/settings?tab=security");
-    await expect(owner.getByLabel("Allowed sign-in methods")).toHaveValue(
-      "email-or-google",
-    );
+    await expect(
+      owner.getByRole("radio", { name: /^Email code or Google/ }),
+    ).toBeChecked();
     await owner
       .getByLabel("Welcome heading", { exact: true })
       .fill("Welcome back");

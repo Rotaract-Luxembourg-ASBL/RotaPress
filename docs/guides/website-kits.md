@@ -174,5 +174,5 @@ Templates do not change membership, feature availability, registration authority
 provider credentials or uploaded media visibility. Selecting a template does not
 deploy or publish a website.
 Locale selection creates a variant in that locale; starting copy still needs actual
-translation. Google sign-in and Luma connections are configured separately in
-Integrations.
+translation. Google sign-in and Luma connections are set up separately in
+Settings.

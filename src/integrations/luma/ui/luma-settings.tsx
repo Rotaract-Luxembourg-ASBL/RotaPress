@@ -1,7 +1,7 @@
 ﻿"use client";
-import Link from "next/link";
 import { useResource } from "@/ui/api";
 import { PageHeading, Notice, Loading } from "@/ui/primitives";
+import { SettingsBack } from "@/ui/settings-widgets";
 import type { LumaAvailabilityDto } from "../luma_schemas";
 import { LumaConnectionPanel } from "./luma-connection-panel";
 import { LumaAvailabilityControl } from "./luma-availability-control";
@@ -12,15 +12,12 @@ export function LumaSettings() {
     "/api/admin/integrations/luma",
   );
   return (
-    <>
+    <div className="settings-section">
+      <SettingsBack />
       <PageHeading
-        title="Luma settings"
-        description="Manage registration links and your optional calendar API connection."
-      >
-        <Link href="/admin/integrations" className="button button-outline">
-          All integrations
-        </Link>
-      </PageHeading>
+        title="Luma"
+        description="Send people to Luma to register, and bring guests from Luma into your events."
+      />
       <div className="form-stack integration-settings">
         {error && (
           <Notice>
@@ -62,6 +59,6 @@ export function LumaSettings() {
         <LumaConnectionPanel />
         <LumaWebhookPanel />
       </div>
-    </>
+    </div>
   );
 }

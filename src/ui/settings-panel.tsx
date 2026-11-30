@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DomainSettings } from "./domain-settings";
 import { UpdateSettings } from "./update-settings";
 import { BackupSettings } from "./backup-settings";
@@ -11,8 +11,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { type AdminSettings, errorMessage, request, useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
 import { ClubFields } from "./club-fields";
+import { Icon } from "./icon";
 import { StaffLoginFields } from "./staff-login-fields";
 import { Loading, Notice, PageHeading } from "./primitives";
+import { SettingsHome } from "./settings-home";
+import {
+  CheckList,
+  ChoiceCards,
+  Disclosure,
+  SettingsBack,
+} from "./settings-widgets";
 
 function SettingsForm({
   initial,
@@ -62,8 +70,8 @@ function SettingsForm({
       {error && <Notice>{error} Your entered settings are preserved.</Notice>}
       {saved && (
         <Notice kind="success">
-          Club settings saved. Identity updated; published page content is
-          unchanged.
+          Saved. Your website and emails use the new details; the text on
+          published pages is not changed.
         </Notice>
       )}
       <fieldset className="form-stack" disabled={busy}>
@@ -80,37 +88,48 @@ function SettingsForm({
         )}
         {panel === "security" && (
           <>
-            <h2>Club sign-in policy</h2>
-            <label>
-              Allowed sign-in methods
-              <select
-                name="staffAuthPolicy"
-                value={settings.staffAuthPolicy}
-                onChange={(e) => {
-                  setSettings({
-                    ...settings,
-                    staffAuthPolicy: e.target
-                      .value as AdminSettings["staffAuthPolicy"],
-                  });
-                  setSaved(false);
-                }}
+            <h2>How people sign in</h2>
+            <ChoiceCards
+              legend="Sign-in method"
+              name="staffAuthPolicy"
+              value={settings.staffAuthPolicy}
+              onChange={(staffAuthPolicy) => {
+                setSettings({ ...settings, staffAuthPolicy });
+                setSaved(false);
+              }}
+              options={[
+                {
+                  value: "email-or-google",
+                  label: "Email code or Google",
+                  description:
+                    "People sign in with a code sent to their email, or with Google when it is turned on.",
+                },
+                {
+                  value: "google",
+                  label: "Google only",
+                  description: me.googleConfigured
+                    ? "Everyone signs in with Google: staff, members and guests. Email codes stop working."
+                    : "Available after Google sign-in is set up.",
+                  disabled: !me.googleConfigured,
+                },
+              ]}
+            />
+            <div className="settings-callout">
+              <Icon name="user" />
+              <p>
+                {me.googleConfigured
+                  ? "Google sign-in is set up. Before choosing Google only, sign in with Google yourself so you are not locked out."
+                  : "Google sign-in is not set up yet. People sign in with an email code."}
+              </p>
+              <Link
+                className="button button-outline"
+                href="/admin/integrations/google"
               >
-                <option value="email-or-google">
-                  Email verification or Google
-                </option>
-                <option value="google" disabled={!me.googleConfigured}>
-                  Google only
-                </option>
-              </select>
-            </label>
-            <p className="field-help">
-              {me.googleConfigured
-                ? "Google only applies to everyone: staff, members and guests. Email codes and existing email sessions cannot be used while it is selected. Sign in with Google before saving this choice."
-                : "Google is not configured. Email verification is available; configure and verify Google before selecting Google only."}{" "}
-              <Link href="/admin/integrations/google">
-                Configure Google sign-in
+                {me.googleConfigured
+                  ? "Open Google sign-in"
+                  : "Set up Google sign-in"}
               </Link>
-            </p>
+            </div>
             <StaffLoginFields
               value={settings.staffLogin}
               onChange={(staffLogin) => {
@@ -131,7 +150,7 @@ function SettingsForm({
         </button>
         <span className="small muted" role="status">
           {busy
-            ? "Saving settings…"
+            ? "Saving…"
             : dirty
               ? "Unsaved changes"
               : saved
@@ -143,213 +162,143 @@ function SettingsForm({
   );
 }
 
+const sections = {
+  general: {
+    title: "Club details",
+    description: "Your club's name, description, language and time zone.",
+  },
+  security: {
+    title: "Sign-in options",
+    description: "Choose how members and staff sign in.",
+  },
+  domains: {
+    title: "Web address",
+    description: "Use your own domain name for the website.",
+  },
+  updates: {
+    title: "Updates",
+    description: "Keep RotaPress up to date.",
+  },
+  backups: {
+    title: "Backups",
+    description: "Keep a copy of your club's website.",
+  },
+} as const;
+type Section = keyof typeof sections;
+
+function AccountProtection() {
+  return (
+    <section className="panel form-stack">
+      <h2>Account protection</h2>
+      <CheckList
+        items={[
+          "Every private action is checked against your current sign-in, role and permissions.",
+          "Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last 12 hours.",
+          "Other websites cannot use your signed-in session to read or change club data.",
+        ]}
+      />
+      <div className="form-actions">
+        <Link
+          className="button button-outline"
+          href="/sign-in?next=/admin/settings&reauth=1"
+        >
+          Confirm your identity now
+        </Link>
+        <span className="small muted">
+          Useful before a sensitive change if you signed in a while ago.
+        </span>
+      </div>
+      <Disclosure summary="Technical details">
+        <p>
+          Requests from other origins are refused (same-origin CORS). A changed
+          browser or network asks for confirmation sooner than 12 hours. Routine
+          edits use your current session.
+        </p>
+      </Disclosure>
+    </section>
+  );
+}
+
 export function SettingsPanel() {
   const params = useSearchParams();
-  const [panel, setPanel] = useState(
-    ["general", "website", "security", "domains", "communications", "updates", "backups"].includes(
-      params.get("tab") ?? "",
-    )
-      ? params.get("tab")!
-      : "general",
-  );
+  const router = useRouter();
+  const requested = params.get("tab") ?? "";
+  const panel = requested in sections ? (requested as Section) : null;
   const [dirty, setDirty] = useState(false);
-  const me = useCurrentUser();
   // Updates and backups exist only for prebuilt releases on shared Node hosting.
-  const updates = useResource<UpdateWorkspace>("/api/admin/settings/updates");
+  const updates = useResource<UpdateWorkspace>(
+    panel === "updates" ? "/api/admin/settings/updates" : null,
+  );
   const updatesSupported = updates.data?.supported === true;
-  const backups = useResource<BackupWorkspace>("/api/admin/settings/backup");
+  const backups = useResource<BackupWorkspace>(
+    panel === "backups" ? "/api/admin/settings/backup" : null,
+  );
   const backupsSupported = backups.data?.supported === true;
-  const tabs = [
-    ["general", "Club & region"],
-    ["website", "Website & SEO"],
-    ["security", "Sign-in & security"],
-    ["domains", "Domains"],
-    ["communications", "Forms & notifications"],
-    ...(updatesSupported || panel === "updates" ? [["updates", "Updates"]] : []),
-    ...(backupsSupported || panel === "backups" ? [["backups", "Backups"]] : []),
-  ];
-  function navigate(value: string) {
-    if (dirty && !window.confirm("Leave without saving your settings?")) return;
-    setDirty(false);
-    setPanel(value);
-  }
   const {
     data: settings,
     error,
     refresh,
-  } = useResource<AdminSettings>("/api/admin/settings");
+  } = useResource<AdminSettings>(
+    panel === "general" || panel === "security" ? "/api/admin/settings" : null,
+  );
+  if (!panel) return <SettingsHome />;
   return (
-    <>
-      <PageHeading
-        title="Club settings"
-        description="Manage club identity, regional defaults and staff sign-in."
+    <div className="settings-section">
+      <SettingsBack
+        confirmLeave={() =>
+          !dirty || window.confirm("Leave without saving your settings?")
+        }
       />
-      <div className="settings-workspace">
-        <nav
-          className="admin-section-nav settings-navigation"
-          aria-label="Settings sections"
-        >
-          {tabs.map(([id, label]) => (
-            <button
-              type="button"
-              key={id}
-              aria-current={panel === id ? "page" : undefined}
-              onClick={() => navigate(id)}
-            >
-              {label}
+      <PageHeading {...sections[panel]} />
+      {panel === "domains" && <DomainSettings />}
+      {panel === "updates" &&
+        (updates.data && !updatesSupported ? (
+          <Notice kind="info">
+            This installation is updated by its hosting (for example a new
+            Docker image), not from Settings.
+          </Notice>
+        ) : (
+          <UpdateSettings
+            data={updates.data?.supported ? updates.data : undefined}
+            error={updates.error}
+            refresh={updates.refresh}
+          />
+        ))}
+      {panel === "backups" &&
+        (backups.data && !backupsSupported ? (
+          <Notice kind="info">
+            This installation is backed up by its hosting, not from Settings.
+            Docker installations use the backup and restore commands in the
+            hosting guide.
+          </Notice>
+        ) : (
+          <BackupSettings
+            data={backups.data?.supported ? backups.data : undefined}
+            error={backups.error}
+            refresh={backups.refresh}
+            openUpdates={() => router.push("/admin/settings?tab=updates")}
+          />
+        ))}
+      {(panel === "general" || panel === "security") &&
+        (error ? (
+          <Notice>
+            {error}{" "}
+            <button className="inline-button" onClick={refresh}>
+              Try again
             </button>
-          ))}
-        </nav>
-        <div className="form-stack">
-          {panel === "website" && (
-            <section className="panel form-stack">
-              <h2>Website controls, in one place</h2>
-              <p>
-                Website settings have their own preview and publication
-                workflow.
-              </p>
-              <Link
-                className="settings-destination"
-                href="/admin/website?tab=appearance"
-              >
-                <strong>Branding & appearance</strong>
-                <span>Logo, browser icon, colors, typography and layout</span>
-              </Link>
-              <Link
-                className="settings-destination"
-                href="/admin/website?tab=seo"
-              >
-                <strong>Search & sharing</strong>
-                <span>
-                  Default metadata, social image, indexing and Search Console
-                </span>
-              </Link>
-              <Link
-                className="settings-destination"
-                href="/admin/website?tab=pages"
-              >
-                <strong>Page settings</strong>
-                <span>
-                  Each page's name, URL, description and sharing image
-                </span>
-              </Link>
-            </section>
-          )}
-          {panel === "domains" && <DomainSettings />}
-          {panel === "updates" &&
-            (updates.data && !updatesSupported ? (
-              <Notice kind="info">
-                This installation is updated by its hosting (for example a new
-                Docker image), not from Settings.
-              </Notice>
-            ) : (
-              <UpdateSettings
-                data={updates.data?.supported ? updates.data : undefined}
-                error={updates.error}
-                refresh={updates.refresh}
-              />
-            ))}
-          {panel === "backups" &&
-            (backups.data && !backupsSupported ? (
-              <Notice kind="info">
-                This installation is backed up by its hosting, not from Settings.
-                Docker installations use the backup and restore commands in the
-                hosting guide.
-              </Notice>
-            ) : (
-              <BackupSettings
-                data={backups.data?.supported ? backups.data : undefined}
-                error={backups.error}
-                refresh={backups.refresh}
-                openUpdates={() => navigate("updates")}
-              />
-            ))}
-          {panel === "communications" && (
-            <section className="panel form-stack">
-              <h2>Forms & notifications</h2>
-              <p>
-                Questions, rules and notifications belong to each form.
-                Responses come together in the response center.
-              </p>
-              <Link className="settings-destination" href="/admin/forms">
-                <strong>Form configuration</strong>
-                <span>
-                  Templates, conditional questions, retention, email recipients
-                  and signed webhooks
-                </span>
-              </Link>
-              <Link className="settings-destination" href="/admin/inbox">
-                <strong>Response center</strong>
-                <span>
-                  All forms, filters, contact history and delivery status
-                </span>
-              </Link>
-              <Link className="settings-destination" href="/admin/integrations">
-                <strong>Integrations</strong>
-                <span>Manage available features and external connections</span>
-              </Link>
-            </section>
-          )}
-          {panel === "security" && (
-            <section className="panel form-stack">
-              <h2>Browser & account protection</h2>
-              <dl className="settings-facts">
-                <div>
-                  <dt>CORS</dt>
-                  <dd>Same origin only. Cross-site API access is blocked.</dd>
-                </div>
-                <div>
-                  <dt>Private actions</dt>
-                  <dd>
-                    Current session, membership and resource permissions checked
-                    on the server.
-                  </dd>
-                </div>
-                <div>
-                  <dt>Recent sign-in</dt>
-                  <dd>
-                    Valid for 12 hours for credentials and permission changes. A
-                    changed browser or detected network requires confirmation
-                    sooner. Routine edits use your current session.
-                  </dd>
-                </div>
-                <div>
-                  <dt>Google sign-in</dt>
-                  <dd>{me.googleConfigured ? "Enabled" : "Not enabled"}</dd>
-                </div>
-              </dl>
-              <Link href="/admin/integrations/google">
-                Configure Google sign-in
-              </Link>
-              <Link href="/sign-in?next=/admin/settings&reauth=1">
-                Confirm identity for a security change
-              </Link>
-            </section>
-          )}
-          {(panel === "general" || panel === "security") && (
-            <>
-              {error ? (
-                <Notice>
-                  {error}{" "}
-                  <button className="inline-button" onClick={refresh}>
-                    Try again
-                  </button>
-                </Notice>
-              ) : settings ? (
-                <SettingsForm
-                  key={panel}
-                  initial={settings}
-                  panel={panel}
-                  onDirty={setDirty}
-                  onSaved={refresh}
-                />
-              ) : (
-                <Loading />
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </>
+          </Notice>
+        ) : settings ? (
+          <SettingsForm
+            key={panel}
+            initial={settings}
+            panel={panel}
+            onDirty={setDirty}
+            onSaved={refresh}
+          />
+        ) : (
+          <Loading />
+        ))}
+      {panel === "security" && <AccountProtection />}
+    </div>
   );
 }

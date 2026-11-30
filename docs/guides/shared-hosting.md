@@ -286,7 +286,8 @@ members sign in again after a restore; it also leaves out the database passwords
 and the installer account, which a restore creates anew. Keep downloads offline
 or in encrypted storage. If one is lost or shared by mistake, change the email
 sender's password with your email provider and enter the new one under
-**Integrations → Email**, reconnect your services under **Integrations**, and ask
+**Settings → Email sending**, reconnect your apps under **Settings → Connect other
+apps**, and ask
 your hosting support to replace `BETTER_AUTH_SECRET` in `rotapress-data/rotapress.env`
 (connected AI assistants then connect again). Downloads are streamed from the
 private data folder through an owner-only address that cannot be guessed and is

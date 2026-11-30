@@ -50,7 +50,6 @@ export function DomainSettings() {
   return (
     <section className="form-stack">
       <div className="panel form-stack">
-        <p className="eyebrow">Domains</p>
         <h2>Your website address</h2>
         <p>
           Prepare a domain and verify that you control it. Hosting and HTTPS

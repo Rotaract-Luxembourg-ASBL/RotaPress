@@ -257,8 +257,8 @@ export function SetupForm() {
                   </p>
                   <p>
                     Your website stays private until you review and publish it.
-                    Next, connect Google sign-in in Integrations, then choose
-                    your staff access policy in Settings.
+                    Next, in Settings, you can set up Google sign-in and choose
+                    how people sign in.
                   </p>
                   {me.setupClaimReady ? (
                     <p className="field-help">

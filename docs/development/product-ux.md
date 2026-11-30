@@ -56,6 +56,24 @@ Show common controls first. Group advanced controls by purpose, with a useful
 summary when configured. Avoid putting creation, editing, preview, notification
 settings, retention and sharing in one long competing column of controls.
 
+A screen is an interface, not a document. Do not drop paragraphs onto a page:
+
+- In the main flow, at most two short sentences stand together, and a control
+  has at most one help line. Anything longer is folded behind a labelled
+  disclosure and written as short points or numbered steps.
+- Show state with components, not sentences: a status header (icon, one-line
+  state, badge, the next button), fact tiles for versions, counts and results,
+  a switch for on/off, choice cards for one of two to four options (not a
+  dropdown), and a progress bar with named steps while something runs.
+- A list is a set of rows: icon, title, short labelled chips, and the row's own
+  button. Do not describe each item in a sentence.
+- A statement about state says when it was checked ("Checked 3 minutes ago").
+- The main action is a button beside the state it changes, never a link inside
+  a sentence.
+
+Settings pages follow the [Settings structure and wording guide](settings-and-wording.md)
+and reuse `src/ui/settings-widgets.tsx`.
+
 Use tabs for independent areas of one object. Use stages when later choices depend
 on earlier ones. Use a modal for a bounded creation or review task, with a clear
 title, close action, sensible focus and persistent entered values while moving
@@ -97,7 +115,8 @@ Protect against concurrent overwrites and retain entered data when a save fails.
 ## 6. Keep settings in one place
 
 Each setting has one canonical editor. Related screens can summarize it and link
-there. Do not add another control simply because the underlying API accepts it.
+there. Owners and administrators find them all under one Settings home, grouped by
+what the club wants to do; see the [Settings structure and wording guide](settings-and-wording.md). Do not add another control simply because the underlying API accepts it.
 Built-in page design, website navigation, public branding and authentication are
 different tasks; the interface should make their relationship clear.
 

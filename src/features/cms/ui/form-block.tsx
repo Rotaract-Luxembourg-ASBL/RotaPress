@@ -126,7 +126,7 @@ export function FormEditorPreview({
   if (!features.forms)
     return (
       <div className="cms-block cms-image-placeholder">
-        Forms is disabled in Integrations. This block and its form reference are
+        Forms is turned off in Settings → Features. This block and its form reference are
         retained.
       </div>
     );

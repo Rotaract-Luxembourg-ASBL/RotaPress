@@ -1,5 +1,5 @@
 import { IntegrationPage } from "@/integrations/automation/ui/integration-page";
-export const metadata = { title: "MCP · connections & setup guide" };
+export const metadata = { title: "AI assistants" };
 export default async function Page({
   searchParams,
 }: {

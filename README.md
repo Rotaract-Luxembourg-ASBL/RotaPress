@@ -29,7 +29,7 @@ production use.
   imports, subscriptions and reminders.
 - **Connect services:** optional Google sign-in, Luma, SMTP and Resend integrations.
   Configure the initial email sender before the first owner signs in.
-- **Work with AI:** independently enable REST API or MCP in Integrations. Scoped
+- **Work with AI:** turn on AI assistants or API access in Settings. Scoped
   connections can prepare private pages, events and images, inspect native page
   previews, and execute requested operational actions within explicitly chosen
   permissions. Separate grants cover publication, private records and management;
@@ -52,7 +52,7 @@ node scripts/host.mjs
 Enter your domain, owner email and verified email sender. The assistant prepares
 PostgreSQL, security keys, persistent uploads, HTTPS and background tasks. Open
 your private setup link, verify your email and introduce your club. No database
-commands or manual migrations are needed. The sender appears in Integrations
+commands or manual migrations are needed. The sender appears in Settings
 after setup, with credentials hidden.
 
 Use the same Docker application on your preferred VPS, your own server or a

@@ -15,8 +15,8 @@ export async function updateSettingsJourney(owner: Page) {
   rmSync(join(data, "update-request.json"), { force: true });
   rmSync(join(data, "update-settings.json"), { force: true });
   await owner.goto("/admin/settings");
-  await owner.getByRole("button", { name: "Updates", exact: true }).click();
-  await expect(owner.getByRole("heading", { name: "Keep RotaPress up to date", exact: true })).toBeVisible();
+  await owner.getByRole("link", { name: /^Updates/u }).click();
+  await expect(owner.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
   await expect(owner.getByText("RotaPress 0.1.0", { exact: true })).toBeVisible();
   await expect(owner.getByText("RotaPress has not checked for updates yet.")).toBeVisible();
   await expect(owner.getByRole("heading", { name: "Add the update task", exact: true })).toBeVisible();
@@ -50,6 +50,8 @@ export async function updateSettingsJourney(owner: Page) {
   await owner.goto("/admin/settings?tab=updates");
   await expect(owner.getByText("RotaPress 0.2.0 is available.", { exact: true })).toBeVisible();
   await expect(owner.getByText("Went back to the previous version", { exact: true })).toBeVisible();
+  // The last check is described by its time and what it found, never by a stale sentence.
+  await expect(owner.getByText("Found RotaPress 0.2.0.", { exact: true })).toBeVisible();
   await expect(owner.getByRole("heading", { name: "Add the update task", exact: true })).toHaveCount(0);
   for (const width of [1440, 390]) {
     await owner.setViewportSize({ width, height: 1000 });

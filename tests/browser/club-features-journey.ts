@@ -42,15 +42,15 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   async function toggle(name: "Forms" | "Events", enabled: boolean) {
     await page
       .getByRole("button", {
-        name: `${enabled ? "Enable" : "Disable"} ${name}`,
+        name: `Turn ${enabled ? "on" : "off"} ${name}`,
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: `Review ${name} availability`,
+      name: `Turn ${enabled ? "on" : "off"} ${name}?`,
     });
     const confirm = dialog.getByRole("button", {
-      name: `Confirm ${name} availability`,
+      name: `Turn ${enabled ? "on" : "off"} ${name}`,
       exact: true,
     });
     await expect(confirm).toBeDisabled();
@@ -60,7 +60,7 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
     await expect(
       page
         .getByRole("article", { name, exact: true })
-        .getByText(enabled ? "Enabled" : "Disabled", { exact: true }),
+        .getByText(enabled ? "On" : "Off", { exact: true }),
     ).toBeVisible();
   }
   await toggle("Forms", false);
@@ -100,7 +100,7 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
     await expect(
-      page.getByRole("button", { name: "Enable Events", exact: true }),
+      page.getByRole("button", { name: "Turn on Events", exact: true }),
     ).toBeVisible();
     expect(
       await page.evaluate(

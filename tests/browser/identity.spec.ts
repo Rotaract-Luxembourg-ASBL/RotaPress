@@ -410,7 +410,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
     ).status(),
   ).toBe(404);
 
-  await page.goto("/admin/settings");
+  await page.goto("/admin/settings?tab=general");
   await page
     .getByRole("combobox", { name: "Time zone", exact: true })
     .fill("Mars/Invalid");

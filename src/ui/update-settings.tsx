@@ -1,8 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
+import {
+  CheckList,
+  Disclosure,
+  FactTiles,
+  ProgressSteps,
+  StatusHeader,
+  SwitchRow,
+} from "./settings-widgets";
 
 type Workspace = Extract<UpdateWorkspace, { supported: true }>;
 
@@ -37,45 +45,137 @@ export function ago(iso: string, now: number) {
   return hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
 }
 
-function Summary({ data }: { data: Workspace }) {
+const stepOrder = ["check", "download", "unpack", "activate", "restart"];
+const stepNames = [
+  "Check",
+  "Download",
+  "Unpack",
+  "Back up and update",
+  "Restart and check",
+];
+// The update task checks every six hours; two missed checks are worth saying.
+const overdueAfterMs = 13 * 60 * 60_000;
+
+/** What the last check found, in words that stay true after an update. */
+function checkResult(data: Workspace) {
+  const check = data.lastCheck;
+  if (!check) return "The update task checks every six hours.";
+  if (check.outcome === "current") return "No newer version found.";
+  // A check that found a version which is no longer available found the one
+  // installed since (earlier updaters left that check as "available").
+  if (check.outcome === "available")
+    return data.available
+      ? `Found RotaPress ${data.available.version}.`
+      : `Found RotaPress ${data.version}, which is now installed.`;
+  return check.message;
+}
+
+/** The state of updates in one line, with when it was last checked. */
+function Status({
+  data,
+  now,
+  children,
+}: {
+  data: Workspace;
+  now: number;
+  children: ReactNode;
+}) {
   if (data.running)
     return (
-      <p className="settings-row">
-        <strong>
-          Updating to {data.running.version}:{" "}
-          {steps[data.running.step] ?? "Working"}…
-        </strong>
-        <span className="status-badge status-pending">In progress</span>
-      </p>
+      <StatusHeader
+        tone="neutral"
+        working
+        title={`Updating to RotaPress ${data.running.version}`}
+        detail={`${steps[data.running.step] ?? "Working"}… Your website keeps working. You can leave this page.`}
+        badge="In progress"
+        badgeTone="warning"
+      />
+    );
+  if (data.pending)
+    return (
+      <StatusHeader
+        tone="neutral"
+        working
+        title={
+          data.pending.action === "update"
+            ? "Getting ready to update"
+            : "Checking for updates"
+        }
+        detail={`Requested ${ago(data.pending.requestedAt, now)}. The update task starts within five minutes.`}
+        badge="Waiting"
+        badgeTone="warning"
+      >
+        {children}
+      </StatusHeader>
     );
   if (data.available)
     return (
-      <p className="settings-row">
-        <strong>RotaPress {data.available.version} is available.</strong>
-        <span className="status-badge status-pending">Update available</span>
-      </p>
+      <StatusHeader
+        tone="neutral"
+        icon="download"
+        title={`RotaPress ${data.available.version} is available.`}
+        detail={
+          <>
+            You have RotaPress {data.version}.{" "}
+            {data.available.notesUrl && (
+              <a href={data.available.notesUrl} rel="noreferrer" target="_blank">
+                See what changes in {data.available.version}
+              </a>
+            )}
+          </>
+        }
+        badge="Update available"
+        badgeTone="warning"
+      >
+        {children}
+      </StatusHeader>
     );
-  // A check that found a version which is no longer available found the one
-  // installed since (earlier updaters left that check as "available").
-  if (data.lastCheck?.outcome === "current" || data.lastCheck?.outcome === "available")
+  const check = data.lastCheck;
+  if (!check)
     return (
-      <p className="settings-row">
-        <strong>RotaPress is up to date.</strong>
-        <span className="status-badge status-approved">Up to date</span>
-      </p>
+      <StatusHeader
+        tone="neutral"
+        icon="clock"
+        title="RotaPress has not checked for updates yet."
+        detail="Choose Check for updates, or wait for the next automatic check."
+        badge="Not checked"
+      >
+        {children}
+      </StatusHeader>
     );
-  if (data.lastCheck)
+  const checkedAgo = ago(check.at, now);
+  if (check.outcome !== "current" && check.outcome !== "available")
     return (
-      <p className="settings-row">
-        <strong>RotaPress could not check for updates.</strong>
-        <span className="status-badge status-pending">Needs attention</span>
-      </p>
+      <StatusHeader
+        tone="warning"
+        title="RotaPress could not check for updates."
+        detail={`${check.message} Tried ${checkedAgo}.`}
+        badge="Needs attention"
+      >
+        {children}
+      </StatusHeader>
+    );
+  if (now - Date.parse(check.at) > overdueAfterMs)
+    return (
+      <StatusHeader
+        tone="warning"
+        icon="clock"
+        title={`RotaPress last checked for updates ${checkedAgo}.`}
+        detail={`RotaPress ${data.version} was the newest version then. It normally checks every six hours.`}
+        badge="Check overdue"
+      >
+        {children}
+      </StatusHeader>
     );
   return (
-    <p className="settings-row">
-      <strong>RotaPress has not checked for updates yet.</strong>
-      <span className="status-badge">Not checked</span>
-    </p>
+    <StatusHeader
+      tone="success"
+      title="RotaPress is up to date."
+      detail={`Checked ${checkedAgo}. It checks again every six hours.`}
+      badge="Up to date"
+    >
+      {children}
+    </StatusHeader>
   );
 }
 
@@ -109,7 +209,7 @@ function TaskSetup({ data, now }: { data: Workspace; now: number }) {
       </p>
       {data.task.command ? (
         <>
-          <ol>
+          <ol className="settings-steps">
             <li>Open Cron Jobs.</li>
             <li>
               Under Add New Cron Job, choose Once Per Five Minutes (*/5 * * *
@@ -167,21 +267,18 @@ function AutomaticSwitch({
 }) {
   const [checked, setChecked] = useState(saved);
   return (
-    <label className="settings-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => {
-          const next = event.target.checked;
-          setChecked(next);
-          void save(next).then((ok) => {
-            if (!ok) setChecked(!next);
-          });
-        }}
-      />
-      Install new versions automatically
-    </label>
+    <SwitchRow
+      label="Install new versions automatically"
+      description="RotaPress installs each new version by itself, usually within six hours of its release."
+      checked={checked}
+      disabled={disabled}
+      onChange={(next) => {
+        setChecked(next);
+        void save(next).then((ok) => {
+          if (!ok) setChecked(!next);
+        });
+      }}
+    />
   );
 }
 
@@ -233,93 +330,88 @@ export function UpdateSettings({
   if (loadError) return <Notice>{loadError}</Notice>;
   if (!data) return <Loading />;
   const action = data.available ? "update" : "check";
+  const step = data.running ? stepOrder.indexOf(data.running.step) : -1;
   return (
     <section className="form-stack">
-      <div className="panel form-stack">
-        <p className="eyebrow">Updates</p>
-        <h2>Keep RotaPress up to date</h2>
-        <Summary data={data} />
-        <dl className="settings-facts">
-          <div>
-            <dt>Installed version</dt>
-            <dd>RotaPress {data.version}</dd>
-          </div>
-          <div>
-            <dt>Last check</dt>
-            <dd>
-              {data.lastCheck
-                ? `${ago(data.lastCheck.at, now)}: ${data.lastCheck.message}`
-                : "Not yet. The update task checks every six hours."}
-            </dd>
-          </div>
-          {data.lastResult && (
-            <div>
-              <dt>Last update</dt>
-              <dd>
-                <strong>{results[data.lastResult.kind] ?? "Update"}</strong>,{" "}
-                {ago(data.lastResult.at, now)}. {data.lastResult.message}
-                {emailed[data.lastResult.notified]}
-              </dd>
-            </div>
-          )}
-          {data.available?.notesUrl && (
-            <div>
-              <dt>What changes</dt>
-              <dd>
-                <a href={data.available.notesUrl} rel="noreferrer" target="_blank">
-                  Release notes for {data.available.version}
-                </a>
-              </dd>
-            </div>
-          )}
-        </dl>
-        {data.signing === false && (
-          <Notice kind="info">
-            This version of RotaPress has no update signing key yet. Automatic
-            updates start with a release that includes one.
-          </Notice>
+      <Status data={data} now={now}>
+        {data.canManage && (
+          <button
+            type="button"
+            className={`button ${action === "update" ? "button-accent" : "button-outline"}`}
+            disabled={busy || working || data.layout === "single"}
+            onClick={() =>
+              void send(
+                "POST",
+                { action },
+                action === "update"
+                  ? "Update requested. The update task starts it within five minutes; you can leave this page."
+                  : "Check requested. The result appears here within five minutes.",
+              )
+            }
+          >
+            {action === "update"
+              ? `Update to ${data.available?.version} now`
+              : "Check for updates"}
+          </button>
         )}
-        {error && <Notice>{error}</Notice>}
-        {message && <Notice kind="success">{message}</Notice>}
-        {data.canManage ? (
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button button-accent"
-              disabled={busy || working || data.layout === "single"}
-              onClick={() =>
-                void send(
-                  "POST",
-                  { action },
-                  action === "update"
-                    ? "Update requested. The update task starts it within five minutes; you can leave this page."
-                    : "Check requested. The result appears here within five minutes.",
-                )
-              }
-            >
-              {action === "update"
-                ? `Update to ${data.available?.version} now`
-                : "Check for updates"}
-            </button>
-            <span className="small muted" role="status">
-              {data.running
-                ? "An update is running. This page shows its progress."
-                : data.pending
-                  ? `Requested ${ago(data.pending.requestedAt, now)}. The update task starts within five minutes.`
-                  : data.layout === "single"
-                    ? "Available after the move to the application folder."
-                    : "Your website keeps working while RotaPress downloads and checks the update."}
-            </span>
-          </div>
-        ) : (
+      </Status>
+      {step >= 0 && (
+        <div className="panel">
+          <ProgressSteps
+            label="Update progress"
+            steps={stepNames}
+            current={step}
+          />
+        </div>
+      )}
+      {error && <Notice>{error}</Notice>}
+      {message && <Notice kind="success">{message}</Notice>}
+      <FactTiles
+        label="Update details"
+        items={[
+          {
+            label: "Installed version",
+            value: `RotaPress ${data.version}`,
+            icon: "check",
+          },
+          {
+            label: "Last checked",
+            value: data.lastCheck ? ago(data.lastCheck.at, now) : "Not yet",
+            hint: checkResult(data),
+            icon: "clock",
+          },
+          ...(data.lastResult
+            ? [
+                {
+                  label: "Last update",
+                  value: results[data.lastResult.kind] ?? "Update",
+                  hint: `${ago(data.lastResult.at, now)}. ${data.lastResult.message}${emailed[data.lastResult.notified]}`,
+                  icon: "refresh" as const,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {data.signing === false && (
+        <Notice kind="info">
+          This version of RotaPress cannot update itself yet. Automatic updates
+          start with a version that can, installed once by hand.
+        </Notice>
+      )}
+      {!data.canManage ? (
+        <p className="field-help">
+          Only the club&apos;s owner can start updates or change automatic
+          updates.
+        </p>
+      ) : (
+        data.layout === "single" && (
           <p className="field-help">
-            Only the club&apos;s owner can start updates or change automatic
-            updates.
+            Checking and updating from here become available after the move to
+            the application folder, described below.
           </p>
-        )}
-      </div>
+        )
+      )}
       <div className="panel form-stack">
-        <h2>Automatic updates</h2>
         <AutomaticSwitch
           key={String(data.automatic)}
           saved={data.automatic}
@@ -334,13 +426,17 @@ export function UpdateSettings({
             )
           }
         />
-        <p className="field-help">
-          RotaPress checks for a new version every six hours. Before installing,
-          it backs up the database, uploaded files and keys; afterwards it checks
-          that the website answers. If the new version does not start and the
-          database was not changed, it goes back to the current version. The
-          owner receives an email after every update or problem.
-        </p>
+        <Disclosure summary="What happens during an update">
+          <CheckList
+            items={[
+              "Your website keeps working while RotaPress downloads and checks the new version.",
+              "Before installing, it backs up the database, uploaded files and keys.",
+              "After installing, it checks that the website answers.",
+              "If the new version does not start and the database was not changed, it goes back to the version you have now.",
+              "The owner receives an email after every update or problem.",
+            ]}
+          />
+        </Disclosure>
       </div>
       <TaskSetup data={data} now={now} />
     </section>

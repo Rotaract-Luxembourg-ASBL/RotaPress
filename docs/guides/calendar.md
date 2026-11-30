@@ -159,7 +159,7 @@ emails without signing in, while retaining website notices. Resubscribing rotate
 the link. In **Calendar → Emails**, choose a calendar to customize its update and
 reminder templates. Each inherits the shared template until its own customization
 is published. Shared defaults and SMTP/Resend connections live in
-[Integrations → Email](email.md).
+[Settings → Email sending](email.md).
 Emails contain a generic notice and a link to current details, so a forwarded
 message does not disclose a private schedule. The notifications panel shows only
 calendars the current account can still access.
@@ -197,7 +197,7 @@ The network adapter requires HTTPS on port 443, rejects credentials in URLs,
 private/reserved IPv4 destinations and redirects, pins DNS resolution to the
 connection, and limits response time and size. IPv6-only feeds are not supported.
 
-**Integrations → Calendar** controls feature availability. Disabling it hides
+**Settings → Features** turns Calendar on or off. Turning it off hides
 pages/blocks/feeds, rejects management operations and pauses notifications and sync.
 Re-enabling restores published views; subscribers review preferences to resume
 notifications, and staff choose Resume sync for connections. Saved history stays.

@@ -68,7 +68,7 @@ exact command for your hosting account and a **Copy command** button:
 2. Under **Add New Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)**.
 3. Paste the command and choose **Add New Cron Job**.
 4. After five minutes, reload **Settings → Updates**: the box disappears and
-   **Last check** shows the result.
+   **Last checked** shows the result.
 
 The command looks like this (your Node.js path and home folder appear instead):
 
@@ -87,8 +87,9 @@ The club's owner and administrators see:
 
 - **Installed version** and whether RotaPress is up to date, or which version is
   available, with a link to its release notes;
-- **Last check** and **Last update**, with what happened and whether the owner
-  was emailed;
+- **Last checked** (when, and what it found) and **Last update**, with what
+  happened and whether the owner was emailed. If no check has run for more than
+  half a day, the page says when it last checked instead of "up to date";
 - the progress of a running update (it refreshes on its own).
 
 Only the owner can change anything:

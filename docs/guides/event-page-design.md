@@ -92,7 +92,7 @@ when the event and its website are published in that language. The standalone
 address is `/events/<event-slug>/<language>/website`. Unlisted events are available
 by link but absent from the directory. Private events still require scoped access.
 
-For an optional event subdomain, the owner uses **Settings → Domains** and
+For an optional event subdomain, the owner uses **Settings → Web address** and
 selects **An individual event**. Setup retains the event destination and provides
 a DNS ownership challenge. An event manager cannot change domain ownership.
 The domain record does not provision hosting or HTTPS. Configure an external

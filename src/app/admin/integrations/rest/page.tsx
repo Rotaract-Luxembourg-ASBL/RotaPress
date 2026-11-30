@@ -1,5 +1,5 @@
 import { IntegrationPage } from "@/integrations/automation/ui/integration-page";
-export const metadata = { title: "REST API · tokens, documentation & tester" };
+export const metadata = { title: "Other apps (API)" };
 export default async function Page({
   searchParams,
 }: {

@@ -5,7 +5,13 @@ export type AdminDestination = {
   href: string;
   label: string;
   icon: IconName;
-  group: "" | "Website" | "Activities" | "Community" | "Administration";
+  group:
+    | ""
+    | "Website"
+    | "Activities"
+    | "Community"
+    | "Administration"
+    | "Settings";
   keywords?: string;
 };
 
@@ -95,20 +101,14 @@ export function adminDestinations(me: CurrentUser): AdminDestination[] {
       visible: can("cms.edit"),
     },
     {
-      href: "/admin/integrations",
-      label: "Integrations",
-      icon: "settings",
-      group: "Administration",
-      keywords: "connections AI MCP REST email Google Luma",
-      visible: can("integrations.manage"),
-    },
-    {
+      // One Settings area: club details, sign-in, email, connected apps, updates.
       href: "/admin/settings",
       label: "Settings",
       icon: "controls",
       group: "Administration",
-      keywords: "club identity permissions configuration",
-      visible: can("settings.manage"),
+      keywords:
+        "club details features email sign-in Google Luma AI assistants apps updates backups integrations",
+      visible: can("settings.manage") || can("integrations.manage"),
     },
   ];
   return destinations.filter((item) => item.visible);
@@ -151,18 +151,46 @@ export function adminCommands(me: CurrentUser): AdminDestination[] {
   if (me.capabilities.includes("integrations.manage")) {
     destinations.push(
       {
+        href: "/admin/integrations",
+        label: "Features",
+        icon: "overview",
+        group: "Settings",
+        keywords: "turn on off events forms calendar projects integrations",
+      },
+      {
+        href: "/admin/integrations/email",
+        label: "Email sending",
+        icon: "mail",
+        group: "Settings",
+        keywords: "sender SMTP Resend templates",
+      },
+      {
+        href: "/admin/integrations/google",
+        label: "Google sign-in",
+        icon: "user",
+        group: "Settings",
+        keywords: "login account",
+      },
+      {
+        href: "/admin/integrations/luma",
+        label: "Luma",
+        icon: "ticket",
+        group: "Settings",
+        keywords: "registration guests events",
+      },
+      {
         href: "/admin/integrations/mcp",
-        label: "AI connections (MCP)",
-        icon: "settings",
-        group: "Administration",
-        keywords: "assistant ChatGPT Claude permissions",
+        label: "AI assistants",
+        icon: "spark",
+        group: "Settings",
+        keywords: "MCP ChatGPT Claude permissions connections",
       },
       {
         href: "/admin/integrations/rest",
-        label: "REST API",
-        icon: "settings",
-        group: "Administration",
-        keywords: "tokens developer automation",
+        label: "Other apps (API)",
+        icon: "plug",
+        group: "Settings",
+        keywords: "REST API access keys tokens developer automation",
       },
     );
   }
