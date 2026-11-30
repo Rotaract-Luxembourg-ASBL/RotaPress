@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
  * that started it (see crontab-stand-in.mjs), as bytes. mode.txt there selects:
  *   available       (default) crontab -l prints the file, or "no crontab for …"
  *   unavailable     refuses every call, as a host that does not allow crontab
- *   refuse-write    reads, but refuses to install a new crontab
+ *   refuse-write    reads, but refuses to install a new crontab from a file
  *   drop-write      reads, and reports success without saving (unconfirmed)
  *   hang            never answers
  * Each call is appended to calls.log as one JSON line: arguments, mode and the
@@ -31,11 +31,8 @@ else if (mode === "unavailable") stop("You (journey) are not allowed to use this
 else if (args.length === 1 && args[0] === "-l") {
   if (!existsSync(file)) stop("no crontab for journey\n");
   else process.stdout.write(readFileSync(file));
-} else if (args.length === 1 && args[0] === "-") {
-  const chunks = [];
-  process.stdin.on("data", (chunk) => chunks.push(chunk));
-  process.stdin.on("end", () => {
-    if (mode === "refuse-write") stop('"-":3: bad minute\nerrors in crontab file, can\'t install.\n');
-    else if (mode !== "drop-write") writeFileSync(file, Buffer.concat(chunks));
-  });
-} else stop("usage: crontab [-l | -]\n");
+} else if (args.length === 1 && !args[0].startsWith("-") && existsSync(args[0])) {
+  // Installs the given file, as `crontab <file>` does.
+  if (mode === "refuse-write") stop(`"${args[0]}":3: bad minute\nerrors in crontab file, can't install.\n`);
+  else if (mode !== "drop-write") writeFileSync(file, readFileSync(args[0]));
+} else stop("usage: crontab [-l | file]\n");

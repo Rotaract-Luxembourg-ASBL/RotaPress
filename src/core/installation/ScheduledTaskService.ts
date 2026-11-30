@@ -56,6 +56,16 @@ const addInput = z
   .strict();
 const lateAfterMs = 20 * 60_000;
 
+/**
+ * Tasks that may be added: not run yet, or stopped running. A task whose runs fail
+ * is already in Cron Jobs (it runs), so another line would duplicate it without
+ * fixing it; Settings explains that instead.
+ */
+const addable = (tasks: { id: ScheduledTaskId; state: ScheduledTaskState }[]) =>
+  tasks
+    .filter((task) => task.state === "missing" || task.state === "late")
+    .map((task) => task.id);
+
 export class ScheduledTaskService {
   constructor(
     private readonly db: Database,
@@ -71,13 +81,12 @@ export class ScheduledTaskService {
     if (!this.schedule || !this.updates) return { supported: false };
     const canManage = scope.capabilities.includes("ownership.manage");
     const states = await this.states(this.schedule, this.updates);
-    const waiting = states
-      .filter((task) => task.state !== "ok")
-      .map((task) => task.id);
     // The crontab and the commands name the hosting account's folders: owners only,
     // and the crontab is read only while a task needs attention.
     const crontab =
-      canManage && waiting.length ? await this.schedule.inspect(waiting) : null;
+      canManage && states.some((task) => task.state !== "ok")
+        ? await this.schedule.inspect(addable(states))
+        : null;
     const commands = new Map(
       this.schedule.tasks().map((task) => [task.id, task.command]),
     );
@@ -100,7 +109,8 @@ export class ScheduledTaskService {
 
   /**
    * Adds the tasks the owner agreed to (the lines shown with `fingerprint`) that
-   * still need attention and that Cron Jobs does not list yet. Audited whenever the
+   * have not run yet or stopped running (never one that runs and fails) and that
+   * Cron Jobs does not list yet. Audited whenever the
    * crontab was written to.
    */
   async add(
@@ -115,10 +125,11 @@ export class ScheduledTaskService {
         "This installation's scheduled tasks are managed by its hosting, not from Settings.",
         404,
       );
-    const waiting = (await this.states(this.schedule, this.updates))
-      .filter((task) => task.state !== "ok")
-      .map((task) => task.id);
-    const result = await this.schedule.add(waiting, consent, this.now());
+    const result = await this.schedule.add(
+      addable(await this.states(this.schedule, this.updates)),
+      consent,
+      this.now(),
+    );
     if (["added", "failed", "unconfirmed"].includes(result.outcome))
       await this.audit.record(this.db, {
         organizationId: scope.organizationId,

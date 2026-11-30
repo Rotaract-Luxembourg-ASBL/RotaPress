@@ -402,6 +402,7 @@ an experienced operator.
 | A requested backup does not start | The update task makes it on its next run; while an update runs, it waits. Check that Settings → Updates does not say the task has stopped |
 | Settings → Updates says "A scheduled task needs attention" | A Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address. If the line is gone, the page can add it again |
 | "This hosting account does not let RotaPress use crontab" or "does not let RotaPress read the scheduled tasks" | The host does not let applications change Cron Jobs. Add the lines yourself in Cron Jobs; the page shows them |
+| "… runs from Cron Jobs, but its last run did not finish" | The line exists but the task fails. RotaPress does not add another line; compare the line in Cron Jobs with the command shown and read the error cPanel emailed |
 | "Cron Jobs has a different line for this task" | A line for this installation's task exists with another schedule or command (for example typed in cPanel). RotaPress leaves it as it is and never adds a second one; compare it with the command shown and correct it in Cron Jobs |
 | After re-creating the application, the website still shows the old version | The web server (LiteSpeed) keeps the old process; Restart does not replace it. The update task ends it within five minutes ([automatic updates](automatic-updates.md#update-by-uploading-a-version)) |
 | Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
@@ -434,7 +435,10 @@ setup links or email codes.
   Node.js application. Whether it does inside CloudLinux CageFS (as on Krystal) is
   not yet confirmed; where it does not, the installer and Settings show the Cron
   Jobs steps instead. The tasks count as set up only once `/install` or Settings →
-  Updates has seen them run.
+  Updates has seen them run. If the scheduled tasks changed after the lines were
+  shown, nothing is added and the page asks again; a change made in cPanel in the
+  same instant as RotaPress's (crontab has no lock) could still be lost, so check
+  Cron Jobs if you edited it at that moment.
 - Restores and owner recovery still need Terminal or SSH. Backups on demand
   ([Settings → Backups](#back-up)) and updates
   ([automatic updates](automatic-updates.md)) run from the update task. A new

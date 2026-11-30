@@ -70,8 +70,11 @@ and for the owner the exact commands for your hosting account.
   scheduled tasks, the page shows the exact lines it would append to Cron Jobs in
   a marked block. **Add these lines to Cron Jobs** appends them and changes
   nothing else there; it never adds a task that Cron Jobs already lists, in any
-  form, and each addition is recorded in the audit log. The page then says
-  *Added to Cron Jobs …; it has not run yet* until the task has run.
+  form, and each addition is recorded in the audit log. If the scheduled tasks
+  changed after the page showed the lines, nothing is added and the page shows
+  them again. The page then says *Added to Cron Jobs …; it has not run yet* until
+  the task has run. A task that runs but fails is not offered: the page explains
+  how to check its line and error instead.
 - **Add them yourself.** Under **Add them yourself in cPanel** (open by default
   when RotaPress cannot change Cron Jobs, with the reason):
   1. In cPanel, open **Cron Jobs**.

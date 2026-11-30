@@ -19,6 +19,7 @@ import {
 import { insecureForm, pageHeaders, readForm, sameOrigin, sessions } from "./installer_http.mjs";
 import { detailsPage, manualPage, messagePage, reviewPage } from "./installer_pages.mjs";
 import { checksPage, closedPage, donePage, progressPage } from "./installer_status_pages.mjs";
+import { layoutOf } from "./layout.mjs";
 import { applyProvisioning, finishProvisioning, planProvisioning } from "./provisioning.mjs";
 import {
   cronCommand,
@@ -28,6 +29,7 @@ import {
   ensurePrivateDirectory,
   installerSecret,
   issueInstallKey,
+  releaseRoot,
   sameSecret,
   updateCommand,
 } from "./settings.mjs";
@@ -147,9 +149,10 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   let exiting = false;
 
   // RotaPress's scheduled tasks for this installation, which the owner may let the
-  // installer add to Cron Jobs; the review pages show the exact lines first.
+  // installer add to Cron Jobs; the review pages show the exact lines first. As in
+  // Settings, the update task only from the stable application folder.
   const scheduledTasks = () => {
-    const update = updateCommand(files);
+    const update = layoutOf(releaseRoot).stable ? updateCommand(files) : null;
     return [{ id: "jobs", command: cronCommand(files) }, ...(update ? [{ id: "update", command: update }] : [])];
   };
   const scheduleOffer = () => inspectCrontab({ tasks: scheduledTasks(), dataDirectory: files.directory, env });
@@ -210,7 +213,8 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     // last page shows how to add the task in cPanel.
     const scheduled = consent
       ? await step("schedule", () => addToCrontab({ tasks: scheduledTasks(), consent, dataDirectory: files.directory, by: "installer", env }))
-        .catch(() => ({ outcome: "unconfirmed", detail: null }))
+        // addToCrontab never throws once it may have written: this is a failure before.
+        .catch(() => ({ outcome: "failed", reason: "RotaPress could not prepare the change.", detail: null }))
       : null;
     // Leave room to show the result; then the next process serves the website.
     if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();

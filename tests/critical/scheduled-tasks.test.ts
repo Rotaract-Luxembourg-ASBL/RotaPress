@@ -9,6 +9,7 @@ import type { Database } from "@/infrastructure/database/client";
 import { HostingSchedule } from "@/infrastructure/hosting/hosting_schedule";
 import { scheduledTaskStatus } from "@/infrastructure/hosting/scheduled_runs";
 import { UpdateFiles } from "@/infrastructure/hosting/update_files";
+import { consentFor, jobsCommand } from "../../scripts/release/crontab.mjs";
 import { crontabStandIn } from "../release/crontab-stand-in.mjs";
 
 /*
@@ -80,8 +81,8 @@ describe("C15 scheduled tasks in Settings → Updates", () => {
       { id: "jobs", state: "missing", crontab: "listed", addedAt: now.toISOString() },
       { id: "update", state: "missing", crontab: "listed", addedAt: now.toISOString() },
     ], crontab: { available: true, consent: null } });
-    // Asking again adds nothing and writes nothing.
-    expect((await service(owner).add(actor, consent)).result).toMatchObject({ outcome: "nothing" });
+    // The same agreement again adds nothing and writes nothing: the crontab changed since it was shown.
+    expect((await service(owner).add(actor, consent)).result).toMatchObject({ outcome: "changed" });
     expect(record).toHaveBeenCalledTimes(1);
     expect(fake.read()?.toString().match(/cron\.curl/gu)).toHaveLength(1);
   });
@@ -120,6 +121,24 @@ describe("C15 scheduled tasks in Settings → Updates", () => {
     expect(fake.read()?.toString()).not.toContain("update --scheduled");
   });
 
+  it("never offers or adds a task whose runs fail: its line exists already", async () => {
+    // The jobs task runs from a line RotaPress does not recognise (for example /home2/…) and fails.
+    writeFileSync(join(data, "scheduled-jobs.json"), JSON.stringify({ lastStartedAt: "2026-11-30T11:55:00.000Z",
+      lastFinishedAt: "2026-11-30T11:55:30.000Z", lastOutcome: "failed" }));
+    writeFileSync(join(data, "update-status.json"), JSON.stringify({ format: 1, taskSeenAt: "2026-11-30T11:58:00.000Z" }));
+    const view = await service(owner).workspace(actor);
+    expect(view).toMatchObject({ tasks: [
+      { id: "jobs", state: "failing", crontab: "missing", command: expect.stringContaining("cron.curl") },
+      { id: "update", state: "ok", command: null },
+    ], crontab: { available: true, lines: [], consent: null } });
+    // Even an agreement for the jobs line made while it was missing adds nothing now.
+    const before = fake.read()!;
+    const stale = consentFor([{ id: "jobs", command: jobsCommand(data) }], before);
+    expect((await service(owner).add(actor, stale)).result).toMatchObject({ outcome: "nothing" });
+    expect(fake.read()!.equals(before)).toBe(true);
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it("explains a host without crontab and keeps the manual commands", async () => {
     const env = { PATH: join(work, "empty") };
     const view = await service(owner, env).workspace(actor);
@@ -127,7 +146,7 @@ describe("C15 scheduled tasks in Settings → Updates", () => {
       reason: "This hosting account does not let RotaPress use crontab, the program behind cPanel's Cron Jobs." },
     tasks: [{ command: expect.stringContaining("cron.curl"), crontab: null }, { command: expect.stringContaining("--scheduled") }] });
     const failed = await service(owner, env).add(actor, { tasks: ["jobs"], fingerprint: "a".repeat(64) });
-    expect(failed.result).toMatchObject({ outcome: "changed" });
+    expect(failed.result).toMatchObject({ outcome: "unavailable" });
     expect(record).not.toHaveBeenCalled();
     // A refused write is reported and audited; nothing else changes.
     fake.setMode("refuse-write");

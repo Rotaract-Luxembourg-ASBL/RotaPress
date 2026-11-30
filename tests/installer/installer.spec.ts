@@ -88,12 +88,13 @@ async function installed(page: Page, current: Installer, scheduled = false) {
     await expect(page.getByText("Added, not run yet")).toBeVisible();
     await expect(page.locator("#schedule-added")).toContainText("# BEGIN RotaPress scheduled tasks for ");
     await expect(page.locator("#schedule-added")).toContainText("cron.curl");
-    await expect(page.locator("#schedule-added")).toContainText("update --scheduled --data");
+    // The source checkout is not the stable application folder: no update task, as in Settings.
+    await expect(page.locator("#schedule-added")).not.toContainText("update --scheduled");
     await expect(page.locator("main")).toContainText("Check that it works: after five minutes, open");
     await expect(page.locator("#cron-command")).toHaveCount(0);
     expect(crontab.startsWith(existingCrontab)).toBe(true);
     expect(crontab.match(/cron\.curl/gu)).toHaveLength(1);
-    expect(crontab.match(/update --scheduled/gu)).toHaveLength(1);
+    expect(crontab).not.toContain("update --scheduled");
   } else {
     await expect(page.getByText("Not set up yet")).toBeVisible();
     await expect(page.locator("#cron-command")).toContainText("cron.curl");
@@ -159,7 +160,7 @@ test("reports a refused cPanel step, then retries and installs", async ({ page }
   // The owner reads the exact lines before agreeing to add them to Cron Jobs.
   const offer = page.getByRole("group", { name: "Scheduled tasks" });
   await expect(offer.locator("#schedule-lines")).toContainText("cron.curl");
-  await expect(offer.locator("#schedule-lines")).toContainText("update --scheduled --data");
+  await expect(offer.locator("#schedule-lines")).not.toContainText("update --scheduled");
   await expect(offer.getByLabel("Add these lines to Cron Jobs")).not.toBeChecked();
   await offer.getByLabel("Add these lines to Cron Jobs").check();
   await shot(page, info, "2-review");

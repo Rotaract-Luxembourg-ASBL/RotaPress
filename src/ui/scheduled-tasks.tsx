@@ -101,12 +101,17 @@ export function ScheduledTasks({ now }: { now: number }) {
   if (!attention.length) return null;
   const crontab = data.crontab;
   const offer = crontab?.available && crontab.consent ? crontab : null;
-  const other = attention.filter((task) => task.crontab === "other");
+  // A failing task runs, so its line exists: never offer to add it again.
+  const failing = attention.filter((task) => task.state === "failing");
+  const other = attention.filter(
+    (task) => task.crontab === "other" && task.state !== "failing",
+  );
   const listed = attention.filter(
     (task) => task.state === "missing" && task.crontab === "listed",
   );
   const manual = attention.filter(
-    (task) => task.command && task.crontab !== "listed",
+    (task) =>
+      task.command && task.crontab !== "listed" && task.state !== "failing",
   );
   // The manual steps open when RotaPress cannot add the tasks, or adding them just failed.
   const manualOpen =
@@ -230,6 +235,25 @@ export function ScheduledTasks({ now }: { now: number }) {
           the command below in cPanel → Cron Jobs.
         </Notice>
       )}
+      {failing.length > 0 && (
+        <Notice kind="info">
+          {together(failing)} runs from Cron Jobs, but its last run did not
+          finish. Adding another line would not fix it.{" "}
+          {data.canManage
+            ? "In cPanel → Cron Jobs, compare the RotaPress line with the command below, and read the error cPanel emailed to the Cron Email address at the top of that page."
+            : "The club's owner can check the line and the error cPanel emailed in the hosting panel."}
+        </Notice>
+      )}
+      {data.canManage &&
+        failing.map((task) =>
+          task.command ? (
+            <CommandField
+              key={task.id}
+              label={names[task.id].field}
+              command={task.command}
+            />
+          ) : null,
+        )}
       {listed.length > 0 && data.canManage && (
         <p className="field-help">
           Cron Jobs lists {together(listed)}. If it has not run ten minutes

@@ -1,19 +1,22 @@
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { accessSync, constants, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  accessSync, constants, linkSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync,
+} from "node:fs";
 import { basename, delimiter, isAbsolute, join } from "node:path";
 
 /*
  * RotaPress's scheduled tasks in the hosting account's crontab, the file behind
  * cPanel's Cron Jobs page. The installer and Settings → Updates add them only
  * after the owner saw the exact lines and agreed. The `crontab` program runs as
- * the hosting account with fixed arguments (`-l` reads, `-` replaces from
- * standard input), a minimal environment and a short timeout; nothing passes
- * through a shell. RotaPress only appends one marked block: every line already
- * there stays byte for byte, nothing is removed, and a task that is already
- * listed, in any form, is never added again. Whether a task works is shown only
- * once it has run (the installation status page and Settings → Updates).
- * Node built-ins only: the website bundles this module.
+ * the hosting account with fixed arguments (`-l` reads; a private file in the data
+ * folder replaces the crontab, so a stopped process cannot install half of one), a
+ * minimal environment and a short timeout; nothing passes through a shell.
+ * RotaPress only appends one marked block: every line already there stays byte for
+ * byte, nothing is removed, and a task that is already listed, in any form, is
+ * never added again. If the crontab changed after the owner saw the lines, nothing
+ * is written. Whether a task works is shown only once it has run (the installation
+ * status page and Settings → Updates). Node built-ins only: the website bundles it.
  */
 
 /**
@@ -31,7 +34,7 @@ import { basename, delimiter, isAbsolute, join } from "node:path";
 export const schedule = "*/5 * * * *";
 export const taskIds = ["jobs", "update"];
 const timeoutMs = 10_000;
-const maximumBytes = 512 * 1024;
+export const maximumBytes = 512 * 1024;
 const lockStaleMs = 60_000;
 const beginMarker = "# BEGIN RotaPress scheduled tasks";
 const endMarker = "# END RotaPress scheduled tasks";
@@ -43,10 +46,18 @@ export const jobsCommand = (dataDirectory) =>
 /** A task's line in the crontab: every five minutes, as cPanel's "Once Per Five Minutes". */
 export const cronLine = (task) => `${schedule} ${task.command}`;
 
-/** What the owner agrees to: the tasks and a digest of their exact lines. */
-export const consentFor = (tasks) => ({
+/**
+ * What the owner agrees to: the tasks and a digest of their exact lines and of the
+ * crontab they were shown with, so a crontab that changed since is not written.
+ * @param {Task[]} tasks
+ * @param {Buffer} crontab
+ * @returns {Consent}
+ */
+export const consentFor = (tasks, crontab) => ({
   tasks: tasks.map((task) => task.id),
-  fingerprint: createHash("sha256").update(tasks.map(cronLine).join("\n")).digest("hex"),
+  fingerprint: createHash("sha256")
+    .update(tasks.map(cronLine).join("\n")).update("\0")
+    .update(createHash("sha256").update(crontab).digest("hex")).digest("hex"),
 });
 
 /** The marked block appended for these tasks. */
@@ -72,11 +83,15 @@ function ownTask(task, dataDirectory) {
     ["rotapress.mjs", "cli.mjs"].includes(basename(parts[2])) && parts[3] === dataDirectory;
 }
 
-/** Text in a line that shows it runs this installation's task, in whatever form. */
-function signatures(task, dataDirectory) {
-  if (task.id === "jobs") return [join(/* turbopackIgnore: true */ dataDirectory, "cron.curl")];
+/**
+ * Whether a line runs this installation's task, in whatever form. Other commands of
+ * this installation's rotapress.mjs (such as a nightly backup) are not the update task.
+ */
+function runsTask(line, task, dataDirectory) {
+  if (task.id === "jobs") return line.includes(join(/* turbopackIgnore: true */ dataDirectory, "cron.curl"));
   const cli = /^"[^"]+" "([^"]+)"/u.exec(task.command)?.[1];
-  return [`--data "${dataDirectory}"`, ...(cli ? [cli] : [])];
+  return ((cli && line.includes(cli)) || line.includes(`--data "${dataDirectory}"`)) &&
+    /(^|\s|")update(\s|$)/u.test(line);
 }
 
 const isMarker = (line) => line.startsWith(beginMarker) || line.startsWith(endMarker);
@@ -86,17 +101,16 @@ const fields = (line) => {
 };
 
 /**
- * Per task: "listed" (the exact line runs), "other" (a line mentions this
+ * Per task: "listed" (the exact line runs), "other" (a line runs this
  * installation's task in another form: another schedule or command, or commented
  * out) or "missing".
  */
 export function classify(text, tasks, dataDirectory) {
   const lines = text.split("\n").map((line) => line.replace(/\r$/u, "").trim());
   return Object.fromEntries(tasks.map((task) => {
-    const marks = signatures(task, dataDirectory);
     let state = "missing";
     for (const line of lines) {
-      if (!line || isMarker(line) || !marks.some((mark) => line.includes(mark))) continue;
+      if (!line || isMarker(line) || !runsTask(line, task, dataDirectory)) continue;
       const parsed = line.startsWith("#") ? null : fields(line);
       if (parsed?.when === schedule && parsed.command === task.command) {
         state = "listed";
@@ -142,7 +156,7 @@ const childEnvironment = (env) => Object.fromEntries(
     .filter(([, value]) => typeof value === "string" && value.length > 0),
 );
 
-function run(program, args, input, env) {
+function run(program, args, env) {
   // A JavaScript stand-in runs through Node; the real crontab is an executable.
   const [file, parameters] = /\.m?js$/u.test(program) ? [process.execPath, [program, ...args]] : [program, args];
   return new Promise((resolve) => {
@@ -157,15 +171,16 @@ function run(program, args, input, env) {
       stderr: String(stderr ?? ""),
     }));
     child.stdin?.on("error", () => undefined);
-    child.stdin?.end(input ?? undefined);
+    child.stdin?.end();
   });
 }
 
 const printable = (line) => [...line].filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join("").trim();
 /** The first line crontab printed, for "Technical details" (owner only, never logged). */
-const detailOf = (result) => result.timedOut ? "crontab did not answer within 10 seconds."
-  : result.failure ? `crontab could not run (${result.failure}).`
-    : (result.stderr.split("\n").map(printable).find(Boolean) ?? `crontab stopped with code ${result.code}.`).slice(0, 200);
+const detailOf = (result) => result.failure === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "crontab printed more than 512 KB."
+  : result.timedOut ? "crontab did not answer within 10 seconds."
+    : result.failure ? `crontab could not run (${result.failure}).`
+      : (result.stderr.split("\n").map(printable).find(Boolean) ?? `crontab stopped with code ${result.code}.`).slice(0, 200);
 
 const notFound = "This hosting account does not let RotaPress use crontab, the program behind cPanel's Cron Jobs.";
 
@@ -177,11 +192,11 @@ const notFound = "This hosting account does not let RotaPress use crontab, the p
 export async function readCrontab(env = process.env) {
   const program = findCrontab(env);
   if (!program) return { ok: false, reason: notFound, detail: null };
-  const result = await run(program, ["-l"], null, env);
+  const result = await run(program, ["-l"], env);
   if (result.code === 0) return { ok: true, program, content: result.stdout };
   if (result.code !== null && /no crontab for/iu.test(result.stderr)) return { ok: true, program, content: Buffer.alloc(0) };
   if (result.failure === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
-    return { ok: false, reason: "Your scheduled tasks are too long for RotaPress to change safely.", detail: null };
+    return { ok: false, reason: "Your scheduled tasks are too long for RotaPress to change safely.", detail: detailOf(result) };
   return { ok: false, reason: "Your hosting does not let RotaPress read the scheduled tasks from here.", detail: detailOf(result) };
 }
 
@@ -207,25 +222,48 @@ export async function inspectCrontab({ tasks, only = taskIds, dataDirectory, env
     available: true,
     states,
     lines: add.length ? blockLines(add, dataDirectory) : [],
-    consent: add.length ? consentFor(add) : null,
+    consent: add.length ? consentFor(add, current.content) : null,
   };
 }
 
-/** One change at a time across the installer and every website process. */
+/**
+ * One change at a time across the installer and every website process. The lock
+ * holds a token: only its holder removes it. A lock older than a minute (its
+ * process stopped) is first moved aside under a unique name, so two processes can
+ * never both take it over; a fresh lock moved by mistake is put back.
+ */
 function acquire(dataDirectory) {
   const file = join(/* turbopackIgnore: true */ dataDirectory, "scheduled-tasks.lock");
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const token = `${process.pid} ${randomBytes(12).toString("hex")}\n`;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      writeFileSync(file, `${process.pid} ${new Date().toISOString()}\n`, { flag: "wx", mode: 0o600 });
-      return () => rmSync(file, { force: true });
+      writeFileSync(file, token, { flag: "wx", mode: 0o600 });
+      return () => {
+        try {
+          if (readFileSync(file, "utf8") === token) rmSync(file, { force: true });
+        } catch {
+          // Already gone.
+        }
+      };
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
-      try {
-        if (Date.now() - statSync(file).mtimeMs < lockStaleMs) return null;
-        rmSync(file, { force: true });
-      } catch {
-        // Released meanwhile: try again.
+    }
+    try {
+      if (Date.now() - statSync(file).mtimeMs < lockStaleMs) return null;
+      const aside = `${file}.${randomBytes(6).toString("hex")}.stale`;
+      renameSync(file, aside);
+      if (Date.now() - statSync(aside).mtimeMs < lockStaleMs) {
+        try {
+          linkSync(aside, file);
+        } catch {
+          // A new lock exists already; its holder keeps it.
+        }
+        rmSync(aside, { force: true });
+        return null;
       }
+      rmSync(aside, { force: true });
+    } catch {
+      // Released or moved meanwhile: try again.
     }
   }
   return null;
@@ -266,9 +304,10 @@ function recordAdded(dataDirectory, ids, by, now) {
 
 /**
  * Appends the missing tasks among `only` that the owner agreed to (`consent` from
- * inspectCrontab). Refuses when the agreed lines no longer match this
- * installation's commands. Outcomes: added, nothing, changed, busy, unavailable,
- * failed (nothing written) and unconfirmed (written, but not seen afterwards).
+ * inspectCrontab), after reading the crontab again under the lock: when it or the
+ * agreed lines changed since the owner saw them, nothing is written. Never throws
+ * once the crontab may have changed. Outcomes: added, nothing, changed, busy,
+ * unavailable, failed (nothing written) and unconfirmed (written, not seen after).
  * @param {{ tasks: Task[], only?: string[], consent: Consent | null | undefined, dataDirectory: string,
  *   by: "installer" | "settings", env?: Env, now?: number }} options
  * @returns {Promise<AddResult>}
@@ -276,33 +315,49 @@ function recordAdded(dataDirectory, ids, by, now) {
 export async function addToCrontab({ tasks, only = taskIds, consent, dataDirectory, by, env = process.env, now = Date.now() }) {
   if (!tasks.every((task) => ownTask(task, dataDirectory))) return { outcome: "unavailable", ...invalidPaths };
   const agreed = tasks.filter((task) => consent?.tasks?.includes(task.id));
-  if (!agreed.length || agreed.length !== consent.tasks.length || consentFor(agreed).fingerprint !== consent.fingerprint)
+  if (!agreed.length || agreed.length !== consent.tasks.length || !/^[a-f0-9]{64}$/u.test(consent.fingerprint ?? ""))
     return { outcome: "changed" };
   const candidates = agreed.filter((task) => only.includes(task.id));
   if (!candidates.length) return { outcome: "nothing" };
-  const release = acquire(dataDirectory);
+  let release;
+  try {
+    release = acquire(dataDirectory);
+  } catch (error) {
+    return { outcome: "failed", reason: "RotaPress could not prepare the change.", detail: error?.code ?? null };
+  }
   if (!release) return { outcome: "busy" };
+  const pending = join(/* turbopackIgnore: true */ dataDirectory, `scheduled-tasks.${randomBytes(6).toString("hex")}.crontab`);
   try {
     const current = await readCrontab(env);
     if (!current.ok) return { outcome: "unavailable", reason: current.reason, detail: current.detail };
+    if (consentFor(agreed, current.content).fingerprint !== consent.fingerprint) return { outcome: "changed" };
     const states = classify(current.content.toString("utf8"), candidates, dataDirectory);
     const add = candidates.filter((task) => states[task.id] === "missing");
     if (!add.length) return { outcome: "nothing", states };
     const original = current.content;
     const lines = blockLines(add, dataDirectory);
     const separator = original.length && original[original.length - 1] !== 0x0a ? "\n" : "";
-    const content = Buffer.concat([original, Buffer.from(`${separator}${lines.join("\n")}\n`)]);
-    const written = await run(current.program, ["-"], content, env);
+    try {
+      writeFileSync(pending, Buffer.concat([original, Buffer.from(`${separator}${lines.join("\n")}\n`)]), { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      return { outcome: "failed", reason: "RotaPress could not prepare the change.", detail: error?.code ?? null };
+    }
+    const written = await run(current.program, [pending], env);
     const after = await readCrontab(env);
     const seen = after.ok && classify(after.content.toString("utf8"), add, dataDirectory);
     if (seen && add.every((task) => seen[task.id] === "listed")) {
-      recordAdded(dataDirectory, add.map((task) => task.id), by, now);
+      try {
+        recordAdded(dataDirectory, add.map((task) => task.id), by, now);
+      } catch {
+        // The tasks are listed; only the status pages' "added" note is missing.
+      }
       return { outcome: "added", added: add.map((task) => task.id), lines };
     }
     if (written.code !== 0 && after.ok)
       return { outcome: "failed", detail: detailOf(written) };
     return { outcome: "unconfirmed", detail: written.code === 0 ? null : detailOf(written) };
   } finally {
+    rmSync(pending, { force: true });
     release();
   }
 }
@@ -320,13 +375,13 @@ export function describeOutcome(result) {
     case "nothing":
       return "Cron Jobs already lists these tasks, so RotaPress added nothing.";
     case "changed":
-      return "The tasks to add changed since the page was shown, so RotaPress added nothing. Review the lines again.";
+      return "The scheduled tasks changed since the lines were shown, so RotaPress added nothing. Review the lines again.";
     case "busy":
       return "Another change to the scheduled tasks is running, so RotaPress added nothing. Try again in a minute.";
     case "unavailable":
       return `${result.reason} Nothing was changed.`;
     case "failed":
-      return "Your hosting refused the change, so nothing was added.";
+      return result.reason ? `${result.reason} Nothing was added.` : "Your hosting refused the change, so nothing was added.";
     default:
       return "RotaPress asked your hosting to add the tasks but could not confirm it. Open Cron Jobs in cPanel and check that each RotaPress line is listed once.";
   }

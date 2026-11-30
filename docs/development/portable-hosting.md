@@ -405,12 +405,16 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   bounded jobs in the website process with the cron key (stored hashed).
 - **Scheduled tasks in Cron Jobs** (`crontab.mjs`): with the owner's consent the
   installer, or an owner in Settings → Updates, appends the jobs and update lines
-  to the hosting account's crontab in one marked block. It runs `crontab -l` and
-  `crontab -` (no shell, minimal environment, 10-second timeout, one change at a
-  time), keeps every other byte, never removes a line and never adds a task that
-  is already listed in any form for this data folder; it writes only RotaPress's
-  own commands for this installation's folders. A task counts as working only once
-  it has run. Without a usable crontab the manual Cron Jobs steps remain.
+  (the update line only from the stable application folder) to the hosting
+  account's crontab in one marked block. It runs `crontab -l` and `crontab <file>`
+  with a private file in the data folder (no shell, minimal environment, 10-second
+  timeout, 512 KB cap, one change at a time under a lock only its holder removes),
+  keeps every other byte, never removes a line and never adds a task that is
+  already listed in any form for this data folder, or one that runs and fails. The
+  consent covers the lines and the crontab they were shown with: if either changed,
+  nothing is written. It writes only RotaPress's own commands for this
+  installation's folders. A task counts as working only once it has run. Without a
+  usable crontab the manual Cron Jobs steps remain.
   `tests/release/fake-crontab.mjs` stands in for `crontab` in M10, C15, B01, B03
   and `release:check`.
 - **Backup and restore** (`backup.mjs`): one consistent snapshot of every table,
