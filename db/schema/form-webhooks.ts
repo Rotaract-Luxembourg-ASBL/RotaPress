@@ -8,17 +8,21 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { club } from "./club";
+import { club, organization } from "./club";
 import { form, formSubmission } from "./forms";
 
 export const formWebhook = club.table(
   "form_webhook",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id").notNull(),
-    formId: uuid("form_id").notNull(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id),
+    // One form's webhook, or with no form the club's webhook for every form.
+    formId: uuid("form_id"),
     endpoint: text("endpoint").notNull(),
     secret: text("secret").notNull(),
     enabled: boolean("enabled").notNull().default(false),
@@ -31,11 +35,10 @@ export const formWebhook = club.table(
   },
   (table) => [
     unique("form_webhook_form").on(table.formId),
-    unique("form_webhook_scope").on(
-      table.id,
-      table.formId,
-      table.organizationId,
-    ),
+    unique("form_webhook_org").on(table.id, table.organizationId),
+    uniqueIndex("form_webhook_club")
+      .on(table.organizationId)
+      .where(sql`${table.formId} is null`),
     foreignKey({
       columns: [table.formId, table.organizationId],
       foreignColumns: [form.id, form.organizationId],
@@ -84,13 +87,12 @@ export const formWebhookDelivery = club.table(
       table.submissionId,
       table.sequence,
     ),
+    // The club's webhook serves every form, so the form is tied to the
+    // response below and checked against the webhook when a notice is sent.
     foreignKey({
-      columns: [table.webhookId, table.formId, table.organizationId],
-      foreignColumns: [
-        formWebhook.id,
-        formWebhook.formId,
-        formWebhook.organizationId,
-      ],
+      name: "form_webhook_delivery_webhook_org",
+      columns: [table.webhookId, table.organizationId],
+      foreignColumns: [formWebhook.id, formWebhook.organizationId],
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.submissionId, table.formId, table.organizationId],

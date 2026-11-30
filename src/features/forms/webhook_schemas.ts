@@ -48,6 +48,7 @@ export type WebhookSettings = {
   deliveryEnabled: boolean;
   deliveries: {
     id: string;
+    formId: string;
     submissionId: string;
     /** The response arriving, or its review status changing to `responseStatus`. */
     event: "received" | "status_changed";

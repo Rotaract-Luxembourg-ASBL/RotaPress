@@ -21,11 +21,20 @@ export async function GET(request: Request, context: Context) {
   return handle(async () => {
     const actor = await actorFor(request);
     const path = (await context.params).path ?? [];
-    if (!path.length) return json(await services.forms.collection.list(actor, Object.fromEntries(new URL(request.url).searchParams)));
+    if (!path.length)
+      return json(
+        await services.forms.collection.list(
+          actor,
+          Object.fromEntries(new URL(request.url).searchParams),
+        ),
+      );
     if (path[0] === "submissions") {
       if (path.length !== 2) return notFound();
       return json(await services.submissions.detail(actor, path[1]));
     }
+    // The club's webhook for every form has no form in its address.
+    if (path.length === 1 && path[0] === "webhook")
+      return json(await services.formWebhooks.settings(actor, null));
     const id = z.uuid().parse(path[0]);
     if (path.length === 1) return json(await services.forms.detail(actor, id));
     if (path.length === 2 && path[1] === "settings")
@@ -71,6 +80,10 @@ export async function POST(request: Request, context: Context) {
       z.object({}).strict().parse(body);
       return json(await services.submissions.retryNotification(actor, path[1]));
     }
+    if (path.length === 1 && path[0] === "webhook")
+      return json(await services.formWebhooks.save(actor, null, body));
+    if (path.length === 1 && path[0] === "webhook-retry")
+      return json(await services.formWebhooks.retry(actor, null, body));
     if (path.length !== 2) return notFound();
     const id = z.uuid().parse(path[0]);
     switch (path[1]) {

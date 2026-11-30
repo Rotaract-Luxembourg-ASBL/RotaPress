@@ -125,6 +125,7 @@ export const contentTools = [
   "events_manager_set",
   "forms_settings_get",
   "forms_webhook_get",
+  "forms_club_webhook_get",
   "forms_settings_set",
   "forms_archive",
   "forms_deletion_preview",

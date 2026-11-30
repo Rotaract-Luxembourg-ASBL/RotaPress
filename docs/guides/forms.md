@@ -232,9 +232,16 @@ other app reads the details through a signed-in link or the API.
 - A notice is tried up to five times. Changing the address, the secret or either
   choice cancels notices that were still waiting.
 
-The address and its signing secret can only be set here, in administration. The
-API and AI assistants can read whether a form notifies another app and how
-recent notices went (`forms_webhook_get`), but cannot change where they go.
+**One address for every form.** Owners and administrators can open **Forms →
+Connect another app** and set one address that hears about new responses to every
+form, event forms included, with the same two choices. A form's own address keeps
+working beside it, so a response can notify both. Each has its own secret and its
+own list of recent notices.
+
+The addresses and their signing secrets can only be set in administration. The
+API and AI assistants can read whether a form, or the club, notifies another app
+and how recent notices went (`forms_webhook_get`, `forms_club_webhook_get`), but
+cannot change where they go.
 
 | Notice `type` | Sent when |
 | --- | --- |

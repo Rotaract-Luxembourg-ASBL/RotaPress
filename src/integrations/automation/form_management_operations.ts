@@ -7,6 +7,7 @@ import {
   formSettingsSchema,
   savedFormSettings,
 } from "@/features/forms/form_schemas";
+import type { WebhookSettings } from "@/features/forms/webhook_schemas";
 import { operation, type AutomationContext } from "./operation";
 import {
   canonicalJson,
@@ -33,6 +34,7 @@ const webhook = z.strictObject({
     .array(
       z.strictObject({
         id: z.uuid(),
+        formId: z.uuid(),
         submissionId: z.uuid(),
         event: z.enum(["received", "status_changed"]),
         responseStatus: z.string().nullable(),
@@ -43,6 +45,15 @@ const webhook = z.strictObject({
       }),
     )
     .max(20),
+});
+/** The projection automation may read: never the revision or the secret state. */
+const webhookStatus = (value: WebhookSettings) => ({
+  configured: value.configured,
+  endpoint: value.endpoint,
+  enabled: value.enabled,
+  statusEvents: value.statusEvents,
+  deliveryEnabled: value.deliveryEnabled,
+  deliveries: value.deliveries,
 });
 const archive = z.strictObject({
   id: z.uuid(),
@@ -90,17 +101,26 @@ export const formManagementOperations = [
       output: webhook,
       example: { id: exampleId },
     },
-    async ({ services, principal }, { id }) => {
-      const value = await services.formWebhooks.settings(principal.actor, id);
-      return {
-        configured: value.configured,
-        endpoint: value.endpoint,
-        enabled: value.enabled,
-        statusEvents: value.statusEvents,
-        deliveryEnabled: value.deliveryEnabled,
-        deliveries: value.deliveries,
-      };
+    async ({ services, principal }, { id }) =>
+      webhookStatus(await services.formWebhooks.settings(principal.actor, id)),
+  ),
+  operation(
+    {
+      name: "forms_club_webhook_get",
+      method: "GET",
+      path: "/forms-webhook",
+      scope: "forms:settings",
+      effect: "read",
+      description:
+        "Read the club's webhook that hears about responses to every form: the destination address, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: it is set up in administration only, and the secret is never returned. Needs the connected-apps and form-settings permissions of the signed-in person.",
+      input: z.strictObject({}),
+      output: webhook,
+      example: {},
     },
+    async ({ services, principal }) =>
+      webhookStatus(
+        await services.formWebhooks.settings(principal.actor, null),
+      ),
   ),
   operation(
     {

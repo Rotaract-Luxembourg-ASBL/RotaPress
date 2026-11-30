@@ -4,7 +4,10 @@ import type { WebhookSettings } from "../../src/features/forms/webhook_schemas";
 
 const panel = (page: Page) =>
   page.locator("section.forms-settings").filter({
-    has: page.getByRole("heading", { name: "Tell another app about new responses", exact: true }),
+    has: page.getByRole("heading", {
+      name: "Tell another app about new responses",
+      exact: true,
+    }),
   });
 
 async function readSettings(page: Page, formId: string) {
@@ -61,7 +64,9 @@ export async function configureFormWebhook(page: Page, formId: string) {
   await settings
     .getByRole("button", { name: "Save notification settings", exact: true })
     .click();
-  await expect(settings.getByText(/^Saved\. Notifications that were waiting/)).toBeVisible();
+  await expect(
+    settings.getByText(/^Saved\. Notifications that were waiting/),
+  ).toBeVisible();
   await expect(
     settings.getByLabel("Replace signing secret (optional)", { exact: true }),
   ).toHaveValue("");
@@ -97,7 +102,9 @@ export async function reviewFormWebhook(
     `/admin/forms/${formId}/submissions/${submissionId}`,
   );
   await expect(
-    settings.getByText(/Sending to other apps is turned off on this installation/),
+    settings.getByText(
+      /Sending to other apps is turned off on this installation/,
+    ),
   ).toBeVisible();
   await settings.screenshot({ path: ".local/forms-webhook-settings.png" });
 }
@@ -117,4 +124,29 @@ export async function reviewStatusNotice(
     ["received", null, submissionId],
     ["status_changed", "reviewing", submissionId],
   ]);
+}
+
+/** The club's webhook for every form has its own page and stays private. */
+export async function reviewClubWebhook(page: Page, visitor: Page) {
+  expect((await visitor.request.get("/api/admin/forms/webhook")).status()).toBe(
+    401,
+  );
+  await page.goto("/admin/forms");
+  await page
+    .getByRole("link", { name: "Connect another app", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Tell another app about every form's responses",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const response = await page.request.get("/api/admin/forms/webhook");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(await response.json()).toMatchObject({
+    configured: false,
+    enabled: false,
+    deliveries: [],
+  });
 }

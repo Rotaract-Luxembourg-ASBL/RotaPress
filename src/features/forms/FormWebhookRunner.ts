@@ -16,8 +16,9 @@ import {
 const delivery = alias(formWebhookDelivery, "delivery");
 const eligible = sql`exists (
   select 1 from ${formWebhook} hook join ${form} configured
-    on configured.id = hook.form_id and configured.organization_id = hook.organization_id
+    on configured.id = delivery.form_id and configured.organization_id = delivery.organization_id
   where hook.id = delivery.webhook_id and hook.organization_id = delivery.organization_id
+    and (hook.form_id is null or hook.form_id = delivery.form_id)
     and hook.enabled and hook.revision = delivery.revision
     and ${eventDeliveryAllowed(sql`delivery.reviewed_at`)} and ${featureDeliveryAllowed(sql`delivery.reviewed_at`)}
 )`;

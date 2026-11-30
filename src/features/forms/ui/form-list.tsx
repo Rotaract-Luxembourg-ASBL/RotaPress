@@ -70,6 +70,16 @@ export function FormList() {
         description="Create a form, share it with your community and keep every response in one place."
       >
         <div className="forms-actions">
+          {user.capabilities.includes("integrations.manage") &&
+            user.capabilities.includes("forms.settings") && (
+              <Link
+                href="/admin/forms/connect"
+                className="button button-outline"
+              >
+                <Icon name="plug" />
+                Connect another app
+              </Link>
+            )}
           {user.capabilities.includes("submissions.read") && (
             <Link href="/admin/inbox" className="button button-outline">
               <Icon name="mail" />

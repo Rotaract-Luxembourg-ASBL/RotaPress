@@ -18,6 +18,7 @@ import { inboxJourney } from "./inbox-journey";
 import { formTemplateJourney } from "./form-template-journey";
 import {
   configureFormWebhook,
+  reviewClubWebhook,
   reviewFormWebhook,
   reviewStatusNotice,
 } from "./form-webhook-journey";
@@ -584,6 +585,7 @@ export async function formsJourney({
   if (!filename) throw new Error("The local CSV download was not saved.");
   expect(await readFile(filename, "utf8")).toContain('"\'=1+1"');
 
+  await reviewClubWebhook(page, publicPage);
   await inboxJourney(page, publicPage, form.id, receipt.id, message);
   await formDeletionJourney(page, publicPage, origin, form.id);
   await formTemplateJourney(page, publicPage);
