@@ -46,11 +46,12 @@ jobs:
           version="${base%.*}.$(git rev-list --count --first-parent "$SHA")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           git fetch --quiet origin main
-          # Right after CI completes, the runs list can still omit it as successful
-          # (seen on 5bb026c, 5 s later), so ask again for up to a minute.
+          # Read each run's conclusion: the --status success filter returned no run for
+          # 5bb026c although its CI run had succeeded. Ask again for up to a minute in
+          # case the list lags just after CI completes.
           ci_passed() {
             for attempt in 1 2 3 4 5 6 7; do
-              [ "$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success --json databaseId --jq length)" != "0" ] && return 0
+              [ "$(gh run list --workflow ci.yml --commit "$SHA" --event push --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')" != "0" ] && return 0
               [ "$attempt" = 7 ] || sleep 10
             done
             return 1
