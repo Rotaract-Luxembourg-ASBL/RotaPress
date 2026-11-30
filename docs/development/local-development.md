@@ -68,11 +68,12 @@ plus explicit local environment/email settings in `.env.local`. Preserve the
 secrets when restarting, upgrading or restoring. Database migration credentials
 remain separate in ignored `.local/` files.
 
-The first SMTP/Resend sender is configured in the **server environment before
-sign-in**, using [these settings](../guides/email-setup.md). Administration can
-select a replacement sender after installation. Google is configured in
-**Settings → Google sign-in**. Neither provider credentials nor server mail
-credentials are exposed in the public setup form.
+A real SMTP/Resend sender for the first sign-in goes in `.env.local`, using
+[these settings](../guides/email-setup.md); `setup` saves it once in the database
+(encrypted), because the website reads email accounts only from there. Change it
+later in **Settings → Email sending**. Google is configured in
+**Settings → Google sign-in**. Provider credentials are never exposed in the
+public setup form.
 
 Choose real server email, or explicitly opt into `setup --development-mail` for
 synthetic local work. Setup preserves existing integration records and installed

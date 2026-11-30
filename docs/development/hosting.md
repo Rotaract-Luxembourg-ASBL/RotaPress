@@ -62,6 +62,12 @@ preview work. See [visual-preview isolation](../guides/automation-preview.md#run
 | `EMAIL_REMOTE_DELIVERY_ENABLED=true`          | Enables the configured sender                                                                               |
 | `EMAIL_FROM_ADDRESS` and provider credentials | As documented in [email setup](../guides/email-setup.md)                                                    |
 
+The supervisor saves this email account in the database on start, encrypted with
+the derived encryption key, and passes neither its password nor its key to the
+web and jobs processes. It does so once: when an account from installation is
+already saved, later starts keep it, so changes are made in **Settings → Email
+sending**, not here.
+
 The assistant generates settings for Compose. For another container platform,
 run `node scripts/host.mjs configure` to generate private settings without
 starting services and place them in the platform's protected environment fields.

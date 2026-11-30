@@ -15,7 +15,7 @@ vi.mock("@/core/config", async () =>
   (await import("../support/config")).boundaryConfig(),
 );
 vi.mock("@/composition/email", () => ({
-  emailDelivery: { requireServerConnection() {} },
+  emailDelivery: { senderInUse: async () => ({}) },
 }));
 vi.mock("@/composition/services", () => ({
   services: {

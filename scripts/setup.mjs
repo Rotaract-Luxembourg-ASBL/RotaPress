@@ -6,7 +6,27 @@ import { z } from "zod";
 import { prepareDatabases } from "./db_prepare.mjs";
 import { migrateDatabase } from "./db_migrate.mjs";
 import { ensureIntegrationKey, savedCredentialQuery } from "./runtime_environment.mjs";
+import { postgresAccess, saveInstallationSender, senderFromSettings } from "./release/email_accounts.mjs";
 import { compose, databaseUrl, docker, local, portAvailable, readEnv, reportFailure, requireSupportedNode, root, writeEnv, writePrivate } from "./local_common.mjs";
+
+/**
+ * The website reads email accounts only from the database. A real SMTP or Resend
+ * sender in .env.local is saved there once (encrypted), like the hosting installers do.
+ */
+async function saveLocalSender(migrationUrl, runtimeConfig) {
+  const { sender, problems } = senderFromSettings(runtimeConfig);
+  if (!sender) return;
+  if (problems.length) throw new Error(`The email settings in .env.local are incomplete: ${problems[0]}`);
+  const client = new pg.Client({ connectionString: migrationUrl });
+  await client.connect();
+  try {
+    if (!(await client.query("SELECT 1 FROM club.installation WHERE id = 1")).rowCount) return;
+    const saved = await saveInstallationSender(postgresAccess(client), runtimeConfig.INTEGRATION_ENCRYPTION_KEY, sender);
+    if (saved.created) console.log("The email account from .env.local is saved in the database; change it later in Settings, Email sending.");
+  } finally {
+    await client.end();
+  }
+}
 
 async function prepareClaim(migrationUrl, runtimeConfig) {
   const client = new pg.Client({ connectionString: migrationUrl });
@@ -120,6 +140,7 @@ try {
     } finally { await client.end(); }
   }
   await prepareClaim(migrationUrl, readEnv(runtimePath));
+  await saveLocalSender(migrationUrl, readEnv(runtimePath));
   console.log("Local infrastructure is ready. Run node scripts/pnpm.mjs dev and open /setup. Email setup: docs/guides/email-setup.md. No emails were sent by this command.");
 } catch (error) {
   reportFailure(error);

@@ -138,7 +138,7 @@ export class EmailSettingsService {
       if (values.id && !current)
         throw new DomainError(
           "EMAIL_CONNECTION_MISSING",
-          "This connection is unavailable.",
+          "This email account no longer exists. Reload the page.",
           404,
         );
       if ((current?.version ?? 0) !== values.expectedVersion)
@@ -152,7 +152,7 @@ export class EmailSettingsService {
       if (!current && rows.length >= 10)
         throw new DomainError(
           "EMAIL_CONNECTION_LIMIT",
-          "You can keep up to 10 saved connections.",
+          "You can keep up to 10 email accounts. Delete one you no longer use first.",
           409,
         );
       const id = current?.id ?? randomUUID();
@@ -162,7 +162,7 @@ export class EmailSettingsService {
       if (!values.secret && (!current || !sameAccount))
         throw new DomainError(
           "EMAIL_SECRET_REQUIRED",
-          "Enter a credential for this connection.",
+          "Enter the password or API key for this account.",
           422,
         );
       let verifiedAt: Date | null = null;
@@ -243,7 +243,7 @@ export class EmailSettingsService {
       if (!row.verifiedAt || !this.delivery.transport.remoteEnabled)
         throw new DomainError(
           "EMAIL_TEST_REQUIRED",
-          "Enable remote delivery on the server and send a successful test before choosing this connection.",
+          "Send a successful test email before sending with this account. Sending must also be turned on for this server.",
           409,
         );
       await tx
@@ -281,7 +281,7 @@ export class EmailSettingsService {
       if (row.isDefault)
         throw new DomainError(
           "EMAIL_CONNECTION_ACTIVE",
-          "Choose another sending connection before deleting this one.",
+          "Choose another email account to send with before deleting this one.",
           409,
         );
       await tx.delete(emailConnection).where(eq(emailConnection.id, row.id));
@@ -343,7 +343,7 @@ export class EmailSettingsService {
       if (!this.delivery.transport.remoteEnabled)
         throw new DomainError(
           "REMOTE_EMAIL_DISABLED",
-          "Remote email delivery is disabled on this server. Your connection is saved for later.",
+          "Sending is turned off on this server, so no test can be sent. The account is saved for later.",
           409,
         );
       await this.sendConnectionTest(actor, this.delivery.connection(row));

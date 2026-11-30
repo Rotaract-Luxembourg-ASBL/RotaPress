@@ -228,7 +228,7 @@ export function EmailConnectionDialog({
                 ? "Testing…"
                 : "Saving…"
               : current?.isDefault
-                ? "Test and save"
+                ? "Test and save changes"
                 : "Save email account"}
           </button>
         </div>
