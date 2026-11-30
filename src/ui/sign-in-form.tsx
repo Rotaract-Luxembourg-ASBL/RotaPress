@@ -10,6 +10,7 @@ import {
 import { WorkspaceSignIn, signInContext } from "./workspace-sign-in";
 import { AuthShell } from "./auth-shell";
 import { authClient } from "@/core/auth/client";
+import { emailCodePolicy } from "@/core/auth/email_code_policy";
 import {
   signInDestination,
   signInErrorCallbackURL,
@@ -287,7 +288,7 @@ export function SignInForm({
           <h1 id="sign-in-title">{sent ? "Check your inbox" : copy.title}</h1>
           <p>
             {sent
-              ? "Enter the six-digit code we sent to your email."
+              ? "Enter the eight-digit code we sent to your email."
               : me?.googleConfigured
                 ? "Choose how you'd like to sign in to your club account."
                 : "We’ll email you a code to sign in. No password needed."}
@@ -382,9 +383,9 @@ export function SignInForm({
                   name="otp"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  minLength={6}
-                  maxLength={6}
+                  pattern={`[0-9]{${emailCodePolicy.length}}`}
+                  minLength={emailCodePolicy.length}
+                  maxLength={emailCodePolicy.length}
                   value={otp}
                   onChange={(event) => {
                     setOtp(event.target.value);
@@ -452,7 +453,7 @@ export function SignInForm({
           <h1>{sent ? "One code. Then you’re in." : "A secure beginning."}</h1>
           <p className="setup-description">
             {sent
-              ? "Enter the six-digit code from your verification email to continue."
+              ? "Enter the eight-digit code from your verification email to continue."
               : "We’ll send a verification code to your nominated email. No password to remember."}
           </p>
           {panel}

@@ -210,7 +210,7 @@ async function membershipJourney(page: Page, browser: Browser, origin: string) {
       .getByRole("button", { name: "Send verification code" })
       .click();
     await expect(applicant.getByLabel("Verification code")).toBeVisible();
-    const code = (await mailText(applicantEmail)).match(/\b\d{6}\b/)?.[0];
+    const code = (await mailText(applicantEmail)).match(/\b\d{8}\b/)?.[0];
     if (!code) throw new Error("The local verification message has no code.");
     await applicant.getByLabel("Verification code").fill(code);
     await applicant.getByRole("button", { name: "Verify and sign in" }).click();

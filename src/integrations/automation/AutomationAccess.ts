@@ -13,7 +13,10 @@ import type { RequestLimiter } from "@/core/RequestLimiter";
 import type { Database } from "@/infrastructure/database/client";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import { config } from "@/core/config";
-import { targetQuotas, VisitorLimits } from "@/core/auth/visitor_limits";
+import {
+  invalidAutomationCredentials,
+  VisitorLimits,
+} from "@/core/auth/visitor_limits";
 import {
   automationScopeSchema,
   connectionInput,
@@ -146,21 +149,30 @@ export class AutomationAccess {
     request: Request,
     options: { transport: AutomationTransport; consumeQuota?: boolean },
   ): Promise<AutomationPrincipal> {
-    if (options.consumeQuota !== false) {
-      // Per client address behind the trusted proxy; otherwise per presented
-      // credential, with an installation-wide cap.
-      const visitors = new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY);
-      await visitors.byAddress(request.headers, "automation-auth", {
+    const quota = options.consumeQuota !== false;
+    const visitors = new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY);
+    // Behind the trusted proxy: per client address, before verification.
+    if (quota)
+      await visitors.byAddress(request.headers, {
+        scope: "automation-auth",
         max: 240,
         window: 60,
       });
-      await visitors.byTarget(
-        "automation-auth-credential",
-        request.headers.get("authorization") ?? "",
-        targetQuotas.automationCredential,
-        targetQuotas.automationInstallation,
-      );
+    try {
+      return await this.verify(request, options);
+    } catch (error) {
+      // Without it: refused credentials share one bucket, so invented ones cannot
+      // crowd out valid ones, which keep their per-credential limits.
+      if (quota && error instanceof DomainError && error.status === 401)
+        await visitors.byInstallation(invalidAutomationCredentials);
+      throw error;
     }
+  }
+
+  private async verify(
+    request: Request,
+    options: { transport: AutomationTransport; consumeQuota?: boolean },
+  ): Promise<AutomationPrincipal> {
     const oauthBearer = /^Bearer (rpo_[A-Za-z0-9_-]{20,200})$/.exec(
       request.headers.get("authorization") ?? "",
     );

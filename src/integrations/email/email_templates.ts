@@ -1,3 +1,4 @@
+import { emailCodePattern } from "@/core/auth/email_code_policy";
 import {
   emailTemplateSchema,
   type EmailTemplate,
@@ -99,7 +100,7 @@ export function renderEmail(
   const heading = replace(template.heading);
   const body = replace(template.body);
   const calendar = key.startsWith("calendar_");
-  if (key === "verification" && !/^\d{6}$/.test(content.code ?? ""))
+  if (key === "verification" && !emailCodePattern.test(content.code ?? ""))
     throw new Error("EMAIL_CODE_REQUIRED");
   if (key !== "verification" && !content.actionUrl)
     throw new Error("EMAIL_ACTION_REQUIRED");

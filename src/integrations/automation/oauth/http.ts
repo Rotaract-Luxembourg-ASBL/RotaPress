@@ -1,8 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import { authenticationHandler, auth, visitorLimits } from "@/core/auth/server";
+import { eq } from "drizzle-orm";
+import { oauthClient } from "@schema/oauth";
 import { authenticationAddress } from "@/core/auth/request_address";
-import { targetQuotas } from "@/core/auth/visitor_limits";
+import {
+  oauthClientBuckets,
+  unknownOAuthClients,
+} from "@/core/auth/visitor_limits";
 import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { readBoundedBody } from "@/core/http";
@@ -33,17 +38,26 @@ const revokeInput = z.strictObject({
   client_secret: z.string().min(1).max(300).optional(),
 });
 
-/** Without the trusted proxy, each client has its own bucket per protocol step;
- * Better Auth's installation-wide cap for the step is checked afterwards. */
+/**
+ * Without the trusted proxy, each registered client has its own bucket per
+ * protocol step, and every unregistered id shares one small bucket: invented ids
+ * cannot fill Better Auth's installation-wide cap, checked afterwards, that
+ * registered clients use. The answer for an unknown id is Better Auth's own.
+ */
 async function limitClient(
-  path: keyof typeof targetQuotas.oauth,
+  path: keyof typeof oauthClientBuckets,
   clientId: string | null | undefined,
 ) {
-  await visitorLimits.byTarget(
-    `oauth-client:${path}`,
-    clientId ?? "",
-    targetQuotas.oauth[path],
-  );
+  if (!visitorLimits.perTarget) return;
+  const [client] = clientId
+    ? await db
+        .select({ disabled: oauthClient.disabled })
+        .from(oauthClient)
+        .where(eq(oauthClient.clientId, clientId))
+    : [];
+  if (client && client.disabled !== true)
+    await visitorLimits.byTarget(clientId!, [oauthClientBuckets[path]]);
+  else await visitorLimits.byInstallation(unknownOAuthClients);
 }
 
 function problem(error = "invalid_request", status = 400) {
@@ -75,7 +89,8 @@ export async function oauthProtocolRequest(
     const address = authenticationAddress(headers, config.ROTAPRESS_PROXY);
     headers.set("x-real-ip", address);
     headers.set("x-forwarded-for", address);
-    await visitorLimits.byAddress(headers, "oauth-protocol", {
+    await visitorLimits.byAddress(headers, {
+      scope: "oauth-protocol",
       max: 120,
       window: 60,
     });

@@ -473,7 +473,7 @@ async function calendarGuest(
       const body = (await fetch(
         `http://127.0.0.1:18025/api/v1/message/${mail.ID}`,
       ).then((r) => r.json())) as { Text: string };
-      code = body.Text.match(/\b\d{6}\b/)?.[0] ?? "";
+      code = body.Text.match(/\b\d{8}\b/)?.[0] ?? "";
       return Boolean(code);
     })
     .toBe(true);

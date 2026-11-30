@@ -177,9 +177,9 @@ export function emailChecks(get: () => Context) {
     const code = renderEmail(
       "verification",
       emailTemplateCatalogue.verification.defaults,
-      { clubName: "Synthetic", code: "123456" },
+      { clubName: "Synthetic", code: "12345678" },
     );
-    expect(code.text).toContain("verification code is 123456");
+    expect(code.text).toContain("verification code is 12345678");
     expect(code.text).toContain("expires in 5 minutes");
     expect(code.html).not.toContain("Unsubscribe");
   });
@@ -259,11 +259,11 @@ export function emailChecks(get: () => Context) {
         .set({ isDefault: true, verifiedAt: new Date() })
         .where(eq(emailConnection.organizationId, scope.organizationId)),
     ).rejects.toSatisfy(isUniqueViolation);
-    await s.mailer.sendVerificationCode(manager.email, "123456");
+    await s.mailer.sendVerificationCode(manager.email, "12345678");
     expect(s.send.mock.calls.at(-1)?.[0].provider).toBe("resend");
     s.send.mockRejectedValueOnce(new Error("synthetic failure"));
     await expect(
-      s.mailer.sendVerificationCode(manager.email, "123456"),
+      s.mailer.sendVerificationCode(manager.email, "12345678"),
     ).rejects.toThrow();
     expect(s.send.mock.calls.at(-1)?.[0].provider).toBe("resend");
     s.send.mockRejectedValueOnce(new Error("synthetic server sender failure"));
@@ -340,7 +340,7 @@ export function emailChecks(get: () => Context) {
       { ...manager, authenticatedAt: new Date(0) },
       { key: "verification", expectedVersion: 0, draft },
     );
-    await s.mailer.sendVerificationCode(owner.email, "123456");
+    await s.mailer.sendVerificationCode(owner.email, "12345678");
     expect(s.send.mock.calls.at(-1)?.[1].subject).toBe(
       emailTemplateCatalogue.verification.defaults.subject,
     );
@@ -348,7 +348,7 @@ export function emailChecks(get: () => Context) {
       key: "verification",
       expectedVersion: 1,
     });
-    await s.mailer.sendVerificationCode(owner.email, "123456");
+    await s.mailer.sendVerificationCode(owner.email, "12345678");
     expect(s.send.mock.calls.at(-1)?.[1].subject).toBe(draft.subject);
     await expect(
       s.settings.saveTemplate(owner, {
@@ -517,7 +517,7 @@ export function emailChecks(get: () => Context) {
     expect((await f.subscriptions.workspace(guest)).notifications).toHaveLength(
       1,
     );
-    await s.mailer.sendVerificationCode(guest.email, "123456");
+    await s.mailer.sendVerificationCode(guest.email, "12345678");
     expect(s.send.mock.calls.at(-1)?.[1].to).toBe(guest.email);
     await f.subscriptions.save(guest, input);
     await expect(s.preferences.unsubscribe({ token })).rejects.toMatchObject({

@@ -102,9 +102,12 @@ The app and PostgreSQL have no host ports in `compose.production.yaml`.
 valid `X-Real-IP`. Enable it only when the app is reachable solely through an
 edge that overwrites that header. Forwarding chains are ignored. Otherwise leave
 `ROTAPRESS_PROXY=none`: every forwarding header is ignored, and sign-in, OAuth and
-automation limits count per target instead (the email address, OAuth client or
-credential a request names) under a larger cap for the whole installation, so
-one visitor cannot use up a limit for everyone. See
+automation limits count per target instead (the inbox or registered OAuth client
+a request names) under a larger cap for the whole installation. A flood against
+one inbox or client no longer blocks anyone else. A visitor who spreads requests
+over many inboxes can still fill a cap for the whole club for a minute; browsers
+that signed in before keep signing in, but new browsers wait. Keep the host's or
+CDN's abuse protection on. See
 [rate limits without a trustworthy address](security-testing.md#rate-limits-without-a-trustworthy-address).
 Never expose a trusted-mode app port directly. Validate any additional proxy/CDN
 trust boundary.

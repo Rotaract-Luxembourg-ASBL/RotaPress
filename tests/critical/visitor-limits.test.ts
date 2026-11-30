@@ -1,14 +1,20 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { DomainError } from "../../src/core/DomainError";
 import {
   authenticationRateRules,
-  emailTarget,
-  targetQuotas,
+  oauthClientBuckets,
+  unknownOAuthClients,
   VisitorLimits,
 } from "../../src/core/auth/visitor_limits";
-import { emailCodeRefusal } from "../../src/core/auth/email_code_limits";
+import {
+  baseMailbox,
+  emailCodeBuckets,
+  EmailCodeLimits,
+} from "../../src/core/auth/email_code_limits";
+import { emailCodePolicy } from "../../src/core/auth/email_code_policy";
 
-/** The application limiter's fixed-window counting, in memory. */
+/** The application limiter's counting, in memory (one window per test). */
 function memoryLimiter() {
   const counts = new Map<string, number>();
   const calls: [string, string, number, number | undefined][] = [];
@@ -32,6 +38,9 @@ function memoryLimiter() {
           429,
         );
     },
+    async full(scope: string, identity: string, max: number) {
+      return (counts.get(`${scope}:${identity}`) ?? 0) >= max;
+    },
   };
 }
 
@@ -41,13 +50,43 @@ const forged = {
   "cf-connecting-ip": "192.0.2.7",
   forwarded: "for=192.0.2.8",
 };
+const secret = "synthetic-authentication-key-00000000000000";
+const sendPath = "email-otp/send-verification-otp";
+const verifyPath = "sign-in/email-otp";
 
-function codeRequest(email: unknown, path = "email-otp/send-verification-otp") {
+function codeRequest(email: unknown, path: string, cookie?: string) {
   return new Request(`http://127.0.0.1:3000/api/auth/${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...forged },
-    body: JSON.stringify({ email, type: "sign-in", otp: "123456" }),
+    headers: {
+      "content-type": "application/json",
+      ...forged,
+      ...(cookie ? { cookie } : {}),
+    },
+    body: JSON.stringify({ email, type: "sign-in", otp: "12345678" }),
   });
+}
+
+function emailLimits(proxy: "none" | "trusted" = "none") {
+  const limiter = memoryLimiter();
+  const codes = new EmailCodeLimits(
+    new VisitorLimits(limiter, proxy),
+    secret,
+    true,
+  );
+  let reached = 0;
+  const next = async () => {
+    reached += 1;
+    return Response.json({ success: true });
+  };
+  return {
+    limiter,
+    codes,
+    reached: () => reached,
+    send: (email: unknown, cookie?: string) =>
+      codes.handle(codeRequest(email, sendPath, cookie), next),
+    verify: (email: unknown, cookie?: string) =>
+      codes.handle(codeRequest(email, verifyPath, cookie), next),
+  };
 }
 
 describe("C15 visitor limits without a trustworthy client address", () => {
@@ -60,141 +99,200 @@ describe("C15 visitor limits without a trustworthy client address", () => {
     });
   });
 
-  it("gives every library bucket a much larger installation-wide cap than one target's allowance", () => {
-    const installation = authenticationRateRules("none");
+  it("sizes the shared caps above what one target or every invented key can use", () => {
+    const library = authenticationRateRules("none");
     for (const path of Object.keys(authenticationRateRules("trusted")))
-      expect(installation[path]?.max).toBeGreaterThan(
+      expect(library[path]!.max).toBeGreaterThan(
         authenticationRateRules("trusted")[path]!.max,
       );
-    const send = installation["/email-otp/send-verification-otp"]!;
-    expect(send.max).toBeGreaterThanOrEqual(5 * targetQuotas.otpSend.max);
-    const verify = installation["/sign-in/email-otp"]!;
-    expect(verify.max).toBeGreaterThanOrEqual(5 * targetQuotas.otpVerify.max);
-    for (const [path, quota] of Object.entries(targetQuotas.oauth))
-      expect(installation[path]!.max).toBeGreaterThanOrEqual(5 * quota.max);
-    expect(targetQuotas.automationInstallation.max).toBeGreaterThanOrEqual(
-      5 * targetQuotas.automationCredential.max,
+    // The application's email caps come first; the library's are a backstop.
+    expect(library["/email-otp/send-verification-otp"]!.max).toBeGreaterThan(
+      emailCodeBuckets.send.installation.max,
     );
-    // Session reads and sign-out share no small bucket either.
-    expect(installation["/get-session"]!.max).toBeGreaterThanOrEqual(600);
-    expect(installation["/sign-out"]!.max).toBeGreaterThanOrEqual(600);
+    expect(library["/sign-in/email-otp"]!.max).toBeGreaterThan(
+      emailCodeBuckets.verify.installation.max,
+    );
+    // Invented client ids plus several registered clients stay below each cap.
+    for (const [path, bucket] of Object.entries(oauthClientBuckets))
+      expect(library[path]!.max).toBeGreaterThanOrEqual(
+        unknownOAuthClients.max + 5 * bucket.max,
+      );
+    expect(library["/get-session"]!.max).toBeGreaterThanOrEqual(600);
+    expect(library["/sign-out"]!.max).toBeGreaterThanOrEqual(600);
   });
 
-  it("behind the trusted proxy counts per edge address, ignores forwarding chains and adds no target buckets", async () => {
+  it("C02 keeps guessing codes across accounts well below the former shared-bucket level", () => {
+    const perMinute = (verify: number, send: number) =>
+      Math.min(verify, emailCodePolicy.attempts * send);
+    const daily = (guesses: number, length: number) =>
+      (guesses * 24 * 60) / 10 ** length;
+    // Before: six digits behind one shared bucket of 10 verifications a minute.
+    const before = daily(perMinute(10, 5), 6);
+    const now = daily(
+      perMinute(
+        emailCodeBuckets.verify.installation.max,
+        emailCodeBuckets.send.installation.max,
+      ),
+      emailCodePolicy.length,
+    );
+    expect(before).toBeCloseTo(0.0144, 4);
+    expect(now).toBeLessThan(before / 10);
+    // One account: three guesses per code, ten codes an hour.
+    const hourlyCodes = emailCodeBuckets.send.inbox.find(
+      (bucket) => bucket.window === 3600,
+    )!.max;
+    expect(
+      (24 * emailCodePolicy.attempts * hourlyCodes) /
+        10 ** emailCodePolicy.length,
+    ).toBeLessThan(1e-5);
+  });
+
+  it("behind the trusted proxy counts per edge address, ignores forwarding chains and adds nothing else", async () => {
     const limiter = memoryLimiter();
     const limits = new VisitorLimits(limiter, "trusted");
-    await limits.byAddress(new Headers(forged), "oauth-protocol", {
-      max: 120,
-      window: 60,
-    });
+    const bucket = { scope: "oauth-protocol", max: 120, window: 60 };
+    await limits.byAddress(new Headers(forged), bucket);
     // The same key the route used before: scope and the edge's X-Real-IP.
     expect(limiter.calls).toEqual([
       ["oauth-protocol", "198.51.100.42", 120, 60],
     ]);
     await limits.byAddress(
       new Headers({ ...forged, "x-real-ip": "198.51.100.42, 203.0.113.1" }),
-      "oauth-protocol",
-      { max: 120, window: 60 },
+      bucket,
     );
     expect(limiter.calls[1]?.[1]).toBe("127.0.0.1");
-    await limits.byTarget("email-code-send", "owner@example.test", {
-      max: 1,
-      window: 60,
-    });
-    expect(await emailCodeRefusal(limits, codeRequest("a@example.test"))).toBe(
-      null,
-    );
+    await limits.byTarget("owner@example.test", [bucket], bucket);
+    await limits.byInstallation(bucket);
     expect(limiter.calls).toHaveLength(2);
+    const trusted = emailLimits("trusted");
+    for (let index = 0; index < 20; index += 1)
+      expect((await trusted.send("owner@example.test")).status).toBe(200);
+    const verified = await trusted.verify("owner@example.test");
+    expect(verified.headers.get("set-cookie")).toBeNull();
+    expect(trusted.limiter.calls).toEqual([]);
   });
 
   it("without the trusted proxy never lets a forwarding header choose a bucket", async () => {
     const limiter = memoryLimiter();
-    const limits = new VisitorLimits(limiter, "none");
-    await limits.byAddress(new Headers(forged), "oauth-protocol", {
+    await new VisitorLimits(limiter, "none").byAddress(new Headers(forged), {
+      scope: "oauth-protocol",
       max: 1,
       window: 60,
     });
     expect(limiter.calls).toEqual([]);
   });
 
-  it("C02 a flood of email codes for one address does not stop another, and refusals read the same for any address", async () => {
-    const limiter = memoryLimiter();
-    const limits = new VisitorLimits(limiter, "none");
-    for (let index = 0; index < targetQuotas.otpSend.max; index += 1)
-      expect(
-        await emailCodeRefusal(limits, codeRequest("owner@example.test")),
-      ).toBe(null);
-    // Case and surrounding spaces do not open another bucket for the same inbox.
-    const refused = await emailCodeRefusal(
-      limits,
-      codeRequest(" Owner@Example.TEST "),
-    );
-    expect(refused?.status).toBe(429);
-    expect(refused?.headers.get("cache-control")).toBe("no-store, private");
-    expect(refused?.headers.get("retry-after")).toBe("60");
-    const body = await refused?.json();
-    expect(body).toEqual({
-      code: "RATE_LIMITED",
-      message:
-        "Too many codes were requested for this email address. Wait a minute, then try again.",
-    });
-    expect(
-      await emailCodeRefusal(limits, codeRequest("member@example.test")),
-    ).toBe(null);
-    // Another address exhausted the same way gets the identical refusal.
-    for (let index = 0; index < targetQuotas.otpSend.max; index += 1)
-      await emailCodeRefusal(limits, codeRequest("unknown@example.test"));
-    const other = await emailCodeRefusal(
-      limits,
-      codeRequest("unknown@example.test"),
-    );
-    expect(other?.status).toBe(429);
-    expect(await other?.json()).toEqual(body);
-    // Verification has its own bucket for the address.
-    expect(
-      await emailCodeRefusal(
-        limits,
-        codeRequest("owner@example.test", "sign-in/email-otp"),
-      ),
-    ).toBe(null);
-    expect(
-      limiter.calls.every(([, identity]) => !identity.includes("198.51.100")),
-    ).toBe(true);
+  it("C02 a flood of codes for one inbox does not stop another, whatever alias reaches it", async () => {
+    const limits = emailLimits();
+    for (let index = 0; index < 5; index += 1)
+      expect((await limits.send("owner@example.test")).status).toBe(200);
+    for (const alias of [
+      " Owner@Example.TEST ",
+      "owner+club@example.test",
+      "OWNER+other@example.test",
+    ]) {
+      const refused = await limits.send(alias);
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get("cache-control")).toBe("no-store, private");
+      expect(refused.headers.get("retry-after")).toBe("60");
+      expect(await refused.json()).toEqual({
+        code: "RATE_LIMITED",
+        message:
+          "Too many codes were requested for this email address. Wait a minute, then try again.",
+      });
+    }
+    expect((await limits.send("member@example.test")).status).toBe(200);
+    expect(limits.reached()).toBe(6);
+    // Gmail ignores dots, and googlemail.com is the same mailbox.
+    for (let index = 0; index < 5; index += 1)
+      expect((await limits.send("m.e.m.b.e.r@gmail.com")).status).toBe(200);
+    expect((await limits.send("memb.er+x@googlemail.com")).status).toBe(429);
+    // Bucket names hold a keyed hash, never the address or its plain hash.
+    const plain = createHash("sha256")
+      .update("owner@example.test")
+      .digest("hex");
+    for (const [, identity] of limits.limiter.calls) {
+      expect(identity).not.toContain("@");
+      expect(identity).not.toBe(plain);
+    }
   });
 
-  it("C14 one flooded credential does not use up the installation-wide cap, which still holds", async () => {
-    const limiter = memoryLimiter();
-    const limits = new VisitorLimits(limiter, "none");
-    const quota = { max: 3, window: 60 };
-    const installation = { max: 5, window: 60 };
+  it("C02 refuses every address with the same wording, and verification has its own allowance", async () => {
+    const limits = emailLimits();
+    const refusals = [];
+    for (const email of ["member@example.test", "nobody@example.test"]) {
+      for (let index = 0; index < 5; index += 1) await limits.send(email);
+      refusals.push(await limits.send(email));
+    }
+    expect(refusals.map((response) => response.status)).toEqual([429, 429]);
+    const [first, second] = await Promise.all(
+      refusals.map((response) => response.json()),
+    );
+    expect(first).toEqual(second);
     for (let index = 0; index < 10; index += 1)
-      await limits
-        .byTarget("automation-auth-credential", "flood", quota, installation)
-        .catch(() => undefined);
-    // Refused target requests never reached the shared cap.
-    expect(
-      limiter.counts.get("automation-auth-credential-all:installation"),
-    ).toBe(quota.max);
-    await limits.byTarget(
-      "automation-auth-credential",
-      "a",
-      quota,
-      installation,
+      expect((await limits.verify("member@example.test")).status).toBe(200);
+    const guessed = await limits.verify("member@example.test");
+    expect(guessed.status).toBe(429);
+    expect((await guessed.json()).message).toBe(
+      "Too many sign-in attempts for this email address. Wait a minute, then request a new code.",
     );
-    await limits.byTarget(
-      "automation-auth-credential",
-      "b",
-      quota,
-      installation,
-    );
-    await expect(
-      limits.byTarget("automation-auth-credential", "c", quota, installation),
-    ).rejects.toMatchObject({ code: "RATE_LIMITED", status: 429 });
   });
 
-  it("normalizes only text email addresses", () => {
-    expect(emailTarget("  Owner@Example.Test")).toBe("owner@example.test");
-    expect(emailTarget(["owner@example.test"])).toBe("");
-    expect(emailTarget(undefined)).toBe("");
+  it("C02 an inbox gets at most ten codes an hour", async () => {
+    const limits = emailLimits();
+    const inbox = limits.codes.inbox("owner@example.test");
+    limits.limiter.counts.set(`email-code-send-hour:${inbox}`, 10);
+    const refused = await limits.send("owner+later@example.test");
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("3600");
+    expect((await refused.json()).message).toContain("Wait up to an hour");
+    expect((await limits.send("member@example.test")).status).toBe(200);
+  });
+
+  it("C02 a full installation cap refuses before counting the target, and a known device still signs in", async () => {
+    const limits = emailLimits();
+    const signedIn = await limits.verify("owner@example.test");
+    const setCookie = signedIn.headers.get("set-cookie")!;
+    expect(setCookie).toMatch(
+      /^rotapress_known_device=\d+\.[A-Za-z0-9_-]{43}; Path=\/api\/auth; Max-Age=15552000; HttpOnly; SameSite=Lax; Secure$/,
+    );
+    const cookie = setCookie.split(";")[0]!;
+    const { installation } = emailCodeBuckets.send;
+    limits.limiter.counts.set(
+      `${installation.scope}:installation`,
+      installation.max,
+    );
+    const calls = limits.limiter.calls.length;
+    const busy = await limits.send("fresh@example.test");
+    expect(busy.status).toBe(429);
+    expect((await busy.json()).message).toBe(
+      "Sign-in is busy right now. Wait a minute, then try again.",
+    );
+    expect(limits.limiter.calls).toHaveLength(calls);
+    // The owner's usual browser skips only the shared cap, only for that inbox.
+    expect((await limits.send("owner@example.test", cookie)).status).toBe(200);
+    expect((await limits.send("fresh@example.test", cookie)).status).toBe(429);
+    const [name, value] = cookie.split("=");
+    const [issued, mac] = value!.split(".");
+    const changed = mac!.endsWith("A") ? "B" : "A";
+    const tampered = `${name}=${issued}.${mac!.slice(0, -1)}${changed}`;
+    expect((await limits.send("owner@example.test", tampered)).status).toBe(
+      429,
+    );
+    const expired = limits.codes
+      .deviceCookie(
+        limits.codes.inbox("owner@example.test"),
+        Math.floor(Date.now() / 1000) - 181 * 24 * 60 * 60,
+      )
+      .split(";")[0]!;
+    expect((await limits.send("owner@example.test", expired)).status).toBe(429);
+  });
+
+  it("normalizes only text addresses, and only for counting", () => {
+    expect(baseMailbox("  Owner+Club@Example.Test")).toBe("owner@example.test");
+    expect(baseMailbox("j.o.h.n+x@GoogleMail.com")).toBe("john@gmail.com");
+    expect(baseMailbox("j.o.h.n@example.test")).toBe("j.o.h.n@example.test");
+    expect(baseMailbox("+only@example.test")).toBe("+only@example.test");
+    expect(baseMailbox(["owner@example.test"])).toBe("");
   });
 });

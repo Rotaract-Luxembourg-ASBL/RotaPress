@@ -1,8 +1,10 @@
 import type { RequestLimiter } from "@/core/RequestLimiter";
+import { DomainError } from "@/core/DomainError";
 import { authenticationAddress } from "./request_address";
 
 export type ProxyMode = "none" | "trusted";
 export type Quota = { max: number; window: number };
+export type Bucket = Quota & { scope: string };
 
 /*
  * Limits for visitors who are not signed in: sign-in, OAuth protocol requests and
@@ -14,9 +16,12 @@ export type Quota = { max: number; window: number };
  * Without it (`none`, for example shared hosting) the application cannot learn the
  * visitor's address and never trusts browser forwarding headers, so every request
  * arrives from the same address. A per-address bucket would then be one bucket for
- * the whole club, which one visitor could use up for everyone. Instead each target
- * a request names (an email address, an OAuth client, a credential) gets its own
- * bucket, and a much larger installation-wide cap bounds the total.
+ * the whole club. Instead each target a request names (an inbox, a registered
+ * OAuth client) gets its own buckets, under a larger cap for the installation.
+ * Keys an attacker can invent freely (unknown OAuth clients, invalid credentials)
+ * share one small bucket, so they cannot use up what genuine targets rely on.
+ * One visitor can still fill an installation-wide cap by spreading requests over
+ * many inboxes; that remaining case needs host- or CDN-level abuse protection.
  */
 
 /** Better Auth's per-address rules behind the trusted proxy, unchanged. */
@@ -29,13 +34,13 @@ const perAddressRules = {
 
 /**
  * Without the trusted proxy Better Auth sees one address for every visitor, so
- * each of its buckets is installation-wide: these are the caps for the whole
- * club. Per-target buckets checked before Better Auth (`targetQuotas`) keep one
- * email address or OAuth client from using up a cap.
+ * each of its buckets is installation-wide. Email codes have their caps in the
+ * application (email_code_limits.ts), which checks them first; the library's
+ * buckets for those paths are only a backstop.
  */
 const installationRules = {
-  "/email-otp/send-verification-otp": { window: 60, max: 30 },
-  "/sign-in/email-otp": { window: 60, max: 100 },
+  "/email-otp/send-verification-otp": { window: 60, max: 120 },
+  "/sign-in/email-otp": { window: 60, max: 300 },
   "/sign-in/social": { window: 60, max: 60 },
   "/callback/google": { window: 60, max: 120 },
   "/get-session": { window: 60, max: 600 },
@@ -54,67 +59,93 @@ export function authenticationRateRules(
     : { ...installationRules };
 }
 
-/**
- * Per-target allowances, used only without the trusted proxy: each target gets
- * the allowance each address gets behind it. Windows stay at one minute because
- * the application limiter shares Better Auth's rate-limit table, which deletes
- * rows older than its longest window (one minute) whenever a window resets.
- */
-export const targetQuotas = {
-  // Each code allows three guesses; this bounds guessing for one account and
-  // the codes one inbox receives, whatever the number of senders.
-  otpSend: { window: 60, max: 5 },
-  otpVerify: { window: 60, max: 10 },
-  oauth: {
-    "/oauth2/authorize": { window: 60, max: 30 },
-    "/oauth2/token": { window: 60, max: 20 },
-    "/oauth2/revoke": { window: 60, max: 30 },
-  },
-  automationCredential: { window: 60, max: 240 },
-  automationInstallation: { window: 60, max: 2400 },
-} as const;
+/** Without the trusted proxy: what a registered OAuth client gets per step. */
+export const oauthClientBuckets = {
+  "/oauth2/authorize": { scope: "oauth-client:authorize", window: 60, max: 30 },
+  "/oauth2/token": { scope: "oauth-client:token", window: 60, max: 20 },
+  "/oauth2/revoke": { scope: "oauth-client:revoke", window: 60, max: 30 },
+} as const satisfies Record<string, Bucket>;
 
-/** Better Auth compares lowercase addresses; never count variants separately. */
-export function emailTarget(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
+/** Without the trusted proxy: every unregistered client id, together. */
+export const unknownOAuthClients: Bucket = {
+  scope: "oauth-unknown-client",
+  window: 60,
+  max: 30,
+};
+
+/** Without the trusted proxy: every refused automation credential, together. */
+export const invalidAutomationCredentials: Bucket = {
+  scope: "automation-auth-invalid",
+  window: 60,
+  max: 240,
+};
+
+/** A refusal that names the bucket, so callers can say how long to wait. */
+export class VisitorLimitError extends DomainError {
+  constructor(
+    readonly bucket: Bucket,
+    readonly installationWide: boolean,
+  ) {
+    super("RATE_LIMITED", "Too many requests. Please wait a minute.", 429);
+  }
 }
 
 export class VisitorLimits {
   constructor(
-    private readonly limiter: Pick<RequestLimiter, "consume">,
+    private readonly limiter: Pick<RequestLimiter, "consume" | "full">,
     private readonly proxy: ProxyMode,
   ) {}
 
+  /** Whether limits count per target (no trusted client address). */
+  get perTarget(): boolean {
+    return this.proxy !== "trusted";
+  }
+
   /** Behind the trusted proxy: one bucket per client address. Otherwise nothing. */
-  async byAddress(headers: Headers, scope: string, quota: Quota) {
-    if (this.proxy !== "trusted") return;
-    await this.limiter.consume(
-      scope,
-      authenticationAddress(headers, this.proxy),
-      quota.max,
-      quota.window,
-    );
+  async byAddress(headers: Headers, bucket: Bucket) {
+    if (this.perTarget) return;
+    await this.count(bucket, authenticationAddress(headers, this.proxy), false);
   }
 
   /**
-   * Without the trusted proxy: one bucket per target, then the optional
-   * installation-wide cap. The target bucket comes first, so requests it refuses
-   * never count against the cap that every other visitor shares.
+   * Without the trusted proxy: the target's buckets, then the optional
+   * installation-wide cap. A full cap refuses before any target row is written,
+   * and a refused target never counts against the cap other visitors share.
    */
-  async byTarget(
-    scope: string,
-    target: string,
-    quota: Quota,
-    installation?: Quota,
-  ) {
-    if (this.proxy === "trusted") return;
-    await this.limiter.consume(scope, target, quota.max, quota.window);
-    if (installation)
-      await this.limiter.consume(
-        `${scope}-all`,
+  async byTarget(target: string, buckets: Bucket[], installation?: Bucket) {
+    if (!this.perTarget) return;
+    if (
+      installation &&
+      (await this.limiter.full(
+        installation.scope,
         "installation",
         installation.max,
         installation.window,
+      ))
+    )
+      throw new VisitorLimitError(installation, true);
+    for (const bucket of buckets) await this.count(bucket, target, false);
+    if (installation) await this.count(installation, "installation", true);
+  }
+
+  /** Without the trusted proxy: one bucket for the whole installation. */
+  async byInstallation(bucket: Bucket) {
+    if (!this.perTarget) return;
+    await this.count(bucket, "installation", true);
+  }
+
+  private async count(bucket: Bucket, identity: string, shared: boolean) {
+    try {
+      await this.limiter.consume(
+        bucket.scope,
+        identity,
+        bucket.max,
+        bucket.window,
       );
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "RATE_LIMITED")
+        throw new VisitorLimitError(bucket, shared);
+      throw error;
+    }
   }
 }

@@ -53,7 +53,7 @@ async function mailboxCode(
           `http://127.0.0.1:18025/api/v1/message/${message.ID}`,
         );
         const payload = (await detail.json()) as { Text: string };
-        code = payload.Text.match(/\b\d{6}\b/)?.[0];
+        code = payload.Text.match(/\b\d{8}\b/)?.[0];
         return Boolean(code);
       },
       { message: "A real verification email arrives in project Mailpit" },

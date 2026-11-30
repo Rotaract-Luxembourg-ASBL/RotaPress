@@ -67,43 +67,62 @@ suites) the application cannot learn the visitor's address and ignores every
 forwarding header a browser sends, including `X-Forwarded-For`, `X-Real-IP` and
 `CF-Connecting-IP`. Every request then reaches Better Auth from one address, so
 its per-address bucket would be one bucket for the whole club. Instead each
-request is counted against the target it names, then against a much larger
-installation-wide cap. The target bucket is checked first, so refused requests
-never use up the shared cap ([visitor_limits.ts](../../src/core/auth/visitor_limits.ts)).
+request is counted against the target it names, then against an
+installation-wide cap ([visitor_limits.ts](../../src/core/auth/visitor_limits.ts),
+[email_code_limits.ts](../../src/core/auth/email_code_limits.ts)). A full cap
+refuses before a target bucket is written, and a refused target never counts
+against the cap. Keys anyone can invent share one small bucket instead.
 
-| Request                          | `trusted`: per edge address | `none`: per target, checked first | `none`: whole installation |
-| -------------------------------- | --------------------------- | --------------------------------- | -------------------------- |
-| Send an email code               | 5 a minute                  | 5 a minute per email              | 30 a minute                |
-| Verify an email code             | 10 a minute                 | 10 a minute per email             | 100 a minute               |
-| Start Google sign-in             | 10 a minute                 | none (no target)                  | 60 a minute                |
-| Google callback                  | 20 a minute                 | none (random state)               | 120 a minute               |
-| Session read, sign-out           | 100 a minute                | none                              | 600 a minute               |
-| OAuth authorize, token, revoke   | 30, 20, 30 a minute         | the same per OAuth client         | 300, 200, 300 a minute     |
-| OAuth protocol, all steps        | 120 a minute                | per client, above                 | above                      |
-| Automation credential check      | 240 a minute                | 240 a minute per credential       | 2,400 a minute             |
+| Request                        | `trusted`: per edge address | `none`: per target, checked first            | `none`: whole installation |
+| ------------------------------ | --------------------------- | -------------------------------------------- | -------------------------- |
+| Send an email code             | 5 a minute                  | 5 a minute and 10 an hour per inbox          | 30 a minute                |
+| Verify an email code           | 10 a minute                 | 10 a minute per inbox                        | 100 a minute               |
+| Start Google sign-in           | 10 a minute                 | none (no target)                             | 60 a minute                |
+| Google callback                | 20 a minute                 | none (random state)                          | 120 a minute               |
+| Session read, sign-out         | 100 a minute                | none                                         | 600 a minute               |
+| OAuth authorize, token, revoke | 30, 20, 30 a minute         | the same per registered client               | 300, 200, 300 a minute     |
+| OAuth, unregistered client ids | (per address, above)        | 30 a minute for all of them together         | (counted in the row above) |
+| OAuth protocol, all steps      | 120 a minute                | per client, above                            | above                      |
+| Automation credential check    | 240 a minute                | refused credentials: 240 a minute together   | none                       |
 
-Email addresses are compared trimmed and lowercase, as Better Auth stores them.
-The limit counts the address a visitor entered whether or not it has an account,
-and the refusal has one wording, so neither reveals an account. Each code allows
-three guesses, so the per-address limit bounds guessing for one account and the
-codes one inbox receives, whatever the number of senders. Someone who knows an
-address can still hold that one address at its limit; everyone else signs in.
-A flood spread over many addresses or clients can fill an installation cap for
-a minute. That is the remaining case for host- or CDN-level abuse protection.
+An inbox is the address trimmed and lowercased, without a `+tag`, and without
+dots for Gmail, so aliases share one inbox's allowance. That key is only for
+counting, never for sending, and buckets store an HMAC of it with a key derived
+from the server secret. The limit counts the inbox a visitor entered whether or
+not it has an account, and the refusal has one wording, so neither reveals an
+account. A valid credential never touches the shared refused-credential bucket;
+its own key and connection limits apply after verification.
 
-Windows stay at one minute: the application limiter shares Better Auth's
-`rate_limit` table, and Better Auth deletes rows older than its longest window
-(one minute) whenever one of its windows resets. A longer application window
-would silently restart.
+Email codes have eight digits and allow three guesses each. Without a trusted
+address the caps for the whole club bound guessing across accounts: at most
+min(100, 3 × 30) = 90 guesses a minute, about a 0.13% chance a day of guessing
+some account's code, against 1.44% for six-digit codes behind the former
+shared bucket of 10 verifications a minute. One account allows at most 30 guesses
+an hour. Someone who knows an address can still hold that one inbox at its
+limit, and a flood spread over many inboxes can fill a cap for a minute.
+
+After a successful email sign-in the browser keeps a signed known-device cookie
+(`rotapress_known_device`, HttpOnly, path `/api/auth`, 180 days) for that inbox.
+It skips only the installation-wide email caps, so members can still sign in from
+their usual browser during such a flood; their inbox limits still apply, and it
+grants no access. New browsers and new members are the remaining case for host-
+or CDN-level abuse protection.
+
+The application limiter keeps its rows in Better Auth's `rate_limit` table, and
+Better Auth deletes rows older than its longest rule window whenever one of its
+windows resets. A rule that matches no request declares the longest application
+window (one day, [limiter_retention.ts](../../src/core/auth/limiter_retention.ts)),
+so hourly and daily application windows hold; the limiter refuses longer ones.
 
 Other visitor limits keep one key in both modes: public form submissions (120 a
 minute for the installation), anonymous calendar reads (240) and feeds (120),
 Luma webhooks (120), refused cron calls (20), the setup link exchange (10) and
 unsubscribe links (20 per link). Signed-in requests are keyed by the trusted
 user, key or connection and do not depend on the proxy. Regressions:
-`visitor-limits.test.ts` (rules, trusted-mode keys, flood isolation, identical
-refusals) and `shared-hosting-limits.test.ts` (real Better Auth storage, routes
-and the application limiter on both engines).
+`visitor-limits.test.ts` (rules, trusted-mode keys, aliases, identical refusals,
+the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`
+and `shared-hosting-limits.test.ts` (real Better Auth storage, routes, OAuth
+clients, the cleanup and the application limiter on both engines).
 
 Trusting a header that the host's web server sets (LiteSpeed or Apache in front
 of Passenger, or Cloudflare's `CF-Connecting-IP`) would restore per-visitor

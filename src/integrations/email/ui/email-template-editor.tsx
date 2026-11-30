@@ -49,7 +49,7 @@ export function EmailTemplateEditor({
   const rendered = result.success
     ? renderEmail(row.key, result.data, {
         clubName,
-        code: "123456",
+        code: "12345678",
         actionUrl: "https://preview.invalid/calendar",
         unsubscribeUrl: "https://preview.invalid/email/unsubscribe",
       })

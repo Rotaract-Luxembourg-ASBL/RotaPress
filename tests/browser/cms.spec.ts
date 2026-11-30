@@ -82,7 +82,7 @@ async function signInOwner(page: Page) {
       const detail = (await fetch(
         `http://127.0.0.1:18025/api/v1/message/${mail.ID}`,
       ).then((response) => response.json())) as { Text: string };
-      code = detail.Text.match(/\b\d{6}\b/)?.[0] ?? "";
+      code = detail.Text.match(/\b\d{8}\b/)?.[0] ?? "";
       return Boolean(code);
     })
     .toBe(true);

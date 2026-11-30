@@ -150,7 +150,7 @@ beforeAll(async () => {
     }),
   );
   expect(delivered.status).toBe(200);
-  expect(delivery.code.length).toBe(6);
+  expect(delivery.code.length).toBe(8);
   const signedIn = await auth.api.signInEmailOTP({
     body: { email, otp: delivery.code },
     asResponse: true,
