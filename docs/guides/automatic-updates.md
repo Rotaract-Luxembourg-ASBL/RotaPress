@@ -252,6 +252,8 @@ Installations that updated to it trust both; then replace the secret
   installer's HTTPS check shows this as Unavailable.
 - The bootstrap files in the application folder stay the same across updates.
 - Proven on `dev.rotaract.lu` (Krystal): the move to the application folder, the
-  update task in Cron Jobs and switching versions on LiteSpeed. Not yet proven: a
-  published signed release and an automatic update from it, with the owner email
+  update task in Cron Jobs, switching versions on LiteSpeed, and an update to the
+  first signed release (0.1.39) through **Update now**, with backup, website check
+  and owner email. Not yet proven: an update started by the six-hour schedule
+  alone, and one with database changes
   ([portable hosting plan](../development/portable-hosting.md)).

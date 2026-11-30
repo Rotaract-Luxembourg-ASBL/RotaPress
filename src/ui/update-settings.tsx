@@ -55,7 +55,9 @@ function Summary({ data }: { data: Workspace }) {
         <span className="status-badge status-pending">Update available</span>
       </p>
     );
-  if (data.lastCheck?.outcome === "current")
+  // A check that found a version which is no longer available found the one
+  // installed since (earlier updaters left that check as "available").
+  if (data.lastCheck?.outcome === "current" || data.lastCheck?.outcome === "available")
     return (
       <p className="settings-row">
         <strong>RotaPress is up to date.</strong>
