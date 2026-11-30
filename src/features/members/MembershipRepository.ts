@@ -1,12 +1,13 @@
 import "server-only";
-import { and, asc, count, eq, ilike, or, sql } from "drizzle-orm";
-import { user } from "../../../db/schema/auth";
+import { and, asc, count, eq, or, sql } from "drizzle-orm";
+import { ilike, insertIgnoringDuplicates, textOrder } from "@engine";
+import { user } from "@schema/auth";
 import {
   installation,
   membership,
   type MembershipRole,
   type MembershipStatus,
-} from "../../../db/schema/club";
+} from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import type { DatabaseExecutor } from "../../core/authorization/AuthorizationService";
 import type { MembershipQuery } from "./membership_schemas";
@@ -102,12 +103,12 @@ export class MembershipRepository {
     organizationId: string,
     executor: DatabaseExecutor,
   ) {
-    await executor
-      .insert(membership)
-      .values({ userId, organizationId, role: "member", status: "pending" })
-      .onConflictDoNothing({
-        target: [membership.organizationId, membership.userId],
-      });
+    await insertIgnoringDuplicates(
+      executor,
+      membership,
+      [{ userId, organizationId, role: "member", status: "pending" }],
+      [membership.organizationId, membership.userId],
+    );
   }
 
   async query(organizationId: string, input: MembershipQuery) {
@@ -171,7 +172,7 @@ export class MembershipRepository {
           .from(membership)
           .innerJoin(user, eq(user.id, membership.userId))
           .where(where)
-          .orderBy(asc(user.name), asc(membership.id))
+          .orderBy(asc(textOrder(user.name)), asc(membership.id))
           .limit(input.pageSize)
           .offset((page - 1) * input.pageSize);
         return {

@@ -1,7 +1,8 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { organization } from "../../../db/schema/club";
-import { googleAuthConfiguration } from "../../../db/schema/google-auth";
+import { organization } from "@schema/club";
+import { googleAuthConfiguration } from "@schema/google-auth";
+import { upsert } from "@engine";
 import type { Database } from "../../infrastructure/database/client";
 import { AuditRepository } from "../audit/AuditRepository";
 import {
@@ -113,13 +114,12 @@ export class GoogleAuthSettingsService {
         verifiedAt: null,
         updatedAt: new Date(),
       };
-      await tx
-        .insert(googleAuthConfiguration)
-        .values({ organizationId: scope.organizationId, ...values })
-        .onConflictDoUpdate({
-          target: googleAuthConfiguration.organizationId,
-          set: values,
-        });
+      await upsert(
+        tx,
+        googleAuthConfiguration,
+        { organizationId: scope.organizationId, ...values },
+        { target: googleAuthConfiguration.organizationId, set: values },
+      );
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,

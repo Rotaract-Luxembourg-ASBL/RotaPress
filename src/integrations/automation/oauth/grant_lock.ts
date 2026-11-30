@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { withTransactionLock } from "@engine";
 import type { Database } from "@/infrastructure/database/client";
 import type { Transaction } from "@/core/authorization/AuthorizationService";
 import { config } from "@/core/config";
@@ -12,17 +12,18 @@ export function withOAuthGrantLock<T>(
   work: (tx: Transaction) => Promise<T>,
 ) {
   return db.transaction(async (tx) => {
-    const locked = await tx.execute<{ acquired: boolean }>(sql`
-      SELECT pg_try_advisory_xact_lock(hashtextextended(
-        ${`oauth-consent:${config.APP_URL}`}, 0
-      )) AS acquired
-    `);
-    if (!locked.rows[0]?.acquired)
+    const locked = await withTransactionLock(
+      tx,
+      `oauth-consent:${config.APP_URL}`,
+      false,
+      () => work(tx),
+    );
+    if (!locked.acquired)
       throw new DomainError(
         "OAUTH_CONSENT_BUSY",
         "Another connection change is being saved. Try again.",
         409,
       );
-    return work(tx);
+    return locked.value;
   });
 }

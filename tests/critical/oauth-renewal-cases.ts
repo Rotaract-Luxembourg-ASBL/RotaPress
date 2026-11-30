@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Pool } from "pg";
+import { and, eq } from "drizzle-orm";
+import { affectedRows, type Database } from "@engine";
+import { session as sessionTable } from "@schema/auth";
+import { oauthConsent, oauthRefreshToken } from "@schema/oauth";
 import { describe, expect, it, vi } from "vitest";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
@@ -7,7 +10,7 @@ import type { OAuthAccess } from "../../src/integrations/automation/oauth/OAuthA
 import type { OAuthConnections } from "../../src/integrations/automation/oauth/OAuthConnections";
 
 export type RenewalContext = {
-  pool: Pool;
+  migrator: Database;
   connections: OAuthConnections;
   access: OAuthAccess;
   actor: TrustedActor;
@@ -32,7 +35,7 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
   describe("C14 OAuth renewal and remembered permission boundaries", () => {
     it("remembers unchanged consent beyond eight hours but requires recent sign-in for new access", async () => {
       const {
-        pool,
+        migrator,
         connections,
         access,
         actor,
@@ -50,10 +53,10 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
         scopes: ["website:read", "website:write"],
         sourceOrigins: [],
       });
-      const session = await pool.query(
-        "SELECT created_at FROM club.session WHERE id=$1",
-        [actor.sessionId],
-      );
+      const [session] = await migrator
+        .select({ createdAt: sessionTable.createdAt })
+        .from(sessionTable)
+        .where(eq(sessionTable.id, actor.sessionId));
       const tokenRequest = (code: string, verifier: string) =>
         exchange({
           grant_type: "authorization_code",
@@ -101,19 +104,31 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
           refresh_token: string;
         };
         expect(Boolean(token.refresh_token)).toBe(true);
-        const refresh = await pool.query(
-          "SELECT EXTRACT(EPOCH FROM (expires_at-created_at))::integer AS lifetime FROM club.oauth_refresh_token WHERE client_id=$1",
-          [client.clientId],
+        const [refresh] = await migrator
+          .select({
+            expiresAt: oauthRefreshToken.expiresAt,
+            createdAt: oauthRefreshToken.createdAt,
+          })
+          .from(oauthRefreshToken)
+          .where(eq(oauthRefreshToken.clientId, client.clientId));
+        expect(
+          Math.round(
+            (refresh!.expiresAt.getTime() - refresh!.createdAt.getTime()) /
+              1000,
+          ),
+        ).toBe(7 * 24 * 60 * 60);
+        // Whole seconds, as PostgreSQL date_trunc('second', ...) produced before.
+        const agedConsent = new Date(
+          Math.floor((Date.now() - 13 * 60 * 60_000) / 1000) * 1000,
         );
-        expect(refresh.rows[0].lifetime).toBe(7 * 24 * 60 * 60);
-        const consent = await pool.query(
-          "UPDATE club.oauth_consent SET updated_at=date_trunc('second',NOW()-INTERVAL '13 hours') WHERE client_id=$1 RETURNING updated_at",
-          [client.clientId],
-        );
-        await pool.query(
-          "UPDATE club.session SET created_at=NOW()-INTERVAL '13 hours' WHERE id=$1",
-          [actor.sessionId],
-        );
+        await migrator
+          .update(oauthConsent)
+          .set({ updatedAt: agedConsent })
+          .where(eq(oauthConsent.clientId, client.clientId));
+        await migrator
+          .update(sessionTable)
+          .set({ createdAt: new Date(Date.now() - 13 * 60 * 60_000) })
+          .where(eq(sessionTable.id, actor.sessionId));
         const { getActor } = await import("../../src/core/auth/actor");
         const agedActor = await getActor(headers);
         expect(agedActor).not.toBeNull();
@@ -136,13 +151,11 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
           remembered.verifier,
         );
         expect(exchanged.status).toBe(200);
-        const unchanged = await pool.query(
-          "SELECT updated_at FROM club.oauth_consent WHERE client_id=$1",
-          [client.clientId],
-        );
-        expect(unchanged.rows[0].updated_at).toEqual(
-          consent.rows[0].updated_at,
-        );
+        const [unchanged] = await migrator
+          .select({ updatedAt: oauthConsent.updatedAt })
+          .from(oauthConsent)
+          .where(eq(oauthConsent.clientId, client.clientId));
+        expect(unchanged?.updatedAt).toEqual(agedConsent);
         expect((await access.authenticate(token.access_token)).scopes).toEqual([
           "website:read",
         ]);
@@ -190,10 +203,10 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
           (await access.authenticate(narrowed.access_token)).scopes,
         ).toEqual(["website:read"]);
       } finally {
-        await pool.query("UPDATE club.session SET created_at=$2 WHERE id=$1", [
-          actor.sessionId,
-          session.rows[0].created_at,
-        ]);
+        await migrator
+          .update(sessionTable)
+          .set({ createdAt: session!.createdAt })
+          .where(eq(sessionTable.id, actor.sessionId));
         await removeOAuthConnection(
           connections,
           actor,
@@ -204,7 +217,7 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
     });
 
     it("does not restore permissions narrowed after the initial consent read", async () => {
-      const { pool, connections, actor, headers, origin, authorize } =
+      const { migrator, connections, actor, headers, origin, authorize } =
         context();
       const callback = `${origin}/synthetic-consent-race-callback`;
       const client = await connections.create(actor, headers, {
@@ -213,10 +226,10 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
         scopes: ["website:read", "website:write"],
         sourceOrigins: [],
       });
-      const session = await pool.query(
-        "SELECT created_at FROM club.session WHERE id=$1",
-        [actor.sessionId],
-      );
+      const [session] = await migrator
+        .select({ createdAt: sessionTable.createdAt })
+        .from(sessionTable)
+        .where(eq(sessionTable.id, actor.sessionId));
       const { services } = await import("../../src/composition/services");
       const consume = services.limiter.consume.bind(services.limiter);
       const narrowing = vi.spyOn(services.limiter, "consume");
@@ -228,10 +241,10 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
           callback,
           broadScopes.join(" "),
         );
-        await pool.query(
-          "UPDATE club.session SET created_at=NOW()-INTERVAL '13 hours' WHERE id=$1",
-          [actor.sessionId],
-        );
+        await migrator
+          .update(sessionTable)
+          .set({ createdAt: new Date(Date.now() - 13 * 60 * 60_000) })
+          .where(eq(sessionTable.id, actor.sessionId));
         const { getActor } = await import("../../src/core/auth/actor");
         const agedActor = await getActor(headers);
         expect(agedActor).not.toBeNull();
@@ -246,11 +259,19 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
         narrowing.mockClear().mockImplementationOnce(async (...args) => {
           expect(args[0]).toBe("oauth-consent");
           // Another tab commits a narrower approval after details was read.
-          const changed = await pool.query(
-            "UPDATE club.oauth_consent SET scopes=$2,updated_at=date_trunc('second',NOW()) WHERE client_id=$1 AND user_id=$3",
-            [client.clientId, narrowScopes, actor.userId],
-          );
-          expect(changed.rowCount).toBe(1);
+          const changed = await migrator
+            .update(oauthConsent)
+            .set({
+              scopes: narrowScopes,
+              updatedAt: new Date(Math.floor(Date.now() / 1000) * 1000),
+            })
+            .where(
+              and(
+                eq(oauthConsent.clientId, client.clientId),
+                eq(oauthConsent.userId, actor.userId),
+              ),
+            );
+          expect(affectedRows(changed)).toBe(1);
           await consume(...args);
         });
         await expect(
@@ -261,17 +282,22 @@ export function oauthRenewalChecks(context: () => RenewalContext) {
           }),
         ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
         expect(narrowing).toHaveBeenCalledOnce();
-        const saved = await pool.query(
-          "SELECT scopes FROM club.oauth_consent WHERE client_id=$1 AND user_id=$2",
-          [client.clientId, actor.userId],
-        );
-        expect(saved.rows[0].scopes).toEqual(narrowScopes);
+        const [saved] = await migrator
+          .select({ scopes: oauthConsent.scopes })
+          .from(oauthConsent)
+          .where(
+            and(
+              eq(oauthConsent.clientId, client.clientId),
+              eq(oauthConsent.userId, actor.userId),
+            ),
+          );
+        expect(saved?.scopes).toEqual(narrowScopes);
       } finally {
         narrowing.mockRestore();
-        await pool.query("UPDATE club.session SET created_at=$2 WHERE id=$1", [
-          actor.sessionId,
-          session.rows[0].created_at,
-        ]);
+        await migrator
+          .update(sessionTable)
+          .set({ createdAt: session!.createdAt })
+          .where(eq(sessionTable.id, actor.sessionId));
         await removeOAuthConnection(
           connections,
           actor,

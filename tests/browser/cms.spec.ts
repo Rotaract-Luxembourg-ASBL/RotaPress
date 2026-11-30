@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
 import { test, expect, type Page } from "@playwright/test";
+import type { Database } from "@engine";
 import { adminCollectionsJourney } from "./admin-collections-journey";
 import { mediaPickerJourney } from "./media-picker-journey";
 import { mediaLibraryJourney } from "./media-library-journey";
@@ -12,7 +11,6 @@ import { formStudioJourney } from "./form-studio-journey";
 import { projectsJourney } from "./projects-journey";
 import { editorWorkflowJourney } from "./editor-workflow-journey";
 import { cmsWorkspaceJourney } from "./cms-workspace-journey";
-import { Pool } from "pg";
 import sharp from "sharp";
 import type { CmsDetail, CmsSummary } from "../../src/features/cms/cms_schemas";
 import { formsJourney } from "./forms-journey";
@@ -37,39 +35,30 @@ import {
   saveWebsiteSettings,
 } from "./website-workspace-journey";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
+import {
+  expireRateLimit,
+  openBrowserDatabase,
+  resetInstallation,
+  userIdFor,
+  type BrowserDatabase,
+} from "./test-database";
 
 const ownerEmail = `cms-owner-${randomUUID()}@example.test`;
 const claim = randomBytes(32).toString("base64url");
 const origin = smokeOrigin;
-let database: Pool;
+let connection: BrowserDatabase | undefined;
+let database: Database;
 
 test.use({ actionTimeout: 10_000 });
 
 test.beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  if (!env.TEST_MIGRATION_DATABASE_URL)
-    throw new Error("Run local setup first.");
-  const target = new URL(env.TEST_MIGRATION_DATABASE_URL);
-  if (
-    target.hostname !== "127.0.0.1" ||
-    target.port !== "55432" ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "CMS browser checks require the dedicated disposable local test database.",
-    );
-  }
-  database = new Pool({ connectionString: env.TEST_MIGRATION_DATABASE_URL });
-  await database.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club.rate_limit, club.verification, club."user" CASCADE',
-  );
-  await database.query(
-    "INSERT INTO club.installation (id,nominated_email,claim_hash,claim_expires_at) VALUES (1,$1,$2,now()+interval '10 minutes')",
-    [ownerEmail, createHash("sha256").update(claim).digest("hex")],
-  );
+  // Only the disposable local rotapress_test database is accepted.
+  connection = await openBrowserDatabase();
+  database = connection.database;
+  await resetInstallation(database, ownerEmail, claim);
 });
 test.afterAll(async () => {
-  await database?.end();
+  await connection?.close();
 });
 
 async function signInOwner(page: Page) {
@@ -702,25 +691,16 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   });
   // This accelerated journey spans several real editing sessions. Advance only
   // this synthetic owner's limiter window in the guarded disposable test DB.
-  const cmsOwner = await database.query<{ id: string }>(
-    'SELECT id FROM club."user" WHERE email=$1',
-    [ownerEmail],
-  );
-  const cmsWriteKey = `app:cms-write:${createHash("sha256").update(cmsOwner.rows[0].id).digest("hex")}`;
-  await database.query(
-    "UPDATE club.rate_limit SET last_request=$1 WHERE key=$2",
-    [Date.now() - 61_000, cmsWriteKey],
-  );
+  const cmsOwner = await userIdFor(database, ownerEmail);
+  const cmsWriteKey = `app:cms-write:${createHash("sha256").update(cmsOwner).digest("hex")}`;
+  await expireRateLimit(database, cmsWriteKey);
   await nativeCarouselJourney(page, publicPage, origin, assetId);
   await formsJourney({ page, publicPage, browser, cmsPageId: home.id, origin });
   await publicationJourney(page, publicPage, database, origin);
   await partnersJourney(page, publicPage, origin);
   await communityJourney(page, publicPage, origin, assetId);
   await clubFeaturesJourney(page, publicPage);
-  await database.query(
-    "UPDATE club.rate_limit SET last_request=$1 WHERE key=$2",
-    [Date.now() - 61_000, cmsWriteKey],
-  );
+  await expireRateLimit(database, cmsWriteKey);
   await kitJourney(page, publicPage, origin, assetId);
   await brandingJourney(page, publicPage, assetId);
   await eventDirectoryJourney(page, publicPage);
@@ -737,10 +717,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   await mediaGalleryJourney(page, publicPage, origin);
   // The next authoring workflow represents a new editing session, not 60 writes
   // in one real minute. Keep production rate limits intact.
-  await database.query(
-    "UPDATE club.rate_limit SET last_request=$1 WHERE key=$2",
-    [Date.now() - 61_000, cmsWriteKey],
-  );
+  await expireRateLimit(database, cmsWriteKey);
   await cmsWorkspaceJourney(page, publicPage, origin);
   await mediaFilesJourney(page, publicPage);
   await captureKitPreviews(page);

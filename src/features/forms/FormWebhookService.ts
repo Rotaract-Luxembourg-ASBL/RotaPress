@@ -1,11 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { sqlClock, updateReturning } from "@engine";
 import { z } from "zod";
-import {
-  formWebhook,
-  formWebhookDelivery,
-} from "../../../db/schema/form-webhooks";
+import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -193,28 +191,28 @@ export class FormWebhookService {
           "Enable the current webhook before retrying.",
           409,
         );
-      const rows = await tx
-        .update(formWebhookDelivery)
-        .set({
+      const rows = await updateReturning(
+        tx,
+        formWebhookDelivery,
+        {
           status: "pending",
           attempts: 0,
-          reviewedAt: sql`clock_timestamp()`,
+          reviewedAt: sqlClock(),
           availableAt: new Date(),
           leaseToken: null,
           leaseExpiresAt: null,
           lastErrorCode: null,
-        })
-        .where(
-          and(
-            eq(formWebhookDelivery.id, deliveryId),
-            eq(formWebhookDelivery.formId, formId),
-            eq(formWebhookDelivery.organizationId, organizationId),
-            eq(formWebhookDelivery.webhookId, hook.id),
-            eq(formWebhookDelivery.revision, hook.revision),
-            eq(formWebhookDelivery.status, "failed"),
-          ),
-        )
-        .returning({ id: formWebhookDelivery.id });
+        },
+        and(
+          eq(formWebhookDelivery.id, deliveryId),
+          eq(formWebhookDelivery.formId, formId),
+          eq(formWebhookDelivery.organizationId, organizationId),
+          eq(formWebhookDelivery.webhookId, hook.id),
+          eq(formWebhookDelivery.revision, hook.revision),
+          eq(formWebhookDelivery.status, "failed"),
+        ),
+        { id: formWebhookDelivery.id },
+      );
       if (!rows.length)
         throw new DomainError(
           "WEBHOOK_RETRY_UNAVAILABLE",

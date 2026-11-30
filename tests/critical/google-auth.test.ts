@@ -3,13 +3,22 @@ import { readFile, writeFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ensureIntegrationKey } from "../../scripts/runtime_environment.mjs";
 import { parseEnv } from "node:util";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { auditEntry, membership } from "../../db/schema/club";
-import { googleAuthConfiguration } from "../../db/schema/google-auth";
+import { user } from "@schema/auth";
+import { auditEntry, installation, membership } from "@schema/club";
+import {
+  isForeignKeyViolation,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
+import { googleAuthConfiguration } from "@schema/google-auth";
+import { isNotNull } from "drizzle-orm";
+import { calendarSource } from "@schema/calendar-sources";
+import { emailConnection } from "@schema/email";
+import { formWebhook } from "@schema/form-webhooks";
+import { lumaConnection } from "@schema/integrations";
+import { lumaWebhook } from "@schema/luma-webhooks";
 import { GoogleAuthSettingsService } from "../../src/core/auth/GoogleAuthSettingsService";
 import { GoogleAuthStore } from "../../src/core/auth/GoogleAuthStore";
 import { SignInPolicy } from "../../src/core/auth/SignInPolicy";
@@ -19,13 +28,13 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { OrganizationService } from "../../src/core/organization/OrganizationService";
 import type { Database } from "../../src/infrastructure/database/client";
 import { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 const appUrl = "http://127.0.0.1:3000";
@@ -38,18 +47,6 @@ const action = (expectedVersion: number) => ({
   confirmed: true,
 });
 
-function testConnection(value: string | undefined) {
-  if (!value) throw new Error("Run setup before critical checks.");
-  const target = new URL(value);
-  if (
-    !["localhost", "127.0.0.1"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  )
-    throw new Error(
-      "Google settings checks require the disposable local test database.",
-    );
-  return value;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   // Domain-service fixture only: no browser cookie, provider callback or auth session is fabricated.
@@ -74,15 +71,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function club() {
   const owner = await actor("google-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic Google Settings Club",
     tagline: "",
@@ -115,28 +110,34 @@ function secretFree(value: object, secrets: string[]) {
     expect(JSON.stringify(value).includes(secret)).toBe(false);
 }
 
+/** Whether any feature still holds encrypted saved data (see runtime_environment.mjs). */
+async function credentialsSaved() {
+  const found = await Promise.all([
+    migrator.select({ id: lumaConnection.id }).from(lumaConnection)
+      .where(isNotNull(lumaConnection.credential)).limit(1),
+    migrator.select({ id: lumaWebhook.id }).from(lumaWebhook)
+      .where(isNotNull(lumaWebhook.secret)).limit(1),
+    migrator.select({ id: googleAuthConfiguration.organizationId }).from(googleAuthConfiguration)
+      .where(isNotNull(googleAuthConfiguration.clientSecret)).limit(1),
+    migrator.select({ id: formWebhook.id }).from(formWebhook).limit(1),
+    migrator.select({ id: emailConnection.id }).from(emailConnection).limit(1),
+    migrator.select({ id: calendarSource.id }).from(calendarSource).limit(1),
+  ]);
+  return found.some((rows) => rows.length > 0);
+}
+
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: testConnection(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: testConnection(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
 });
 
 describe("C02 Google configuration and session revision boundaries", () => {
@@ -325,11 +326,10 @@ describe("C02 Google configuration and session revision boundaries", () => {
       ),
     ).toBe(false);
     await expect(
-      runtimePool.query(
-        "INSERT INTO club.google_auth_configuration (organization_id) VALUES ($1)",
-        [randomUUID()],
-      ),
-    ).rejects.toMatchObject({ code: "23503" });
+      db
+        .insert(googleAuthConfiguration)
+        .values({ organizationId: randomUUID() }),
+    ).rejects.toSatisfy(isForeignKeyViolation);
     const organizationService = new OrganizationService(
       db,
       authorization,
@@ -461,7 +461,7 @@ describe("C02 Google configuration and session revision boundaries", () => {
       "APP_URL=http://127.0.0.1:3000\n# Keep operator formatting\nSMTP_PASSWORD='synthetic# value'\n";
     try {
       await writeFile(path, original, { mode: 0o600 });
-      await ensureIntegrationKey(path, migrationPool);
+      await ensureIntegrationKey(path, credentialsSaved);
       const generated = await readFile(path, "utf8");
       expect(generated.startsWith(original)).toBe(true);
       expect(parseEnv(generated).SMTP_PASSWORD).toBe("synthetic# value");
@@ -470,14 +470,14 @@ describe("C02 Google configuration and session revision boundaries", () => {
           parseEnv(generated).INTEGRATION_ENCRYPTION_KEY ?? "",
         ),
       ).toBe(true);
-      await ensureIntegrationKey(path, migrationPool);
+      await ensureIntegrationKey(path, credentialsSaved);
       expect((await readFile(path, "utf8")) === generated).toBe(true);
       await services().service.save(owner, {
         expectedVersion: 0,
         ...credentials(),
       });
       await writeFile(path, original);
-      await expect(ensureIntegrationKey(path, migrationPool)).rejects.toThrow(
+      await expect(ensureIntegrationKey(path, credentialsSaved)).rejects.toThrow(
         "Restore the existing integration encryption key",
       );
       expect((await readFile(path, "utf8")) === original).toBe(true);

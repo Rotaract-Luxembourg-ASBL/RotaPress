@@ -109,14 +109,61 @@ describe("M01 MariaDB forward migrations on real MariaDB 11.4", () => {
     const triggers = declaredTriggers(migrations);
     expect(await verifyMariaDbSchema(migrator, latest.snapshot, triggers)).toEqual([]);
     await migrator.query("ALTER TABLE organization ADD COLUMN drift int NULL");
+    await migrator.query("ALTER TABLE organization ALTER locale SET DEFAULT 'fr'");
     await migrator.query("ALTER TABLE `user` MODIFY email varchar(320) COLLATE utf8mb4_general_ci NOT NULL");
+    await migrator.query("ALTER TABLE membership DROP CONSTRAINT membership_version, ADD CONSTRAINT membership_version CHECK (version > 1)");
+    await migrator.query("ALTER TABLE session DROP FOREIGN KEY session_user_id_user_id_fk");
+    await migrator.query("ALTER TABLE session ADD CONSTRAINT session_user_id_user_id_fk FOREIGN KEY (user_id) REFERENCES `user` (id) ON DELETE RESTRICT");
     await migrator.query("DROP TRIGGER audit_entry_delete_guard");
     const problems = await verifyMariaDbSchema(migrator, latest.snapshot, triggers);
     expect(problems).toEqual(expect.arrayContaining([
       "unexpected column organization.drift",
+      "organization.locale default differs",
       "user.email uses collation utf8mb4_general_ci",
+      "check membership_version differs",
+      "foreign key session_user_id_user_id_fk differs",
       "missing trigger audit_entry_delete_guard",
     ]));
+    await expect(applyMariaDbMigrations(targets.rehearsalMigrator)).rejects.toThrow("Schema check failed");
+  });
+
+  it("rejects an applied ledger row with incomplete progress", async () => {
+    await applyMariaDbMigrations(targets.rehearsalMigrator);
+    await migrator.query("UPDATE rotapress_migration SET completed = completed - 1 WHERE position = 0");
+    expect(await mariaDbSchemaIsCurrent(migrator)).toBe(false);
+    await expect(applyMariaDbMigrations(targets.rehearsalMigrator)).rejects.toThrow("invalid progress");
+  });
+
+  it("finalizes a migration that already committed its last statement", async () => {
+    await applyMariaDbMigrations(targets.rehearsalMigrator);
+    const latest = migrations.at(-1)!;
+    await migrator.query("UPDATE rotapress_migration SET state = 'applying', finished_at = NULL WHERE tag = ?", [latest.tag]);
+    const attempted: number[] = [];
+    await expect(applyMariaDbMigrations(targets.rehearsalMigrator, {
+      interrupt: (step) => attempted.push(step.index),
+    })).resolves.toEqual([latest.tag]);
+    expect(attempted).toEqual([]);
+    expect(await mariaDbSchemaIsCurrent(migrator)).toBe(true);
+  });
+
+  it("rolls back migration data with its progress if interrupted before commit", async () => {
+    const copy = await mkdtemp(join(tmpdir(), "rotapress-migration-data-"));
+    try {
+      await cp(defaultMariaDbMigrations, copy, { recursive: true });
+      const latest = migrations.at(-1)!;
+      const file = join(copy, `${latest.tag}.sql`);
+      await writeFile(file, `${await readFile(file, "utf8")}\n--> statement-breakpoint\nINSERT INTO installation (id, nominated_email) VALUES (1, 'owner@example.test');\n`);
+      await expect(applyMariaDbMigrations(targets.rehearsalMigrator, {
+        folder: copy,
+        interrupt: interruptAt(latest.tag, latest.statements.length, "after"),
+      })).rejects.toThrow("Simulated process interruption");
+      expect(await rows(migrator, "SELECT id FROM installation")).toEqual([]);
+      expect((await ledger()).at(-1)).toMatchObject({ state: "applying", completed: latest.statements.length });
+      await expect(applyMariaDbMigrations(targets.rehearsalMigrator, { folder: copy })).resolves.toEqual([latest.tag]);
+      expect(await rows(migrator, "SELECT id FROM installation")).toEqual([{ id: 1 }]);
+    } finally {
+      await rm(copy, { recursive: true, force: true });
+    }
   });
 
   it("computes the same history on Windows (CRLF) and Linux (LF) checkouts", async () => {
@@ -125,7 +172,7 @@ describe("M01 MariaDB forward migrations on real MariaDB 11.4", () => {
       await cp(defaultMariaDbMigrations, copy, { recursive: true });
       for (const migration of migrations) {
         const file = join(copy, `${migration.tag}.sql`);
-        await writeFile(file, (await readFile(file, "utf8")).replaceAll("\n", "\r\n"));
+        await writeFile(file, (await readFile(file, "utf8")).replace(/\r?\n/gu, "\r\n"));
       }
       const converted = readMariaDbMigrations(copy);
       expect(converted.map((migration) => migration.checksum))
@@ -139,5 +186,7 @@ describe("M01 MariaDB forward migrations on real MariaDB 11.4", () => {
 
   it("requires the dedicated migrator account", async () => {
     await expect(applyMariaDbMigrations(targets.rehearsalRuntime)).rejects.toThrow("dedicated RotaPress migrator");
+    await expect(applyMariaDbMigrations("mariadb://cpuser_rotapressmigrator:s@127.0.0.1/other_rotapress"))
+      .rejects.toThrow("dedicated RotaPress migrator");
   });
 });

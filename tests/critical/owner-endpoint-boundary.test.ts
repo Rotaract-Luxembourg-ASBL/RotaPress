@@ -11,9 +11,9 @@ const mocks = vi.hoisted(() => ({
   recover: vi.fn(),
 }));
 vi.mock("@/core/auth/actor", () => ({ getActor: mocks.actor }));
-vi.mock("@/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("@/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 vi.mock("@/composition/email", () => ({
   emailDelivery: { requireServerConnection() {} },
 }));

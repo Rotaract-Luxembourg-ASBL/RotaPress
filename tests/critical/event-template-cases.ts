@@ -1,21 +1,17 @@
+import { insertReturning } from "@engine";
 import { randomUUID } from "node:crypto";
 import { referenceEventPage } from "../../src/features/events/event_page_template";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { clubEvent, eventManager } from "../../db/schema/events";
-import {
-  cmsContent,
-  cmsRevision,
-  cmsSite,
-  cmsVariant,
-} from "../../db/schema/cms";
-import { formNotification, formSubmission } from "../../db/schema/forms";
-import { eventRegistration } from "../../db/schema/registrations";
-import { guestAccess } from "../../db/schema/guest-access";
+import { clubEvent, eventManager } from "@schema/events";
+import { cmsContent, cmsRevision, cmsSite, cmsVariant } from "@schema/cms";
+import { formNotification, formSubmission } from "@schema/forms";
+import { eventRegistration } from "@schema/registrations";
+import { guestAccess } from "@schema/guest-access";
 import { GuestAccessService } from "../../src/features/guests/GuestAccessService";
 import { LumaGuestAccessSource } from "../../src/integrations/luma/LumaGuestAccessSource";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -604,24 +600,21 @@ export function eventTemplateChecks(get: () => Context) {
       .from(cmsVariant)
       .where(eq(cmsVariant.contentId, page.id));
     // Deliberately malformed storage fixture; runtime service input rejects this.
-    const [revision] = await s.db
-      .insert(cmsRevision)
-      .values({
-        variantId: variant.id,
-        createdBy: s.owner.userId,
-        title: "Unknown block",
-        slug: "website",
-        data: {
-          root: { props: {} },
-          content: [
-            {
-              type: "FutureUnknownBlock",
-              props: { id: "unknown", version: 99 },
-            },
-          ],
-        },
-      })
-      .returning();
+    const [revision] = await insertReturning(s.db, cmsRevision, {
+      variantId: variant.id,
+      createdBy: s.owner.userId,
+      title: "Unknown block",
+      slug: "website",
+      data: {
+        root: { props: {} },
+        content: [
+          {
+            type: "FutureUnknownBlock",
+            props: { id: "unknown", version: 99 },
+          },
+        ],
+      },
+    });
     await s.db
       .update(cmsVariant)
       .set({ draftRevisionId: revision.id })

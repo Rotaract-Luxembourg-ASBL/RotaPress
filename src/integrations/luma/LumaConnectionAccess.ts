@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { lumaConnection } from "../../../db/schema/integrations";
+import { lumaConnection } from "@schema/integrations";
 import {
   DomainError,
   type DatabaseExecutor,

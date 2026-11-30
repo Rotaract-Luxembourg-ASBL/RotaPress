@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 import { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
+import * as schema from "@schema";
 import { digest, inventory } from "../../scripts/reset/inventory.mjs";
 import {
   finishCompletion,

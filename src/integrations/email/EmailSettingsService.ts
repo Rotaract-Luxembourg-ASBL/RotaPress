@@ -1,8 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { emailConnection, emailTemplate } from "../../../db/schema/email";
-import { organization } from "../../../db/schema/club";
+import { emailConnection, emailTemplate } from "@schema/email";
+import { organization } from "@schema/club";
 import {
   AuthorizationService,
   DomainError,

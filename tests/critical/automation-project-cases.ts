@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { ProjectService } from "../../src/features/projects/ProjectService";
 import { ProjectReader } from "../../src/features/projects/ProjectReader";

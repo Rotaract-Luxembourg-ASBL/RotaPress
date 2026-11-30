@@ -4,8 +4,8 @@ import {
   eventDraw,
   eventDrawResult,
   eventDrawReview,
-} from "../../../db/schema/event-draws";
-import { user } from "../../../db/schema/auth";
+} from "@schema/event-draws";
+import { user } from "@schema/auth";
 import {
   DomainError,
   type DatabaseExecutor,

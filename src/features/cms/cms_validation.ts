@@ -1,5 +1,5 @@
 import "server-only";
-import type { cmsRevision } from "../../../db/schema/cms";
+import type { cmsRevision } from "@schema/cms";
 import { revisionInputSchema, type RevisionDto } from "./cms_schemas";
 type Revision = typeof cmsRevision.$inferSelect;
 import sanitizeHtml from "sanitize-html";

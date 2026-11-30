@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
-import type { Pool } from "pg";
+import { eq } from "drizzle-orm";
+import type { Database } from "@engine";
+import { session as sessionTable } from "@schema/auth";
+import { oauthAccessToken } from "@schema/oauth";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import { capture } from "./integration-credentials-journey";
 import { oauthPresetsJourney } from "./oauth-presets-journey";
@@ -28,7 +31,7 @@ async function captureConsent(page: Page, path: string) {
 export async function oauthJourney(
   owner: Page,
   browser: Browser,
-  database: Pool,
+  database: Database,
   pageId: string,
   login: OAuthLoginFixture,
 ) {
@@ -332,16 +335,16 @@ export async function oauthJourney(
     const { session } = (await ownerSession.json()) as {
       session: { id: string };
     };
-    const originalSession = await database.query<{ created_at: string }>(
-      "SELECT created_at::text FROM club.session WHERE id=$1",
-      [session.id],
-    );
-    expect(originalSession.rows.length).toBe(1);
+    const originalSession = await database
+      .select({ createdAt: sessionTable.createdAt })
+      .from(sessionTable)
+      .where(eq(sessionTable.id, session.id));
+    expect(originalSession.length).toBe(1);
     try {
-      await database.query(
-        "UPDATE club.session SET created_at=now()-interval '13 hours' WHERE id=$1",
-        [session.id],
-      );
+      await database
+        .update(sessionTable)
+        .set({ createdAt: new Date(Date.now() - 13 * 60 * 60_000) })
+        .where(eq(sessionTable.id, session.id));
       const staleConsent = owner.waitForResponse(
         (response) =>
           response.url().endsWith("/api/automation/oauth/consent") &&
@@ -368,10 +371,10 @@ export async function oauthJourney(
         }),
       ).toBeChecked();
     } finally {
-      await database.query(
-        "UPDATE club.session SET created_at=$2 WHERE id=$1",
-        [session.id, originalSession.rows[0].created_at],
-      );
+      await database
+        .update(sessionTable)
+        .set({ createdAt: originalSession[0]!.createdAt })
+        .where(eq(sessionTable.id, session.id));
     }
     // Reload consent details after restoring the current fixture identity.
     await owner.reload();
@@ -420,20 +423,18 @@ export async function oauthJourney(
         await remote.request.get("/api/v1/capabilities", { headers: bearer })
       ).status(),
     ).toBe(401);
-    const stored = await database.query(
-      "SELECT token FROM club.oauth_access_token WHERE client_id=$1",
-      [issued.clientId],
-    );
+    const stored = await database
+      .select({ token: oauthAccessToken.token })
+      .from(oauthAccessToken)
+      .where(eq(oauthAccessToken.clientId, issued.clientId));
     expect(
-      stored.rows.length > 0 &&
-        stored.rows.every(
-          (row: { token: string }) => !tokens.access_token.includes(row.token),
-        ),
+      stored.length > 0 &&
+        stored.every((row) => !tokens.access_token.includes(row.token)),
     ).toBe(true);
-    await database.query(
-      "UPDATE club.oauth_access_token SET expires_at=now()-interval '1 second' WHERE client_id=$1",
-      [issued.clientId],
-    );
+    await database
+      .update(oauthAccessToken)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(oauthAccessToken.clientId, issued.clientId));
     expect(
       (await remote.request.get("/api/mcp", { headers: bearer })).status(),
     ).toBe(401);

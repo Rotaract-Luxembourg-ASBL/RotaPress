@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { automationImport } from "../../../db/schema/automation";
+import { automationImport } from "@schema/automation";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,

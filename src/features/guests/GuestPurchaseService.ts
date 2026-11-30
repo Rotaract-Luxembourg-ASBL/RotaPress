@@ -1,12 +1,9 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  lumaApiEvent,
-  lumaGuestProjection,
-} from "../../../db/schema/luma-sync";
-import { eventPackageSource } from "../../../db/schema/event-packages";
-import { lumaPurchaseRefresh } from "../../../db/schema/luma-purchases";
+import { lumaApiEvent, lumaGuestProjection } from "@schema/luma-sync";
+import { eventPackageSource } from "@schema/event-packages";
+import { lumaPurchaseRefresh } from "@schema/luma-purchases";
 import type {
   EntryBooking,
   EntryPurchaseEvidence,

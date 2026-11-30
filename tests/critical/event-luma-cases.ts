@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { membership } from "../../db/schema/club";
-import { cmsSite } from "../../db/schema/cms";
-import { lumaEventLink } from "../../db/schema/integrations";
-import { eventRegistration } from "../../db/schema/registrations";
+import { membership } from "@schema/club";
+import { cmsSite } from "@schema/cms";
+import { lumaEventLink } from "@schema/integrations";
+import { eventRegistration } from "@schema/registrations";
 import type {
   AuthorizationService,
   TrustedActor,

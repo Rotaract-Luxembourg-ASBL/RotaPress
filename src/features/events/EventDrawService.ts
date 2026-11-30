@@ -1,12 +1,13 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
 import {
   eventDraw,
   eventDrawResult,
   eventDrawReview,
   eventDrawSlot,
-} from "../../../db/schema/event-draws";
+} from "@schema/event-draws";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,
@@ -287,9 +288,10 @@ export class EventDrawService {
         candidates: preparation.candidates,
         slots,
       });
-      const [draw] = await tx
-        .insert(eventDraw)
-        .values({
+      const [draw] = await insertReturning(
+        tx,
+        eventDraw,
+        {
           organizationId: scope.organizationId,
           eventId,
           snapshot,
@@ -297,8 +299,9 @@ export class EventDrawService {
           requestId: input.requestId,
           requestHash: hash,
           createdBy: actor.userId,
-        })
-        .returning({ id: eventDraw.id });
+        },
+        { id: eventDraw.id },
+      );
       await tx.insert(eventDrawSlot).values(
         slots.map((slot) => ({
           organizationId: scope.organizationId,

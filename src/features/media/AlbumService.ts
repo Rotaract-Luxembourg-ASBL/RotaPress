@@ -1,12 +1,13 @@
 import "server-only";
-import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
+import { ilike, insertReturning, jsonText } from "@engine";
 import { z } from "zod";
 import {
   mediaAlbum,
   mediaAlbumRevision,
   mediaAlbumUsage,
-} from "../../../db/schema/media-albums";
-import { mediaUsage } from "../../../db/schema/media";
+} from "@schema/media-albums";
+import { mediaUsage } from "@schema/media";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -48,7 +49,7 @@ export class AlbumService {
           eq(mediaAlbum.organizationId, scope.organizationId),
           parsed.search
             ? ilike(
-                sql`${mediaAlbumRevision.data}->>'title'`,
+                jsonText(mediaAlbumRevision.data, "title"),
                 `%${parsed.search.replace(/[\\%_]/g, "\\$&")}%`,
               )
             : undefined,
@@ -110,10 +111,9 @@ export class AlbumService {
     const data = albumDataSchema.parse(input);
     const apply = async (tx: Transaction) => {
       const scope = await this.authorization.lock(actor, "media.manage", tx);
-      const [album] = await tx
-        .insert(mediaAlbum)
-        .values({ organizationId: scope.organizationId })
-        .returning();
+      const [album] = await insertReturning(tx, mediaAlbum, {
+        organizationId: scope.organizationId,
+      });
       const revisionId = await this.revision(
         tx,
         scope.organizationId,
@@ -373,10 +373,12 @@ export class AlbumService {
       data.items.map((item) => ({ id: item.assetId, kind: "image" })),
       tx,
     );
-    const [revision] = await tx
-      .insert(mediaAlbumRevision)
-      .values({ organizationId, albumId, data, createdBy })
-      .returning({ id: mediaAlbumRevision.id });
+    const [revision] = await insertReturning(
+      tx,
+      mediaAlbumRevision,
+      { organizationId, albumId, data, createdBy },
+      { id: mediaAlbumRevision.id },
+    );
     await this.media.replaceUsage(
       `album:${albumId}:revision:${revision.id}`,
       organizationId,

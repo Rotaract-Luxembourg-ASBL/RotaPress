@@ -1,5 +1,6 @@
 import "server-only";
-import { cmsContent } from "../../../db/schema/cms";
+import { insertReturning } from "@engine";
+import { cmsContent } from "@schema/cms";
 import {
   DomainError,
   type AuthorizationService,
@@ -164,15 +165,12 @@ export class CmsCreationService {
         409,
       );
     }
-    const [content] = await tx
-      .insert(cmsContent)
-      .values({
-        organizationId,
-        kind: parsed.kind,
-        eventId: parsed.event?.id,
-        moduleKey: parsed.event?.moduleKey,
-      })
-      .returning();
+    const [content] = await insertReturning(tx, cmsContent, {
+      organizationId,
+      kind: parsed.kind,
+      eventId: parsed.event?.id,
+      moduleKey: parsed.event?.moduleKey,
+    });
     await this.scope.validate(content, data, null, tx, actor);
     await this.revisions.createVariant(
       tx,

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { eventPackage } from "../../../db/schema/event-packages";
+import { eventPackage } from "@schema/event-packages";
 import type { Transaction } from "../../core/authorization/AuthorizationService";
 import { packageDraftSchema, type PackageDraft } from "./package_schemas";
 

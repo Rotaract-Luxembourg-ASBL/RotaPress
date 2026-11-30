@@ -1,8 +1,8 @@
 import "server-only";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { clubEvent } from "../../../db/schema/events";
-import { eventRevision } from "../../../db/schema/editorial-history";
+import { clubEvent } from "@schema/events";
+import { eventRevision } from "@schema/editorial-history";
 import {
   AuthorizationService,
   DomainError,

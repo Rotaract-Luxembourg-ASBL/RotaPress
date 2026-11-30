@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
-import { cmsContent, cmsVariant } from "../../../db/schema/cms";
-import { eventRevision } from "../../../db/schema/editorial-history";
+import { cmsContent, cmsVariant } from "@schema/cms";
+import { eventRevision } from "@schema/editorial-history";
 import type {
   DatabaseExecutor,
   Transaction,
@@ -60,9 +61,10 @@ export class EventRevisionWriter {
       event.id,
       action === "published",
     );
-    const [revision] = await tx
-      .insert(eventRevision)
-      .values({
+    const [revision] = await insertReturning(
+      tx,
+      eventRevision,
+      {
         eventId: event.id,
         organizationId,
         eventVersion: event.version,
@@ -70,8 +72,9 @@ export class EventRevisionWriter {
         fields: eventFields(event),
         pages,
         createdBy: actor.userId,
-      })
-      .returning({ id: eventRevision.id });
+      },
+      { id: eventRevision.id },
+    );
     return revision.id;
   }
 }

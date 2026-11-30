@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { emailTemplateOverride } from "../../db/schema/email";
-import { form } from "../../db/schema/forms";
-import { membership } from "../../db/schema/club";
+import { emailTemplateOverride } from "@schema/email";
+import { form } from "@schema/forms";
+import { membership } from "@schema/club";
 import { ScopedEmailTemplateService } from "../../src/integrations/email/ScopedEmailTemplateService";
 import { EmailTemplateReader } from "../../src/integrations/email/EmailTemplateReader";
 import { emailTemplateCatalogue } from "../../src/integrations/email/email_templates";
 import { FormService } from "../../src/features/forms/FormService";
+import { isForeignKeyViolation } from "../support/database";
 import { EventModuleService } from "../../src/features/events/EventModuleService";
 import type { Context } from "./luma-sync-fixture";
 import { calendarFixture, calendarDefinition } from "./calendar-cases";
@@ -133,7 +134,7 @@ export function emailScopeChecks(get: () => Context) {
           key: "calendar_update",
           draft,
         }),
-    ).rejects.toMatchObject({ cause: { code: "23503" } });
+    ).rejects.toSatisfy(isForeignKeyViolation);
   });
 
   it("C13 email scopes: form-specific mail uses its published template and deletion removes only that form's overrides", async () => {

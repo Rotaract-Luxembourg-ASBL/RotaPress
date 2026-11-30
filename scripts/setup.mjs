@@ -5,7 +5,7 @@ import pg from "pg";
 import { z } from "zod";
 import { prepareDatabases } from "./db_prepare.mjs";
 import { migrateDatabase } from "./db_migrate.mjs";
-import { ensureIntegrationKey } from "./runtime_environment.mjs";
+import { ensureIntegrationKey, savedCredentialQuery } from "./runtime_environment.mjs";
 import { compose, databaseUrl, docker, local, portAvailable, readEnv, reportFailure, requireSupportedNode, root, writeEnv, writePrivate } from "./local_common.mjs";
 
 async function prepareClaim(migrationUrl, runtimeConfig) {
@@ -115,7 +115,8 @@ try {
     const client = new pg.Client({ connectionString: migrationUrl });
     await client.connect();
     try {
-      await ensureIntegrationKey(runtimePath, client);
+      await ensureIntegrationKey(runtimePath, async () =>
+        Boolean((await client.query(savedCredentialQuery)).rows[0].present));
     } finally { await client.end(); }
   }
   await prepareClaim(migrationUrl, readEnv(runtimePath));

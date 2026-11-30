@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { cmsSite } from "../../../db/schema/cms";
+import { cmsSite } from "@schema/cms";
 import type { Database } from "../../infrastructure/database/client";
 import {
   AuthorizationService,

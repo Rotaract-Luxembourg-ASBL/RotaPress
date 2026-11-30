@@ -16,13 +16,20 @@ export const storedFileLimits = { webp: 5, pdf: 25, mp3: 100, m4a: 100, mp4: 500
 const validKey = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webp|pdf|mp3|m4a|mp4|webm|part|pending)$/;
 const fileLimit = (key: string) => storedFileLimits[key.split(".").at(-1) as StorageExtension] * 1024 * 1024;
 
-/** Flat random keys and private directories; staged files never enter Next's web root. */
+/**
+ * Flat random keys and private directories; staged files never enter Next's web root.
+ * Storage stays below the project's `.data/uploads`, or below `uploads` in a private
+ * data folder outside a replaceable release (ROTAPRESS_DATA_DIR); no symlinks.
+ */
 export class LocalStorageDriver implements StorageDriver {
   private readonly root: string;
-  private readonly projectRoot = path.resolve(/* turbopackIgnore: true */ process.cwd());
-  constructor(root: string) {
+  private readonly projectRoot: string;
+  constructor(root: string, dataDirectory?: string) {
     this.root = path.resolve(root);
-    const permitted = [path.join(this.projectRoot, ".data", "uploads"), path.join(this.projectRoot, ".local", "test-uploads")];
+    this.projectRoot = path.resolve(/* turbopackIgnore: true */ dataDirectory ?? process.cwd());
+    const permitted = dataDirectory
+      ? [path.join(this.projectRoot, "uploads")]
+      : [path.join(this.projectRoot, ".data", "uploads"), path.join(this.projectRoot, ".local", "test-uploads")];
     if (!permitted.some((parent) => this.root === parent || this.root.startsWith(parent + path.sep))) {
       throw new Error("Media storage must stay in this project's private upload directory.");
     }

@@ -1,20 +1,18 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
+import {
+  affectedRows,
+  sqlNow,
+  sqlNowPlusSeconds,
+  updateReturning,
+} from "@engine";
+import { lumaReconciliationJob as jobs } from "@schema/luma-jobs";
 import { DomainError } from "../../core/authorization/AuthorizationService";
 import type { Database } from "../../infrastructure/database/client";
 import { LumaRequestError } from "./LumaClient";
 import { LumaGuestSyncService } from "./LumaGuestSyncService";
 import { LumaReconciliationJobs } from "./LumaReconciliationJobs";
-
-type Claim = {
-  id: string;
-  eventId: string;
-  sourceId: string;
-  sessionId: string;
-  requestedBy: string;
-  linkVersion: number;
-};
 
 /** Read-only provider reconciliation using the same bounded local worker as other jobs. */
 export class LumaReconciliationRunner {
@@ -33,27 +31,74 @@ export class LumaReconciliationRunner {
       failed: 0,
       deferred: 0,
     };
+    const leaseExpired = and(
+      eq(jobs.status, "processing"),
+      lte(jobs.leaseExpiresAt, sqlNow()),
+    );
     const exhausted = await this.db
-      .execute(sql`UPDATE club.luma_reconciliation_job SET status = 'failed',
-      finished_at = now(), lease_token = NULL, lease_expires_at = NULL, error_code = 'ATTEMPTS_EXHAUSTED'
-      WHERE attempts >= 3 AND (status = 'pending' OR (status = 'processing' AND lease_expires_at <= now()))`);
-    result.failed += exhausted.rowCount ?? 0;
+      .update(jobs)
+      .set({
+        status: "failed",
+        finishedAt: sqlNow(),
+        leaseToken: null,
+        leaseExpiresAt: null,
+        errorCode: "ATTEMPTS_EXHAUSTED",
+      })
+      .where(
+        and(
+          gte(jobs.attempts, 3),
+          or(eq(jobs.status, "pending"), leaseExpired),
+        ),
+      );
+    result.failed += affectedRows(exhausted);
     for (let index = 0; index < limit; index++) {
       const lease = randomUUID();
-      const claimed = await this.db.execute<Claim>(sql`
-        WITH candidate AS (
-          SELECT id FROM club.luma_reconciliation_job
-          WHERE attempts < 3 AND ((status = 'pending' AND available_at <= now())
-            OR (status = 'processing' AND lease_expires_at <= now()))
-          ORDER BY available_at, created_at FOR UPDATE SKIP LOCKED LIMIT 1
-        )
-        UPDATE club.luma_reconciliation_job AS job SET status = 'processing', attempts = job.attempts + 1,
-          lease_token = ${lease}, lease_expires_at = now() + interval '2 minutes'
-        FROM candidate WHERE job.id = candidate.id
-        RETURNING job.id, job.event_id AS "eventId", job.source_id AS "sourceId", job.session_id AS "sessionId", job.requested_by AS "requestedBy", job.link_version AS "linkVersion"`);
-      const job = claimed.rows[0];
+      // One locked candidate per transaction; concurrent workers skip it.
+      const job = await this.db.transaction(async (tx) => {
+        const [candidate] = await tx
+          .select({
+            id: jobs.id,
+            eventId: jobs.eventId,
+            sourceId: jobs.sourceId,
+            sessionId: jobs.sessionId,
+            requestedBy: jobs.requestedBy,
+            linkVersion: jobs.linkVersion,
+          })
+          .from(jobs)
+          .where(
+            and(
+              lt(jobs.attempts, 3),
+              or(
+                and(
+                  eq(jobs.status, "pending"),
+                  lte(jobs.availableAt, sqlNow()),
+                ),
+                leaseExpired,
+              ),
+            ),
+          )
+          .orderBy(asc(jobs.availableAt), asc(jobs.createdAt))
+          .limit(1)
+          .for("update", { skipLocked: true });
+        if (!candidate) return null;
+        await tx
+          .update(jobs)
+          .set({
+            status: "processing",
+            attempts: sql`${jobs.attempts} + 1`,
+            leaseToken: lease,
+            leaseExpiresAt: sqlNowPlusSeconds(120),
+          })
+          .where(eq(jobs.id, candidate.id));
+        return candidate;
+      });
       if (!job) break;
       result.processed++;
+      const owned = and(
+        eq(jobs.id, job.id),
+        eq(jobs.leaseToken, lease),
+        eq(jobs.status, "processing"),
+      );
       try {
         const actor = await this.jobs.identity(job.sessionId, job.requestedBy);
         await this.sync.reconcile(
@@ -80,16 +125,23 @@ export class LumaReconciliationRunner {
               ? ["RATE_LIMITED", "SYNC_RATE_LIMITED"].includes(error.code)
               : true;
         if (transient) {
-          const retry = await this.db.execute<{
-            status: "pending" | "failed";
-          }>(sql`
-            UPDATE club.luma_reconciliation_job SET status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'pending' END,
-              finished_at = CASE WHEN attempts >= 3 THEN now() ELSE NULL END,
-              available_at = now() + interval '65 seconds', lease_token = NULL, lease_expires_at = NULL,
-              error_code = CASE WHEN attempts >= 3 THEN 'ATTEMPTS_EXHAUSTED' ELSE 'RETRY_PENDING' END
-            WHERE id = ${job.id} AND lease_token = ${lease} AND status = 'processing' RETURNING status`);
-          if (retry.rows[0]?.status === "pending") result.deferred++;
-          if (retry.rows[0]?.status === "failed") result.failed++;
+          const final = sql`${jobs.attempts} >= 3`;
+          const [retry] = await updateReturning(
+            this.db,
+            jobs,
+            {
+              status: sql`case when ${final} then 'failed' else 'pending' end`,
+              finishedAt: sql`case when ${final} then ${sqlNow()} else null end`,
+              availableAt: sqlNowPlusSeconds(65),
+              leaseToken: null,
+              leaseExpiresAt: null,
+              errorCode: sql`case when ${final} then 'ATTEMPTS_EXHAUSTED' else 'RETRY_PENDING' end`,
+            },
+            owned,
+            { status: jobs.status },
+          );
+          if (retry?.status === "pending") result.deferred++;
+          if (retry?.status === "failed") result.failed++;
         } else {
           const provider =
             error instanceof LumaRequestError ||
@@ -112,10 +164,16 @@ export class LumaReconciliationRunner {
               ? "ACCESS_CHANGED"
               : "CONFIGURATION_CHANGED";
           const changed = await this.db
-            .execute(sql`UPDATE club.luma_reconciliation_job SET status = ${status},
-            finished_at = now(), lease_token = NULL, lease_expires_at = NULL, error_code = ${code}
-            WHERE id = ${job.id} AND lease_token = ${lease} AND status = 'processing'`);
-          result[status] += changed.rowCount ?? 0;
+            .update(jobs)
+            .set({
+              status,
+              finishedAt: sqlNow(),
+              leaseToken: null,
+              leaseExpiresAt: null,
+              errorCode: code,
+            })
+            .where(owned);
+          result[status] += affectedRows(changed);
         }
       }
     }

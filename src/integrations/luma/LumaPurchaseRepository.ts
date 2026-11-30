@@ -1,10 +1,11 @@
 import "server-only";
 import { and, desc, eq, gt } from "drizzle-orm";
+import { insertIgnoringDuplicates, insertReturning } from "@engine";
 import {
   lumaPurchaseIdentity,
   lumaPurchaseOrder,
   lumaPurchaseRefresh,
-} from "../../../db/schema/luma-purchases";
+} from "@schema/luma-purchases";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -58,10 +59,7 @@ export class LumaPurchaseRepository {
     tx: Transaction,
     values: typeof lumaPurchaseRefresh.$inferInsert,
   ) {
-    const [row] = await tx
-      .insert(lumaPurchaseRefresh)
-      .values(values)
-      .returning();
+    const [row] = await insertReturning(tx, lumaPurchaseRefresh, values);
     return row;
   }
 
@@ -113,10 +111,9 @@ export class LumaPurchaseRepository {
       eventId: row.eventId,
       organizationId: row.organizationId,
     };
-    await tx
-      .insert(lumaPurchaseIdentity)
-      .values({ ...scope, providerUserId: details.providerUserId })
-      .onConflictDoNothing();
+    await insertIgnoringDuplicates(tx, lumaPurchaseIdentity, [
+      { ...scope, providerUserId: details.providerUserId },
+    ]);
     const [identity] = await tx
       .select()
       .from(lumaPurchaseIdentity)
@@ -128,10 +125,9 @@ export class LumaPurchaseRepository {
         409,
       );
     for (const order of details.orders) {
-      await tx
-        .insert(lumaPurchaseOrder)
-        .values({ ...scope, providerOrderId: order.providerOrderId })
-        .onConflictDoNothing();
+      await insertIgnoringDuplicates(tx, lumaPurchaseOrder, [
+        { ...scope, providerOrderId: order.providerOrderId },
+      ]);
       const [owner] = await tx
         .select({ guestId: lumaPurchaseOrder.guestId })
         .from(lumaPurchaseOrder)

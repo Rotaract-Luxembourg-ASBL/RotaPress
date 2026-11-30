@@ -3,6 +3,9 @@
 Content reset is an operator action for an explicitly chosen installation. It is
 never part of startup, migration, owner recovery or a normal application update.
 An uninstalled database is already blank; do not complete owner setup to reset it.
+It is available for PostgreSQL installations only. A MariaDB installation on shared
+hosting restores a backup or reinstalls into an empty database instead; the MariaDB
+history triggers already admit the migrator's confirmed reset deletes for a later port.
 
 The command preserves all Better Auth identities, linked accounts, sessions and
 verification records, Google configuration and version, approved verified owners,

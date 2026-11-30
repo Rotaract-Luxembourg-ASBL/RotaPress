@@ -25,9 +25,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/composition/automation", () => ({
   automationContext: mocks.context,
 }));
-vi.mock("@/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("@/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 import { POST } from "../../src/app/api/v1/media/upload/route";
 
 const origin = "http://127.0.0.1:3000";

@@ -8,6 +8,11 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".local/browsers");
 process.env.ROTAPRESS_TEST_ENCRYPTION_KEY ??= randomBytes(32).toString("hex");
 
 export default defineConfig({
+  // Journeys import @engine and @schema for the engine of the build under test.
+  tsconfig:
+    process.env.DATABASE_ENGINE === "mariadb"
+      ? "./tsconfig.mariadb.json"
+      : "./tsconfig.json",
   testDir: "./tests/browser",
   fullyParallel: false,
   workers: 1,

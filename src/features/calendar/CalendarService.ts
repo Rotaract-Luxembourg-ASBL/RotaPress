@@ -1,11 +1,8 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { insertReturning, updateReturning, upsert } from "@engine";
 import { z } from "zod";
-import {
-  calendar,
-  calendarPage,
-  calendarSchedule,
-} from "../../../db/schema/calendar";
+import { calendar, calendarPage, calendarSchedule } from "@schema/calendar";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -205,20 +202,19 @@ export class CalendarService {
         updatedAt: new Date(),
       };
       const [saved] = current
-        ? await tx
-            .update(calendar)
-            .set(values)
-            .where(
-              and(
-                eq(calendar.id, current.id),
-                eq(calendar.organizationId, org),
-              ),
-            )
-            .returning({ id: calendar.id, version: calendar.version })
-        : await tx
-            .insert(calendar)
-            .values({ organizationId: org, ...values })
-            .returning({ id: calendar.id, version: calendar.version });
+        ? await updateReturning(
+            tx,
+            calendar,
+            values,
+            and(eq(calendar.id, current.id), eq(calendar.organizationId, org)),
+            { id: calendar.id, version: calendar.version },
+          )
+        : await insertReturning(
+            tx,
+            calendar,
+            { organizationId: org, ...values },
+            { id: calendar.id, version: calendar.version },
+          );
       await this.audit.record(tx, {
         organizationId: org,
         actorUserId: actor.userId,
@@ -323,26 +319,28 @@ export class CalendarService {
         updatedAt: new Date(),
       };
       const [saved] = current
-        ? await tx
-            .update(calendarSchedule)
-            .set(values)
-            .where(
-              and(
-                eq(calendarSchedule.id, current.id),
-                eq(calendarSchedule.organizationId, org),
-              ),
-            )
-            .returning({
+        ? await updateReturning(
+            tx,
+            calendarSchedule,
+            values,
+            and(
+              eq(calendarSchedule.id, current.id),
+              eq(calendarSchedule.organizationId, org),
+            ),
+            {
               id: calendarSchedule.id,
               version: calendarSchedule.version,
-            })
-        : await tx
-            .insert(calendarSchedule)
-            .values({ organizationId: org, calendarId: parent.id, ...values })
-            .returning({
+            },
+          )
+        : await insertReturning(
+            tx,
+            calendarSchedule,
+            { organizationId: org, calendarId: parent.id, ...values },
+            {
               id: calendarSchedule.id,
               version: calendarSchedule.version,
-            });
+            },
+          );
       await this.audit.record(tx, {
         organizationId: org,
         actorUserId: actor.userId,
@@ -392,13 +390,15 @@ export class CalendarService {
           input.operation === "publish" ? draft : (current?.published ?? null),
         version: (current?.version ?? 0) + 1,
       };
-      await tx
-        .insert(calendarPage)
-        .values({ organizationId: org, ...values })
-        .onConflictDoUpdate({
+      await upsert(
+        tx,
+        calendarPage,
+        { organizationId: org, ...values },
+        {
           target: calendarPage.organizationId,
           set: values,
-        });
+        },
+      );
       await this.audit.record(tx, {
         organizationId: org,
         actorUserId: actor.userId,

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {

@@ -2,7 +2,8 @@
 
 RotaPress uses a portable Docker installation. Your website, PostgreSQL database,
 uploads and background tasks run together. You do not create database tables,
-enter database passwords or run migration commands yourself.
+enter database passwords or run migration commands yourself. For shared hosting
+without Docker, such as cPanel with MariaDB, see [shared hosting](shared-hosting.md).
 
 ## Install on a server
 

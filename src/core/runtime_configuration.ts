@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 import {
   databaseEngines,
@@ -20,6 +21,18 @@ const schema = z.object({
   CALENDAR_FEED_REQUESTS_ENABLED: z.enum(["true", "false"]).default("false"),
   EMAIL_REMOTE_DELIVERY_ENABLED: z.enum(["true", "false"]).default("false"),
   LUMA_FIXTURE_ORIGIN: z.url().optional(),
+  // Private data folder outside the application, for releases that are replaced on
+  // update (shared Node hosting). Defaults to the project's .data folder.
+  ROTAPRESS_DATA_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value), "Use an absolute data folder path.")
+    .optional(),
+  // SHA-256 of the cron key that may start the scheduled jobs through /api/jobs.
+  // Unset (Docker supervisor and local development): the endpoint does not exist.
+  ROTAPRESS_CRON_KEY_SHA256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 
 /** Startup policy is explicit; hosting never relaxes development/test targeting. */
@@ -87,11 +100,8 @@ export function runtimeConfiguration(env: Record<string, string | undefined>) {
         "Development providers and fixtures cannot run in a hosted installation.",
       );
   }
-  // Feature slices port to MariaDB one at a time; the web application stays on
-  // PostgreSQL until every slice has parity (docs/development/portable-hosting.md).
-  if (config.DATABASE_ENGINE !== "postgresql")
-    throw new Error(
-      "The MariaDB engine is not yet available to the web application. Use PostgreSQL 17 for now.",
-    );
+  // Both engines follow the same rules above. MariaDB parity is proven by the
+  // critical suite and both browser journeys on each engine (CI matrix); see
+  // docs/development/portable-hosting.md.
   return { ...config, APP_URL: origin.origin };
 }

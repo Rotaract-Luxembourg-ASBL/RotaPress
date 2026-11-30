@@ -1,3 +1,5 @@
+import { mariaDbAccountPrefix } from "../../../db/mariadb/connection.mjs";
+
 /*
  * Each installation selects one database engine in validated server configuration.
  * PostgreSQL 17 is the default; MariaDB 11.4 is the opt-in engine for hosts such as
@@ -41,11 +43,8 @@ export function databaseTarget(
     throw new Error("Use a mariadb:// database URL for the MariaDB engine.");
   if (url.search || url.hash)
     throw new Error("MariaDB database URLs must not contain query parameters.");
-  const account = /^(?:([a-z0-9]{1,16})_)?rotapress_app$/u.exec(
-    decodeURIComponent(url.username),
-  );
-  if (!account) throw new Error(runtimeAccountError);
-  const prefix = account[1] ? `${account[1]}_` : "";
+  const prefix = mariaDbAccountPrefix(decodeURIComponent(url.username), "app");
+  if (prefix === null) throw new Error(runtimeAccountError);
   const database = decodeURIComponent(url.pathname.slice(1));
   if (!database.startsWith(prefix))
     throw new Error(

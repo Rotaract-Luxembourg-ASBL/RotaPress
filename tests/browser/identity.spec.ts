@@ -1,9 +1,9 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
+import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { test, expect, type Page } from "@playwright/test";
-import { Pool } from "pg";
+import { eq, like } from "drizzle-orm";
+import type { Database } from "@engine";
+import { session, user, verification } from "@schema/auth";
 import type { CmsSummary } from "../../src/features/cms/cms_schemas";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import { eventDraftJourney } from "./events-journey";
@@ -15,11 +15,17 @@ import {
   memberWorkspaceJourney,
   domainSettingsJourney,
 } from "./member-workspace-journey";
+import {
+  openBrowserDatabase,
+  resetInstallation,
+  type BrowserDatabase,
+} from "./test-database";
 
 const ownerEmail = `owner-${randomUUID()}@example.test`;
 const applicantEmail = `applicant-${randomUUID()}@example.test`;
 const claim = randomBytes(32).toString("base64url");
-let database: Pool;
+let connection: BrowserDatabase | undefined;
+let database: Database;
 test.use({ actionTimeout: 10_000 });
 
 type MessageSummary = { ID: string; To: Array<{ Address: string }> };
@@ -95,13 +101,13 @@ async function signIn(
   expect(response.ok(), "The sender accepted the sign-in email").toBe(true);
   await expect(page.getByLabel("Verification code")).toBeVisible();
   const code = await mailboxCode(email, priorMessageIds);
-  const stored = await database.query(
-    "SELECT value FROM club.verification WHERE identifier LIKE $1",
-    [`%${email}%`],
-  );
-  expect(stored.rows.length).toBeGreaterThan(0);
+  const stored = await database
+    .select({ value: verification.value })
+    .from(verification)
+    .where(like(verification.identifier, `%${email}%`));
+  expect(stored.length).toBeGreaterThan(0);
   expect(
-    stored.rows.every((row: { value: string }) => !row.value.includes(code)),
+    stored.every((row) => !row.value.includes(code)),
     "OTP storage is hashed",
   ).toBe(true);
   await page.getByLabel("Verification code").fill(code);
@@ -121,31 +127,14 @@ async function signIn(
 }
 
 test.beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  if (!env.TEST_MIGRATION_DATABASE_URL)
-    throw new Error("Run local setup first.");
-  const target = new URL(env.TEST_MIGRATION_DATABASE_URL);
-  if (
-    target.hostname !== "127.0.0.1" ||
-    target.port !== "55432" ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "Refusing to reset any database except the dedicated local rotapress_test target.",
-    );
-  }
-  database = new Pool({ connectionString: env.TEST_MIGRATION_DATABASE_URL });
-  await database.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club.rate_limit, club.verification, club."user" CASCADE',
-  );
-  await database.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1,$1,$2,now()+interval '10 minutes')",
-    [ownerEmail, createHash("sha256").update(claim).digest("hex")],
-  );
+  // Only the disposable local rotapress_test database is accepted.
+  connection = await openBrowserDatabase();
+  database = connection.database;
+  await resetInstallation(database, ownerEmail, claim);
 });
 
 test.afterAll(async () => {
-  await database?.end();
+  await connection?.close();
 });
 
 test("B01: verified owner setup, approval, live revocation and saved identity", async ({
@@ -281,11 +270,12 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   ).toBe(409);
   const savedClub = await page.request.get("/api/club");
   expect((await savedClub.json()).accentColor).toBe("#d41367");
-  const method = await database.query(
-    'SELECT auth_method FROM club.session s JOIN club."user" u ON s.user_id=u.id WHERE u.email=$1',
-    [ownerEmail],
-  );
-  expect(method.rows[0]?.auth_method).toBe("email-otp");
+  const method = await database
+    .select({ authMethod: session.authMethod })
+    .from(session)
+    .innerJoin(user, eq(session.userId, user.id))
+    .where(eq(user.email, ownerEmail));
+  expect(method[0]?.authMethod).toBe("email-otp");
   await googleAuthJourney(page, browser, database);
   await automationJourney(page, browser, database, { ownerEmail, signIn });
   await adminHeaderJourney(page);

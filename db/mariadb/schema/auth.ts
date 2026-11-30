@@ -8,13 +8,46 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
-import { identifier, instant, recordedAt } from "./columns";
+import { freeText, identifier, instant, recordedAt } from "./columns";
 
 /*
  * Better Auth 1.7.5 core schema for MariaDB, mirroring db/schema/auth.ts.
  * Indexed text uses bounded VARCHAR; the PostgreSQL schema remains authoritative
- * for field meaning. API-key and OAuth provider tables port with the automation slice.
+ * for field meaning. OAuth provider tables live in ./oauth.ts.
  */
+
+// Better Auth API-key plugin 1.7.5. Tokens are hashed by the library.
+export const apikey = mysqlTable(
+  "apikey",
+  {
+    id: identifier("id").primaryKey(),
+    configId: identifier("config_id").notNull().default("default"),
+    name: freeText("name"),
+    start: freeText("start"),
+    referenceId: identifier("reference_id").notNull(),
+    prefix: freeText("prefix"),
+    key: identifier("key").notNull().unique(),
+    refillInterval: int("refill_interval"),
+    refillAmount: int("refill_amount"),
+    lastRefillAt: instant("last_refill_at"),
+    enabled: boolean("enabled").default(true),
+    rateLimitEnabled: boolean("rate_limit_enabled").default(true),
+    rateLimitTimeWindow: int("rate_limit_time_window").default(60000),
+    rateLimitMax: int("rate_limit_max").default(120),
+    requestCount: int("request_count").default(0),
+    remaining: int("remaining"),
+    lastRequest: instant("last_request"),
+    expiresAt: instant("expires_at"),
+    createdAt: instant("created_at").notNull(),
+    updatedAt: instant("updated_at").notNull(),
+    permissions: freeText("permissions"),
+    metadata: freeText("metadata"),
+  },
+  (table) => [
+    index("apikey_reference_idx").on(table.referenceId),
+    index("apikey_config_idx").on(table.configId),
+  ],
+);
 
 export const user = mysqlTable("user", {
   id: identifier("id").primaryKey(),

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import { CmsService } from "../../src/features/cms/CmsService";
 import { CmsPartnerUsage } from "../../src/features/cms/CmsPartnerUsage";
 import { FormService } from "../../src/features/forms/FormService";

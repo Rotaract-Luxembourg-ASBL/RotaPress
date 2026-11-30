@@ -27,9 +27,9 @@ const acceptsSession = vi.hoisted(() =>
 vi.mock("@/core/auth/sign_in_policy", () => ({
   signInPolicy: { acceptsSession },
 }));
-vi.mock("@/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("@/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 import { GET, POST } from "../../src/app/api/auth/[...all]/route";
 
 beforeEach(() => {

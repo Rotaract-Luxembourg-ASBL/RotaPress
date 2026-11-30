@@ -2,11 +2,11 @@ import "server-only";
 import { eventCatalogueQuery, selectPublishedEvents } from "./event_catalogue";
 import { and, eq, isNull, isNotNull } from "drizzle-orm";
 import { z } from "zod";
-import { form } from "../../../db/schema/forms";
-import { registrationSettings } from "../../../db/schema/registrations";
+import { form } from "@schema/forms";
+import { registrationSettings } from "@schema/registrations";
 import type { EventModuleKey } from "./event_modules";
-import { clubEvent } from "../../../db/schema/events";
-import { installation } from "../../../db/schema/club";
+import { clubEvent } from "@schema/events";
+import { installation } from "@schema/club";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -24,7 +24,7 @@ import { EventModuleService } from "./EventModuleService";
 import { eventFieldsSchema, eventVersionSchema } from "./event_schemas";
 import { eventPageModuleKeySchema } from "./event_modules";
 import { expectedInput } from "../cms/cms_commands";
-import { cmsContent } from "../../../db/schema/cms";
+import { cmsContent } from "@schema/cms";
 import { EventRevisionWriter } from "./EventRevisionWriter";
 
 const publicationInput = eventVersionSchema.extend({

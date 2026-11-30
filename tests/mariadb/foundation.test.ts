@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Connection } from "mysql2/promise";
-import type { Pool } from "mysql2";
+import { createPool, type Pool } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { user } from "../../db/mariadb/schema/auth";
 import { contentGeneration } from "../../db/mariadb/schema/content-generation";
 import { organization } from "../../db/mariadb/schema/club";
+import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
 import {
+  configurePoolSessions,
   createMariaDbDatabase,
   type MariaDbDatabase,
 } from "../../src/infrastructure/database/mariadb/client";
@@ -48,6 +50,27 @@ afterAll(async () => {
 });
 
 describe("M02 restricted MariaDB runtime account with database-level grants", () => {
+  it("fails checkout and replaces a connection if its session settings fail", async () => {
+    const { runtime: url } = await mariaDbTargets();
+    const testPool = createPool({ ...mariaDbConnectionOptions(url), connectionLimit: 1 });
+    let opened = 0;
+    configurePoolSessions(testPool, async (connection) => {
+      opened += 1;
+      if (opened === 1) throw new Error("Synthetic session initialization failure");
+      await configureMariaDbSession(connection.promise());
+    });
+    const promisePool = testPool.promise();
+    try {
+      await expect(promisePool.query("SELECT 1")).rejects.toThrow("session settings could not be applied");
+      const [result] = await promisePool.query("SELECT @@session.time_zone AS timezone");
+      expect(result).toEqual([{ timezone: "+00:00" }]);
+      await promisePool.query("SELECT 1");
+      expect(opened).toBe(2);
+    } finally {
+      await promisePool.end();
+    }
+  });
+
   it("holds only data privileges and cannot change schema, triggers or history", async () => {
     const grants = await rows<Record<string, string>>(runtime, "SHOW GRANTS FOR CURRENT_USER()");
     const databaseGrant = grants.map((row) => Object.values(row)[0]).find((grant) => grant?.includes("`rotapress_test`"));

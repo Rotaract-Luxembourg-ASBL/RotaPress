@@ -3,8 +3,9 @@ import type { Database } from "@/infrastructure/database/client";
 import { AlbumReader } from "../media/AlbumReader";
 import { contentAlbums } from "./cms_albums";
 import { eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import type { z } from "zod";
-import { cmsRevision, cmsVariant } from "../../../db/schema/cms";
+import { cmsRevision, cmsVariant } from "@schema/cms";
 import type {
   Transaction,
   TrustedActor,
@@ -27,10 +28,11 @@ export class CmsRevisionWriter {
     locale: CmsLocale,
     draft: z.infer<typeof revisionInputSchema>,
   ) {
-    const [variant] = await tx
-      .insert(cmsVariant)
-      .values({ organizationId, contentId: id, locale })
-      .returning();
+    const [variant] = await insertReturning(tx, cmsVariant, {
+      organizationId,
+      contentId: id,
+      locale,
+    });
     await this.appendRevision(tx, actor, organizationId, variant.id, draft);
   }
 
@@ -41,18 +43,15 @@ export class CmsRevisionWriter {
     variantId: string,
     draft: z.infer<typeof revisionInputSchema>,
   ) {
-    const [revision] = await tx
-      .insert(cmsRevision)
-      .values({
-        variantId,
-        createdBy: actor.userId,
-        title: draft.title,
-        slug: draft.slug,
-        description: draft.description,
-        socialImageId: draft.socialImageId,
-        data: draft.data,
-      })
-      .returning();
+    const [revision] = await insertReturning(tx, cmsRevision, {
+      variantId,
+      createdBy: actor.userId,
+      title: draft.title,
+      slug: draft.slug,
+      description: draft.description,
+      socialImageId: draft.socialImageId,
+      data: draft.data,
+    });
     await tx
       .update(cmsVariant)
       .set({ draftRevisionId: revision.id })

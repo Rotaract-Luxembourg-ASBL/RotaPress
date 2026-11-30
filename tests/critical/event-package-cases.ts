@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import {
   eventPackage,
   eventPackageRevision,
   eventPackageSource,
-} from "../../db/schema/event-packages";
+} from "@schema/event-packages";
 import { CmsService } from "../../src/features/cms/CmsService";
 import { CmsEventCopyService } from "../../src/features/cms/CmsEventCopyService";
 import { FormService } from "../../src/features/forms/FormService";

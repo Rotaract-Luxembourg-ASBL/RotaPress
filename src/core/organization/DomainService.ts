@@ -1,9 +1,10 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { and, eq } from "drizzle-orm";
-import { siteDomain } from "../../../db/schema/domains";
-import { clubEvent } from "../../../db/schema/events";
+import { affectedRows, insertIgnoringDuplicates } from "@engine";
+import { siteDomain } from "@schema/domains";
+import { clubEvent } from "@schema/events";
 import { AuditRepository } from "../audit/AuditRepository";
 import {
   AuthorizationService,
@@ -114,16 +115,16 @@ export class DomainService {
           "Keep up to ten domain setup records.",
           422,
         );
-      const [created] = await tx
-        .insert(siteDomain)
-        .values({
+      const id = randomUUID();
+      const created = await insertIgnoringDuplicates(tx, siteDomain, [
+        {
+          id,
           organizationId: scope.organizationId,
           hostname: values.hostname,
           eventId: values.eventId,
           challenge: randomBytes(24).toString("hex"),
-        })
-        .onConflictDoNothing()
-        .returning({ id: siteDomain.id });
+        },
+      ]);
       if (!created)
         throw new DomainError(
           "DOMAIN_EXISTS",
@@ -134,7 +135,7 @@ export class DomainService {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,
         action: "domain.added",
-        targetId: created.id,
+        targetId: id,
       });
     });
     return this.workspace(actor);
@@ -209,7 +210,7 @@ export class DomainService {
           "ownership.manage",
           tx,
         );
-        const [updated] = await tx
+        const updated = await tx
           .update(siteDomain)
           .set({ verifiedAt: matches ? new Date() : null })
           .where(
@@ -218,9 +219,8 @@ export class DomainService {
               eq(siteDomain.organizationId, scope.organizationId),
               eq(siteDomain.challenge, row.challenge),
             ),
-          )
-          .returning({ id: siteDomain.id });
-        if (!updated)
+          );
+        if (affectedRows(updated) === 0)
           throw new DomainError(
             "DOMAIN_CHANGED",
             "The domain setup changed. Reload the panel.",

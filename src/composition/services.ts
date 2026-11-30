@@ -12,14 +12,14 @@ import { db } from "@/infrastructure/database/client";
 import { AuthorizationService } from "@/core/authorization/AuthorizationService";
 import { FeatureService } from "@/core/features/FeatureService";
 import { InstallationService } from "@/core/installation/InstallationService";
-import { PostgresInstallationStore } from "@/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "@/core/installation/DatabaseInstallationStore";
 import { OrganizationService } from "@/core/organization/OrganizationService";
 import { MembershipService } from "@/features/members/MembershipService";
 import { RequestLimiter } from "@/core/RequestLimiter";
 import { googleAuthStore } from "@/core/auth/google_configuration";
 import { GoogleAuthSettingsService } from "@/core/auth/GoogleAuthSettingsService";
 import { config } from "@/core/config";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { MediaService } from "@/features/media/MediaService";
 import { MediaUploadService } from "@/features/media/MediaUploadService";
 import { AlbumService } from "@/features/media/AlbumService";
@@ -86,11 +86,14 @@ import { LumaReconciliationRunner } from "@/integrations/luma/LumaReconciliation
 import { LumaWebhookService } from "@/integrations/luma/LumaWebhookService";
 
 const authorization = new AuthorizationService(db);
-const storagePath =
-  new URL(config.DATABASE_URL).pathname === "/rotapress_test"
-    ? ".local/test-uploads"
-    : ".data/uploads";
-const mediaStorage = new LocalStorageDriver(resolve(storagePath));
+const testStorage = new URL(config.DATABASE_URL).pathname === "/rotapress_test";
+const dataDirectory = testStorage ? undefined : config.ROTAPRESS_DATA_DIR;
+const storagePath = testStorage
+  ? resolve(".local/test-uploads")
+  : dataDirectory
+    ? join(dataDirectory, "uploads")
+    : resolve(".data/uploads");
+const mediaStorage = new LocalStorageDriver(storagePath, dataDirectory);
 const media = new MediaService(db, authorization, mediaStorage);
 const forms = new FormService(db, authorization);
 const members = new MembershipService(db, authorization, forms);
@@ -342,7 +345,7 @@ export const services = {
   kits,
   websiteSetup,
   installation: new InstallationService(
-    new PostgresInstallationStore(db),
+    new DatabaseInstallationStore(db),
     websiteSetup,
   ),
   organization: new OrganizationService(db, authorization, googleAuthStore),

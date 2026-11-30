@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { organization } from "../../../db/schema/club";
+import { organization } from "@schema/club";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,

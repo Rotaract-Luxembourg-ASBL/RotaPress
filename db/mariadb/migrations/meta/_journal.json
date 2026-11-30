@@ -15,6 +15,62 @@
       "when": 1795907132457,
       "tag": "0001_protected_records",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1795955560574,
+      "tag": "0002_club_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1795955680838,
+      "tag": "0003_events_and_forms",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1795955837130,
+      "tag": "0004_website",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1795955923981,
+      "tag": "0005_calendars_and_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1795956108676,
+      "tag": "0006_event_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1795956219430,
+      "tag": "0007_automation_and_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1795956300416,
+      "tag": "0008_protected_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1795960565224,
+      "tag": "0009_transaction_locks",
+      "breakpoints": true
     }
   ]
 }

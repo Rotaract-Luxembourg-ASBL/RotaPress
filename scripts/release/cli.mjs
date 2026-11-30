@@ -1,0 +1,99 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
+import { createBackup, restoreBackup } from "./backup.mjs";
+import { schemaState } from "./gate.mjs";
+import { recoverOwner } from "./owner_recovery.mjs";
+import { cronCommand, dataDirectory, dataFiles, readSettings, releaseRoot } from "./settings.mjs";
+
+/*
+ * Operator commands of a prebuilt release, run from the release folder in the
+ * hosting panel's terminal or over SSH. Commands that change the database use the
+ * installer account from the private migrator settings, never the website.
+ */
+
+const usage = `Usage: node scripts/release/cli.mjs <command>
+  status                 Release, data folder and database state (no secrets)
+  backup                 Save the database, uploads and keys to the data folder's backups
+  upgrade [--no-backup]  Back up, then apply this release's database update; restart afterwards
+  restore <backup>       Restore into an empty database (ROTAPRESS_RESTORE_MIGRATOR_URL,
+                         ROTAPRESS_RESTORE_RUNTIME_URL, optional ROTAPRESS_RESTORE_SITE_URL)
+  cron                   Print the scheduled task command
+  recover-owner <email>  Revoke the owner's sessions and issue a 15-minute recovery claim`;
+
+const release = () => {
+  const path = join(releaseRoot, "RELEASE.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { version: "source checkout" };
+};
+
+function installed(files) {
+  if (!existsSync(files.runtime) || !existsSync(files.migrator))
+    throw new Error("RotaPress is not installed in this data folder. Open /install first.");
+  return {
+    runtime: readSettings(files.runtime),
+    migratorUrl: readSettings(files.migrator).MIGRATION_DATABASE_URL,
+  };
+}
+
+async function main() {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { "no-backup": { type: "boolean", default: false } },
+  });
+  const [command, argument] = positionals;
+  const files = dataFiles(dataDirectory());
+  const print = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+  if (command === "status") {
+    const settings = existsSync(files.runtime) ? readSettings(files.runtime) : null;
+    return print({
+      release: release(),
+      dataFolder: files.directory,
+      installed: Boolean(settings),
+      database: settings ? await schemaState(settings.DATABASE_URL) : "not installed",
+      backups: existsSync(files.backups) ? readdirSync(files.backups).filter((name) => name.startsWith("rotapress-")).length : 0,
+    });
+  }
+  if (command === "cron") return process.stdout.write(`${cronCommand(files)}\n`);
+  if (command === "backup") {
+    const { migratorUrl } = installed(files);
+    return print(await createBackup({ files, migratorUrl, release: release() }));
+  }
+  if (command === "upgrade") {
+    const { migratorUrl } = installed(files);
+    const backup = values["no-backup"] ? null : await createBackup({ files, migratorUrl, release: release() });
+    const applied = await applyMariaDbMigrations(migratorUrl);
+    return print({
+      backup: backup?.folder ?? "skipped",
+      applied,
+      next: "Restart the Node.js application in the hosting panel.",
+    });
+  }
+  if (command === "restore" && argument) {
+    const migratorUrl = process.env.ROTAPRESS_RESTORE_MIGRATOR_URL;
+    const runtimeUrl = process.env.ROTAPRESS_RESTORE_RUNTIME_URL;
+    if (!migratorUrl || !runtimeUrl)
+      throw new Error("Set ROTAPRESS_RESTORE_MIGRATOR_URL and ROTAPRESS_RESTORE_RUNTIME_URL for the new database accounts.");
+    const result = await restoreBackup({
+      files,
+      folder: resolve(argument),
+      migratorUrl,
+      runtimeUrl,
+      appUrl: process.env.ROTAPRESS_RESTORE_SITE_URL,
+    });
+    return print({ ...result, next: "Restart the Node.js application, then add the cron command if it is missing." });
+  }
+  if (command === "recover-owner" && argument) {
+    const { runtime, migratorUrl } = installed(files);
+    const result = await recoverOwner({ files, migratorUrl, appUrl: runtime.APP_URL, email: argument });
+    return print({ ...result, next: "Sign in again, open the recovery address and paste the claim from the private file within 15 minutes." });
+  }
+  throw new Error(usage);
+}
+
+main().catch((error) => {
+  // Our refusals are actionable; driver and system errors print only their code.
+  const own = error instanceof Error && !("code" in error) && !("errno" in error);
+  process.stderr.write(`${own ? error.message : `The command stopped (${String(error?.code ?? "UNKNOWN")}).`}\n`);
+  process.exitCode = 1;
+});

@@ -1,11 +1,12 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { jsonText } from "@engine";
 import { z } from "zod";
 import {
   mediaAlbum,
   mediaAlbumRevision,
   mediaAlbumUsage,
-} from "../../../db/schema/media-albums";
+} from "@schema/media-albums";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -35,7 +36,7 @@ export class AlbumReader {
       .select({
         id: mediaAlbum.id,
         publishedRevisionId: mediaAlbum.publishedRevisionId,
-        title: sql<string | null>`${mediaAlbumRevision.data}->>'title'`,
+        title: jsonText<string | null>(mediaAlbumRevision.data, "title"),
       })
       .from(mediaAlbum)
       .leftJoin(

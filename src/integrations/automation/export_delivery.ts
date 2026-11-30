@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { automationExport } from "../../../db/schema/automation-runtime";
+import { automationExport } from "@schema/automation-runtime";
 import { DomainError } from "@/core/DomainError";
 import { ContentGeneration } from "@/core/content/ContentGeneration";
 import { FormScopePolicy } from "@/features/forms/FormScopePolicy";

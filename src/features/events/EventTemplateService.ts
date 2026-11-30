@@ -2,7 +2,7 @@ import "server-only";
 import { eventPageTemplate } from "./event_page_template";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { clubEvent } from "../../../db/schema/events";
+import { clubEvent } from "@schema/events";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,

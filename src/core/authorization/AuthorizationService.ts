@@ -5,7 +5,7 @@ import {
   membership,
   organization,
   type MembershipRole,
-} from "../../../db/schema/club";
+} from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import { DomainError } from "../DomainError";
 import { FeatureAvailability } from "../features/FeatureAvailability";

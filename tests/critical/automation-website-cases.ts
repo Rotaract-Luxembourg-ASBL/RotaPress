@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,

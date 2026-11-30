@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, max } from "drizzle-orm";
-import { auditEntry } from "../../../../db/schema/club";
-import { oauthConsent } from "../../../../db/schema/oauth";
+import { auditEntry } from "@schema/club";
+import { oauthConsent } from "@schema/oauth";
 import type { Database } from "@/infrastructure/database/client";
 import type { DatabaseExecutor } from "@/core/authorization/AuthorizationService";
 import { automationResource } from "@/core/auth/automation_oauth";

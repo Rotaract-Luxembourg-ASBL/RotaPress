@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { insertIgnoringDuplicates, upsert } from "@engine";
 import { z } from "zod";
-import { lumaEventLink } from "../../../db/schema/integrations";
-import { eventPackageSource } from "../../../db/schema/event-packages";
+import { lumaEventLink } from "@schema/integrations";
+import { eventPackageSource } from "@schema/event-packages";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -121,18 +122,20 @@ export class EventLumaLinkService {
           "Reload the saved Luma link before saving. Your entered link has been retained.",
           409,
         );
-      await tx
-        .insert(lumaEventLink)
-        .values({
+      await upsert(
+        tx,
+        lumaEventLink,
+        {
           organizationId,
           eventId,
           draftUrl: values.url,
           version: values.expectedVersion + 1,
-        })
-        .onConflictDoUpdate({
+        },
+        {
           target: lumaEventLink.eventId,
           set: { draftUrl: values.url, version: values.expectedVersion + 1 },
-        });
+        },
+      );
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
@@ -197,17 +200,19 @@ export class EventLumaLinkService {
         tx,
       );
       if (publish) {
-        await tx
-          .insert(eventPackageSource)
-          .values({
-            eventId,
-            organizationId,
-            label: "Registration destination",
-            url: row.draftUrl.replace("https://lu.ma/", "https://luma.com/"),
-          })
-          .onConflictDoNothing({
-            target: [eventPackageSource.eventId, eventPackageSource.url],
-          });
+        await insertIgnoringDuplicates(
+          tx,
+          eventPackageSource,
+          [
+            {
+              eventId,
+              organizationId,
+              label: "Registration destination",
+              url: row.draftUrl.replace("https://lu.ma/", "https://luma.com/"),
+            },
+          ],
+          [eventPackageSource.eventId, eventPackageSource.url],
+        );
       }
       await tx
         .update(lumaEventLink)

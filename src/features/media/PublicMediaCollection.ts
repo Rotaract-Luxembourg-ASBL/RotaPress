@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
-import { mediaAsset } from "../../../db/schema/media";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
+import { ilike, textOrder } from "@engine";
+import { mediaAsset } from "@schema/media";
 import type { Database } from "@/infrastructure/database/client";
 import { mediaAdminListSchema } from "./media_schemas";
 import { mediaAssetDto, mediaProjection } from "./MediaRepository";
@@ -49,7 +50,7 @@ export class PublicMediaCollection {
           query.sort === "oldest"
             ? asc(mediaAsset.createdAt)
             : query.sort === "title"
-              ? asc(sql`lower(${mediaAsset.title})`)
+              ? asc(textOrder(sql`lower(${mediaAsset.title})`))
               : desc(mediaAsset.createdAt);
         const rows = await tx
           .select(mediaProjection)

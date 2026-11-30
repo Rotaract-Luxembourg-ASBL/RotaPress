@@ -1,13 +1,13 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import type { Database, DatabaseTransaction } from "@engine";
 import {
+  auditEntry,
   installation,
   membership,
   organization,
-} from "../../../db/schema/club";
-import type { Database } from "../../infrastructure/database/client";
-import { AuditRepository } from "../audit/AuditRepository";
-import type { Transaction } from "../authorization/AuthorizationService";
+} from "@schema/club";
 import type {
   InstallationSession,
   InstallationState,
@@ -21,10 +21,15 @@ const stateColumns = {
   completedAt: installation.completedAt,
 };
 
-/** PostgreSQL persistence for protected owner setup (the default engine). */
-export class PostgresInstallationStore implements InstallationStore<Transaction> {
-  private readonly audit = new AuditRepository();
-
+/**
+ * Persistence for protected owner setup on the build's database engine. The
+ * organization identifier is generated before the insert (MariaDB has no
+ * RETURNING). `FOR UPDATE` reads the latest committed singleton row on both
+ * engines, so a racing contender waits and then observes the consumed claim.
+ */
+export class DatabaseInstallationStore
+  implements InstallationStore<DatabaseTransaction>
+{
   constructor(private readonly db: Database) {}
 
   async readState(): Promise<InstallationState | null> {
@@ -36,12 +41,14 @@ export class PostgresInstallationStore implements InstallationStore<Transaction>
   }
 
   transaction<T>(
-    work: (session: InstallationSession<Transaction>) => Promise<T>,
+    work: (session: InstallationSession<DatabaseTransaction>) => Promise<T>,
   ): Promise<T> {
     return this.db.transaction((tx) => work(this.session(tx)));
   }
 
-  private session(tx: Transaction): InstallationSession<Transaction> {
+  private session(
+    tx: DatabaseTransaction,
+  ): InstallationSession<DatabaseTransaction> {
     return {
       tx,
       lockState: async () => {
@@ -53,13 +60,9 @@ export class PostgresInstallationStore implements InstallationStore<Transaction>
         return state ?? null;
       },
       createOrganization: async (identity) => {
-        const [created] = await tx
-          .insert(organization)
-          .values(identity)
-          .returning({ id: organization.id });
-        if (!created)
-          throw new Error("Organization insert did not return an identifier.");
-        return created.id;
+        const id = randomUUID();
+        await tx.insert(organization).values({ id, ...identity });
+        return id;
       },
       addApprovedOwner: async (organizationId, userId) => {
         await tx.insert(membership).values({
@@ -80,7 +83,9 @@ export class PostgresInstallationStore implements InstallationStore<Transaction>
           })
           .where(eq(installation.id, 1));
       },
-      recordAudit: (entry) => this.audit.record(tx, entry),
+      recordAudit: async (entry) => {
+        await tx.insert(auditEntry).values(entry);
+      },
     };
   }
 }

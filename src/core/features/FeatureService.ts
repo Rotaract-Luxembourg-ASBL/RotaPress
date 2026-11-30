@@ -1,5 +1,6 @@
 import "server-only";
-import { clubFeature } from "../../../db/schema/features";
+import { clubFeature } from "@schema/features";
+import { sqlClock, upsert } from "@engine";
 import type { Database } from "../../infrastructure/database/client";
 import {
   AuthorizationService,
@@ -53,18 +54,23 @@ export class FeatureService {
         );
       }
       if (values.enabled !== current.enabled) {
+        // The database clock, like the reviewed and created times of queued work
+        // it is compared with: an application clock behind the database's would
+        // otherwise let work queued before this disable run after re-enabling.
         const updated = {
           enabled: values.enabled,
           version: current.version + 1,
-          lastDisabledAt: values.enabled ? current.lastDisabledAt : new Date(),
+          lastDisabledAt: values.enabled ? current.lastDisabledAt : sqlClock(),
         };
-        await tx
-          .insert(clubFeature)
-          .values({ organizationId, key: values.key, ...updated })
-          .onConflictDoUpdate({
+        await upsert(
+          tx,
+          clubFeature,
+          { organizationId, key: values.key, ...updated },
+          {
             target: [clubFeature.organizationId, clubFeature.key],
             set: updated,
-          });
+          },
+        );
         await this.audit.record(tx, {
           organizationId,
           actorUserId: actor.userId,

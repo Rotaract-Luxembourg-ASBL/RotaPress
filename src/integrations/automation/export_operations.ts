@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { lt } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
-import { automationExport } from "../../../db/schema/automation-runtime";
+import { automationExport } from "@schema/automation-runtime";
 import { DomainError } from "@/core/DomainError";
 import { ContentGeneration } from "@/core/content/ContentGeneration";
 import { FormScopePolicy } from "@/features/forms/FormScopePolicy";
@@ -71,20 +72,17 @@ export const exportOperations = [
             context.principal.organizationId,
             tx,
           );
-          const [row] = await tx
-            .insert(automationExport)
-            .values({
-              organizationId: context.principal.organizationId,
-              actorUserId: context.principal.actor.userId,
-              connectionId: context.principal.keyId,
-              generation: generation.generation,
-              formId,
-              data: csv,
-              size: bytes.length,
-              sha256: createHash("sha256").update(bytes).digest("hex"),
-              expiresAt: new Date(Date.now() + 600000),
-            })
-            .returning();
+          const [row] = await insertReturning(tx, automationExport, {
+            organizationId: context.principal.organizationId,
+            actorUserId: context.principal.actor.userId,
+            connectionId: context.principal.keyId,
+            generation: generation.generation,
+            formId,
+            data: csv,
+            size: bytes.length,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+            expiresAt: new Date(Date.now() + 600000),
+          });
           return exportRowInfo(row);
         },
       ),

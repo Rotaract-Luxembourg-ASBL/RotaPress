@@ -1,9 +1,10 @@
 import "server-only";
 import { isContentElement } from "./form_elements";
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { sqlClock } from "@engine";
 import { z } from "zod";
-import { formNotification, formSubmission } from "../../../db/schema/forms";
+import { formNotification, formSubmission } from "@schema/forms";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -304,7 +305,7 @@ export class SubmissionService {
           .set({
             status: "pending",
             attempts: 0,
-            reviewedAt: sql`clock_timestamp()`,
+            reviewedAt: sqlClock(),
             availableAt: new Date(),
             leaseToken: null,
             leaseExpiresAt: null,

@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
-import { clubEvent, eventManager } from "../../db/schema/events";
-import { lumaConnection, lumaEventLink } from "../../db/schema/integrations";
+import { membership } from "@schema/club";
+import { clubEvent, eventManager } from "@schema/events";
+import { lumaConnection, lumaEventLink } from "@schema/integrations";
 import {
   lumaApiEvent,
   lumaGuestProjection,
   lumaSyncRun,
-} from "../../db/schema/luma-sync";
-import { eventRegistration } from "../../db/schema/registrations";
-import { cmsSite } from "../../db/schema/cms";
+} from "@schema/luma-sync";
+import { eventRegistration } from "@schema/registrations";
+import { cmsSite } from "@schema/cms";
 import { LumaClient } from "../../src/integrations/luma/LumaClient";
 import {
   type Context,

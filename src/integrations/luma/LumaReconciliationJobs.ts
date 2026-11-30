@@ -1,8 +1,9 @@
 import "server-only";
 import { FeatureAvailability } from "../../core/features/FeatureAvailability";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { updateReturning } from "@engine";
 import { z } from "zod";
-import { lumaReconciliationJob as jobs } from "../../../db/schema/luma-jobs";
+import { lumaReconciliationJob as jobs } from "@schema/luma-jobs";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,
@@ -214,25 +215,25 @@ export class LumaReconciliationJobs {
           "Choose the source for this reconciliation.",
           409,
         );
-      const cancelled = await tx
-        .update(jobs)
-        .set({
+      const cancelled = await updateReturning(
+        tx,
+        jobs,
+        {
           status: "cancelled",
           finishedAt: new Date(),
           errorCode: "CANCELLED",
           leaseToken: null,
           leaseExpiresAt: null,
-        })
-        .where(
-          and(
-            eq(jobs.id, values.id),
-            eq(jobs.eventId, eventId),
-            eq(jobs.organizationId, organizationId),
-            eq(jobs.sourceId, link.sourceId),
-            inArray(jobs.status, ["pending", "processing"]),
-          ),
-        )
-        .returning({ id: jobs.id });
+        },
+        and(
+          eq(jobs.id, values.id),
+          eq(jobs.eventId, eventId),
+          eq(jobs.organizationId, organizationId),
+          eq(jobs.sourceId, link.sourceId),
+          inArray(jobs.status, ["pending", "processing"]),
+        ),
+        { id: jobs.id },
+      );
       if (!cancelled.length)
         throw new DomainError(
           "SYNC_JOB_CHANGED",

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { clubEvent } from "../../../db/schema/events";
+import { clubEvent } from "@schema/events";
 import {
   AuthorizationService,
   type DatabaseExecutor,

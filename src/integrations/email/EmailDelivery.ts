@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { emailConnection } from "../../../db/schema/email";
+import { emailConnection } from "@schema/email";
 import type { Database } from "@/infrastructure/database/client";
 import { CredentialCipher } from "@/infrastructure/security/CredentialCipher";
 import type {

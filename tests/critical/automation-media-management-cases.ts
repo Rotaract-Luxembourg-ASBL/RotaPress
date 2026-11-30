@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { automationReceipt } from "../../db/schema/automation-runtime";
-import { mediaAsset } from "../../db/schema/media";
+import { automationReceipt } from "@schema/automation-runtime";
+import { mediaAsset } from "@schema/media";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,

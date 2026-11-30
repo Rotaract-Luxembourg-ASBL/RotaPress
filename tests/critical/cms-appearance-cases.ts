@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import type { Pool } from "pg";
 import sharp from "sharp";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
+import { cmsContent, cmsRevision, cmsVariant } from "@schema/cms";
+import { clubEvent, eventManager } from "@schema/events";
+import {
+  form,
+  formNotification,
+  formSubmission,
+  formVersion,
+} from "@schema/forms";
+import { mediaAsset, mediaUsage } from "@schema/media";
 import type { Database } from "../../src/infrastructure/database/client";
 import {
   AuthorizationService,
@@ -24,14 +32,14 @@ export function appearanceChecks(
     db: Database;
     cms: CmsService;
     media: MediaService;
-    migrationPool: Pool;
+    migrator: Database;
     actor: (name: string) => Promise<TrustedActor>;
     installedClub: () => Promise<{ owner: TrustedActor; scope: StaffAccess }>;
   },
 ) {
   describe("C03 theme boundaries and copy-only templates", () => {
     it("activates and restores appearance without changing content, navigation, media or event authority", async () => {
-      const { db, cms, media, migrationPool, installedClub, actor } = context();
+      const { db, cms, media, migrator, installedClub, actor } = context();
       const { owner, scope } = await installedClub();
       const member = await actor("theme-member");
       await db
@@ -100,28 +108,23 @@ export function appearanceChecks(
         accentColor: "#365678",
       });
       const preserved = async () => {
-        const result: Record<string, unknown> = {};
-        for (const table of [
-          "cms_content",
-          "cms_variant",
-          "cms_revision",
-          "membership",
-          "media_asset",
-          "media_usage",
-          "event",
-          "event_manager",
-          "form",
-          "form_version",
-          "form_submission",
-          "form_notification",
-        ]) {
-          result[table] = (
-            await migrationPool.query(
-              `SELECT to_jsonb(t) AS row FROM club.${table} t ORDER BY to_jsonb(t)::text`,
-            )
-          ).rows;
-        }
-        return result;
+        // Every stored row, serialized and sorted so the snapshot ignores read order.
+        const rows = (list: unknown[]) =>
+          list.map((row) => JSON.stringify(row)).sort();
+        return {
+          cms_content: rows(await migrator.select().from(cmsContent)),
+          cms_variant: rows(await migrator.select().from(cmsVariant)),
+          cms_revision: rows(await migrator.select().from(cmsRevision)),
+          membership: rows(await migrator.select().from(membership)),
+          media_asset: rows(await migrator.select().from(mediaAsset)),
+          media_usage: rows(await migrator.select().from(mediaUsage)),
+          event: rows(await migrator.select().from(clubEvent)),
+          event_manager: rows(await migrator.select().from(eventManager)),
+          form: rows(await migrator.select().from(form)),
+          form_version: rows(await migrator.select().from(formVersion)),
+          form_submission: rows(await migrator.select().from(formSubmission)),
+          form_notification: rows(await migrator.select().from(formNotification)),
+        };
       };
       const before = await preserved();
       site = await cms.saveSite(owner, {
@@ -206,7 +209,7 @@ export function appearanceChecks(
     });
 
     it("copies templates once and refuses incompatible content or hidden feature input without discarding data", async () => {
-      const { cms, migrationPool, installedClub } = context();
+      const { cms, migrator, installedClub } = context();
       const { owner } = await installedClub();
       const page = await cms.create(owner, {
         kind: "page",
@@ -266,10 +269,10 @@ export function appearanceChecks(
           { type: "FutureBlock", props: { id: "keep-me", version: 99 } },
         ],
       };
-      await migrationPool.query(
-        "UPDATE club.cms_revision SET data=$1 WHERE id=$2",
-        [JSON.stringify(incompatible), page.draft.id],
-      );
+      await migrator
+        .update(cmsRevision)
+        .set({ data: incompatible })
+        .where(eq(cmsRevision.id, page.draft.id));
       const before = await cms.getSite(owner, "en");
       for (const operation of [
         () =>
@@ -289,14 +292,11 @@ export function appearanceChecks(
         });
       }
       expect(await cms.getSite(owner, "en")).toEqual(before);
-      expect(
-        (
-          await migrationPool.query(
-            "SELECT data FROM club.cms_revision WHERE id=$1",
-            [page.draft.id],
-          )
-        ).rows[0].data,
-      ).toEqual(incompatible);
+      const [stored] = await migrator
+        .select({ data: cmsRevision.data })
+        .from(cmsRevision)
+        .where(eq(cmsRevision.id, page.draft.id));
+      expect(stored?.data).toEqual(incompatible);
     });
   });
 }

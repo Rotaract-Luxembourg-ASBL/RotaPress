@@ -1,7 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import { ilike, jsonFromText, jsonText } from "@engine";
 import { z } from "zod";
-import { apikey } from "../../../db/schema/auth";
+import { apikey } from "@schema/auth";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -27,15 +28,14 @@ export async function listAutomationConnections(
         "integrations.manage",
         tx,
       );
-      const metadata = sql`(case when pg_input_is_valid(${apikey.metadata}, 'jsonb')
-      then ${apikey.metadata}::jsonb else null end)`;
+      const metadata = jsonFromText(apikey.metadata);
       const filter = and(
         eq(apikey.referenceId, actor.userId),
         eq(apikey.configId, "default"),
-        sql`${metadata}->>'purpose' = 'rotapress-automation-v1'`,
-        sql`${metadata}->>'organizationId' = ${access.organizationId}`,
+        sql`${jsonText(metadata, "purpose")} = 'rotapress-automation-v1'`,
+        sql`${jsonText(metadata, "organizationId")} = ${access.organizationId}`,
         query.transport
-          ? sql`coalesce(${metadata}->>'transport', 'rest') = ${query.transport}`
+          ? sql`coalesce(${jsonText(metadata, "transport")}, 'rest') = ${query.transport}`
           : undefined,
         query.search
           ? or(

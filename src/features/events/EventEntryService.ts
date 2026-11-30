@@ -1,9 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, getTableColumns, isNull } from "drizzle-orm";
-import { user } from "../../../db/schema/auth";
+import { insertReturning } from "@engine";
+import { user } from "@schema/auth";
 import { z } from "zod";
-import { eventEntry, eventEntryReview } from "../../../db/schema/event-entries";
+import { eventEntry, eventEntryReview } from "@schema/event-entries";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   DomainError,
@@ -360,18 +361,15 @@ export class EventEntryService {
       const evidence = this.evidence(purchase, input.reference);
       if (input.source === "purchase")
         this.checkEvidence(evidence, input.expectedEvidenceKey, true);
-      const [entry] = await tx
-        .insert(eventEntry)
-        .values({
-          eventId,
-          organizationId: scope.organizationId,
-          mode: "demo",
-          guestId,
-          label: input.source === "manual" ? input.label : purchase!.label,
-          reference: input.reference,
-          createdBy: actor.userId,
-        })
-        .returning();
+      const [entry] = await insertReturning(tx, eventEntry, {
+        eventId,
+        organizationId: scope.organizationId,
+        mode: "demo",
+        guestId,
+        label: input.source === "manual" ? input.label : purchase!.label,
+        reference: input.reference,
+        createdBy: actor.userId,
+      });
       await tx.insert(eventEntryReview).values({
         entryId: entry.id,
         eventId,

@@ -9,11 +9,15 @@ import {
   unique,
   varchar,
 } from "drizzle-orm/mysql-core";
-import {
+import { membershipRoles, membershipStatuses } from "../../shared/membership";
+import { user } from "./auth";
+
+export {
   membershipRoles,
   membershipStatuses,
-} from "../../schema/club";
-import { user } from "./auth";
+  type MembershipRole,
+  type MembershipStatus,
+} from "../../shared/membership";
 import {
   emptyJsonObject,
   identifier,

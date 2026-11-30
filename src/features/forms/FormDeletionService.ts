@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
-import { form, formSubmission, formVersion } from "../../../db/schema/forms";
+import { form, formSubmission, formVersion } from "@schema/forms";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { eventPrize } from "../../../db/schema/event-prizes";
+import { insertReturning } from "@engine";
+import { eventPrize } from "@schema/event-prizes";
 import type { Transaction } from "../../core/authorization/AuthorizationService";
 import type { MediaService } from "../media/MediaService";
 import { PartnerReader } from "../partners/PartnerReader";
@@ -53,10 +54,12 @@ export class EventPrizeCopyService {
       true,
       tx,
     );
-    const copied = await tx
-      .insert(eventPrize)
-      .values(drafts.map((draft) => ({ organizationId, eventId, draft })))
-      .returning({ id: eventPrize.id, draft: eventPrize.draft });
+    const copied = await insertReturning(
+      tx,
+      eventPrize,
+      drafts.map((draft) => ({ organizationId, eventId, draft })),
+      { id: eventPrize.id, draft: eventPrize.draft },
+    );
     for (const row of copied) {
       const draft = prizeDraftSchema.parse(row.draft);
       await this.media.replaceUsage(

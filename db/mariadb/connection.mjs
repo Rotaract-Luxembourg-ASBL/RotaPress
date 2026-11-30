@@ -2,6 +2,8 @@
  * Shared MariaDB connection policy for the runtime pool, the migrator and host probes.
  * Shared hosts keep their own server defaults, so every RotaPress connection sets
  * UTC, the exact utf8mb4 collation, strict SQL mode and PostgreSQL-like isolation.
+ * Snapshot isolation makes a REPEATABLE READ transaction fail (error 1020) instead of
+ * overwriting a row changed after its snapshot, as PostgreSQL does; MariaDB 11.4.2+.
  */
 
 export const MARIADB_COLLATION = "utf8mb4_nopad_bin";
@@ -12,7 +14,24 @@ export const MARIADB_SESSION_STATEMENTS = Object.freeze([
   `SET NAMES utf8mb4 COLLATE ${MARIADB_COLLATION}`,
   "SET SESSION sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
   "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
+  "SET SESSION innodb_snapshot_isolation = ON",
 ]);
+
+/** @param {{ query: (statement: string) => Promise<unknown> }} connection */
+export async function configureMariaDbSession(connection) {
+  for (const statement of MARIADB_SESSION_STATEMENTS) await connection.query(statement);
+}
+
+/**
+ * cPanel can require alphanumeric suffixes after the hosting account prefix.
+ * @param {string} user
+ * @param {"app" | "migrator"} role
+ */
+export function mariaDbAccountPrefix(user, role) {
+  const account = /^(?:([a-z0-9]{1,16})_)?rotapress_?(app|migrator)$/u.exec(user);
+  if (account?.[2] !== role) return null;
+  return account[1] ? `${account[1]}_` : "";
+}
 
 /**
  * Parses a `mariadb://user:password@host:port/database` URL into mysql2 options.

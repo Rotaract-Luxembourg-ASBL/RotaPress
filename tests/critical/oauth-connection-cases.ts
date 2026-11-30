@@ -1,55 +1,81 @@
 import { randomUUID } from "node:crypto";
+import { eq, like } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { apikey, user } from "@schema/auth";
+import { auditEntry, membership } from "@schema/club";
+import { oauthClient } from "@schema/oauth";
+import { jsonStringValue } from "../support/database";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
 import type { RenewalContext } from "./oauth-renewal-cases";
 
 export function oauthConnectionChecks(context: () => RenewalContext) {
   describe("C14 existing OAuth connection management", () => {
     it("pages transport-scoped access keys beyond 100 without exposing hashes or changing revocation", async () => {
-      const { pool, actor, headers, origin } = context();
+      const { migrator, actor, headers, origin } = context();
       const { automationAccess } =
         await import("../../src/composition/automation");
       const prefix = `tokens-${randomUUID()}`;
-      const organization = await pool.query<{ organization_id: string }>(
-        "SELECT organization_id FROM club.membership WHERE user_id=$1",
-        [actor.userId],
-      );
+      const [membershipRow] = await migrator
+        .select({ organizationId: membership.organizationId })
+        .from(membership)
+        .where(eq(membership.userId, actor.userId));
+      const organizationId = membershipRow!.organizationId;
       const metadata = {
         purpose: "rotapress-automation-v1",
         sessionId: actor.sessionId,
-        organizationId: organization.rows[0].organization_id,
+        organizationId,
         sourceOrigins: [],
       };
       try {
-        await pool.query(
-          `INSERT INTO club.apikey
-          (id,reference_id,name,key,enabled,created_at,updated_at,expires_at,permissions,metadata)
-          SELECT $1 || '-' || n, $2, $1 || ' token ' || n, $1 || '-hash-' || n,
-            false, '2025-01-01'::timestamptz + n * interval '1 minute', now(), now() + interval '1 hour',
-            '{"automation":["website:read"]}',
-            CASE WHEN n % 2 = 0 THEN ($3::jsonb || '{"transport":"rest"}'::jsonb)::text ELSE $3::text END
-          FROM generate_series(1,105) AS n`,
-          [prefix, actor.userId, JSON.stringify(metadata)],
+        const now = new Date();
+        const permissions = '{"automation":["website:read"]}';
+        await migrator.insert(apikey).values(
+          Array.from({ length: 105 }, (_, index) => ({
+            id: `${prefix}-${index + 1}`,
+            referenceId: actor.userId,
+            name: `${prefix} token ${index + 1}`,
+            key: `${prefix}-hash-${index + 1}`,
+            enabled: false,
+            createdAt: new Date(
+              Date.parse("2025-01-01T00:00:00Z") + (index + 1) * 60_000,
+            ),
+            updatedAt: now,
+            expiresAt: new Date(now.getTime() + 60 * 60_000),
+            permissions,
+            metadata: JSON.stringify(
+              (index + 1) % 2 === 0
+                ? { ...metadata, transport: "rest" }
+                : metadata,
+            ),
+          })),
         );
-        await pool.query(
-          `INSERT INTO club.apikey
-          (id,reference_id,name,key,enabled,created_at,updated_at,permissions,metadata)
-          VALUES ($1,$2,$1,$1,false,now(),now(),'{"automation":["website:read"]}',$3),
-            ($4,$2,$4,$4,false,now(),now(),'{"automation":["website:read"]}',$5),
-            ($6,$7,$6,$6,false,now(),now(),'{"automation":["website:read"]}',$8),
-            ($9,$2,$9,$9,false,now(),now(),'{"automation":["website:read"]}','invalid JSON')`,
-          [
-            `${prefix}-mcp`,
-            actor.userId,
-            JSON.stringify({ ...metadata, transport: "mcp" }),
-            `${prefix}-organization`,
-            JSON.stringify({ ...metadata, organizationId: randomUUID() }),
-            `${prefix}-outsider`,
-            randomUUID(),
-            JSON.stringify(metadata),
-            `${prefix}-malformed`,
-          ],
-        );
+        const key = (id: string, referenceId: string, stored: string) => ({
+          id,
+          referenceId,
+          name: id,
+          key: id,
+          enabled: false,
+          createdAt: now,
+          updatedAt: now,
+          permissions,
+          metadata: stored,
+        });
+        await migrator
+          .insert(apikey)
+          .values([
+            key(
+              `${prefix}-mcp`,
+              actor.userId,
+              JSON.stringify({ ...metadata, transport: "mcp" }),
+            ),
+            key(
+              `${prefix}-organization`,
+              actor.userId,
+              JSON.stringify({ ...metadata, organizationId: randomUUID() }),
+            ),
+            key(`${prefix}-outsider`, randomUUID(), JSON.stringify(metadata)),
+            key(`${prefix}-malformed`, actor.userId, "invalid JSON"),
+          ]);
         const ids: string[] = [];
         for (let page = 1; page <= 5; page++) {
           const result = await automationAccess.list(actor, {
@@ -103,58 +129,75 @@ export function oauthConnectionChecks(context: () => RenewalContext) {
           automationAccess.list({ ...actor, userId: randomUUID() }, {}),
         ).rejects.toMatchObject({ status: 403 });
       } finally {
-        await pool.query("DELETE FROM club.apikey WHERE id LIKE $1", [
-          `${prefix}%`,
-        ]);
+        await migrator.delete(apikey).where(like(apikey.id, `${prefix}%`));
       }
     });
 
     it("pages beyond 100 owned registrations with exact scoped counts and legacy metadata", async () => {
-      const { pool, connections, actor, headers, origin } = context();
+      const { migrator, connections, actor, headers, origin } = context();
       const prefix = `paged-${randomUUID()}`;
       const otherUser = randomUUID();
-      const organization = await pool.query<{ organization_id: string }>(
-        "SELECT organization_id FROM club.membership WHERE user_id=$1",
-        [actor.userId],
-      );
+      const [membershipRow] = await migrator
+        .select({ organizationId: membership.organizationId })
+        .from(membership)
+        .where(eq(membership.userId, actor.userId));
+      const organizationId = membershipRow!.organizationId;
       const metadata = {
         purpose: "rotapress-oauth-v1",
-        organizationId: organization.rows[0].organization_id,
+        organizationId,
         sourceOrigins: [],
       };
-      await pool.query(
-        "INSERT INTO club.user(id,name,email,email_verified,created_at,updated_at) VALUES($1,'Synthetic paging outsider',$2,true,now(),now())",
-        [otherUser, `${otherUser}@example.test`],
-      );
+      await migrator.insert(user).values({
+        id: otherUser,
+        name: "Synthetic paging outsider",
+        email: `${otherUser}@example.test`,
+        emailVerified: true,
+      });
       try {
-        await pool.query(
-          `INSERT INTO club.oauth_client
-          (id,client_id,user_id,name,disabled,redirect_uris,scopes,created_at,metadata)
-          SELECT $1 || '-' || n, $1 || '-' || n, $2, $1 || ' connection ' || n,
-            true, ARRAY['https://callbacks.example.org/' || $1 || '/' || n], ARRAY['website:read'],
-            '2025-01-01'::timestamptz + n * interval '1 minute',
-            CASE WHEN n % 2 = 0 THEN to_jsonb($3::text) ELSE $3::jsonb END
-          FROM generate_series(1,105) AS n`,
-          [prefix, actor.userId, JSON.stringify(metadata)],
+        // Even rows keep legacy metadata stored as one JSON-encoded string.
+        await migrator.insert(oauthClient).values(
+          Array.from({ length: 105 }, (_, index) => {
+            const n = index + 1;
+            return {
+              id: `${prefix}-${n}`,
+              clientId: `${prefix}-${n}`,
+              userId: actor.userId,
+              name: `${prefix} connection ${n}`,
+              disabled: true,
+              redirectUris: [`https://callbacks.example.org/${prefix}/${n}`],
+              scopes: ["website:read"],
+              createdAt: new Date(
+                Date.parse("2025-01-01T00:00:00Z") + n * 60_000,
+              ),
+              metadata:
+                n % 2 === 0
+                  ? jsonStringValue(JSON.stringify(metadata))
+                  : metadata,
+            };
+          }),
         );
-        await pool.query(
-          `INSERT INTO club.oauth_client
-          (id,client_id,user_id,name,disabled,redirect_uris,created_at,metadata)
-          VALUES ($1,$1,$2,$3,true,ARRAY['https://example.org/callback'],now(),$4::jsonb),
-            ($5,$5,$6,$3,true,ARRAY['https://example.org/callback'],now(),$7::jsonb),
-            ($8,$8,$6,$3,true,ARRAY['https://example.org/callback'],now(),$9::jsonb)`,
-          [
-            `${prefix}-outsider`,
-            otherUser,
-            prefix,
-            JSON.stringify(metadata),
-            `${prefix}-organization`,
-            actor.userId,
-            JSON.stringify({ ...metadata, organizationId: randomUUID() }),
+        const client = (id: string, owner: string, stored: unknown) => ({
+          id,
+          clientId: id,
+          userId: owner,
+          name: prefix,
+          disabled: true,
+          redirectUris: ["https://example.org/callback"],
+          createdAt: new Date(),
+          metadata: stored,
+        });
+        await migrator.insert(oauthClient).values([
+          client(`${prefix}-outsider`, otherUser, metadata),
+          client(`${prefix}-organization`, actor.userId, {
+            ...metadata,
+            organizationId: randomUUID(),
+          }),
+          client(
             `${prefix}-malformed`,
-            JSON.stringify("not JSON"),
-          ],
-        );
+            actor.userId,
+            jsonStringValue("not JSON"),
+          ),
+        ]);
         const ids: string[] = [];
         for (let page = 1; page <= 5; page++) {
           const result = await connections.list(actor, {
@@ -201,17 +244,16 @@ export function oauthConnectionChecks(context: () => RenewalContext) {
           connections.list({ ...actor, userId: otherUser }, { search: prefix }),
         ).rejects.toMatchObject({ status: 403 });
       } finally {
-        await pool.query(
-          "DELETE FROM club.oauth_client WHERE client_id LIKE $1",
-          [`${prefix}%`],
-        );
-        await pool.query("DELETE FROM club.user WHERE id=$1", [otherUser]);
+        await migrator
+          .delete(oauthClient)
+          .where(like(oauthClient.clientId, `${prefix}%`));
+        await migrator.delete(user).where(eq(user.id, otherUser));
       }
     });
 
     it("saves permissions on the same client, invalidates grants, requires new consent and keeps private activity scoped", async () => {
       const {
-        pool,
+        migrator,
         connections,
         access,
         actor,
@@ -331,14 +373,22 @@ export function oauthConnectionChecks(context: () => RenewalContext) {
       ).toBe(401);
       // A separately approved staff identity still cannot manage another person's client.
       const otherId = randomUUID();
-      await pool.query(
-        "INSERT INTO club.user(id,name,email,email_verified,created_at,updated_at) VALUES($1,'Synthetic other admin',$2,true,now(),now())",
-        [otherId, `${otherId}@example.test`],
-      );
-      await pool.query(
-        "INSERT INTO club.membership(organization_id,user_id,role,status) SELECT organization_id,$1,'administrator','approved' FROM club.membership WHERE user_id=$2",
-        [otherId, actor.userId],
-      );
+      await migrator.insert(user).values({
+        id: otherId,
+        name: "Synthetic other admin",
+        email: `${otherId}@example.test`,
+        emailVerified: true,
+      });
+      const [actorMembership] = await migrator
+        .select({ organizationId: membership.organizationId })
+        .from(membership)
+        .where(eq(membership.userId, actor.userId));
+      await migrator.insert(membership).values({
+        organizationId: actorMembership!.organizationId,
+        userId: otherId,
+        role: "administrator",
+        status: "approved",
+      });
       const other = {
         ...actor,
         userId: otherId,
@@ -435,9 +485,13 @@ export function oauthConnectionChecks(context: () => RenewalContext) {
         expect(serialized.includes(secret)).toBe(false);
       for (const entry of events)
         expect(Object.keys(entry).sort()).toEqual(["action", "at", "id"]);
-      await pool.query(
-        "INSERT INTO club.audit_entry(organization_id,actor_user_id,action,target_id) SELECT organization_id,$1,'automation.tool.succeeded.automation_capabilities',$2 FROM club.membership CROSS JOIN generate_series(1,35) WHERE user_id=$1",
-        [actor.userId, `oauth:${client.clientId}`],
+      await migrator.insert(auditEntry).values(
+        Array.from({ length: 35 }, () => ({
+          organizationId: actorMembership!.organizationId,
+          actorUserId: actor.userId,
+          action: "automation.tool.succeeded.automation_capabilities",
+          targetId: `oauth:${client.clientId}`,
+        })),
       );
       expect(await connections.activity(actor, client.clientId)).toHaveLength(
         30,

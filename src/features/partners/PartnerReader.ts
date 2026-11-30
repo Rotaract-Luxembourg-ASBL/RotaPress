@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { jsonText } from "@engine";
 import { z } from "zod";
-import { partner } from "../../../db/schema/partners";
+import { partner } from "@schema/partners";
 import {
   DomainError,
   type DatabaseExecutor,
@@ -21,8 +22,10 @@ export class PartnerReader {
     const rows = await executor
       .select({
         id: partner.id,
-        published: sql<boolean>`${partner.published} is not null`,
-        name: sql<string | null>`${partner.draft}->>'name'`,
+        published: sql<boolean>`${partner.published} is not null`.mapWith(
+          Boolean,
+        ),
+        name: jsonText<string | null>(partner.draft, "name"),
       })
       .from(partner)
       .where(

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { automationReceipt } from "../../../db/schema/automation-runtime";
+import { automationReceipt } from "@schema/automation-runtime";
 import { ContentGeneration } from "@/core/content/ContentGeneration";
 import { operation, operationAllowed, reauthorizeContext } from "./operation";
 import { exampleId } from "./examples";

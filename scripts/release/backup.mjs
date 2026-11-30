@@ -1,0 +1,255 @@
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs";
+import { once } from "node:events";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import mysql from "mysql2/promise";
+import {
+  configureMariaDbSession,
+  mariaDbConnectionOptions,
+} from "../../db/mariadb/connection.mjs";
+import { applyMariaDbMigrations, readMariaDbMigrations } from "../mariadb/migrations.mjs";
+import { cronConfig, ensurePrivateDirectory, envText, readSettings, settingsPath, writePrivate } from "./settings.mjs";
+
+/*
+ * Backup and restore of a MariaDB installation: every table's rows from one
+ * consistent snapshot, the private uploads and the keys (settings). A restore goes
+ * into an empty database: it migrates to the backup's schema, loads the rows as the
+ * installer account, then applies this release's newer migrations.
+ */
+
+const format = "rotapress-mariadb-backup";
+// The migration ledger and fixed lock rows belong to the schema, not the club.
+const schemaTables = new Set(["rotapress_migration", "transaction_lock"]);
+const settingsNames = ["rotapress.env", "migrator.env", "cron.curl"];
+const uploadKey = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,8}$/u;
+
+const digest = () => createHash("sha256");
+const fileDigest = (path) => digest().update(readFileSync(path)).digest("hex");
+
+async function open(url) {
+  const connection = await mysql.createConnection({
+    ...mariaDbConnectionOptions(url),
+    // Exact text round trips: no Date or float conversion of stored values.
+    dateStrings: true,
+    supportBigNumbers: true,
+    bigNumberStrings: true,
+  });
+  await configureMariaDbSession(connection);
+  return connection;
+}
+const rows = async (connection, sql, values = []) => (await connection.query(sql, values))[0];
+// The driver parses MariaDB JSON columns; a backup keeps their JSON text so a
+// restore inserts exactly what was stored. Binary values are tagged base64.
+const encode = (value) =>
+  Buffer.isBuffer(value)
+    ? { $bytes: value.toString("base64") }
+    : value !== null && typeof value === "object"
+      ? JSON.stringify(value)
+      : value;
+const decode = (value) =>
+  value && typeof value === "object" && typeof value.$bytes === "string" ? Buffer.from(value.$bytes, "base64") : value;
+
+async function tableColumns(connection) {
+  const columns = await rows(connection, `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS name
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND IS_GENERATED = 'NEVER'
+    ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+  const keys = await rows(connection, `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS name
+    FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY'
+    ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+  const tables = new Map();
+  for (const { tableName, name } of columns) {
+    if (schemaTables.has(tableName)) continue;
+    if (!tables.has(tableName)) tables.set(tableName, { columns: [], key: [] });
+    tables.get(tableName).columns.push(name);
+  }
+  for (const { tableName, name } of keys) tables.get(tableName)?.key.push(name);
+  return tables;
+}
+
+function uploadsIn(directory) {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory).sort().map((name) => {
+    const path = join(directory, name);
+    const stat = lstatSync(path);
+    if (!uploadKey.test(name) || !stat.isFile() || stat.isSymbolicLink())
+      throw new Error("The uploads folder contains an unexpected entry; it was not backed up.");
+    return { name, size: stat.size, sha256: fileDigest(path) };
+  });
+}
+
+/** Writes a complete backup folder; the manifest is written last. */
+export async function createBackup({ files, migratorUrl, release = {} }) {
+  ensurePrivateDirectory(files.backups);
+  const stamp = new Date().toISOString().replace(/[-:]/gu, "").replace(/\.\d+Z$/u, "Z");
+  const folder = join(files.backups, `rotapress-${stamp}`);
+  if (existsSync(folder)) throw new Error("A backup with this timestamp already exists; try again.");
+  ensurePrivateDirectory(folder);
+  const connection = await open(migratorUrl);
+  const tables = {};
+  let migrations;
+  const output = createWriteStream(join(folder, "database.jsonl"), { mode: 0o600, flags: "wx" });
+  try {
+    await connection.query("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+    await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
+    migrations = await rows(connection,
+      "SELECT tag, position, checksum, state FROM rotapress_migration ORDER BY position");
+    if (!migrations.length || migrations.some((migration) => migration.state !== "applied"))
+      throw new Error("Finish the database update before taking a backup.");
+    for (const [table, { columns, key }] of await tableColumns(connection)) {
+      const hash = digest();
+      let count = 0;
+      const list = columns.map((column) => mysql.escapeId(column)).join(", ");
+      const order = (key.length ? key : columns).map((column) => mysql.escapeId(column)).join(", ");
+      const stream = connection.connection
+        .query({ sql: `SELECT ${list} FROM ${mysql.escapeId(table)} ORDER BY ${order}`, rowsAsArray: true })
+        .stream();
+      for await (const row of stream) {
+        const line = `${JSON.stringify({ t: table, r: row.map(encode) })}\n`;
+        hash.update(line);
+        count += 1;
+        if (!output.write(line)) await once(output, "drain");
+      }
+      tables[table] = { columns, rows: count, sha256: hash.digest("hex") };
+    }
+    await connection.query("COMMIT");
+  } finally {
+    output.end();
+    await once(output, "close").catch(() => undefined);
+    await connection.end();
+  }
+  const uploads = uploadsIn(files.uploads);
+  ensurePrivateDirectory(join(folder, "uploads"));
+  for (const upload of uploads) copyFileSync(join(files.uploads, upload.name), join(folder, "uploads", upload.name));
+  ensurePrivateDirectory(join(folder, "settings"));
+  for (const name of settingsNames) {
+    const source = join(files.directory, name);
+    if (existsSync(source)) writePrivate(join(folder, "settings", name), readFileSync(source));
+  }
+  const manifest = {
+    format,
+    version: 1,
+    createdAt: new Date().toISOString(),
+    release,
+    migrations: migrations.map(({ tag, position, checksum }) => ({ tag, position, checksum })),
+    database: { sha256: fileDigest(join(folder, "database.jsonl")), tables },
+    uploads,
+    settings: settingsNames.filter((name) => existsSync(join(folder, "settings", name))),
+  };
+  writePrivate(join(folder, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  return { folder, tables: Object.keys(tables).length, uploads: uploads.length };
+}
+
+function readManifest(folder) {
+  const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
+  if (manifest?.format !== format || manifest.version !== 1) throw new Error("This folder is not a RotaPress MariaDB backup.");
+  if (fileDigest(join(folder, "database.jsonl")) !== manifest.database.sha256)
+    throw new Error("The backup's database file does not match its manifest.");
+  for (const upload of manifest.uploads)
+    if (!uploadKey.test(upload.name) || fileDigest(join(folder, "uploads", upload.name)) !== upload.sha256)
+      throw new Error("A backed-up upload does not match the manifest.");
+  return manifest;
+}
+
+async function assertRestorable(connection, manifest) {
+  const migrations = readMariaDbMigrations();
+  manifest.migrations.forEach((entry, index) => {
+    const migration = migrations[index];
+    if (!migration || migration.tag !== entry.tag || migration.checksum !== entry.checksum)
+      throw new Error("This backup comes from a newer or different release. Restore it with that release.");
+  });
+  for (const { name } of await rows(connection,
+    "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'")) {
+    if (schemaTables.has(name)) continue;
+    const [count] = await rows(connection, `SELECT COUNT(*) AS total FROM ${mysql.escapeId(name)}`);
+    if (Number(count.total)) throw new Error("Restore needs an empty database. Nothing was changed.");
+  }
+}
+
+async function loadRows(connection, folder, manifest) {
+  const insert = async (table, batch) => {
+    if (!batch.length) return;
+    const columns = manifest.database.tables[table].columns.map((column) => mysql.escapeId(column)).join(", ");
+    await connection.query(`INSERT INTO ${mysql.escapeId(table)} (${columns}) VALUES ?`, [batch]);
+  };
+  // The organization trigger creates each content generation; the backup's rows
+  // replace those after every organization exists. Other tables stream in batches.
+  const generations = [];
+  let table = null;
+  let batch = [];
+  const lines = createInterface({ input: createReadStream(join(folder, "database.jsonl")), crlfDelay: Infinity });
+  for await (const line of lines) {
+    const { t: name, r: row } = JSON.parse(line);
+    if (!Object.hasOwn(manifest.database.tables, name)) throw new Error("The backup contains an unexpected table.");
+    if (name === "content_generation") {
+      generations.push(row.map(decode));
+      continue;
+    }
+    if (name !== table || batch.length >= 200) {
+      await insert(table, batch);
+      batch = [];
+      table = name;
+    }
+    batch.push(row.map(decode));
+  }
+  if (table) await insert(table, batch);
+  if (generations.length) {
+    await connection.query("DELETE FROM `content_generation`");
+    await insert("content_generation", generations);
+  }
+  for (const [name, { rows: expected }] of Object.entries(manifest.database.tables)) {
+    const [count] = await rows(connection, `SELECT COUNT(*) AS total FROM ${mysql.escapeId(name)}`);
+    if (Number(count.total) !== expected) throw new Error("A restored table does not match the backup.");
+  }
+}
+
+/**
+ * Restores into an empty database, an empty uploads folder and absent settings.
+ * The new database accounts replace the backup's; its keys are kept.
+ */
+export async function restoreBackup({ files, folder, migratorUrl, runtimeUrl, appUrl }) {
+  const manifest = readManifest(folder);
+  if (existsSync(files.runtime)) throw new Error("Move the existing settings away before restoring. Nothing was changed.");
+  if (uploadsIn(files.uploads).length) throw new Error("Restore needs an empty uploads folder. Nothing was changed.");
+  let connection = await open(migratorUrl);
+  try {
+    await assertRestorable(connection, manifest);
+  } finally {
+    await connection.end();
+  }
+  await applyMariaDbMigrations(migratorUrl, { through: manifest.migrations.at(-1).tag });
+  connection = await open(migratorUrl);
+  try {
+    await connection.query("SET SESSION foreign_key_checks = 0");
+    await connection.beginTransaction();
+    try {
+      await loadRows(connection, folder, manifest);
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+  } finally {
+    await connection.query("SET SESSION foreign_key_checks = 1").catch(() => undefined);
+    await connection.end();
+  }
+  await applyMariaDbMigrations(migratorUrl);
+  ensurePrivateDirectory(files.uploads);
+  for (const upload of manifest.uploads) copyFileSync(join(folder, "uploads", upload.name), join(files.uploads, upload.name));
+  const saved = readSettings(join(folder, "settings", "rotapress.env"));
+  const site = appUrl ?? saved.APP_URL;
+  const cronKey = /Bearer ([A-Za-z0-9_-]{43})/u.exec(readFileSync(join(folder, "settings", "cron.curl"), "utf8"))?.[1];
+  if (!cronKey) throw new Error("The backup's cron settings are incomplete.");
+  writePrivate(files.migrator, envText({ MIGRATION_DATABASE_URL: migratorUrl }));
+  writePrivate(files.cron, cronConfig(site, cronKey));
+  writePrivate(files.runtime, envText({ ...saved, DATABASE_URL: runtimeUrl, APP_URL: site, ROTAPRESS_DATA_DIR: settingsPath(files.directory) }));
+  return { tables: Object.keys(manifest.database.tables).length, uploads: manifest.uploads.length };
+}

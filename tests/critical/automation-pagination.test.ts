@@ -6,9 +6,9 @@ import {
 } from "../../src/integrations/automation/operation";
 
 // These are adapter-contract fixtures; no sessions or database are initialized.
-vi.mock("../../src/core/config", () => ({
-  config: { APP_URL: "http://127.0.0.1:3000" },
-}));
+vi.mock("../../src/core/config", async () =>
+  (await import("../support/config")).boundaryConfig(),
+);
 
 describe("automation collection pagination", () => {
   it("preserves exact totals beyond 250 and ends pagination without inventing records", () => {

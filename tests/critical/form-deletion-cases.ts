@@ -1,18 +1,19 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { expect, it } from "vitest";
-import { membership } from "../../db/schema/club";
-import { clubEvent } from "../../db/schema/events";
+import { membership } from "@schema/club";
+import { clubEvent } from "@schema/events";
 import {
   form,
   formVersion,
   formSubmission,
   formNotification,
-} from "../../db/schema/forms";
+} from "@schema/forms";
 import {
   formWebhook,
   formWebhookDelivery,
-} from "../../db/schema/form-webhooks";
+} from "@schema/form-webhooks";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -161,26 +162,20 @@ export function formDeletionCases(
     await expect(deletion.delete(owner, draft.id, input)).rejects.toMatchObject(
       { code: "FORM_DELETE_BLOCKED" },
     );
-    const [event] = await db
-      .insert(clubEvent)
-      .values({
+    const [event] = await insertReturning(db, clubEvent, {
         organizationId: scope.organizationId,
         title: "Synthetic booking history",
         startsAt: new Date("2027-01-01T10:00:00Z"),
         timezone: "Europe/Paris",
         createdBy: owner.userId,
-      })
-      .returning();
-    const [registration] = await db
-      .insert(form)
-      .values({
+      });
+    const [registration] = await insertReturning(db, form, {
         organizationId: scope.organizationId,
         eventId: event.id,
         kind: "registration",
         archived: true,
         draft: starterDefinition("registration", "Synthetic booking form"),
-      })
-      .returning();
+      });
     expect(
       (await deletion.review(owner, registration.id)).blockedReason,
     ).toContain("booking history");

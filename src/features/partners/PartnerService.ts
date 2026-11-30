@@ -1,16 +1,15 @@
 import "server-only";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
-  and,
-  count,
-  desc,
-  eq,
+  countWhere,
   ilike,
-  isNotNull,
-  isNull,
-  sql,
-} from "drizzle-orm";
+  insertReturning,
+  jsonDistinctFrom,
+  jsonText,
+  updateReturning,
+} from "@engine";
 import { z } from "zod";
-import { partner } from "../../../db/schema/partners";
+import { partner } from "@schema/partners";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -66,14 +65,14 @@ export class PartnerService {
         const category =
           input.category === "all"
             ? undefined
-            : eq(sql`${partner.draft}->>'category'`, input.category);
+            : eq(jsonText(partner.draft, "category"), input.category);
         const predicates = {
           all: undefined,
           published: isNotNull(partner.published),
           draft: isNull(partner.published),
           changes: and(
             isNotNull(partner.published),
-            sql`${partner.draft} is distinct from ${partner.published}`,
+            jsonDistinctFrom(partner.draft, partner.published),
           ),
         };
         const where = and(
@@ -82,7 +81,7 @@ export class PartnerService {
           predicates[input.status],
           input.search
             ? ilike(
-                sql`concat_ws(' ', ${partner.draft}->>'name', ${partner.draft}->>'category', ${partner.draft}->>'role')`,
+                sql`concat_ws(' ', ${jsonText(partner.draft, "name")}, ${jsonText(partner.draft, "category")}, ${jsonText(partner.draft, "role")})`,
                 searchPattern(input.search),
               )
             : undefined,
@@ -94,34 +93,23 @@ export class PartnerService {
         const [counts] = await tx
           .select({
             all: count(),
-            published:
-              sql<number>`count(*) filter (where ${predicates.published})`.mapWith(
-                Number,
-              ),
-            draft:
-              sql<number>`count(*) filter (where ${predicates.draft})`.mapWith(
-                Number,
-              ),
-            changes:
-              sql<number>`count(*) filter (where ${predicates.changes})`.mapWith(
-                Number,
-              ),
+            published: countWhere(predicates.published),
+            draft: countWhere(predicates.draft),
+            changes: countWhere(predicates.changes),
           })
           .from(partner)
           .where(and(scope, category));
         const [categories] = await tx
           .select({
             all: count(),
-            partner:
-              sql<number>`count(*) filter (where ${partner.draft}->>'category' = 'partner')`.mapWith(
-                Number,
-              ),
-            sponsor:
-              sql<number>`count(*) filter (where ${partner.draft}->>'category' = 'sponsor')`.mapWith(
-                Number,
-              ),
-            team: sql<number>`count(*) filter (where ${partner.draft}->>'category' = 'team')`.mapWith(
-              Number,
+            partner: countWhere(
+              sql`${jsonText(partner.draft, "category")} = 'partner'`,
+            ),
+            sponsor: countWhere(
+              sql`${jsonText(partner.draft, "category")} = 'sponsor'`,
+            ),
+            team: countWhere(
+              sql`${jsonText(partner.draft, "category")} = 'team'`,
             ),
           })
           .from(partner)
@@ -162,10 +150,10 @@ export class PartnerService {
         profile.logoId ? [profile.logoId] : [],
         tx,
       );
-      const [row] = await tx
-        .insert(partner)
-        .values({ organizationId, draft: profile })
-        .returning();
+      const [row] = await insertReturning(tx, partner, {
+        organizationId,
+        draft: profile,
+      });
       await this.retain(row, tx);
       await this.record(actor, row, "created", tx);
       return this.dto(row, tx, actor);
@@ -254,11 +242,12 @@ export class PartnerService {
         changes.previous = row.published ?? row.previous;
         changes.published = null;
       }
-      const [updated] = await tx
-        .update(partner)
-        .set(changes)
-        .where(eq(partner.id, id))
-        .returning();
+      const [updated] = await updateReturning(
+        tx,
+        partner,
+        changes,
+        eq(partner.id, id),
+      );
       await this.retain(updated, tx);
       await this.record(actor, updated, operation, tx);
       return this.dto(updated, tx, actor);

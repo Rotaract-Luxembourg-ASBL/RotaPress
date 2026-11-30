@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { lumaApiEvent, lumaSyncRun } from "../../../db/schema/luma-sync";
+import { lumaApiEvent, lumaSyncRun } from "@schema/luma-sync";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import { RequestLimiter } from "../../core/RequestLimiter";
 import {

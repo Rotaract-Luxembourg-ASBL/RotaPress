@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { membershipRoles, membershipStatuses } from "../../../db/schema/club";
+import { membershipRoles, membershipStatuses } from "@schema/club";
 import {
   DomainError,
   type Transaction,

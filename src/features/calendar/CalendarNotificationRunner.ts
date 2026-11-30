@@ -1,12 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
-import { and, asc, eq, sql } from "drizzle-orm";
-import {
-  calendarNotification,
-  calendarSubscription,
-} from "../../../db/schema/calendar";
-import { user } from "../../../db/schema/auth";
+import { and, asc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
+import { insertIgnoringDuplicates, sqlNow, sqlNowPlusSeconds } from "@engine";
+import { calendarNotification, calendarSubscription } from "@schema/calendar";
+import { user } from "@schema/auth";
 import { FeatureAvailability } from "@/core/features/FeatureAvailability";
 import {
   DomainError,
@@ -113,20 +111,16 @@ export class CalendarNotificationRunner {
             }));
           if (s.updates && s.fingerprint !== fingerprint)
             notices.push({ key: "update:" + randomUUID(), kind: "update" });
-          if (notices.length) {
-            const rows = await tx
-              .insert(calendarNotification)
-              .values(
-                notices.map((n) => ({
-                  ...n,
-                  organizationId: s.organizationId,
-                  subscriptionId: s.id,
-                })),
-              )
-              .onConflictDoNothing()
-              .returning({ id: calendarNotification.id });
-            result.queued += rows.length;
-          }
+          if (notices.length)
+            result.queued += await insertIgnoringDuplicates(
+              tx,
+              calendarNotification,
+              notices.map((n) => ({
+                ...n,
+                organizationId: s.organizationId,
+                subscriptionId: s.id,
+              })),
+            );
           await tx
             .update(calendarSubscription)
             .set({ fingerprint, checkedAt: now })
@@ -137,23 +131,58 @@ export class CalendarNotificationRunner {
             .set({ checkedAt: now })
             .where(eq(calendarSubscription.id, s.id));
       });
-    await this.db.execute(
-      sql`UPDATE club.calendar_notification SET status = 'failed', lease_token = NULL, lease_expires_at = NULL WHERE attempts >= 5 AND (status = 'pending' OR (status = 'processing' AND lease_expires_at <= now()))`,
+    const leaseExpired = and(
+      eq(calendarNotification.status, "processing"),
+      lte(calendarNotification.leaseExpiresAt, sqlNow()),
     );
+    await this.db
+      .update(calendarNotification)
+      .set({ status: "failed", leaseToken: null, leaseExpiresAt: null })
+      .where(
+        and(
+          gte(calendarNotification.attempts, 5),
+          or(eq(calendarNotification.status, "pending"), leaseExpired),
+        ),
+      );
     for (let index = 0; index < limit; index++) {
       const token = randomUUID();
-      const claimed = await this.db.execute<{
-        id: string;
-      }>(sql`WITH candidate AS (
-        SELECT id FROM club.calendar_notification WHERE attempts < 5 AND ((status = 'pending' AND available_at <= now()) OR (status = 'processing' AND lease_expires_at <= now()))
-        ORDER BY available_at FOR UPDATE SKIP LOCKED LIMIT 1
-      ) UPDATE club.calendar_notification n SET status = 'processing', attempts = n.attempts + 1, lease_token = ${token}, lease_expires_at = now() + interval '2 minutes'
-      FROM candidate WHERE n.id = candidate.id RETURNING n.id`);
-      if (!claimed.rows[0]) break;
+      // One locked candidate per transaction; concurrent workers skip it.
+      const claimedId = await this.db.transaction(async (tx) => {
+        const [candidate] = await tx
+          .select({ id: calendarNotification.id })
+          .from(calendarNotification)
+          .where(
+            and(
+              lt(calendarNotification.attempts, 5),
+              or(
+                and(
+                  eq(calendarNotification.status, "pending"),
+                  lte(calendarNotification.availableAt, sqlNow()),
+                ),
+                leaseExpired,
+              ),
+            ),
+          )
+          .orderBy(asc(calendarNotification.availableAt))
+          .limit(1)
+          .for("update", { skipLocked: true });
+        if (!candidate) return null;
+        await tx
+          .update(calendarNotification)
+          .set({
+            status: "processing",
+            attempts: sql`${calendarNotification.attempts} + 1`,
+            leaseToken: token,
+            leaseExpiresAt: sqlNowPlusSeconds(120),
+          })
+          .where(eq(calendarNotification.id, candidate.id));
+        return candidate.id;
+      });
+      if (!claimedId) break;
       const [notice] = await this.db
         .select()
         .from(calendarNotification)
-        .where(eq(calendarNotification.id, claimed.rows[0].id));
+        .where(eq(calendarNotification.id, claimedId));
       const [s] = await this.db
         .select()
         .from(calendarSubscription)

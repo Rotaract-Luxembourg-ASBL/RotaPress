@@ -5,13 +5,13 @@ import {
   count,
   desc,
   eq,
-  ilike,
   isNotNull,
   isNull,
   sql,
 } from "drizzle-orm";
+import { countWhere, ilike, insertReturning, jsonText, textOrder, updateReturning } from "@engine";
 import { z } from "zod";
-import { project } from "../../../db/schema/projects";
+import { project } from "@schema/projects";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -66,7 +66,7 @@ export class ProjectService {
           predicates[input.status],
           input.search
             ? ilike(
-                sql`concat_ws(' ', ${project.draft}->>'title', ${project.draft}->>'summary', ${project.draft}->>'location')`,
+                sql`concat_ws(' ', ${jsonText(project.draft, "title")}, ${jsonText(project.draft, "summary")}, ${jsonText(project.draft, "location")})`,
                 searchPattern(input.search),
               )
             : undefined,
@@ -78,21 +78,13 @@ export class ProjectService {
         const [counts] = await tx
           .select({
             all: count(),
-            active: sql<number>`count(*) filter (where ${active})`.mapWith(
-              Number,
-            ),
+            active: countWhere(active),
             published:
-              sql<number>`count(*) filter (where ${predicates.published})`.mapWith(
-                Number,
-              ),
+              countWhere(predicates.published),
             draft:
-              sql<number>`count(*) filter (where ${predicates.draft})`.mapWith(
-                Number,
-              ),
+              countWhere(predicates.draft),
             archived:
-              sql<number>`count(*) filter (where ${predicates.archived})`.mapWith(
-                Number,
-              ),
+              countWhere(predicates.archived),
           })
           .from(project)
           .where(scope);
@@ -103,7 +95,7 @@ export class ProjectService {
           .where(where)
           .orderBy(
             input.sort === "title"
-              ? sql`${project.draft}->>'title'`
+              ? textOrder(jsonText(project.draft, "title"))
               : desc(project.updatedAt),
             project.id,
           )
@@ -152,10 +144,7 @@ export class ProjectService {
           .replace(/-$/u, "") || "project";
       // The immutable identifier makes concurrent identical titles collision-safe.
       const slug = `${stem}-${id}`;
-      const [created] = await tx
-        .insert(project)
-        .values({ id, organizationId, slug, draft: content })
-        .returning();
+      const [created] = await insertReturning(tx, project, { id, organizationId, slug, draft: content });
       await this.retain(created, tx);
       await this.record(actor, created, "created", tx);
       return this.dto(created);
@@ -228,17 +217,11 @@ export class ProjectService {
         changes.archived = false;
         changes.published = null;
       }
-      const [updated] = await tx
-        .update(project)
-        .set(changes)
-        .where(
-          and(
+      const [updated] = await updateReturning(tx, project, changes, and(
             eq(project.id, id),
             eq(project.organizationId, organizationId),
             eq(project.version, row.version),
-          ),
-        )
-        .returning();
+          ));
       if (!updated)
         throw new DomainError(
           "PROJECT_CONFLICT",

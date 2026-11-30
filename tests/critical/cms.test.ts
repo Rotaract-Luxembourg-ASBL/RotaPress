@@ -1,21 +1,25 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
-import { parseEnv } from "node:util";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../db/schema";
-import { user } from "../../db/schema/auth";
-import { membership } from "../../db/schema/club";
+import { user } from "@schema/auth";
+import { installation, membership } from "@schema/club";
+import { cmsRevision, cmsVariant } from "@schema/cms";
+import {
+  isForeignKeyViolation,
+  isPrivilegeDenial,
+  openTestDatabases,
+  truncateCascade,
+  type TestDatabases,
+} from "../support/database";
 import {
   AuthorizationService,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
-import { PostgresInstallationStore } from "../../src/core/installation/PostgresInstallationStore";
+import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { CmsService } from "../../src/features/cms";
 import { FormService } from "../../src/features/forms/FormService";
 import {
@@ -41,8 +45,8 @@ import { automationWebsiteChecks } from "./automation-website-cases";
 import { projectCmsChecks } from "./cms-project-cases";
 import { workspaceChecks } from "./cms-workspace-cases";
 
-let runtimePool: Pool;
-let migrationPool: Pool;
+let databases: TestDatabases;
+let migrator: Database;
 let db: Database;
 let authorization: AuthorizationService;
 let cms: CmsService;
@@ -94,24 +98,10 @@ appearanceChecks(() => ({
   db,
   cms,
   media,
-  migrationPool,
+  migrator,
   actor,
   installedClub,
 }));
-
-function requireTestDatabase(connection: string | undefined): string {
-  if (!connection) throw new Error("Run setup before CMS checks.");
-  const target = new URL(connection);
-  if (
-    !["127.0.0.1", "localhost"].includes(target.hostname) ||
-    target.pathname !== "/rotapress_test"
-  ) {
-    throw new Error(
-      "CMS checks require the explicit disposable local rotapress_test database.",
-    );
-  }
-  return connection;
-}
 
 async function actor(label: string): Promise<TrustedActor> {
   const userId = randomUUID();
@@ -135,15 +125,13 @@ async function actor(label: string): Promise<TrustedActor> {
 async function installedClub() {
   const owner = await actor("cms-owner");
   const claim = randomBytes(32).toString("hex");
-  await migrationPool.query(
-    "INSERT INTO club.installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, $1, $2, $3)",
-    [
-      owner.email,
-      createHash("sha256").update(claim).digest("hex"),
-      new Date(Date.now() + 60_000),
-    ],
-  );
-  await new InstallationService(new PostgresInstallationStore(db)).complete(owner, {
+  await migrator.insert(installation).values({
+    id: 1,
+    nominatedEmail: owner.email,
+    claimHash: createHash("sha256").update(claim).digest("hex"),
+    claimExpiresAt: new Date(Date.now() + 60_000),
+  });
+  await new InstallationService(new DatabaseInstallationStore(db)).complete(owner, {
     claim,
     name: "Synthetic CMS Club",
     tagline: "",
@@ -179,16 +167,8 @@ const save = (
 });
 
 beforeAll(async () => {
-  const env = parseEnv(await readFile(".local/test.env", "utf8"));
-  runtimePool = new Pool({
-    connectionString: requireTestDatabase(env.DATABASE_URL),
-    max: 5,
-  });
-  migrationPool = new Pool({
-    connectionString: requireTestDatabase(env.TEST_MIGRATION_DATABASE_URL),
-    max: 2,
-  });
-  db = drizzle(runtimePool, { schema });
+  databases = await openTestDatabases();
+  ({ db, migrator } = databases);
   authorization = new AuthorizationService(db);
   media = new MediaService(
     db,
@@ -204,13 +184,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await migrationPool.query(
-    'TRUNCATE club.installation, club.organization, club.membership, club.audit_entry, club."user" CASCADE',
-  );
+  await truncateCascade(migrator);
 });
 
 afterAll(async () => {
-  await Promise.all([runtimePool?.end(), migrationPool?.end()]);
+  await databases?.close();
   if (
     path.dirname(storageRoot) !== storageBase ||
     !/^cms-[0-9a-f-]{36}$/.test(path.basename(storageRoot))
@@ -317,11 +295,11 @@ describe("C03 CMS publication, immutable revisions and current scope", () => {
     expect(await cms.publicPage("en", "accueil")).toBeNull();
     expect(await cms.publicPage("fr", "accueil")).not.toBeNull();
     await expect(
-      runtimePool.query(
-        "UPDATE club.cms_revision SET title = $1 WHERE id = $2",
-        ["bad mutation", firstRevision],
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
+      db
+        .update(cmsRevision)
+        .set({ title: "bad mutation" })
+        .where(eq(cmsRevision.id, firstRevision)),
+    ).rejects.toSatisfy(isPrivilegeDenial);
     const other = await cms.create(owner, {
       kind: "page",
       locale: "en",
@@ -333,11 +311,11 @@ describe("C03 CMS publication, immutable revisions and current scope", () => {
       page: null,
     });
     await expect(
-      runtimePool.query(
-        "UPDATE club.cms_variant SET draft_revision_id = $1 WHERE content_id = $2",
-        [firstRevision, other.id],
-      ),
-    ).rejects.toMatchObject({ code: "23503" });
+      db
+        .update(cmsVariant)
+        .set({ draftRevisionId: firstRevision })
+        .where(eq(cmsVariant.contentId, other.id)),
+    ).rejects.toSatisfy(isForeignKeyViolation);
     await cms.unpublish(owner, action(page));
     expect(await cms.publicPage("en", "new-home")).toBeNull();
     expect(await cms.publicPage("fr", "accueil")).not.toBeNull();
@@ -780,16 +758,15 @@ describe("C04 CMS unsafe input and media publication boundary", () => {
     });
     await cms.publish(owner, action(page));
     // A malformed imported live revision fails closed on read and republication.
-    await migrationPool.query(
-      "UPDATE club.cms_revision SET data = $1 WHERE id = $2",
-      [
-        JSON.stringify({
+    await migrator
+      .update(cmsRevision)
+      .set({
+        data: {
           root: { props: {} },
           content: [{ type: "Unknown", props: { id: "bad", version: 1 } }],
-        }),
-        page.draft.id,
-      ],
-    );
+        },
+      })
+      .where(eq(cmsRevision.id, page.draft.id));
     await expect(cms.publish(owner, action(page))).rejects.toThrow();
     expect(await cms.publicPage("en", "safety")).toBeNull();
   });

@@ -1,6 +1,7 @@
 import "server-only";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
-import { mediaUploadSession } from "../../../db/schema/media-uploads";
+import { and, eq, inArray, lt } from "drizzle-orm";
+import { jsonObjectHasDueMember } from "@engine";
+import { mediaUploadSession } from "@schema/media-uploads";
 import type { Database } from "@/infrastructure/database/client";
 import type { LocalStorageDriver } from "@/infrastructure/storage/LocalStorageDriver";
 
@@ -67,9 +68,12 @@ export class MediaUploadCleanup {
           and(
             inArray(mediaUploadSession.status, ["cancelled", "complete"]),
             id ? eq(mediaUploadSession.id, id) : undefined,
-            sql`exists (select 1 from jsonb_each(${mediaUploadSession.chunks}) as part
-            where part.value ? 'key' and
-              (part.value->>'retryAfter' is null or part.value->>'retryAfter' <= ${now.toISOString()}))`,
+            jsonObjectHasDueMember(
+              mediaUploadSession.chunks,
+              "key",
+              "retryAfter",
+              now.toISOString(),
+            ),
           ),
         )
         .orderBy(mediaUploadSession.expiresAt, mediaUploadSession.id)

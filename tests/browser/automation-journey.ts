@@ -3,7 +3,10 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { Pool } from "pg";
+import { eq } from "drizzle-orm";
+import type { Database } from "@engine";
+import { apikey, session } from "@schema/auth";
+import { membership, organization } from "@schema/club";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import { automationDocsJourney } from "./automation-docs-journey";
 import { automationSecurityJourney } from "./automation-security-journey";
@@ -21,7 +24,7 @@ import type { OAuthLoginFixture } from "./oauth-reconnect-journey";
 export async function automationJourney(
   owner: Page,
   browser: Browser,
-  database: Pool,
+  database: Database,
   login: OAuthLoginFixture,
 ) {
   const endpoint = "/api/admin/integrations/automation";
@@ -43,13 +46,15 @@ export async function automationJourney(
     expect((await owner.request.get("/api/v1/capabilities")).status()).toBe(
       401,
     ); // Cookie alone cannot authorize automation.
-    const persisted = await database.query(
-      "SELECT key, metadata, permissions FROM club.apikey WHERE id=$1",
-      [id],
-    );
-    expect(persisted.rows.length === 1 && persisted.rows[0].key !== key).toBe(
-      true,
-    );
+    const persisted = await database
+      .select({
+        key: apikey.key,
+        metadata: apikey.metadata,
+        permissions: apikey.permissions,
+      })
+      .from(apikey)
+      .where(eq(apikey.id, id));
+    expect(persisted.length === 1 && persisted[0]!.key !== key).toBe(true);
     const listed = await owner.request.get(endpoint);
     expect((await listed.text()).includes(key)).toBe(false);
     expect(
@@ -311,59 +316,60 @@ export async function automationJourney(
     await oauthJourney(owner, browser, database, pageId, login);
     await automationDocsJourney(owner, key, mcp.key);
     await automationSecurityJourney(owner, api, database, key, mcp.key);
-    await database.query(
-      "UPDATE club.apikey SET request_count=120, last_request=now() WHERE id=$1",
-      [id],
-    );
+    await database
+      .update(apikey)
+      .set({ requestCount: 120, lastRequest: new Date() })
+      .where(eq(apikey.id, id));
     expect(
       (await api.get("/api/v1/capabilities", { headers: bearer })).status(),
     ).toBe(429);
-    await database.query("UPDATE club.apikey SET request_count=0 WHERE id=$1", [
-      id,
-    ]);
-    const binding = JSON.parse(persisted.rows[0].metadata);
+    await database
+      .update(apikey)
+      .set({ requestCount: 0 })
+      .where(eq(apikey.id, id));
+    const binding = JSON.parse(persisted[0]!.metadata!);
     const metadata =
       typeof binding === "string" ? JSON.parse(binding) : binding;
-    const parent = await database.query(
-      "SELECT expires_at, user_id FROM club.session WHERE id=$1",
-      [metadata.sessionId],
-    );
-    await database.query(
-      "UPDATE club.session SET expires_at=now()-interval '1 second' WHERE id=$1",
-      [metadata.sessionId],
-    );
+    const [parent] = await database
+      .select({ expiresAt: session.expiresAt, userId: session.userId })
+      .from(session)
+      .where(eq(session.id, metadata.sessionId));
+    await database
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(session.id, metadata.sessionId));
     expect(
       (await api.get("/api/v1/capabilities", { headers: bearer })).status(),
     ).toBe(401);
-    await database.query("UPDATE club.session SET expires_at=$2 WHERE id=$1", [
-      metadata.sessionId,
-      parent.rows[0].expires_at,
-    ]);
-    await database.query(
-      "UPDATE club.membership SET status='suspended' WHERE user_id=$1",
-      [parent.rows[0].user_id],
-    );
+    await database
+      .update(session)
+      .set({ expiresAt: parent!.expiresAt })
+      .where(eq(session.id, metadata.sessionId));
+    await database
+      .update(membership)
+      .set({ status: "suspended" })
+      .where(eq(membership.userId, parent!.userId));
     expect(
       (await api.get("/api/v1/capabilities", { headers: bearer })).status(),
     ).toBe(403);
-    await database.query(
-      "UPDATE club.membership SET status='approved' WHERE user_id=$1",
-      [parent.rows[0].user_id],
-    );
-    await database.query(
-      "UPDATE club.organization SET staff_auth_policy='google' WHERE id=$1",
-      [metadata.organizationId],
-    );
+    await database
+      .update(membership)
+      .set({ status: "approved" })
+      .where(eq(membership.userId, parent!.userId));
+    await database
+      .update(organization)
+      .set({ staffAuthPolicy: "google" })
+      .where(eq(organization.id, metadata.organizationId));
     try {
       // Google-only rejects the parent email session before checking staff permissions.
       expect(
         (await api.get("/api/v1/capabilities", { headers: bearer })).status(),
       ).toBe(401);
     } finally {
-      await database.query(
-        "UPDATE club.organization SET staff_auth_policy='email-or-google' WHERE id=$1",
-        [metadata.organizationId],
-      );
+      await database
+        .update(organization)
+        .set({ staffAuthPolicy: "email-or-google" })
+        .where(eq(organization.id, metadata.organizationId));
     }
     await owner.goto("/admin/integrations/rest");
     await owner

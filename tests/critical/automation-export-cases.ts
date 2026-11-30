@@ -1,10 +1,11 @@
+import { insertReturning } from "@engine";
 import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { membership } from "../../db/schema/club";
-import { automationExport } from "../../db/schema/automation-runtime";
-import { formSubmission } from "../../db/schema/forms";
+import { membership } from "@schema/club";
+import { automationExport } from "@schema/automation-runtime";
+import { formSubmission } from "@schema/forms";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -49,10 +50,12 @@ export function automationExportCases(
       .values(
         Array.from({ length: 205 }, () => ({ ...row, expiresAt: new Date(0) })),
       );
-    const [live] = await db
-      .insert(automationExport)
-      .values({ ...row, expiresAt: new Date(Date.now() + 60_000) })
-      .returning({ id: automationExport.id });
+    const [live] = await insertReturning(
+      db,
+      automationExport,
+      { ...row, expiresAt: new Date(Date.now() + 60_000) },
+      { id: automationExport.id },
+    );
     const runtime = new AutomationRuntime(db);
     expect(await runtime.expireExports()).toEqual({ expired: 100 });
     expect(await runtime.expireExports()).toEqual({ expired: 100 });

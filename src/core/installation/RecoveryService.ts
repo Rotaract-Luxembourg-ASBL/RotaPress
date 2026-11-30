@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { membership, organization, ownerRecovery } from "../../../db/schema/club";
+import { membership, organization, ownerRecovery } from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import { AuditRepository } from "../audit/AuditRepository";
 import {

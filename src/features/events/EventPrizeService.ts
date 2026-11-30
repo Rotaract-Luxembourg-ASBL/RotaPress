@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
 import {
   eventPrize,
   eventPrizeRevision,
-} from "../../../db/schema/event-prizes";
+} from "@schema/event-prizes";
 import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -163,14 +164,11 @@ export class EventPrizeService {
             "This event already has 200 prizes.",
             409,
           );
-        const [created] = await tx
-          .insert(eventPrize)
-          .values({
+        const [created] = await insertReturning(tx, eventPrize, {
             organizationId,
             eventId,
             draft: values.draft,
-          })
-          .returning({ id: eventPrize.id });
+          }, { id: eventPrize.id });
         id = created.id;
       }
       await this.media.replaceUsage(
@@ -230,16 +228,13 @@ export class EventPrizeService {
         );
         const snapshot = prizeDraftSchema.parse(row.draft);
         await this.references(organizationId, snapshot, tx);
-        const [revision] = await tx
-          .insert(eventPrizeRevision)
-          .values({
+        const [revision] = await insertReturning(tx, eventPrizeRevision, {
             prizeId,
             eventId,
             organizationId,
             snapshot,
             createdBy: actor.userId,
-          })
-          .returning({ id: eventPrizeRevision.id });
+          }, { id: eventPrizeRevision.id });
         publishedRevisionId = revision.id;
         assets = snapshot.imageId ? [snapshot.imageId] : [];
         // Retained revisions protect file deletion without keeping old images public forever.

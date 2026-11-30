@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import type { EventFields } from "../../src/features/events/event_schemas";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import type {
   AuthorizationService,
   TrustedActor,

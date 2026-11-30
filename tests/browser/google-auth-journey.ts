@@ -1,6 +1,8 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
-import type { Pool } from "pg";
+import type { Database } from "@engine";
+import { organization } from "@schema/club";
+import { googleAuthConfiguration } from "@schema/google-auth";
 import {
   signInGooglePendingJourney,
   signInRecoveryJourney,
@@ -10,7 +12,7 @@ import {
 export async function googleAuthJourney(
   owner: Page,
   browser: Browser,
-  database: Pool,
+  database: Database,
 ) {
   const endpoint = "/api/admin/integrations/google";
   const clientId = "123456789012-synthetic-browser.apps.googleusercontent.com";
@@ -302,9 +304,7 @@ export async function googleAuthJourney(
 
     // Policy fixture only: no Google identity/session or live callback is fabricated.
     // Actual owner-only policy saving and its current-Google-session gate are covered in C02.
-    await database.query(
-      "UPDATE club.organization SET staff_auth_policy = 'google'",
-    );
+    await database.update(organization).set({ staffAuthPolicy: "google" });
     try {
       // This tab was opened while both methods were allowed. Rejection refreshes it.
       await visitor.getByLabel("Email address").fill("stale-form@example.test");
@@ -455,18 +455,14 @@ export async function googleAuthJourney(
       await expect(visitor.getByLabel("Email address")).toHaveCount(0);
       await signInRecoveryJourney(visitor);
       await visitor.goto("/sign-in?next=/membership");
-      await database.query(
-        "UPDATE club.google_auth_configuration SET enabled = false",
-      );
+      await database.update(googleAuthConfiguration).set({ enabled: false });
       try {
         await visitor.reload();
         await expect(
           visitor.getByRole("main").getByRole("alert"),
         ).toContainText("Google sign-in is currently unavailable");
         await expect(visitor.getByLabel("Email address")).toHaveCount(0);
-        await database.query(
-          "UPDATE club.google_auth_configuration SET enabled = true",
-        );
+        await database.update(googleAuthConfiguration).set({ enabled: true });
         await visitor
           .getByRole("button", { name: "Try again", exact: true })
           .click();
@@ -477,14 +473,12 @@ export async function googleAuthJourney(
           }),
         ).toBeEnabled();
       } finally {
-        await database.query(
-          "UPDATE club.google_auth_configuration SET enabled = true",
-        );
+        await database.update(googleAuthConfiguration).set({ enabled: true });
       }
     } finally {
-      await database.query(
-        "UPDATE club.organization SET staff_auth_policy = 'email-or-google'",
-      );
+      await database
+        .update(organization)
+        .set({ staffAuthPolicy: "email-or-google" });
     }
     await publicAvailability(true);
     // The existing email owner page lost access while Google-only was active.

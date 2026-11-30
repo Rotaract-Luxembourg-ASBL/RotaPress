@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { membership } from "../../db/schema/club";
-import { clubEvent } from "../../db/schema/events";
-import { formNotification, formSubmission } from "../../db/schema/forms";
+import { membership } from "@schema/club";
+import { clubEvent } from "@schema/events";
+import { formNotification, formSubmission } from "@schema/forms";
 import {
   eventRegistration,
   registrationSettings,
-} from "../../db/schema/registrations";
+} from "@schema/registrations";
 import type {
   AuthorizationService,
   TrustedActor,

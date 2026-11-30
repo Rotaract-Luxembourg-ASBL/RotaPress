@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
+import { insertReturning } from "@engine";
 import { z } from "zod";
-import { form } from "../../../db/schema/forms";
+import { form } from "@schema/forms";
 import {
   DomainError,
   type Transaction,
@@ -58,16 +59,18 @@ export class FormEventCopyService {
   ) {
     const ids = new Map<string, string>();
     for (const definition of definitions) {
-      const [row] = await tx
-        .insert(form)
-        .values({
+      const [row] = await insertReturning(
+        tx,
+        form,
+        {
           organizationId,
           eventId,
           kind: definition.kind,
           archived: definition.archived,
           draft: formDefinitionSchema.parse(definition.definition),
-        })
-        .returning({ id: form.id });
+        },
+        { id: form.id },
+      );
       ids.set(definition.sourceId, row.id);
     }
     return ids;

@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, count, eq, gt, sql } from "drizzle-orm";
+import { insertReturning, updateReturning } from "@engine";
 import { z } from "zod";
-import { mediaUploadSession } from "../../../db/schema/media-uploads";
+import { mediaUploadSession } from "@schema/media-uploads";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import {
   AuthorizationService,
@@ -128,19 +129,16 @@ export class MediaUploadService {
           429,
         );
       }
-      const [created] = await tx
-        .insert(mediaUploadSession)
-        .values({
-          organizationId: scope.organizationId,
-          actorUserId: actor.userId,
-          requestId: values.requestId,
-          inputHash,
-          input: values,
-          size: values.size,
-          chunkSize,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        })
-        .returning();
+      const [created] = await insertReturning(tx, mediaUploadSession, {
+        organizationId: scope.organizationId,
+        actorUserId: actor.userId,
+        requestId: values.requestId,
+        inputHash,
+        input: values,
+        size: values.size,
+        chunkSize,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
       return dto(created);
     };
     return executor ? apply(executor) : this.db.transaction(apply);
@@ -219,16 +217,17 @@ export class MediaUploadService {
           return { session: current, reused: true };
         }
         if (current.status !== "uploading") throw unavailable();
-        const [updated] = await tx
-          .update(mediaUploadSession)
-          .set({
+        const [updated] = await updateReturning(
+          tx,
+          mediaUploadSession,
+          {
             chunks: {
               ...current.chunks,
               [index]: { key, hash: digest },
             },
-          })
-          .where(eq(mediaUploadSession.id, id))
-          .returning();
+          },
+          eq(mediaUploadSession.id, id),
+        );
         return { session: updated, reused: false };
       });
       retained = !result.reused;

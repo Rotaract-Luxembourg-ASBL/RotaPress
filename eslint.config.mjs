@@ -21,6 +21,12 @@ export default defineConfig([
     },
   },
   {
+    // CommonJS files (the release startup file Passenger loads) import with require.
+    files: ["**/*.cjs"],
+    languageOptions: { sourceType: "commonjs" },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     files: ["src/core/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { patterns: ["@/integrations/*", "@/modules/*"] }],

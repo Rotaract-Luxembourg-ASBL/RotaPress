@@ -1,11 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { guestAccess } from "../../db/schema/guest-access";
-import { clubEvent } from "../../db/schema/events";
-import { lumaGuestProjection } from "../../db/schema/luma-sync";
-import { lumaReconciliationJob } from "../../db/schema/luma-jobs";
-import { lumaWebhookReceipt } from "../../db/schema/luma-webhooks";
+import { guestAccess } from "@schema/guest-access";
+import { clubEvent } from "@schema/events";
+import { lumaGuestProjection } from "@schema/luma-sync";
+import { lumaReconciliationJob } from "@schema/luma-jobs";
+import { lumaWebhookReceipt } from "@schema/luma-webhooks";
 import { EventPackageService } from "../../src/features/events/EventPackageService";
 import { eventFields } from "../../src/features/events/event_schemas";
 import { GuestAccessService } from "../../src/features/guests/GuestAccessService";

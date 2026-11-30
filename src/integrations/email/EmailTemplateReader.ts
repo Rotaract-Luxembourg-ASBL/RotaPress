@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { emailTemplate, emailTemplateOverride } from "../../../db/schema/email";
+import { emailTemplate, emailTemplateOverride } from "@schema/email";
 import type { Database } from "@/infrastructure/database/client";
 import type { DatabaseExecutor } from "@/core/authorization/AuthorizationService";
 import { emailTemplateCatalogue } from "./email_templates";

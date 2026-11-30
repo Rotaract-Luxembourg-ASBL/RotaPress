@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { cmsPagePlacement } from "../../../db/schema/cms-workspace";
+import { cmsPagePlacement } from "@schema/cms-workspace";
 import type { Transaction } from "../../core/authorization/AuthorizationService";
 
 /** Every archive entry point uses this under the organization's mutation lock. */

@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { clubFeature } from "../../../db/schema/features";
-import { installation } from "../../../db/schema/club";
+import { clubFeature } from "@schema/features";
+import { installation } from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import type { DatabaseExecutor } from "../authorization/AuthorizationService";
 import { DomainError } from "../DomainError";

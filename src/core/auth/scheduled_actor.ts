@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { session } from "../../../db/schema/auth";
+import { session } from "@schema/auth";
 import { db } from "@/infrastructure/database/client";
 import { auth } from "./server";
 import type { ScheduledIdentity } from "../authorization/AuthorizationService";

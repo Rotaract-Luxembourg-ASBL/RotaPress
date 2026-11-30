@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { cmsRevision } from "../../db/schema/cms";
+import { cmsRevision } from "@schema/cms";
 import sharp from "sharp";
 import { AlbumService } from "../../src/features/media/AlbumService";
-import { membership } from "../../db/schema/club";
+import { membership } from "@schema/club";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,

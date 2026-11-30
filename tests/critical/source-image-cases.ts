@@ -1,7 +1,7 @@
 import { AutomationRuntime } from "../../src/integrations/automation/receipt_service";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { mediaAsset } from "../../db/schema/media";
+import { mediaAsset } from "@schema/media";
 import { ReferenceWebsiteClient } from "../../src/integrations/automation/ReferenceWebsiteClient";
 import { sourceImageOperations } from "../../src/integrations/automation/source_image_operations";
 import type { AutomationContext } from "../../src/integrations/automation/operation";
