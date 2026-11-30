@@ -1,11 +1,12 @@
 import { generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pointTo, readCurrent } from "../../scripts/release/layout.mjs";
 import { dataFiles, ensurePrivateDirectory, envText } from "../../scripts/release/settings.mjs";
 import { updateFeed } from "../../scripts/release/update_feed.mjs";
+import { staleWebsiteProcesses, waitForWebsite } from "../../scripts/release/update_steps.mjs";
 import {
   compareVersions,
   decideUpdate,
@@ -82,6 +83,9 @@ function deps(overrides: Record<string, unknown> = {}) {
     ownerEmails: async () => ["owner@club.example.org"],
     send: vi.fn(async () => ({ ok: true, message: "sent" })),
     waitForWebsite: vi.fn(async () => true),
+    // Never look for or signal a real process from a test.
+    endProcess: vi.fn(() => false),
+    staleProcesses: vi.fn(() => []),
     activate: activation(),
     ...overrides,
   };
@@ -281,5 +285,59 @@ describe("M08 automatic updates", () => {
     const result = await runUpdater({ files, releaseRoot: single.folder, deps: deps() });
     expect(result).toMatchObject({ outcome: "refused", message: expect.stringMatching(/application folder/u) });
     expect(feed.requests).toEqual([]);
+  });
+});
+
+describe("M08 restarts where the web server ignores tmp/restart.txt (LiteSpeed)", () => {
+  const started = (release: string, pid: number, at = new Date().toISOString()) =>
+    writeFileSync(files.releaseStarted, JSON.stringify({ release, pid, startedAt: at }));
+
+  it("ends the previous website process once when it still serves after the grace period", async () => {
+    started(current.name, 111, "2026-11-30T00:00:00.000Z");
+    let clock = Date.parse("2026-11-30T00:10:00.000Z");
+    const endProcess = vi.fn((pid: number) => {
+      started("rotapress-0.3.0-aaaaaaaaaaaa-mariadb", 222, new Date(clock).toISOString());
+      return pid === 111;
+    });
+    const healthyFetch = (async () => new Response(JSON.stringify({ status: "ok" }), { status: 200 })) as typeof fetch;
+    const works = await waitForWebsite({ files, origin: "http://127.0.0.1:1", name: "rotapress-0.3.0-aaaaaaaaaaaa-mariadb",
+      since: new Date(clock).toISOString(), fetchFn: healthyFetch, replacePid: 111, endProcess, timeoutMs: 120_000,
+      sleep: async (ms: number) => { clock += ms; }, now: () => clock });
+    expect(works).toBe(true);
+    expect(endProcess).toHaveBeenCalledExactlyOnceWith(111);
+    expect(clock - Date.parse("2026-11-30T00:10:00.000Z")).toBeGreaterThanOrEqual(20_000);
+  });
+
+  it("hands the running process to the restart wait of an update", async () => {
+    started(current.name, 333);
+    publish("0.3.0");
+    const waitForWebsite = vi.fn<(options: { name?: string; replacePid?: number }) => Promise<boolean>>(async () => true);
+    expect((await run({ waitForWebsite })).outcome).toBe("updated");
+    expect(waitForWebsite.mock.calls.find(([options]) => options.name)?.[0].replacePid).toBe(333);
+  });
+
+  it("ends website processes of another release on each scheduled run", async () => {
+    const staleProcesses = vi.fn(() => [444]);
+    const endProcess = vi.fn(() => true);
+    await run({ staleProcesses, endProcess, keys: new Map() });
+    expect(staleProcesses).toHaveBeenCalledWith(root, current.name);
+    expect(endProcess).toHaveBeenCalledExactlyOnceWith(444);
+    expect(readStatus(files).restartedAt).toBeTruthy();
+  });
+
+  it.skipIf(process.platform === "win32")("finds stale processes by their working folder", () => {
+    const proc = join(work, "proc");
+    const fake = (pid: number, cwd: string, command: string) => {
+      mkdirSync(join(proc, String(pid)), { recursive: true });
+      symlinkSync(cwd, join(proc, String(pid), "cwd"));
+      writeFileSync(join(proc, String(pid), "cmdline"), command.split(" ").join(String.fromCharCode(0)));
+    };
+    fake(10, join(root, "rotapress-0.1.0-3409051e41cc-mariadb", "app"), "next-server (v16.3.8)");
+    fake(11, join(root, "releases", current.name, "app"), "next-server (v16.3.8)");
+    fake(12, join(root, "releases", "rotapress-0.1.9-cccccccccccc-mariadb", "app"), "next-server (v16.3.8)");
+    fake(13, join(work, "elsewhere"), "next-server (v16.3.8)");
+    fake(14, join(root, "releases", "rotapress-0.1.9-cccccccccccc-mariadb"), "node rotapress.mjs update --scheduled");
+    fake(15, root, "node server.js");
+    expect(staleWebsiteProcesses(root, current.name, proc).sort()).toEqual([10, 12]);
   });
 });

@@ -64,6 +64,8 @@ function dependencies(deps = {}) {
     extract: steps.extractArchive,
     freeBytes: steps.freeBytes,
     waitForWebsite: steps.waitForWebsite,
+    endProcess: steps.endWebsiteProcess,
+    staleProcesses: steps.staleWebsiteProcesses,
     finishDatabase: async ({ files, migratorUrl, release, backup }) => {
       if (!backup) {
         try {
@@ -151,6 +153,11 @@ async function check({ o, lock, files, releaseRoot, forced }) {
 
   const position = databasePosition(await o.appliedTags(runtime.DATABASE_URL).catch(() => null), current);
   if (position === "behind") return finishDatabase(c);
+  // A website process still runs another release (a manual upload, a move to the
+  // application folder, a rollback): LiteSpeed ignores tmp/restart.txt, so end it.
+  // The web server then starts the selected release on the next request.
+  const stale = layout.stable ? o.staleProcesses(layout.root, current.name) : [];
+  if (stale.filter((pid) => o.endProcess(pid)).length) writeStatus(files, { restartedAt: at() });
   if (status.watch?.release === current.name) {
     if (!(await o.waitForWebsite({ files, origin: c.origin, timeoutMs: 0, fetchFn: o.fetchFn, sleep: o.sleep })))
       return { outcome: "waiting", message: "The website has not answered since the update." };
@@ -216,9 +223,10 @@ async function finishDatabase(c) {
         databaseBackup: backup ? { release: current.name, folder: backup } : status.databaseBackup ?? null });
     }
     const since = c.at();
+    const serving = steps.runningWebsite(files);
     requestRestart(c.layout.appRoot);
     const works = await o.waitForWebsite({ files, origin: c.origin, name: current.name, since, fetchFn: o.fetchFn, sleep: o.sleep,
-      timeoutMs: o.healthTimeoutMs });
+      timeoutMs: o.healthTimeoutMs, replacePid: serving?.pid, endProcess: o.endProcess });
     return works
       ? finish(c, "database-updated", { ...details, backup }, { databaseBackup: null })
       : finish(c, "unhealthy", { ...details, backup }, { watch: { release: current.name }, databaseBackup: null });
@@ -275,6 +283,7 @@ async function install(c, manifest, notesUrl, recovering) {
       throw new NotStarted("The archive does not contain the signed release. Nothing was installed.");
     step("activate");
     changing = true;
+    const serving = steps.runningWebsite(files);
     const before = await o.appliedTags(runtime.DATABASE_URL).catch(() => null);
     let activation;
     try {
@@ -293,16 +302,17 @@ async function install(c, manifest, notesUrl, recovering) {
     }
     step("restart");
     if (await o.waitForWebsite({ files, origin: c.origin, name: manifest.name, since: startedAt, fetchFn: o.fetchFn, sleep: o.sleep,
-      timeoutMs: o.healthTimeoutMs })) {
+      timeoutMs: o.healthTimeoutMs, replacePid: serving?.pid, endProcess: o.endProcess })) {
       steps.pruneUpdateBackups(files);
       return finish(c, "updated", { ...details, backup: activation.backup });
     }
     if (!activation.applied.length) {
+      const failed = steps.runningWebsite(files);
       pointTo(root, current.name);
       const since = c.at();
       requestRestart(root);
       const works = await o.waitForWebsite({ files, origin: c.origin, name: current.name, since, fetchFn: o.fetchFn, sleep: o.sleep,
-        timeoutMs: o.healthTimeoutMs });
+        timeoutMs: o.healthTimeoutMs, replacePid: failed?.pid, endProcess: o.endProcess });
       return finish(c, "rolled-back", { ...details, message: works
         ? "The new version did not answer after it was started."
         : "The new version did not answer, and the previous version has not answered yet either." },

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, statfsSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync, statfsSync } from "node:fs";
+import { basename, dirname, join, relative, sep } from "node:path";
 import mysql from "mysql2/promise";
 import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
 
@@ -127,13 +127,37 @@ async function healthy(origin, fetchFn) {
 }
 
 /**
+ * Ends this account's previous website process, recorded by its own startup in
+ * release-started.json. Passenger restarts on tmp/restart.txt, but LiteSpeed
+ * (Krystal) keeps a detached process that ignores it; the web server then starts
+ * the selected release on the next request. Only a running Node.js website
+ * process of this account qualifies; anything else is left alone.
+ */
+export function endWebsiteProcess(pid) {
+  if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return false;
+  try {
+    const command = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll(String.fromCharCode(0), " ");
+    if (!/next-server|lsnode|server\.js/u.test(command)) return false;
+    process.kill(pid, "SIGTERM");
+    return true;
+  } catch {
+    return false; // Already gone, another account's, or no /proc (not Linux).
+  }
+}
+
+/**
  * Waits until the website answers /api/health and, when `name` is given, until
  * that release reported its start after `since` (release-started.json). The
- * health requests also make Passenger start the new process.
+ * health requests also make the web server start the new process. When
+ * `replacePid` (the process running before the switch) still serves after
+ * `graceMs`, it is ended once.
  */
-export async function waitForWebsite({ files, origin, name, since, timeoutMs = 180_000, fetchFn = fetch,
+export async function waitForWebsite({ files, origin, name, since, timeoutMs = 180_000, fetchFn = fetch, replacePid,
+  graceMs = 20_000, endProcess = endWebsiteProcess,
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)), now = () => Date.now() }) {
-  const deadline = now() + timeoutMs;
+  const begun = now();
+  const deadline = begun + timeoutMs;
+  let ended = false;
   for (;;) {
     if (await healthy(origin, fetchFn)) {
       if (!name) return true;
@@ -141,8 +165,48 @@ export async function waitForWebsite({ files, origin, name, since, timeoutMs = 1
       if (started?.release === name && Date.parse(started.startedAt) >= Date.parse(since)) return true;
     }
     if (now() >= deadline) return false;
+    if (replacePid && !ended && now() - begun >= graceMs) {
+      ended = true;
+      endProcess(replacePid);
+    }
     await sleep(5_000);
   }
+}
+
+/**
+ * This account's RotaPress website processes that run something other than the
+ * selected release: their working folder lies inside the application folder but
+ * outside releases/<current>/ (Next.js works from its release's app/ folder).
+ * Found through Linux /proc, which CageFS limits to the account's own processes;
+ * elsewhere the list is empty.
+ */
+export function staleWebsiteProcesses(root, current, proc = "/proc") {
+  const keep = join(root, "releases", current);
+  let entries;
+  try {
+    entries = readdirSync(proc);
+  } catch {
+    return [];
+  }
+  const stale = [];
+  for (const entry of entries) {
+    if (!/^\d+$/u.test(entry) || Number(entry) === process.pid) continue;
+    try {
+      const cwd = readlinkSync(join(proc, entry, "cwd"));
+      const command = readFileSync(join(proc, entry, "cmdline"), "utf8").replaceAll(String.fromCharCode(0), " ");
+      if (cwd.startsWith(root + sep) && cwd !== keep && !cwd.startsWith(keep + sep) && /next-server|lsnode|server\.js/u.test(command))
+        stale.push(Number(entry));
+    } catch {
+      // Another account's process, or it ended meanwhile.
+    }
+  }
+  return stale;
+}
+
+/** The process that serves the website now, as its release recorded it. */
+export function runningWebsite(files) {
+  const started = readJson(files.releaseStarted);
+  return Number.isInteger(started?.pid) && typeof started.release === "string" ? started : null;
 }
 
 /** Keeps the newest `keep` backups taken by updates; operator backups are never removed. */

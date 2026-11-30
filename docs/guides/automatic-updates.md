@@ -24,7 +24,8 @@ Docker installations update with a new image instead ([Host your club](hosting.m
   2. downloads the new version and checks its size and signed checksum;
   3. backs up the database, uploaded files and keys to `rotapress-data/backups`;
   4. applies the new version's database changes;
-  5. switches the website to the new version and restarts it;
+  5. switches the website to the new version and restarts it (where the web
+     server keeps the old process, such as LiteSpeed, the updater ends it);
   6. checks that the new version answers within three minutes.
 
   The website keeps working during steps 1–3. It shows a short maintenance page
@@ -134,11 +135,14 @@ Without the update task, or to install a version yourself:
 2. In File Manager, upload it to your **home folder** (the folder that contains
    `rotapress`) and choose **Extract**. It adds the version to
    `rotapress/releases` and points `rotapress/current.json` at it.
-3. In Setup Node.js App, choose **Restart** for the application.
+3. Wait up to five minutes: the update task applies any database change (with a
+   backup first) and makes the website run the new version.
 
-If the new version changes the database, the website shows "RotaPress is
-finishing an update" until the update task applies the change, with a backup
-first, within five minutes. Without the update task, run
+Some web servers, such as LiteSpeed on Krystal, keep the old version's process
+running: **Restart** in Setup Node.js App does not replace it. The update task
+ends that process, and the web server then starts the selected version. Until
+then, the website keeps showing the old version, or "RotaPress is finishing an
+update" while a database change is pending. Without the update task, run
 `node rotapress.mjs upgrade` from the `rotapress` folder in Terminal.
 
 ## Move to automatic updates
@@ -167,13 +171,16 @@ File Manager and Setup Node.js App only:
       environment variables again if there were any, then choose **Create**. Do
       not run "NPM install".
 
-   The website is back within about a minute.
-4. Open your website. If it shows "RotaPress is finishing an update", add the
-   update task first (step 5) and wait five minutes.
-5. Add the update task: sign in, open **Settings → Updates** and follow
-   [Add the update task](#add-the-update-task). If the website still shows the
-   maintenance page, use the command above with your own account name in place
-   of `cpuser` (the Node.js path is the one Setup Node.js App names for Node 24).
+   The website is back within about a minute, possibly still on the old version
+   (LiteSpeed keeps the old process; the next step replaces it).
+4. In cPanel, open **Cron Jobs** and add the update task, **Once Per Five Minutes
+   (*/5 * * * *)**, with the [command above](#add-the-update-task) and your own
+   account name in place of `cpuser`. The Node.js path is the one Setup Node.js
+   App uses for Node 24, `/opt/alt/alt-nodejs24/root/usr/bin/node` on CloudLinux.
+5. Within five minutes, the update task applies any database change and ends
+   the old version's process, so the website runs the new version. Sign in and
+   open **Settings → Updates**: it shows the installed version, and the
+   "Add the update task" box is gone once the task has run.
 6. Once **Settings → Updates** shows a check, delete the old version folder (for
    example `rotapress/rotapress-0.1.0-a4ab4350fb3c-mariadb`) in File Manager.
 

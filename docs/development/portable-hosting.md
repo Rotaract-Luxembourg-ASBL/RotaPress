@@ -89,6 +89,16 @@ into the new root and stops at the first name both contain (`shutil.Error`).
 Removing the application and creating it again on the new folder worked; the
 website was back within a minute with its settings, data and scheduled task.
 
+Later that night the site moved to the application folder (`rotapress/`) with
+the PR #18 release. The web server is LiteSpeed behind Cloudflare: it kept the
+previous release's detached Node.js process (titled `next-server`) serving
+after the application was re-created, and ignored `tmp/restart.txt`, Restart and
+Stop/Start. Ending that process (a one-off cron `kill`) started the new release.
+The updater therefore ends stale website processes itself: after a switch, the
+process recorded in `release-started.json` if it still serves after 20 seconds,
+and on every run any process whose working folder lies in the application
+folder but outside the selected release.
+
 ## Target shared-hosting installation
 
 With phases 2 and 3 implemented, an operator needs only the hosting panel's pages
@@ -390,7 +400,9 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   history, checks the website and disk space, downloads through GitHub hosts only,
   verifies size and checksum, unpacks, runs the new release's activation, waits
   until the new release reports its start and `/api/health` answers, and returns to
-  the previous release when it does not and no migration ran. One updater runs at
+  the previous release when it does not and no migration ran. Where the web server
+  ignores `tmp/restart.txt` (LiteSpeed), it ends the previous website process
+  itself. One updater runs at
   a time; results go to `update-status.json` and to the owners by email. The
   website writes only `update-settings.json` (automatic on or off) and
   `update-request.json` (Update now), from Settings → Updates (owners only).

@@ -300,6 +300,7 @@ an experienced operator.
 | The installer page appears after installing | Another application process is still starting. Wait a moment or restart the application |
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
 | Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
+| After re-creating the application, the website still shows the old version | The web server (LiteSpeed) keeps the old process; Restart does not replace it. The update task ends it within five minutes ([automatic updates](automatic-updates.md#update-by-uploading-a-version)) |
 | Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
 
 With Terminal, these read-only commands show what the installer sees. Replace
