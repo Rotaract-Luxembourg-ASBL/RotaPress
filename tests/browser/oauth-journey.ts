@@ -9,6 +9,7 @@ import { capture } from "./integration-credentials-journey";
 import { oauthPresetsJourney } from "./oauth-presets-journey";
 import { oauthWebsiteRecreationJourney } from "./oauth-website-recreation-journey";
 import { openOAuthFromAssistant } from "./oauth-navigation-journey";
+import { explainFailure, watchPage } from "./page-diagnostics";
 import { oauthManagementJourney } from "./oauth-management-journey";
 import { oauthConnectionsJourney } from "./oauth-connections-journey";
 import {
@@ -163,7 +164,11 @@ export async function oauthJourney(
     );
     const authorizeUrl = `${smokeOrigin}/api/auth/oauth2/authorize?${params}`;
     const signedOut = await remote.newPage();
-    await oauthSignInReturnJourney(signedOut, authorizeUrl, login);
+    // CI has timed out here with the form still loading; record what the page did.
+    const record = watchPage(signedOut, "/api/me");
+    await explainFailure(record, () =>
+      oauthSignInReturnJourney(signedOut, authorizeUrl, login),
+    );
     await signedOut.close();
     await openOAuthFromAssistant(owner, authorizeUrl);
     await expect(

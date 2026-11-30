@@ -21,7 +21,10 @@ node scripts/pnpm.mjs test:smoke
 database engines and lint.
 `browser:install` downloads Chromium into the project's ignored local directory and is needed only once per
 browser version. `test:smoke` expects an existing production build and launches
-its own server on loopback port 3001.
+its own server on loopback port 3001. That server logs `[smoke-watchdog]` lines for
+requests open longer than 3 s and event-loop stalls (paths only). When a browser
+journey fails in CI, the job uploads `test-results/` as `browser-failure-<engine>`
+with the failing pages' snapshots and screenshots.
 
 The normal application completion check combines these steps:
 
