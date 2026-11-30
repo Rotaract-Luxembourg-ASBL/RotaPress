@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { formSettingsSchema } from "../form_schemas";
+import { SwitchRow } from "@/ui/settings-widgets";
 import type { FormSettingsDto, RetentionPreview } from "../form_types";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
@@ -144,6 +145,7 @@ function SettingsForm({
   const [retention, setRetention] = useState(
     initial.retentionDays?.toString() ?? "",
   );
+  const [thankYou, setThankYou] = useState(initial.thankYou);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -158,6 +160,7 @@ function SettingsForm({
         .map((value) => value.trim())
         .filter(Boolean),
       retentionDays: retention.trim() ? Number(retention) : null,
+      thankYou,
     });
     if (!result.success) {
       setError(result.error.issues.map((issue) => issue.message).join(" "));
@@ -172,6 +175,7 @@ function SettingsForm({
       setSaved(next);
       setRecipients(next.recipients.join("\n"));
       setRetention(next.retentionDays?.toString() ?? "");
+      setThankYou(next.thankYou);
       setMessage("Notification and retention settings saved.");
     } catch (cause) {
       setError(errorMessage(cause));
@@ -206,6 +210,12 @@ function SettingsForm({
               notifications. Submissions are still saved.
             </span>
           </label>
+          <SwitchRow
+            label="Email a thank-you to the visitor"
+            description="Sends your confirmation message to the email address they entered. Their answers are not included. The form needs an Email question."
+            checked={thankYou}
+            onChange={setThankYou}
+          />
           <label>
             Keep submissions for this many days
             <input

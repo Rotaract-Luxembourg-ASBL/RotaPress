@@ -71,6 +71,8 @@ export type SubmissionDto = SubmissionSummary & {
   applicant: { name: string; email: string } | null;
   delivery: {
     id: string;
+    /** An alert to the team, or the thank-you email to the visitor. */
+    kind: "alert" | "thank_you";
     recipient: string;
     status: "pending" | "processing" | "sent" | "failed";
     attempts: number;
@@ -93,7 +95,7 @@ export type RetentionPreview = {
   count: number;
   previewToken: string;
 };
-export type FormSettingsDto = FormSettings;
+export type FormSettingsDto = FormSettings & { thankYou: boolean };
 export type FormDeletionReview = {
   id: string;
   title: string;

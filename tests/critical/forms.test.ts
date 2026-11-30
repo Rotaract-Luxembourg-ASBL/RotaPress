@@ -144,6 +144,7 @@ describe("C05 forms versions, private responses and durable notifications", () =
     expect(await forms.settings(owner, copy.id)).toEqual({
       recipients: [],
       retentionDays: null,
+      thankYou: false,
     });
     expect(
       (await forms.collection.list(owner, {})).forms.find(
@@ -618,5 +619,126 @@ describe("C05 forms versions, private responses and durable notifications", () =
         .from(formNotification)
         .where(eq(formNotification.submissionId, receipt.id)),
     ).toHaveLength(0);
+  });
+
+  it("C05 emails the visitor the confirmation message, never the answers, while the form asks for it", async () => {
+    const { owner } = await installedClub();
+    const published = await contact(owner);
+    // The visitor may also be on the team's list: both emails are kept apart.
+    expect(
+      await forms.updateSettings(owner, published.id, {
+        recipients: ["visitor@example.test"],
+        retentionDays: null,
+        thankYou: true,
+      }),
+    ).toMatchObject({ thankYou: true });
+    // A client that predates the setting changes nothing by leaving it out.
+    expect(
+      await forms.updateSettings(owner, published.id, {
+        recipients: ["visitor@example.test"],
+        retentionDays: null,
+      }),
+    ).toMatchObject({ thankYou: true });
+    const receipt = await submissions.submit(null, published.id, {
+      versionId: published.versionId,
+      requestId: randomUUID(),
+      answers: { ...contactAnswers, email: "Visitor@Example.test" },
+    });
+    const detail = await submissions.detail(owner, receipt.id);
+    expect(
+      detail.delivery.map((job) => [job.kind, job.recipient]).sort(),
+    ).toEqual([
+      ["alert", "visitor@example.test"],
+      ["thank_you", "visitor@example.test"],
+    ]);
+    // The summary counts alerts to the team only.
+    expect(detail.notifications).toMatchObject({ pending: 1 });
+    const alerts: string[] = [];
+    const thanks: { to: string; subject: string; body: string }[] = [];
+    const runner = new FormNotificationRunner(
+      db,
+      {
+        async sendSubmissionNotification(to) {
+          alerts.push(to);
+        },
+        async sendSubmissionThankYou(to, content) {
+          thanks.push({
+            to,
+            subject: content.formTitle,
+            body: content.message,
+          });
+        },
+      },
+      "http://127.0.0.1:3000",
+    );
+    expect(await runner.runBatch()).toMatchObject({ processed: 2, sent: 2 });
+    expect(alerts).toEqual(["visitor@example.test"]);
+    expect(thanks).toEqual([
+      {
+        to: "visitor@example.test",
+        subject: published.definition.title,
+        body: published.definition.successMessage,
+      },
+    ]);
+    expect(JSON.stringify(thanks)).not.toContain(contactAnswers.message);
+
+    // Turning it off stops a thank-you that is still waiting; the alert goes out.
+    const next = await submissions.submit(null, published.id, {
+      versionId: published.versionId,
+      requestId: randomUUID(),
+      answers: contactAnswers,
+    });
+    await forms.updateSettings(owner, published.id, {
+      recipients: ["visitor@example.test"],
+      retentionDays: null,
+      thankYou: false,
+    });
+    expect(await runner.runBatch()).toMatchObject({ sent: 1 });
+    expect(thanks).toHaveLength(1);
+    const stopped = (await submissions.detail(owner, next.id)).delivery.find(
+      (job) => job.kind === "thank_you",
+    );
+    expect(stopped).toMatchObject({
+      status: "failed",
+      lastErrorCode: "THANK_YOU_TURNED_OFF",
+    });
+    // It can be sent again once the form sends thank-you emails again.
+    await submissions.retryNotification(owner, next.id);
+    expect((await runner.runBatch()).sent).toBe(0);
+    await forms.updateSettings(owner, published.id, {
+      recipients: [],
+      retentionDays: null,
+      thankYou: true,
+    });
+    await submissions.retryNotification(owner, next.id);
+    expect(await runner.runBatch()).toMatchObject({ sent: 1 });
+    expect(thanks).toHaveLength(2);
+
+    // No email question answered, no thank-you: nothing is guessed.
+    const draft = await forms.create(owner, { kind: "contact" });
+    const saved = await forms.save(owner, draft.id, {
+      expectedRevision: draft.draftRevision,
+      definition: {
+        ...draft.draft,
+        fields: draft.draft.fields.map((field) =>
+          field.type === "email" ? { ...field, required: false } : field,
+        ),
+      },
+    });
+    await forms.publish(owner, draft.id, {
+      expectedRevision: saved.draftRevision,
+    });
+    await forms.updateSettings(owner, draft.id, {
+      recipients: [],
+      retentionDays: null,
+      thankYou: true,
+    });
+    const optional = await forms.publicForm(draft.id);
+    const silent = await submissions.submit(null, draft.id, {
+      versionId: optional.versionId,
+      requestId: randomUUID(),
+      answers: { name: "Synthetic visitor", message: "No address given" },
+    });
+    expect((await submissions.detail(owner, silent.id)).delivery).toEqual([]);
   });
 });

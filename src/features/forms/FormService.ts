@@ -21,6 +21,7 @@ import {
   formPublishSchema,
   formSaveSchema,
   formSettingsSchema,
+  savedFormSettings,
   starterDefinition,
 } from "./form_schemas";
 import type { FormDto, FormSettingsDto, PublicFormDto } from "./form_types";
@@ -310,10 +311,7 @@ export class FormService {
   async settings(actor: TrustedActor, id: string): Promise<FormSettingsDto> {
     z.uuid().parse(id);
     const { current: row } = await this.scope.require(actor, id, "settings");
-    return formSettingsSchema.parse({
-      recipients: row.recipients,
-      retentionDays: row.retentionDays,
-    });
+    return savedFormSettings(row);
   }
 
   async updateSettings(
@@ -335,9 +333,10 @@ export class FormService {
           "Registration responses are retained with booking history.",
           409,
         );
+      const thankYou = values.thankYou ?? scope.current.thankYou;
       await tx
         .update(form)
-        .set({ ...values, updatedAt: new Date() })
+        .set({ ...values, thankYou, updatedAt: new Date() })
         .where(
           and(eq(form.id, id), eq(form.organizationId, scope.organizationId)),
         );
@@ -347,7 +346,7 @@ export class FormService {
         action: "form.settings.updated",
         targetId: id,
       });
-      return values;
+      return { ...values, thankYou };
     };
     return executor ? apply(executor) : this.db.transaction(apply);
   }

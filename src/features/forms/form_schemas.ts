@@ -315,8 +315,27 @@ export const formSettingsSchema = z
         "Recipients must be unique.",
       ),
     retentionDays: z.int().min(1).max(36500).nullable(),
+    /**
+     * Email the confirmation message to the address the visitor entered.
+     * Leaving it out keeps the saved choice, so older clients change nothing.
+     */
+    thankYou: z.boolean().optional(),
   })
   .strict();
+/** The settings saved on a form row, in the shape every reader receives. */
+export function savedFormSettings(row: {
+  recipients: unknown;
+  retentionDays: number | null;
+  thankYou: boolean;
+}) {
+  return {
+    ...formSettingsSchema.parse({
+      recipients: row.recipients,
+      retentionDays: row.retentionDays,
+    }),
+    thankYou: row.thankYou,
+  };
+}
 export const formSubmitSchema = z
   .object({
     versionId: z.uuid(),

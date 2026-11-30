@@ -16,9 +16,10 @@ import { SubmissionRepository } from "./SubmissionRepository";
 import { submissionHash, validateAnswers } from "./form_answers";
 import {
   formDefinitionSchema,
-  formSettingsSchema,
   formSubmitSchema,
+  savedFormSettings,
 } from "./form_schemas";
+import { thankYouRecipient } from "./form_thank_you";
 import type { SubmissionReceipt } from "./form_types";
 
 /** Reused by normal submissions and capacity-bound registration in the caller's transaction. */
@@ -109,10 +110,21 @@ export class SubmissionIntake {
       submittedByUserId: applicant?.userId ?? null,
       membershipStatus,
     });
-    const settings = formSettingsSchema.parse({
-      recipients: current.recipients,
-      retentionDays: current.retentionDays,
-    });
+    const settings = savedFormSettings(current);
+    // The visitor's address comes from validated answers and receives only the
+    // club's confirmation message, queued with the response like the alerts.
+    const visitor = settings.thankYou
+      ? thankYouRecipient(definition, answers)
+      : null;
+    if (visitor)
+      await tx.insert(formNotification).values({
+        organizationId,
+        formId,
+        submissionId: submission.id,
+        recipient: visitor,
+        kind: "thank_you",
+        reviewedAt: sqlClock(),
+      });
     if (settings.recipients.length) {
       await tx.insert(formNotification).values(
         settings.recipients.map((recipient) => ({

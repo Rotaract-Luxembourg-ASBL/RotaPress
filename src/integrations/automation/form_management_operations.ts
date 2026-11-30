@@ -5,6 +5,7 @@ import { FormScopePolicy } from "@/features/forms/FormScopePolicy";
 import {
   formArchiveSchema,
   formSettingsSchema,
+  savedFormSettings,
 } from "@/features/forms/form_schemas";
 import { operation, type AutomationContext } from "./operation";
 import {
@@ -18,6 +19,7 @@ const settings = z.strictObject({
   settings: z.strictObject({
     recipients: z.array(z.email()).max(10),
     retentionDays: z.int().min(1).max(36500).nullable(),
+    thankYou: z.boolean(),
   }),
   fingerprint: z.string().length(64),
 });
@@ -44,7 +46,7 @@ export const formManagementOperations = [
       scope: "forms:settings",
       effect: "read",
       description:
-        "Read the authorized form's notification recipients and retention policy with an exact fingerprint. Recipient addresses are private operational information.",
+        "Read the authorized form's notification recipients, retention policy and whether it emails a thank-you to visitors, with an exact fingerprint. Recipient addresses are private operational information.",
       input: z.strictObject({ id: z.uuid() }),
       output: settings,
       example: { id: exampleId },
@@ -62,7 +64,7 @@ export const formManagementOperations = [
       scope: "forms:settings",
       effect: "update",
       description:
-        "Apply the explicitly requested recipients and retention policy using the current settings fingerprint. Future notification destinations change immediately; existing alerts and retained booking responses keep their native rules.",
+        "Apply the explicitly requested recipients, retention policy and thank-you email choice using the current settings fingerprint. Omitting thankYou keeps the saved choice. When on, each new response emails the form's confirmation message, never the answers, to the address the visitor entered. Future notification destinations change immediately; existing alerts and retained booking responses keep their native rules.",
       input: z.strictObject({
         id: z.uuid(),
         settings: formSettingsSchema,
@@ -99,10 +101,7 @@ export const formManagementOperations = [
             "settings",
             tx,
           );
-          const previous = formSettingsSchema.parse({
-            recipients: current.recipients,
-            retentionDays: current.retentionDays,
-          });
+          const previous = savedFormSettings(current);
           if (fingerprint(previous) !== input.expectedFingerprint)
             throw new DomainError(
               "FORM_SETTINGS_CHANGED",

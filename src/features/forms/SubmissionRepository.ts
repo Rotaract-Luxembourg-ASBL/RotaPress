@@ -165,6 +165,8 @@ export class SubmissionRepository {
           .where(
             and(
               eq(formNotification.organizationId, organizationId),
+              // The summary counts alerts to the team, not the visitor's copy.
+              eq(formNotification.kind, "alert"),
               inArray(
                 formNotification.submissionId,
                 page.map((row) => row.id),
@@ -247,15 +249,18 @@ export class SubmissionRepository {
       answers: formSubmitSchema.shape.answers.parse(submission.answers),
       membershipStatus: submission.membershipStatus,
       applicant: applicant ?? null,
-      notifications: jobs.reduce(
-        (counts, job) => {
-          counts[job.status] += 1;
-          return counts;
-        },
-        { pending: 0, processing: 0, sent: 0, failed: 0 },
-      ),
+      notifications: jobs
+        .filter((job) => job.kind === "alert")
+        .reduce(
+          (counts, job) => {
+            counts[job.status] += 1;
+            return counts;
+          },
+          { pending: 0, processing: 0, sent: 0, failed: 0 },
+        ),
       delivery: jobs.map((job) => ({
         id: job.id,
+        kind: job.kind,
         recipient: job.recipient,
         status: job.status,
         attempts: job.attempts,

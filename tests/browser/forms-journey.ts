@@ -52,7 +52,8 @@ async function runTestNotifications(origin: string) {
   const result = (await runLocalTestJobs(origin)).find(
     (r) => r.event === "form_notifications_processed",
   );
-  expect(result?.sent).toBe(1);
+  // One alert to the team and one thank-you to the visitor.
+  expect(result?.sent).toBe(2);
 }
 
 async function submissionAbuseBoundary(
@@ -307,6 +308,12 @@ export async function formsJourney({
     .getByLabel("Notification recipients", { exact: false })
     .fill(recipient);
   await page
+    .getByRole("switch", {
+      name: "Email a thank-you to the visitor",
+      exact: true,
+    })
+    .check();
+  await page
     .getByRole("button", { name: "Save settings", exact: true })
     .click();
   await expect(
@@ -512,14 +519,25 @@ export async function formsJourney({
     `${origin}/admin/forms/${form.id}/submissions/${receipt.id}`,
   );
   expect(notification).not.toContain(message);
+  // The visitor gets the form's confirmation message, never their answers.
+  const thankYou = await mailText("synthetic-contact@example.test");
+  expect(thankYou).toContain("Your message has been received.");
+  expect(thankYou).not.toContain(message);
   await reviewFormWebhook(page, form.id, receipt.id);
   await page.goto(`/admin/forms/${form.id}/submissions/${receipt.id}`);
   await expect(page.getByText(message, { exact: true })).toBeVisible();
   const detail = (await page.request
     .get(`/api/admin/forms/submissions/${receipt.id}`)
     .then((result) => result.json())) as SubmissionDto;
-  expect(detail.delivery).toHaveLength(1);
-  expect(detail.delivery[0]).toMatchObject({ status: "sent", attempts: 1 });
+  expect(
+    detail.delivery.map((job) => [job.kind, job.status, job.attempts]).sort(),
+  ).toEqual([
+    ["alert", "sent", 1],
+    ["thank_you", "sent", 1],
+  ]);
+  await expect(
+    page.getByText("Thank-you to the visitor", { exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Review status", exact: true })
     .selectOption("reviewing");

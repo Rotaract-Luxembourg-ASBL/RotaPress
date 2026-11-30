@@ -492,6 +492,7 @@ export function eventTemplateChecks(get: () => Context) {
     expect(await s.forms.settings(s.owner, copiedForm.id)).toEqual({
       recipients: [],
       retentionDays: null,
+      thankYou: false,
     });
     expect(await s.registrations.workspace(s.owner, copy.id)).toMatchObject({
       authority: "native",
