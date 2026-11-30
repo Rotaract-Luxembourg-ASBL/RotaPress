@@ -41,7 +41,7 @@ it does not require repeating unchanged application tests.
 For a focused change, use the owning test group, for example:
 
 ```sh
-node scripts/pnpm.mjs exec vitest run tests/critical/cms.test.ts -t C03
+node scripts/pnpm.mjs test:critical tests/critical/cms.test.ts -t C03
 node scripts/pnpm.mjs test:smoke tests/browser/cms.spec.ts
 ```
 

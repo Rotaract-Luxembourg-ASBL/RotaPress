@@ -21,7 +21,7 @@ import type { DatabaseEngine } from "../database_target";
 
 /*
  * MariaDB 11.4 engine module, selected by the `@engine` alias in
- * tsconfig.mariadb.json. It exports the same names as the PostgreSQL engine module
+ * db/mariadb/tsconfig.json. It exports the same names as the PostgreSQL engine module
  * so shared services compile against whichever engine the build selects. MariaDB has
  * no RETURNING for updates or ON CONFLICT, so these helpers read primary keys, lock
  * and re-read rows inside a transaction (a savepoint when already in one).

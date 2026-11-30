@@ -9,7 +9,7 @@ import {
 
 export type { Database } from "@engine";
 
-// Each build compiles one engine (tsconfig.json or tsconfig.mariadb.json).
+// Each build compiles one engine (tsconfig.json or db/mariadb/tsconfig.json).
 if (config.DATABASE_ENGINE !== databaseEngine)
   throw new Error(
     `This RotaPress build serves ${databaseEngine}; use a ${config.DATABASE_ENGINE} build or set DATABASE_ENGINE=${databaseEngine}.`,

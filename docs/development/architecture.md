@@ -22,11 +22,16 @@ src/
 db/
   schema/                Feature-owned Drizzle definitions (PostgreSQL)
   migrations/            Ordered SQL migrations and generated schema metadata
-  mariadb/               MariaDB schema, connection policy and migration stream
+  drizzle.config.ts      Drizzle Kit configuration (PostgreSQL)
+  mariadb/               MariaDB schema, connection policy, migration stream,
+                         Drizzle Kit configuration and tsconfig.json
 scripts/                 Project bootstrap, services, migrations, jobs and checks
+deploy/                  Container hosting: production and MariaDB Compose files, proxy
 tests/
   critical/              Scoped security and data-integrity checks
   browser/               Two principal browser journeys and their helpers
+  installer/             The shared-hosting installer journey
+  config/                Vitest and Playwright configuration
 public/                  Application assets, template images and asset notices
 docs/
   guides/                User and operator workflows
@@ -143,7 +148,7 @@ is never switched at runtime. MariaDB keeps its own schema modules in
 
 Each build compiles for one engine. Shared services import the schema tree through
 `@schema/*` and the engine module through `@engine`; `tsconfig.json` points both at
-PostgreSQL and `tsconfig.mariadb.json` at MariaDB, and `next.config.ts`, Vitest,
+PostgreSQL and `db/mariadb/tsconfig.json` at MariaDB, and `next.config.ts`, Vitest,
 Playwright and the jobs command select the matching configuration from
 `DATABASE_ENGINE`. The engine modules
 (`src/infrastructure/database/{postgresql,mariadb}/engine.ts`) export the same
