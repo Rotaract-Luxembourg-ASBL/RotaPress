@@ -20,6 +20,7 @@ export const stepLabels = {
   migrate: "Prepare the tables",
   save: "Save settings",
   email: "Email the setup link to the owner",
+  schedule: "Add the scheduled tasks to Cron Jobs",
 };
 const steps = {
   automatic: ["database", "accounts", "permissions", "check", "migrate", "save", "email"],
@@ -145,12 +146,13 @@ function acquire(files, now) {
 /**
  * Starts `work(step)` in the background unless a job is running. `step(id, task)`
  * marks a step running, done or failed around `task`. `labels` renames steps (for
- * example when an existing database is reused). Resolves `finished` when it ends.
+ * example when an existing database is reused); `schedule` adds the step that
+ * adds the scheduled tasks. Resolves `finished` when it ends.
  * @param {{ progress: string, lock: string }} files
- * @param {{ kind: "automatic" | "manual", labels?: Record<string, string> }} options
+ * @param {{ kind: "automatic" | "manual", labels?: Record<string, string>, schedule?: boolean }} options
  * @param {(step: (id: string, task: () => Promise<any>) => Promise<any>) => Promise<object>} work
  */
-export function startJob(files, { kind, labels = {} }, work, now = Date.now()) {
+export function startJob(files, { kind, labels = {}, schedule = false }, work, now = Date.now()) {
   acquire(files, now);
   /** @type {Job} */
   const job = {
@@ -160,7 +162,9 @@ export function startJob(files, { kind, labels = {} }, work, now = Date.now()) {
     state: "running",
     startedAt: new Date(now).toISOString(),
     heartbeatAt: new Date(now).toISOString(),
-    steps: steps[kind].map((id) => ({ id, label: labels[id] ?? stepLabels[id], status: "pending" })),
+    // The owner agreed to have the scheduled tasks added: one more step at the end.
+    steps: [...steps[kind], ...(schedule ? ["schedule"] : [])]
+      .map((id) => ({ id, label: labels[id] ?? stepLabels[id], status: "pending" })),
     failure: null,
     result: null,
   };

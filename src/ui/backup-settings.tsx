@@ -13,7 +13,7 @@ import {
   ProgressSteps,
   StatusHeader,
 } from "./settings-widgets";
-import { ago } from "./update-settings";
+import { ago } from "./time-ago";
 
 type Workspace = Extract<BackupWorkspace, { supported: true }>;
 

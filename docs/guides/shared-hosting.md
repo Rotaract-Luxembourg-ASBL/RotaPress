@@ -111,6 +111,16 @@ your account prefix. Nothing is created until you choose **Create and install**:
 | Account for installation and updates | `cpuser_rotapressmigrator` | All privileges on that database only |
 | Account for the website | `cpuser_rotapressapp` | `SELECT, INSERT, UPDATE, DELETE` only |
 
+**Scheduled tasks.** When RotaPress can read your hosting account's scheduled
+tasks from the application, the same page (and **Connect your database**) shows
+the exact lines it would add to cPanel's **Cron Jobs**: the website's scheduled
+work and the update task, each every five minutes, in a block marked
+`# BEGIN RotaPress scheduled tasks …` / `# END …`. Tick **Add these lines to Cron
+Jobs** to let the installer add them at the end. It appends only those lines and
+changes nothing else there; it never adds a task that Cron Jobs already lists, in
+any form. Leave the box unticked to add the task yourself in step 7. Hosts that do
+not let applications use `crontab` show no box.
+
 RotaPress then shows each step as it runs: create the database, create the two
 accounts, set permissions, check the database (MariaDB version, InnoDB, triggers,
 generated keys, the website account's limited privileges and protected records),
@@ -138,11 +148,14 @@ Six installation attempts are allowed per 15 minutes.
 ### 7. Finish
 
 The last page shows the installation, the database's health and the scheduled
-task, which is not set up yet:
+task:
 
-1. **Add the scheduled task.** In cPanel, open **Cron Jobs**. Under **Add New
-   Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)** and paste the
-   command shown, for example:
+1. **The scheduled task.** If you ticked **Add these lines to Cron Jobs**, the
+   page shows the lines the installer added (*Added, not run yet*); nothing else
+   to do here. Otherwise, or if adding them was not possible (the page says why),
+   add the task yourself: in cPanel, open **Cron Jobs**. Under **Add New Cron
+   Job**, choose **Once Per Five Minutes (*/5 * * * *)** and paste the command
+   shown, for example:
 
    ```sh
    curl --silent --show-error --fail --max-time 240 --config "/home/cpuser/rotapress-data/cron.curl"
@@ -162,8 +175,9 @@ task, which is not set up yet:
    arrive, the last page shows the same link, and it is saved in
    `rotapress-data/setup-link.txt` as a backup. If the hour passes, get a new
    link from the status page ([below](#if-the-setup-link-expired)).
-4. **Turn on automatic updates.** After setting up the club, open **Settings →
-   Updates** and add the update task it shows, a second line in Cron Jobs
+4. **Turn on automatic updates.** If the installer added the update task, it
+   starts on its own. Otherwise, after setting up the club, open **Settings →
+   Updates**: it can add the task for you or shows the second Cron Jobs line
    ([automatic updates](automatic-updates.md#add-the-update-task)).
 
 The installer closes once the last page is shown, and the website starts on the
@@ -195,7 +209,7 @@ links an hour and ten a day; it notes the times of these emails (no addresses) i
 `rotapress-data/setup-link-emails.json`. Each address can be entered five times a
 minute, so requests with other addresses never block the owner's. After the
 owner has set up the club, the page no longer offers new links; use
-[owner recovery](#advanced-operation) instead.
+[owner recovery](#recover-owner-access) instead.
 
 ## Existing databases and conflicts
 
@@ -296,6 +310,56 @@ never cached; nothing is placed under `public_html`.
 Docker installations do not show Backups; they use the
 [hosting guide's backup and restore](hosting.md#updates-and-backups).
 
+## Recover owner access
+
+If the owner's account may be in someone else's hands, for example on a lost
+phone or laptop that is still signed in, the owner can recover it from
+`/recovery`, without Terminal. Recovery signs the owner out on every other device
+and browser and turns off the owner's API keys and AI connections (connect them
+again under **Integrations**). The club's sign-in method, roles and members stay
+as they are.
+
+1. Open `https://your-domain/recovery`. Under **Email a recovery link**, enter
+   the owner email that was entered in the installer and choose **Email a
+   recovery link**.
+2. Open the link from that mailbox within one hour, in the browser you will use.
+   Choose **Sign in with the owner email** and sign in with the same address as
+   usual (with Google if the club allows only Google sign-in).
+3. Back on the recovery page, choose **Recover owner access**. On its next run,
+   within five minutes, the update task signs you out everywhere else. Keep the
+   page open: it then finishes by itself and opens administration.
+
+Asking for a link changes nothing. Nobody is signed out until the link is opened
+and the owner signs in with that verified address, so a person without access to
+the owner's mailbox cannot use the page against the owner. A session left signed
+in on a lost device cannot hold up the recovery either: each signed-in browser
+has its own allowance on this page, and only the browser that started a recovery
+sees it. The page shows the
+same confirmation for any address and never shows the link, which goes only to
+the owner email recorded by the installer, through the club's email service (the
+one that sends sign-in codes). That address must still belong to one verified,
+approved owner. Each link works once, and once a recovery starts every other link
+stops working. Recovery never creates an owner or changes anyone's role. The
+audit log records each link sent, each recovery started and finished.
+
+Without signing in, RotaPress sends at most three recovery links an hour and ten
+a day, and each address can be entered five times a minute. Someone who knows the
+owner email can use up that allowance. If links stop arriving, sign in with the
+owner email first and ask on the same page: a signed-in owner has a separate
+allowance (the same numbers for each signed-in browser) that nobody else can use
+up. RotaPress keeps only fingerprints of the links and the times they were sent
+(no addresses) in
+`rotapress-data/owner-recovery-links.json`, the started recovery in
+`owner-recovery-request.json` until the update task takes it, and the task's
+result in `owner-recovery-status.json`.
+
+Recovery from the page needs the update task
+([Add the update task](automatic-updates.md#add-the-update-task)): the website's
+own database account is not allowed to issue a recovery, so the task does it with
+the installer account. Without the task, or if the owner email itself is lost,
+use `recover-owner` in [Terminal](#advanced-operation) or ask your hosting
+support.
+
 ## Automated deployment from GitHub
 
 The repository's **Deploy dev** workflow deploys `main` to one site after CI
@@ -343,10 +407,14 @@ secret, keep copies off the server, and include `rotapress-data` in your host's
 own backups. Owners can also make and download backups in
 [Settings → Backups](#back-up).
 
-**Owner recovery** revokes the owner's sessions and writes a 15-minute claim to
-`rotapress-data/recovery-claim.txt`. The owner signs in again with their verified
-email, opens `/recovery` and pastes the claim. It never creates an owner or
-changes permissions.
+**Owner recovery** in Terminal works for any verified, approved owner. It
+revokes all of that owner's sessions, API keys and AI connections at once and
+writes a 15-minute claim to `rotapress-data/recovery-claim.txt`. The owner signs
+in again with their verified email, opens `/recovery` and pastes the claim (on
+shared hosting under **Have a recovery claim from Terminal?**). A claim from
+Terminal also turns sign-in with an email code back on if the club allowed only
+Google. It never creates an owner or changes permissions. Without Terminal, see
+[Recover owner access](#recover-owner-access).
 
 **Restore** goes into an **empty** database with fresh accounts (create them as in
 [Without cPanel's database tools](#without-cpanels-database-tools)), an empty
@@ -380,6 +448,9 @@ an experienced operator.
 | The install key is refused after it worked once | A key works once. Restart the application in Setup Node.js App for a new key |
 | "This setup link has expired, was replaced by a newer one or has already been used" | Email a new link from the status page ([If the setup link expired](#if-the-setup-link-expired)). Only the newest link works |
 | No email after choosing Email a new setup link | Check the spam folder and the owner email's spelling. A link sent in the last ten minutes is kept instead of replaced; ask again after ten minutes. RotaPress sends at most three links an hour and ten a day. The status page's other lines show whether the website and database work; a failing email service is the same one the installer tested with **Send test email** |
+| No email after choosing Email a recovery link | Use the owner email entered in the installer, and check the spam folder and the spelling. The link comes through the club's email service, like sign-in codes; if codes do not arrive either, check **Integrations → Email**. RotaPress sends at most three links an hour and ten a day |
+| "This recovery link has expired, was already used or belongs to another account" | A link works once, for one hour, and only after signing in with the owner email it was sent to. Starting a recovery stops every other link. Ask for a new link on `/recovery` |
+| The recovery page keeps waiting, or says the update task did not run | Recovery is finished by the update task. Check the second Cron Jobs line ([automatic updates](automatic-updates.md#add-the-update-task)), then ask for a new link. A started recovery that the task does not take within 30 minutes is dropped |
 | "the installer works only over HTTPS" | The page was opened with `http://`. Open `https://your-domain/install` |
 | HTTPS shows Unavailable | The server could not open its own address (some hosts block this). If the padlock shows in your browser, continue |
 | The website shows "Temporarily unavailable" | The database does not match the release (apply the update) or cannot be reached |
@@ -387,7 +458,10 @@ an experienced operator.
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
 | Settings → Backups says there is not enough free disk space | The backup needs about the size of the uploads plus twice the database, and 100 MB more. Download old backups and delete them in File Manager (`rotapress-data/backups`), or ask your host for more space |
 | A requested backup does not start | The update task makes it on its next run; while an update runs, it waits. Check that Settings → Updates does not say the task has stopped |
-| Settings → Updates says "The update task has stopped" | The second Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address |
+| Settings → Updates says "A scheduled task needs attention" | A Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address. If the line is gone, the page can add it again |
+| "This hosting account does not let RotaPress use crontab" or "does not let RotaPress read the scheduled tasks" | The host does not let applications change Cron Jobs. Add the lines yourself in Cron Jobs; the page shows them |
+| "… runs from Cron Jobs, but its last run did not finish" | The line exists but the task fails. RotaPress does not add another line; compare the line in Cron Jobs with the command shown and read the error cPanel emailed |
+| "Cron Jobs has a different line for this task" | A line for this installation's task exists with another schedule or command (for example typed in cPanel). RotaPress leaves it as it is and never adds a second one; compare it with the command shown and correct it in Cron Jobs |
 | After re-creating the application, the website still shows the old version | The web server (LiteSpeed) keeps the old process; Restart does not replace it. The update task ends it within five minutes ([automatic updates](automatic-updates.md#update-by-uploading-a-version)) |
 | Setup Node.js App says `shutil.Error: Destination path … already exists` | The application root of an existing application was edited. Leave it on the old folder, remove the application and create it again on the new folder ([Update](#update)) |
 
@@ -415,11 +489,22 @@ setup links or email codes.
   reach the cPanel program, so the installer says so and you create the database
   in MySQL Databases ([Without cPanel's database tools](#without-cpanels-database-tools)).
   RotaPress does not accept cPanel passwords or API tokens instead.
-- Restores and owner recovery still need Terminal or SSH. Backups on demand
+- Adding the scheduled tasks for you needs the `crontab` program to work from the
+  Node.js application. Whether it does inside CloudLinux CageFS (as on Krystal) is
+  not yet confirmed; where it does not, the installer and Settings show the Cron
+  Jobs steps instead. The tasks count as set up only once `/install` or Settings →
+  Updates has seen them run. If the scheduled tasks changed after the lines were
+  shown, nothing is added and the page asks again; a change made in cPanel in the
+  same instant as RotaPress's (crontab has no lock) could still be lost, so check
+  Cron Jobs if you edited it at that moment.
+- Restores still need Terminal or SSH. Owner recovery
+  ([Recover owner access](#recover-owner-access)), backups on demand
   ([Settings → Backups](#back-up)) and updates
   ([automatic updates](automatic-updates.md)) run from the update task. A new
   setup link before the club is set up does not need either
-  ([If the setup link expired](#if-the-setup-link-expired)).
+  ([If the setup link expired](#if-the-setup-link-expired)). Recovery from the
+  page is only for the owner email entered in the installer; another owner, or
+  an owner who lost that mailbox, needs `recover-owner` in Terminal.
 - The free-space check reads the server's disk; a hosting plan's quota may be
   lower. A backup that runs out of space stops and removes what it wrote.
 - One application process with bounded memory; no Redis, workers or extra
@@ -436,7 +521,11 @@ setup links or email codes.
   Cloudflare's abuse protection on. Setup link requests are counted per entered address; only a flood of 60
   requests a minute reaches their shared cap. Someone who knows the owner email
   can trigger the day's ten setup link emails, each replacing a link at least ten
-  minutes old. Public forms and calendar feeds keep one limit for the club
+  minutes old. Recovery link requests without signing in are counted the same
+  way (five a minute per address, 60 a minute for the club), and someone who
+  knows the owner email can use up that day's ten recovery emails, without
+  signing anyone out or stopping earlier links; a signed-in owner has a separate
+  allowance per browser. Public forms and calendar feeds keep one limit for the club
   ([rate limits](../development/security-testing.md#rate-limits-without-a-trustworthy-address)).
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when
