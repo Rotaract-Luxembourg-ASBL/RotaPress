@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
 import { compose } from "./local_common.mjs";
@@ -32,6 +34,9 @@ if (!/^[a-f0-9]{64}$/.test(process.env.ROTAPRESS_TEST_ENCRYPTION_KEY ?? ""))
 const child = spawn(
   process.execPath,
   [
+    // Logs slow requests and event-loop stalls to explain browser timeouts.
+    "--import",
+    pathToFileURL(resolve("scripts/smoke_watchdog.mjs")).href,
     "node_modules/next/dist/bin/next",
     "start",
     "--hostname",
