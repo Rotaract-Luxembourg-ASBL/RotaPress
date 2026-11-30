@@ -13,10 +13,7 @@ import type { RequestLimiter } from "@/core/RequestLimiter";
 import type { Database } from "@/infrastructure/database/client";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import { config } from "@/core/config";
-import {
-  invalidAutomationCredentials,
-  VisitorLimits,
-} from "@/core/auth/visitor_limits";
+import { VisitorLimits } from "@/core/auth/visitor_limits";
 import {
   automationScopeSchema,
   connectionInput,
@@ -149,24 +146,16 @@ export class AutomationAccess {
     request: Request,
     options: { transport: AutomationTransport; consumeQuota?: boolean },
   ): Promise<AutomationPrincipal> {
-    const quota = options.consumeQuota !== false;
-    const visitors = new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY);
-    // Behind the trusted proxy: per client address, before verification.
-    if (quota)
-      await visitors.byAddress(request.headers, {
-        scope: "automation-auth",
-        max: 240,
-        window: 60,
-      });
-    try {
-      return await this.verify(request, options);
-    } catch (error) {
-      // Without it: refused credentials share one bucket, so invented ones cannot
-      // crowd out valid ones, which keep their per-credential limits.
-      if (quota && error instanceof DomainError && error.status === 401)
-        await visitors.byInstallation(invalidAutomationCredentials);
-      throw error;
-    }
+    // Behind the trusted proxy: per client address, before verification. Without
+    // it there is no address to count, and a shared bucket would let anyone turn
+    // every refused or expired credential's 401 (and its OAuth challenge, which
+    // makes clients refresh) into a 429. Valid credentials keep their own limits.
+    if (options.consumeQuota !== false)
+      await new VisitorLimits(this.limiter, config.ROTAPRESS_PROXY).byAddress(
+        request.headers,
+        { scope: "automation-auth", max: 240, window: 60 },
+      );
+    return this.verify(request, options);
   }
 
   private async verify(

@@ -428,9 +428,11 @@ setup links or email codes.
   is proven to overwrite one. Sign-in limits count per inbox and AI clients per
   registered client, each under a larger cap for the whole club, so a flood
   against one address does not stop anyone else signing in. A flood spread over
-  many addresses can fill that cap for a minute: browsers that signed in before
-  still sign in, new ones wait. Keep the host's or Cloudflare's abuse protection
-  on. Setup link requests are counted per entered address; only a flood of 60
+  many addresses fills that cap while it lasts: browsers that signed in with an
+  email code before still get codes, new ones wait. Google sign-in has only one
+  cap for the whole club (60 starts a minute), so a flood of 61 a minute blocks
+  it for everyone, including staff who must use Google. Keep the host's or
+  Cloudflare's abuse protection on. Setup link requests are counted per entered address; only a flood of 60
   requests a minute reaches their shared cap. Someone who knows the owner email
   can trigger the day's ten setup link emails, each replacing a link at least ten
   minutes old. Public forms and calendar feeds keep one limit for the club

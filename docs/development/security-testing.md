@@ -83,15 +83,16 @@ against the cap. Keys anyone can invent share one small bucket instead.
 | OAuth authorize, token, revoke | 30, 20, 30 a minute         | the same per registered client               | 300, 200, 300 a minute     |
 | OAuth, unregistered client ids | (per address, above)        | 30 a minute for all of them together         | (counted in the row above) |
 | OAuth protocol, all steps      | 120 a minute                | per client, above                            | above                      |
-| Automation credential check    | 240 a minute                | refused credentials: 240 a minute together   | none                       |
+| Automation credential check    | 240 a minute                | none before verification (own key limits)    | none                       |
 
 An inbox is the address trimmed and lowercased, without a `+tag`, and without
 dots for Gmail, so aliases share one inbox's allowance. That key is only for
 counting, never for sending, and buckets store an HMAC of it with a key derived
 from the server secret. The limit counts the inbox a visitor entered whether or
 not it has an account, and the refusal has one wording, so neither reveals an
-account. A valid credential never touches the shared refused-credential bucket;
-its own key and connection limits apply after verification.
+account. Automation credentials are not counted before verification: a valid
+one keeps its own key and connection limits, and a refused or expired one always
+gets its 401 with the OAuth challenge that makes clients refresh.
 
 Email codes have eight digits and allow three guesses each. Without a trusted
 address the caps for the whole club bound guessing across accounts: at most
@@ -99,14 +100,17 @@ min(100, 3 × 30) = 90 guesses a minute, about a 0.13% chance a day of guessing
 some account's code, against 1.44% for six-digit codes behind the former
 shared bucket of 10 verifications a minute. One account allows at most 30 guesses
 an hour. Someone who knows an address can still hold that one inbox at its
-limit, and a flood spread over many inboxes can fill a cap for a minute.
+limit, and a flood spread over many inboxes fills a cap for as long as it lasts.
 
 After a successful email sign-in the browser keeps a signed known-device cookie
 (`rotapress_known_device`, HttpOnly, path `/api/auth`, 180 days) for that inbox.
-It skips only the installation-wide email caps, so members can still sign in from
-their usual browser during such a flood; their inbox limits still apply, and it
-grants no access. New browsers and new members are the remaining case for host-
-or CDN-level abuse protection.
+It skips only the installation-wide email caps, so members can still sign in with
+an email code from their usual browser during such a flood; their inbox limits
+still apply, and it grants no access. Google sign-in has no such path: starting
+it has one cap of 60 a minute for the whole club, with no target to count, so 61
+requests a minute block Google sign-in for everyone, including staff who must use
+Google, for as long as the flood lasts. New browsers, new members and Google
+sign-in are the remaining cases for host- or CDN-level abuse protection.
 
 The application limiter keeps its rows in Better Auth's `rate_limit` table, and
 Better Auth deletes rows older than its longest rule window whenever one of its

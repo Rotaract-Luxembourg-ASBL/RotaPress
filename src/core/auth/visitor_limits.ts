@@ -18,10 +18,12 @@ export type Bucket = Quota & { scope: string };
  * arrives from the same address. A per-address bucket would then be one bucket for
  * the whole club. Instead each target a request names (an inbox, a registered
  * OAuth client) gets its own buckets, under a larger cap for the installation.
- * Keys an attacker can invent freely (unknown OAuth clients, invalid credentials)
- * share one small bucket, so they cannot use up what genuine targets rely on.
- * One visitor can still fill an installation-wide cap by spreading requests over
- * many inboxes; that remaining case needs host- or CDN-level abuse protection.
+ * Unregistered OAuth client ids share one small bucket, so invented ids cannot
+ * use up what registered clients rely on. Automation credentials are not counted
+ * before verification: valid ones keep their own limits, and a refused one keeps
+ * its 401. One visitor can still fill an installation-wide cap while a flood
+ * lasts (email codes from new browsers, Google sign-in); that remaining case
+ * needs host- or CDN-level abuse protection.
  */
 
 /** Better Auth's per-address rules behind the trusted proxy, unchanged. */
@@ -71,13 +73,6 @@ export const unknownOAuthClients: Bucket = {
   scope: "oauth-unknown-client",
   window: 60,
   max: 30,
-};
-
-/** Without the trusted proxy: every refused automation credential, together. */
-export const invalidAutomationCredentials: Bucket = {
-  scope: "automation-auth-invalid",
-  window: 60,
-  max: 240,
 };
 
 /** A refusal that names the bucket, so callers can say how long to wait. */

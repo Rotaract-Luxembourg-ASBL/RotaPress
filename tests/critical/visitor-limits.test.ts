@@ -74,14 +74,21 @@ function emailLimits(proxy: "none" | "trusted" = "none") {
     true,
   );
   let reached = 0;
+  // Better Auth's answer: success, or a refused code (wrong, expired, used up).
+  let answer = 200;
   const next = async () => {
     reached += 1;
-    return Response.json({ success: true });
+    return answer === 200
+      ? Response.json({ success: true })
+      : Response.json({ code: "INVALID_OTP" }, { status: answer });
   };
   return {
     limiter,
     codes,
     reached: () => reached,
+    answerWith: (status: number) => {
+      answer = status;
+    },
     send: (email: unknown, cookie?: string) =>
       codes.handle(codeRequest(email, sendPath, cookie), next),
     verify: (email: unknown, cookie?: string) =>
@@ -247,6 +254,26 @@ describe("C15 visitor limits without a trustworthy client address", () => {
     expect(refused.headers.get("retry-after")).toBe("3600");
     expect((await refused.json()).message).toContain("Wait up to an hour");
     expect((await limits.send("member@example.test")).status).toBe(200);
+  });
+
+  it("C02 only a successful sign-in sets the known-device cookie", async () => {
+    const limits = emailLimits();
+    // A wrong guess must never mint a cookie: it would lift the shared caps
+    // that bound guessing across accounts.
+    for (const status of [400, 401, 403, 429, 500]) {
+      limits.answerWith(status);
+      const refused = await limits.verify("owner@example.test");
+      expect(refused.status).toBe(status);
+      expect(refused.headers.get("set-cookie")).toBeNull();
+    }
+    limits.answerWith(200);
+    const signedIn = await limits.verify("owner@example.test");
+    expect(signedIn.headers.get("set-cookie")).toMatch(
+      /^rotapress_known_device=/,
+    );
+    // Sending a code never sets it either.
+    const sent = await limits.send("owner@example.test");
+    expect(sent.headers.get("set-cookie")).toBeNull();
   });
 
   it("C02 a full installation cap refuses before counting the target, and a known device still signs in", async () => {

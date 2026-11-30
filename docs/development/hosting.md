@@ -105,9 +105,12 @@ edge that overwrites that header. Forwarding chains are ignored. Otherwise leave
 automation limits count per target instead (the inbox or registered OAuth client
 a request names) under a larger cap for the whole installation. A flood against
 one inbox or client no longer blocks anyone else. A visitor who spreads requests
-over many inboxes can still fill a cap for the whole club for a minute; browsers
-that signed in before keep signing in, but new browsers wait. Keep the host's or
-CDN's abuse protection on. See
+over many inboxes can still fill a cap for the whole club while the flood lasts:
+browsers that signed in with an email code before keep getting codes, but new
+browsers wait. Google sign-in has only one cap for the whole club (60 starts a
+minute), so 61 requests a minute block it for everyone, including staff who must
+use Google, while the flood lasts. Keep the host's or CDN's abuse protection on.
+See
 [rate limits without a trustworthy address](security-testing.md#rate-limits-without-a-trustworthy-address).
 Never expose a trusted-mode app port directly. Validate any additional proxy/CDN
 trust boundary.

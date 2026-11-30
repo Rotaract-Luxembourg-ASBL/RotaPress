@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { eq, like } from "drizzle-orm";
+import { count, eq, like } from "drizzle-orm";
 import {
   afterAll,
   beforeAll,
@@ -270,11 +270,20 @@ describe("C02 email codes on shared hosting", () => {
     const device = await signIn(member);
     const victim = `owner-${unique()}@example.test`;
     expect((await sendCode(victim)).status).toBe(200);
-    for (let index = 0; index < 10; index += 1)
+    for (let index = 0; index < 10; index += 1) {
+      const wrong = await auth("/sign-in/email-otp", {
+        email: victim,
+        otp: "00000000",
+      });
+      expect(wrong.ok).toBe(false);
+      expect(wrong.status).not.toBe(429);
+      // A wrong code never mints a known-device cookie for the inbox.
       expect(
-        (await auth("/sign-in/email-otp", { email: victim, otp: "00000000" }))
-          .status,
-      ).not.toBe(429);
+        wrong.headers
+          .getSetCookie()
+          .some((cookie) => cookie.startsWith("rotapress_known_device=")),
+      ).toBe(false);
+    }
     const guessed = await auth("/sign-in/email-otp", {
       email: victim,
       otp: "00000000",
@@ -341,19 +350,19 @@ describe("C14 OAuth clients and automation credentials on shared hosting", () =>
     expect((await oauth("/oauth2/token", client)).status).toBe(429);
   });
 
-  it("refused automation credentials share one bucket", async () => {
+  it("refused automation credentials keep their 401 however many arrive", async () => {
     const invented = () => `Bearer rp_${randomBytes(24).toString("base64url")}`;
-    await expect(authenticate(invented())).rejects.toMatchObject({
-      code: "AUTOMATION_AUTH_REQUIRED",
-      status: 401,
-    });
-    const shared = appKey("automation-auth-invalid", "installation");
-    expect(await bucket(shared)).toBe(1);
-    await fill(shared, 240);
-    await expect(authenticate(invented())).rejects.toMatchObject({
-      code: "RATE_LIMITED",
-      status: 429,
-    });
+    for (let index = 0; index < 250; index += 1)
+      await expect(authenticate(invented())).rejects.toMatchObject({
+        code: "AUTOMATION_AUTH_REQUIRED",
+        status: 401,
+      });
+    // Nothing was counted before verification.
+    const [{ rows } = { rows: 0 }] = await migrator
+      .select({ rows: count() })
+      .from(rateLimit)
+      .where(like(rateLimit.key, "app:automation-auth%"));
+    expect(rows).toBe(0);
   });
 });
 
