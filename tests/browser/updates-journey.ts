@@ -6,21 +6,61 @@ import { expect, type Page } from "@playwright/test";
  * B01 Settings → Updates, against the synthetic release and data folders that
  * scripts/smoke_server.mjs prepares (a shared-hosting installation's shape). The
  * test writes the updater's status itself; nothing is downloaded or installed.
+ * The scheduled tasks are added to the server's stand-in crontab, never a real one.
  */
 
 const data = resolve(".local", "smoke-updates", "rotapress-data");
+// The stand-in crontab that scripts/smoke_server.mjs prepares (tests/release/fake-crontab.mjs).
+const crontab = resolve(".local", "smoke-updates", "crontab", "crontab.txt");
+const unrelated = 'MAILTO=""\n15 3 * * * /usr/local/bin/other-task\n';
+
+/** Settings → Updates adds both scheduled tasks after the owner reads the exact lines. */
+async function scheduledTasksJourney(owner: Page) {
+  const panel = owner.getByRole("region", { name: "Set up the scheduled tasks", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-task="jobs"]')).toContainText("Not set up yet.");
+  await expect(panel.locator('[data-task="update"]')).toContainText("Not set up yet.");
+  const lines = panel.getByLabel("Lines RotaPress will add", { exact: true });
+  await expect(lines).toContainText("# BEGIN RotaPress scheduled tasks for ");
+  await expect(lines).toContainText('*/5 * * * * curl --silent --show-error --fail --max-time 240 --config "');
+  await expect(lines).toContainText('rotapress.mjs" update --scheduled --data "');
+  // The manual steps stay one click away, with both commands.
+  await panel.getByText("Add them yourself in cPanel", { exact: true }).click();
+  await expect(panel.getByRole("textbox", { name: "Update task command", exact: true })).toHaveValue(/rotapress\.mjs" update --scheduled --data "/u);
+  await expect(panel.getByRole("textbox", { name: "Website jobs command", exact: true })).toHaveValue(/cron\.curl"$/u);
+  for (const width of [1440, 390]) {
+    await owner.setViewportSize({ width, height: 1000 });
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await panel.screenshot({ path: `.local/scheduled-tasks-${width === 1440 ? "desktop" : "phone"}.png` });
+  }
+  await owner.setViewportSize({ width: 1440, height: 1000 });
+  const add = panel.getByRole("button", { name: "Add these lines to Cron Jobs", exact: true });
+  await add.focus();
+  await owner.keyboard.press("Enter");
+  await expect(panel.getByText(/^RotaPress added the scheduled tasks to your hosting account's Cron Jobs and changed nothing else there\. This page shows when they have run\.$/u)).toBeVisible();
+  // Every line already there stays byte for byte; the block follows once.
+  const saved = readFileSync(crontab, "utf8");
+  expect(saved.startsWith(unrelated)).toBe(true);
+  expect(saved.match(/cron\.curl/gu)).toHaveLength(1);
+  expect(saved.match(/update --scheduled/gu)).toHaveLength(1);
+  // Added, never claimed as working: both wait for their first run.
+  await expect(panel.locator('[data-task="jobs"]')).toContainText("Added to Cron Jobs less than a minute ago; it has not run yet.");
+  await expect(add).toHaveCount(0);
+  await owner.reload();
+  await expect(owner.locator('[data-task="update"]')).toContainText("it has not run yet.");
+  await expect(owner.getByRole("button", { name: "Add these lines to Cron Jobs", exact: true })).toHaveCount(0);
+}
 
 export async function updateSettingsJourney(owner: Page) {
-  rmSync(join(data, "update-status.json"), { force: true });
-  rmSync(join(data, "update-request.json"), { force: true });
-  rmSync(join(data, "update-settings.json"), { force: true });
+  for (const file of ["update-status.json", "update-request.json", "update-settings.json", "scheduled-jobs.json", "scheduled-tasks.json"])
+    rmSync(join(data, file), { force: true });
+  writeFileSync(crontab, unrelated);
   await owner.goto("/admin/settings");
   await owner.getByRole("button", { name: "Updates", exact: true }).click();
   await expect(owner.getByRole("heading", { name: "Keep RotaPress up to date", exact: true })).toBeVisible();
   await expect(owner.getByText("RotaPress 0.1.0", { exact: true })).toBeVisible();
   await expect(owner.getByText("RotaPress has not checked for updates yet.")).toBeVisible();
-  await expect(owner.getByRole("heading", { name: "Add the update task", exact: true })).toBeVisible();
-  await expect(owner.getByRole("textbox", { name: "Update task command", exact: true })).toHaveValue(/rotapress\.mjs" update --scheduled --data "/u);
+  await scheduledTasksJourney(owner);
 
   const automatic = owner.getByLabel("Install new versions automatically", { exact: true });
   await expect(automatic).toBeChecked();
@@ -37,9 +77,10 @@ export async function updateSettingsJourney(owner: Page) {
   await expect(owner.getByRole("button", { name: "Check for updates", exact: true })).toBeDisabled();
   expect(JSON.parse(readFileSync(join(data, "update-request.json"), "utf8")).action).toBe("check");
 
-  // The update task took the request and found a new version.
+  // Both tasks ran: the update task took the request and found a new version.
   rmSync(join(data, "update-request.json"), { force: true });
   const now = new Date().toISOString();
+  writeFileSync(join(data, "scheduled-jobs.json"), JSON.stringify({ lastSucceededAt: now, lastOutcome: "succeeded" }));
   writeFileSync(join(data, "update-status.json"), JSON.stringify({
     format: 1, taskSeenAt: now, layout: "stable", signing: true,
     lastCheck: { at: now, outcome: "available", message: "RotaPress 0.2.0 is available." },
@@ -50,7 +91,7 @@ export async function updateSettingsJourney(owner: Page) {
   await owner.goto("/admin/settings?tab=updates");
   await expect(owner.getByText("RotaPress 0.2.0 is available.", { exact: true })).toBeVisible();
   await expect(owner.getByText("Went back to the previous version", { exact: true })).toBeVisible();
-  await expect(owner.getByRole("heading", { name: "Add the update task", exact: true })).toHaveCount(0);
+  await expect(owner.getByRole("heading", { name: "Set up the scheduled tasks", exact: true })).toHaveCount(0);
   for (const width of [1440, 390]) {
     await owner.setViewportSize({ width, height: 1000 });
     expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -68,6 +68,7 @@ pre{padding:.75rem;white-space:pre-wrap;word-break:break-all;margin:.5rem 0}fiel
 progress{width:100%;height:.6rem;margin-top:.5rem}
 .check-label{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check-label input{width:auto;margin-top:.3rem;min-width:1.1rem;min-height:1.1rem}
 ol.instructions{padding-left:1.25rem}ol.instructions li{margin:.35rem 0}
+legend{font-size:1.15rem;font-weight:700;padding:0;margin:1.75rem 0 .5rem}.schedule-offer pre{max-height:12rem;overflow:auto}
 .copy-row{display:flex;gap:.5rem;align-items:flex-start}.copy-row pre{flex:1;margin:0}.copy-row button{margin:0;padding:.45rem .8rem;min-height:2.25rem}
 details{margin:.5rem 0 0}details summary{cursor:pointer;color:#2457c5;font-size:.9rem}details p{font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;color:#3e4554}
 .test-result{margin:.75rem 0 0;font-weight:600}.test-pass{color:#1f5130}.test-fail{color:#7a1a12}.email-test{margin-top:1rem}.email-test button{margin-top:0}
@@ -149,6 +150,30 @@ ${emailFields(values, emailTest)}
 </form>`);
 }
 
+/**
+ * Opt-in, inside the form that installs: the installer adds RotaPress's scheduled
+ * tasks to Cron Jobs at the end, showing first exactly which lines it appends.
+ * Shown only when the hosting account's crontab can be read here.
+ */
+function scheduleOffer(schedule, chosen) {
+  if (!schedule?.available) return "";
+  if (!schedule.consent)
+    return `<h2>Scheduled tasks</h2><p class="hint">Cron Jobs already lists RotaPress's scheduled tasks for this installation, so the installer does not add them again.</p>`;
+  const both = schedule.consent.tasks.length > 1;
+  return `<fieldset class="schedule-offer" aria-describedby="schedule-about">
+<legend>Scheduled tasks</legend>
+<input type="hidden" name="scheduleOffered" value="1">
+<input type="hidden" name="scheduleTasks" value="${escape(schedule.consent.tasks.join(","))}">
+<input type="hidden" name="scheduleFingerprint" value="${escape(schedule.consent.fingerprint)}">
+<p id="schedule-about">RotaPress needs ${both
+    ? "two tasks that run every five minutes: one runs the website's scheduled work (emails, calendar imports and scheduled publication), the other installs updates and makes backups"
+    : "a task that runs every five minutes for the website's scheduled work (emails, calendar imports and scheduled publication)"}. The installer can add ${both ? "them" : "it"} to your hosting account's <strong>Cron Jobs</strong> when it finishes. It appends exactly these lines and changes nothing else there:</p>
+<pre id="schedule-lines">${escape(schedule.lines.join("\n"))}</pre>
+<label class="check-label"><input type="checkbox" name="schedule" value="yes"${chosen ? " checked" : ""}> <span>Add these lines to Cron Jobs</span></label>
+<p class="hint">You can see and delete them later in cPanel → Cron Jobs. Without this, the last page shows how to add the task yourself.</p>
+</fieldset>`;
+}
+
 const resourceRow = (label, name, status) =>
   `<div class="resource"><dt>${escape(label)}</dt><dd><code>${escape(name)}</code> · ${escape(status)}</dd></div>`;
 
@@ -162,7 +187,7 @@ ${[["Website address", values.siteUrl], ["Club name", values.clubName], ["Owner 
 </section>`;
 
 /** Step 3: what automatic setup will create or reuse, shown before anything changes. */
-export function reviewPage({ plan, values, errors, csrf }) {
+export function reviewPage({ plan, values, errors, csrf, schedule, chosen }) {
   const { names, database, accounts, problems } = plan;
   const status = {
     create: "New",
@@ -183,6 +208,7 @@ export function reviewPage({ plan, values, errors, csrf }) {
     : `<form method="post" action="/install/provision">
 ${csrfField(csrf)}
 ${reuse}
+${scheduleOffer(schedule, chosen)}
 <div class="actions"><button type="submit">Create and install</button><a href="/install/details">Back</a></div>
 <p class="hint">Only this button creates anything in your hosting account. Creating the database and preparing its tables can take a minute.</p>
 </form>
@@ -212,7 +238,7 @@ export const technicalDetails = (detail) =>
  * the names for this hosting account when its cPanel prefix is known, so each step
  * shows exactly what to type.
  */
-export function manualPage({ values, errors, csrf, reason, detail }) {
+export function manualPage({ values, errors, csrf, reason, detail, schedule, chosen }) {
   const names = {
     database: values.databaseName || "cpuser_rotapress",
     migrator: values.migratorUser || "cpuser_rotapressmigrator",
@@ -246,6 +272,7 @@ ${field("migratorUser", "Installation account", values, { hint: known ? "Filled 
 ${field("migratorPassword", "Installation account password", values, { type: "password", autocomplete: "new-password", hint: `The password you generated for ${short(names.migrator)}.` })}
 ${field("runtimeUser", "Website account", values, { hint: known ? "Filled in for your account." : "Only SELECT, INSERT, UPDATE and DELETE, for example cpuser_rotapressapp." })}
 ${field("runtimePassword", "Website account password", values, { type: "password", autocomplete: "new-password", hint: `The password you generated for ${short(names.runtime)}.` })}
+${scheduleOffer(schedule, chosen)}
 <div class="actions"><button type="submit">Check and install</button><a href="/install/review">Back</a></div>
 </form>`);
 }

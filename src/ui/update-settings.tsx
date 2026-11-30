@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
+import { ScheduledTasks } from "./scheduled-tasks";
+import { ago } from "./time-ago";
 
 type Workspace = Extract<UpdateWorkspace, { supported: true }>;
 
@@ -28,14 +30,6 @@ const emailed: Record<string, string> = {
   failed: " The email to the owner could not be sent.",
   skipped: "",
 };
-
-export function ago(iso: string, now: number) {
-  const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
-  if (minutes < 1) return "less than a minute ago";
-  if (minutes < 120) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
-}
 
 function Summary({ data }: { data: Workspace }) {
   if (data.running)
@@ -79,78 +73,19 @@ function Summary({ data }: { data: Workspace }) {
   );
 }
 
-function TaskSetup({ data, now }: { data: Workspace; now: number }) {
-  const [copied, setCopied] = useState(false);
-  if (data.layout === "single")
-    return (
-      <section className="panel form-stack">
-        <h2>Move to automatic updates</h2>
-        <p>
-          This website runs from a release folder chosen in Setup Node.js App.
-          Automatic updates need the RotaPress application folder, which never
-          changes when RotaPress updates. Follow “Move to automatic updates” in
-          the automatic updates guide once; it takes a few minutes in File Manager
-          and Setup Node.js App.
-        </p>
-      </section>
-    );
-  if (data.task.state === "ok") return null;
+/** Installations from before the application folder move once; the update task needs it. */
+function MoveNotice({ data }: { data: Workspace }) {
+  if (data.layout !== "single") return null;
   return (
     <section className="panel form-stack">
-      <h2>
-        {data.task.state === "missing"
-          ? "Add the update task"
-          : "The update task has stopped"}
-      </h2>
+      <h2>Move to automatic updates</h2>
       <p>
-        {data.task.state === "missing"
-          ? "Updates run from a scheduled task, separate from the website, so the website never holds the database account that can change tables. Add it once in cPanel:"
-          : `The update task last ran ${ago(data.task.lastRunAt ?? new Date(now).toISOString(), now)}; it should run every five minutes. In cPanel, check that it is still listed:`}
+        This website runs from a release folder chosen in Setup Node.js App.
+        Automatic updates need the RotaPress application folder, which never
+        changes when RotaPress updates. Follow “Move to automatic updates” in
+        the automatic updates guide once; it takes a few minutes in File Manager
+        and Setup Node.js App.
       </p>
-      {data.task.command ? (
-        <>
-          <ol>
-            <li>Open Cron Jobs.</li>
-            <li>
-              Under Add New Cron Job, choose Once Per Five Minutes (*/5 * * *
-              *).
-            </li>
-            <li>Paste this command and choose Add New Cron Job.</li>
-          </ol>
-          <label>
-            Update task command
-            <textarea
-              className="settings-command"
-              readOnly
-              rows={3}
-              value={data.task.command}
-              onFocus={(event) => event.target.select()}
-            />
-          </label>
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                void navigator.clipboard
-                  ?.writeText(data.task.command ?? "")
-                  .then(() => setCopied(true))
-              }
-            >
-              {copied ? "Copied" : "Copy command"}
-            </button>
-            <span className="small muted">
-              The command holds no password. Come back after five minutes.
-            </span>
-          </div>
-        </>
-      ) : (
-        <p className="field-help">
-          {data.canManage
-            ? "Follow “Add the update task” in the automatic updates guide for the command."
-            : "The club's owner adds this task in the hosting panel."}
-        </p>
-      )}
     </section>
   );
 }
@@ -342,7 +277,8 @@ export function UpdateSettings({
           owner receives an email after every update or problem.
         </p>
       </div>
-      <TaskSetup data={data} now={now} />
+      <MoveNotice data={data} />
+      <ScheduledTasks now={now} />
     </section>
   );
 }

@@ -1,0 +1,273 @@
+"use client";
+import { useState } from "react";
+import type { ScheduleWorkspace } from "@/core/installation/ScheduledTaskService";
+import type { ScheduleResult } from "@/infrastructure/hosting/hosting_schedule";
+import { errorMessage, request, useResource } from "./api";
+import { Notice } from "./primitives";
+import { ago } from "./time-ago";
+
+/*
+ * Settings → Updates: RotaPress's scheduled tasks in the hosting account's Cron
+ * Jobs. Shown while a task has not run recently. Owners can let RotaPress add the
+ * missing tasks after reading the exact lines, or copy the commands into cPanel.
+ * A task counts as set up only once it has run.
+ */
+
+type Workspace = Extract<ScheduleWorkspace, { supported: true }>;
+type Task = Workspace["tasks"][number];
+
+const names: Record<
+  Task["id"],
+  { title: string; purpose: string; field: string }
+> = {
+  jobs: {
+    title: "Website jobs",
+    purpose: "Sends emails, imports calendars and publishes scheduled pages.",
+    field: "Website jobs command",
+  },
+  update: {
+    title: "Updates and backups",
+    purpose: "Installs new versions and makes the backups you ask for.",
+    field: "Update task command",
+  },
+};
+
+function taskStatus(task: Task, now: number) {
+  if (task.state === "ok")
+    return `Last ran ${ago(task.lastRunAt ?? new Date(now).toISOString(), now)}.`;
+  if (task.state === "late")
+    return `Last ran ${ago(task.lastRunAt ?? new Date(now).toISOString(), now)}; it should run every five minutes.`;
+  if (task.state === "failing")
+    return "The last run did not finish. cPanel emails the details to the Cron Email address on its Cron Jobs page.";
+  if (task.crontab === "listed")
+    return task.addedAt
+      ? `Added to Cron Jobs ${ago(task.addedAt, now)}; it has not run yet.`
+      : "Listed in Cron Jobs; it has not run yet.";
+  if (task.crontab === "other")
+    return "Cron Jobs has a different line for this task; it has not run yet.";
+  return "Not set up yet.";
+}
+
+const together = (tasks: Task[]) =>
+  tasks.map((task) => names[task.id].title).join(" and ");
+
+function CommandField({ label, command }: { label: string; command: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="form-stack">
+      <label>
+        {label}
+        <textarea
+          className="settings-command"
+          readOnly
+          rows={3}
+          value={command}
+          onFocus={(event) => event.target.select()}
+        />
+      </label>
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button button-outline"
+          onClick={() =>
+            void navigator.clipboard
+              ?.writeText(command)
+              .then(() => setCopied(true))
+          }
+        >
+          {copied ? "Copied" : `Copy ${label.toLowerCase()}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ScheduledTasks({ now }: { now: number }) {
+  const { data, error, refresh } = useResource<ScheduleWorkspace>(
+    "/api/admin/settings/updates/schedule",
+  );
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ScheduleResult | null>(null);
+  const [failure, setFailure] = useState("");
+  if (error)
+    return (
+      <section className="panel form-stack">
+        <h2>Scheduled tasks</h2>
+        <Notice>{error}</Notice>
+      </section>
+    );
+  if (!data?.supported) return null;
+  const attention = data.tasks.filter((task) => task.state !== "ok");
+  if (!attention.length) return null;
+  const crontab = data.crontab;
+  const offer = crontab?.available && crontab.consent ? crontab : null;
+  const other = attention.filter((task) => task.crontab === "other");
+  const listed = attention.filter(
+    (task) => task.state === "missing" && task.crontab === "listed",
+  );
+  const manual = attention.filter(
+    (task) => task.command && task.crontab !== "listed",
+  );
+  // The manual steps open when RotaPress cannot add the tasks, or adding them just failed.
+  const manualOpen =
+    !offer || Boolean(result && !["added", "nothing"].includes(result.outcome));
+
+  async function add(
+    consent: NonNullable<NonNullable<typeof offer>["consent"]>,
+  ) {
+    setBusy(true);
+    setFailure("");
+    setResult(null);
+    try {
+      const answer = await request<{ result: ScheduleResult }>(
+        "/api/admin/settings/updates/schedule",
+        {
+          method: "POST",
+          body: JSON.stringify(consent),
+        },
+      );
+      setResult(answer.result);
+      refresh();
+    } catch (cause) {
+      setFailure(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      className="panel form-stack"
+      aria-labelledby="scheduled-tasks-heading"
+    >
+      <h2 id="scheduled-tasks-heading">
+        {attention.some((task) => task.state === "missing")
+          ? "Set up the scheduled tasks"
+          : "A scheduled task needs attention"}
+      </h2>
+      <p>
+        {data.tasks.length > 1
+          ? "RotaPress needs two tasks in your hosting account's Cron Jobs. Each runs every five minutes, separately from the website:"
+          : "RotaPress needs a task in your hosting account's Cron Jobs that runs every five minutes, separately from the website:"}
+      </p>
+      <dl className="settings-facts">
+        {data.tasks.map((task) => (
+          <div key={task.id} data-task={task.id} data-state={task.state}>
+            <dt>{names[task.id].title}</dt>
+            <dd>
+              {names[task.id].purpose} <strong>{taskStatus(task, now)}</strong>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {!data.canManage && (
+        <p className="field-help">
+          The club&apos;s owner sets up these tasks in the hosting panel.
+        </p>
+      )}
+      {result && (
+        <Notice
+          kind={
+            result.outcome === "added" || result.outcome === "nothing"
+              ? "success"
+              : "error"
+          }
+        >
+          {result.message}
+          {result.outcome === "added"
+            ? result.added.length === 1
+              ? " This page shows when it has run."
+              : " This page shows when they have run."
+            : ""}
+          {result.detail ? ` Technical details: ${result.detail}` : ""}
+        </Notice>
+      )}
+      {failure && <Notice>{failure}</Notice>}
+      {offer?.consent && (
+        <div className="form-stack">
+          <h3>
+            Let RotaPress add {offer.consent.tasks.length > 1 ? "them" : "it"}
+          </h3>
+          <p>
+            RotaPress can add{" "}
+            {offer.consent.tasks.length > 1 ? "both tasks" : "the missing task"}{" "}
+            to Cron Jobs for you. It appends exactly these lines and changes
+            nothing else there:
+          </p>
+          <pre
+            className="settings-command settings-lines"
+            aria-label="Lines RotaPress will add"
+          >
+            {offer.lines.join("\n")}
+          </pre>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button-accent"
+              disabled={busy}
+              onClick={() => offer.consent && void add(offer.consent)}
+            >
+              {busy ? "Adding…" : "Add these lines to Cron Jobs"}
+            </button>
+            <span className="small muted">
+              You can see and delete them later in cPanel → Cron Jobs.
+            </span>
+          </div>
+        </div>
+      )}
+      {crontab && !crontab.available && (
+        <Notice kind="info">
+          {crontab.reason} Add the {attention.length > 1 ? "tasks" : "task"}{" "}
+          yourself in cPanel as shown below.
+          {crontab.detail ? ` Technical details: ${crontab.detail}` : ""}
+        </Notice>
+      )}
+      {other.length > 0 && (
+        <Notice kind="info">
+          Cron Jobs already has a line for {together(other)} that differs from
+          RotaPress&apos;s command, for example one added in cPanel. RotaPress
+          leaves it as it is. If the task does not run, compare that line with
+          the command below in cPanel → Cron Jobs.
+        </Notice>
+      )}
+      {listed.length > 0 && data.canManage && (
+        <p className="field-help">
+          Cron Jobs lists {together(listed)}. If it has not run ten minutes
+          after it was added, check the line in cPanel → Cron Jobs; cPanel
+          emails errors to the Cron Email address at the top of that page.
+        </p>
+      )}
+      {data.canManage && manual.length > 0 && (
+        <details className="settings-manual" open={manualOpen}>
+          <summary>
+            Add {manual.length > 1 ? "them" : "it"} yourself in cPanel
+          </summary>
+          <ol>
+            <li>In cPanel, open Cron Jobs.</li>
+            <li>
+              Under Add New Cron Job, choose Once Per Five Minutes (*/5 * * *
+              *).
+            </li>
+            <li>
+              Paste the command and choose Add New Cron Job
+              {manual.length > 1
+                ? "; then do the same with the second command"
+                : ""}
+              .
+            </li>
+          </ol>
+          {manual.map((task) => (
+            <CommandField
+              key={task.id}
+              label={names[task.id].field}
+              command={task.command ?? ""}
+            />
+          ))}
+          <p className="small muted">
+            The commands hold no password. Come back after five minutes.
+          </p>
+        </details>
+      )}
+    </section>
+  );
+}

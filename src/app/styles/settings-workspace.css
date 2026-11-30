@@ -138,6 +138,27 @@
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
+.settings-lines {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #dfe4e0;
+  border-radius: 0.5rem;
+  background: #f4f6f4;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.settings-manual {
+  display: grid;
+  gap: 0.75rem;
+}
+.settings-manual summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.settings-manual ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
 .backup-list {
   display: grid;
   margin: 0;

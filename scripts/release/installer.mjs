@@ -3,6 +3,7 @@ import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { userInfo } from "node:os";
 import { cpanelClient, findUapi, processesArePrivate } from "./cpanel.mjs";
+import { addToCrontab, describeOutcome, inspectCrontab, taskIds } from "./crontab.mjs";
 import { sendSetupEmail, sendTestEmail } from "./owner_email.mjs";
 import { httpsToken, runHostingChecks } from "./hosting_checks.mjs";
 import { failureMessage, InstallBusy, InstallFailure, readJob, startJob } from "./install_job.mjs";
@@ -20,6 +21,7 @@ import { detailsPage, manualPage, messagePage, reviewPage } from "./installer_pa
 import { checksPage, closedPage, donePage, progressPage } from "./installer_status_pages.mjs";
 import { applyProvisioning, finishProvisioning, planProvisioning } from "./provisioning.mjs";
 import {
+  cronCommand,
   dataDirectory,
   dataFiles,
   displayPath,
@@ -27,6 +29,7 @@ import {
   installerSecret,
   issueInstallKey,
   sameSecret,
+  updateCommand,
 } from "./settings.mjs";
 
 /*
@@ -107,6 +110,20 @@ export function manualNames(account = (() => {
   };
 }
 
+/**
+ * The owner's consent to add the scheduled tasks, from the review or manual page.
+ * Without those pages' fields (Try again after a stopped installation), the
+ * consent given with the first attempt applies.
+ */
+function consentFrom(form, pending) {
+  if (form.scheduleOffered !== "1") return pending?.schedule ?? null;
+  const tasks = String(form.scheduleTasks ?? "").split(",");
+  if (form.schedule !== "yes" || !tasks.every((id) => taskIds.includes(id)) || new Set(tasks).size !== tasks.length ||
+      !/^[a-f0-9]{64}$/u.test(form.scheduleFingerprint ?? ""))
+    return null;
+  return { tasks, fingerprint: form.scheduleFingerprint };
+}
+
 const hostOf = (request) => {
   const host = String(request.headers.host ?? "").toLowerCase();
   return /^[a-z0-9.:[\]-]{1,260}$/u.test(host) ? host : "";
@@ -128,6 +145,14 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const emailTests = [];
   let failures = 0;
   let exiting = false;
+
+  // RotaPress's scheduled tasks for this installation, which the owner may let the
+  // installer add to Cron Jobs; the review pages show the exact lines first.
+  const scheduledTasks = () => {
+    const update = updateCommand(files);
+    return [{ id: "jobs", command: cronCommand(files) }, ...(update ? [{ id: "update", command: update }] : [])];
+  };
+  const scheduleOffer = () => inspectCrontab({ tasks: scheduledTasks(), dataDirectory: files.directory, env });
 
   const send = (response, status, html, extra = {}) => {
     response.writeHead(status, { ...pageHeaders, ...extra });
@@ -174,23 +199,33 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const publicChecks = (request, errors) =>
     checksPage({ run: checks("server", hostOf(request)), full: false, keyFile, errors });
 
-  async function finishInstall(step, site, access, names) {
+  async function finishInstall(step, site, access, names, consent) {
     const { failed, result } = await completeInstallation(files, site, access, step);
     if (failed.length) throw new InstallFailure(failed);
     clearPending(files);
     finishProvisioning(files);
     // Never fails the installation: the link is also shown once and saved privately.
     const setupEmail = await step("email", () => sendSetupEmail(site, result.setupLink));
+    // Only with the owner's consent, and never failing the installation: otherwise the
+    // last page shows how to add the task in cPanel.
+    const scheduled = consent
+      ? await step("schedule", () => addToCrontab({ tasks: scheduledTasks(), consent, dataDirectory: files.directory, by: "installer", env }))
+        .catch(() => ({ outcome: "unconfirmed", detail: null }))
+      : null;
     // Leave room to show the result; then the next process serves the website.
     if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();
     return {
       names, cron: result.cron, health: result.health, appUrl: site.appUrl,
       setupEmail: { sent: setupEmail.ok, message: setupEmail.message, to: site.ownerEmail },
+      schedule: scheduled && {
+        outcome: scheduled.outcome, added: scheduled.added ?? [], lines: scheduled.lines ?? [],
+        message: describeOutcome(scheduled), detail: scheduled.detail ?? null,
+      },
     };
   }
-  const begin = (kind, labels, work) => {
+  const begin = (kind, labels, schedule, work) => {
     try {
-      startJob(files, { kind, labels }, work);
+      startJob(files, { kind, labels, schedule }, work);
     } catch (error) {
       if (!(error instanceof InstallBusy)) throw error; // Already running: show its progress.
     }
@@ -234,9 +269,10 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
 
   async function review(response, current, pending, extra = {}) {
     const csrf = session.csrf(current);
-    const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf }), extra);
-    return send(response, 200, reviewPage({ plan: setup.plan, values: pending.values, csrf }), extra);
+    const [setup, schedule] = await Promise.all([automaticSetup(files, env), scheduleOffer()]);
+    const offer = { schedule, chosen: Boolean(pending.schedule) };
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf, ...offer }), extra);
+    return send(response, 200, reviewPage({ plan: setup.plan, values: pending.values, csrf, ...offer }), extra);
   }
 
   async function provision(response, current, form, pending) {
@@ -247,25 +283,32 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     if (attempts.length >= maximumProvisionAttempts)
       return send(response, 429, messagePage("Install", "Too many attempts", "Wait 15 minutes, then open the installer again. Nothing else was changed."));
     attempts.push(now);
+    const consent = consentFrom(form, pending);
+    const offer = async () => ({ schedule: await scheduleOffer(), chosen: Boolean(consent) });
     const setup = await automaticSetup(files, env);
-    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf }));
+    if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf, ...await offer() }));
     const { cpanel, plan } = setup;
-    const again = (status, errors) => send(response, status, reviewPage({ plan, values: pending.values, errors, csrf }));
+    const again = async (status, errors) => send(response, status, reviewPage({ plan, values: pending.values, errors, csrf, ...await offer() }));
     if (plan.problems.length) return again(409, []);
     if (plan.database.action === "reuse" && form.reuse !== "yes")
       return again(400, [`Confirm that RotaPress may use the existing empty database ${plan.names.database}.`]);
-    begin("automatic", labelsFor(plan), async (step) => {
+    // Kept for Try again, which shows no consent field.
+    savePending(files, current.nonce, pending.site, pending.values, consent);
+    begin("automatic", labelsFor(plan), Boolean(consent), async (step) => {
       const access = await applyProvisioning(cpanel, files, plan, { reuseApproved: form.reuse === "yes", address, step });
-      return finishInstall(step, pending.site, access, plan.names);
+      return finishInstall(step, pending.site, access, plan.names, consent);
     });
     return redirect(response, "/install/progress");
   }
 
-  function manual(response, current, form, pending) {
+  async function manual(response, current, form, pending) {
     const values = { ...manualDefaults, ...publicValues(form) };
+    const consent = consentFrom(form, pending);
     const { errors, access } = validateDatabaseAccess(form);
-    if (errors.length) return send(response, 400, manualPage({ values, errors, csrf: session.csrf(current) }));
-    begin("manual", {}, (step) => finishInstall(step, pending.site, access, null));
+    if (errors.length)
+      return send(response, 400, manualPage({ values, errors, csrf: session.csrf(current), schedule: await scheduleOffer(), chosen: Boolean(consent) }));
+    savePending(files, current.nonce, pending.site, pending.values, consent);
+    begin("manual", {}, Boolean(consent), (step) => finishInstall(step, pending.site, access, null, consent));
     return redirect(response, "/install/progress");
   }
 
@@ -289,7 +332,8 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return send(response, 200, detailsPage({ values: pending?.values ?? { siteUrl: `https://${host}`, emailProvider: "smtp" }, csrf }), extra);
     if (path === "/install/review" || path === "/install/manual") {
       if (!pending) return redirect(response, "/install/details", extra);
-      if (path === "/install/manual") return send(response, 200, manualPage({ values: manualDefaults, csrf }), extra);
+      if (path === "/install/manual")
+        return send(response, 200, manualPage({ values: manualDefaults, csrf, schedule: await scheduleOffer(), chosen: Boolean(pending.schedule) }), extra);
       return review(response, current, pending, extra);
     }
     if (path !== "/install") return redirect(response, "/install", extra);

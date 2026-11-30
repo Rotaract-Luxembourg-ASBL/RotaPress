@@ -122,9 +122,13 @@ export function validateDatabaseAccess(input) {
   };
 }
 
-/** Settings entered before the database step, bound to one installer session. */
-export function savePending(files, nonce, site, values) {
-  writePrivate(files.pending, `${JSON.stringify({ nonce, site, values, savedAt: new Date().toISOString() })}\n`);
+/**
+ * Settings entered before the database step, bound to one installer session.
+ * `schedule` is the owner's consent to add the scheduled tasks (task names and a
+ * digest of their lines), kept for Try again.
+ */
+export function savePending(files, nonce, site, values, schedule = null) {
+  writePrivate(files.pending, `${JSON.stringify({ nonce, site, values, schedule, savedAt: new Date().toISOString() })}\n`);
 }
 export function readPending(files, nonce) {
   if (!existsSync(files.pending)) return null;

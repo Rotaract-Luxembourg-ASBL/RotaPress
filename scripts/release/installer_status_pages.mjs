@@ -128,24 +128,25 @@ ${running ? `<p data-poll-status role="status">${escape(status)}</p><p class="hi
 ${failure}`, { poll: running });
 }
 
-/** The finished installation: status, the scheduled task and the private setup link. */
-export function donePage({ result, setupLink, files, displayPath }) {
-  const health = (result.health ?? []).map((item) => `<li>${escape(item)}</li>`).join("");
-  const statusUrl = `${result.appUrl}/install`;
-  const mail = result.setupEmail;
-  return page("Installed", `<h1>RotaPress is installed</h1>
-<section aria-labelledby="status-heading">
-<h2 id="status-heading">Status</h2>
-<ul class="checks">
-<li class="check"><div class="check-head"><span class="check-title">Installation</span>${badge("pass")}</div>
-<p>${result.names ? `Database <code>${escape(result.names.database)}</code> and its two accounts are ready. ` : ""}Settings are saved in <code>${escape(displayPath(files.directory))}</code>.</p></li>
-<li class="check"><div class="check-head"><span class="check-title">Database health</span>${badge("pass")}</div><ul>${health}</ul></li>
-<li class="check"><div class="check-head"><span class="check-title">Scheduled task</span>${badge("attention", "Not set up yet")}</div>
-<p>RotaPress sends notifications, imports calendars and publishes scheduled pages through a task that runs every five minutes. Add it now.</p></li>
-</ul>
-</section>
-<section aria-labelledby="cron-heading">
-<h2 id="cron-heading">1. Add the scheduled task in cPanel</h2>
+/**
+ * Step 1 of the last page. With the owner's consent the installer added the tasks
+ * to Cron Jobs: the page shows the lines and says to check that they run. Otherwise,
+ * or when adding was not possible, it shows how to add the task in cPanel.
+ */
+function cronSection({ result, files, displayPath, statusUrl }) {
+  const schedule = result.schedule;
+  const check = `<p><strong>Check that it works:</strong> after five minutes, open <a href="${escape(statusUrl)}">${escape(statusUrl)}</a>. Its <em>Scheduled task</em> line shows Passed and when the task last ran. If a run fails, cPanel emails the error to the Cron Email address at the top of the Cron Jobs page.</p>`;
+  if (schedule?.outcome === "added")
+    return `<h2 id="cron-heading">1. Scheduled tasks</h2>
+<p>${escape(schedule.message)} These lines run every five minutes:</p>
+<pre id="schedule-added">${escape(schedule.lines.join("\n"))}</pre>
+${check}
+<p class="hint">You can see and delete them in cPanel → Cron Jobs. They contain no password: the task's key stays in the private file they name.</p>`;
+  const outcome = !schedule ? ""
+    : schedule.outcome === "nothing" ? `<p>${escape(schedule.message)} Compare the line in Cron Jobs with the command below if the task does not run.</p>`
+      : `<div class="errors" role="alert"><p><strong>The scheduled task was not added.</strong> ${escape(schedule.message)}</p>${technicalDetails(schedule.detail)}</div>`;
+  return `<h2 id="cron-heading">1. Add the scheduled task in cPanel</h2>
+${outcome}
 <ol class="instructions">
 <li>In cPanel, open <strong>Cron Jobs</strong> (in the Advanced section).</li>
 <li>Under <strong>Add New Cron Job</strong>, choose <strong>Once Per Five Minutes (*/5 * * * *)</strong> in Common Settings.</li>
@@ -153,8 +154,29 @@ export function donePage({ result, setupLink, files, displayPath }) {
 <div class="copy-row"><pre id="cron-command">${escape(result.cron)}</pre><button type="button" class="secondary" data-copy="cron-command" hidden>Copy</button></div></li>
 <li>Choose <strong>Add New Cron Job</strong>.</li>
 </ol>
-<p><strong>Check that it works:</strong> after five minutes, open <a href="${escape(statusUrl)}">${escape(statusUrl)}</a>. Its <em>Scheduled task</em> line shows Passed and when the task last ran. If a run fails, cPanel emails the error to the Cron Email address at the top of the Cron Jobs page.</p>
-<p class="hint">The command contains no password: the task's key stays in the private file it names. The command is also saved in <code>${escape(displayPath(files.cronCommand))}</code>.</p>
+${check}
+<p class="hint">The command contains no password: the task's key stays in the private file it names. The command is also saved in <code>${escape(displayPath(files.cronCommand))}</code>.</p>`;
+}
+
+/** The finished installation: status, the scheduled task and the private setup link. */
+export function donePage({ result, setupLink, files, displayPath }) {
+  const health = (result.health ?? []).map((item) => `<li>${escape(item)}</li>`).join("");
+  const statusUrl = `${result.appUrl}/install`;
+  const mail = result.setupEmail;
+  const added = result.schedule?.outcome === "added";
+  return page("Installed", `<h1>RotaPress is installed</h1>
+<section aria-labelledby="status-heading">
+<h2 id="status-heading">Status</h2>
+<ul class="checks">
+<li class="check"><div class="check-head"><span class="check-title">Installation</span>${badge("pass")}</div>
+<p>${result.names ? `Database <code>${escape(result.names.database)}</code> and its two accounts are ready. ` : ""}Settings are saved in <code>${escape(displayPath(files.directory))}</code>.</p></li>
+<li class="check"><div class="check-head"><span class="check-title">Database health</span>${badge("pass")}</div><ul>${health}</ul></li>
+<li class="check"><div class="check-head"><span class="check-title">Scheduled task</span>${added ? badge("waiting", "Added, not run yet") : badge("attention", "Not set up yet")}</div>
+<p>RotaPress sends notifications, imports calendars and publishes scheduled pages through a task that runs every five minutes. ${added ? "It was added to Cron Jobs; check below that it runs." : "Add it now."}</p></li>
+</ul>
+</section>
+<section aria-labelledby="cron-heading">
+${cronSection({ result, files, displayPath, statusUrl })}
 </section>
 <section aria-labelledby="setup-heading">
 <h2 id="setup-heading">2. Set up your club within one hour</h2>

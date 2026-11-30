@@ -2,14 +2,15 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import mysql from "mysql2/promise";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { createDatabaseByHand, startInstaller, type Installer } from "./harness";
+import { createDatabaseByHand, existingCrontab, startInstaller, type Installer } from "./harness";
 
 /*
  * B03: the shared-hosting installer in a real browser, on desktop and phone:
  * "Check your hosting", the install key, club details, the reviewed database
  * resources, installation progress and the finished status. Covers missing cPanel
  * tools, a refused cPanel step with retry, existing resources, an interrupted
- * installation and successful installations.
+ * installation and successful installations, with the scheduled tasks added to a
+ * stand-in crontab after the owner's consent, or shown as Cron Jobs steps.
  */
 
 const club = {
@@ -79,10 +80,25 @@ async function enterDetails(page: Page, checkEmailForm = false) {
   await page.getByRole("button", { name: "Continue to review" }).click();
 }
 
-async function installed(page: Page, current: Installer) {
+async function installed(page: Page, current: Installer, scheduled = false) {
   await expect(page.getByRole("heading", { name: "RotaPress is installed" })).toBeVisible({ timeout: 240_000 });
-  await expect(page.getByText("Not set up yet")).toBeVisible();
-  await expect(page.locator("#cron-command")).toContainText("cron.curl");
+  const crontab = current.crontab.read()?.toString() ?? "";
+  if (scheduled) {
+    // Added with the owner's consent, after every line already there, once; not claimed as working.
+    await expect(page.getByText("Added, not run yet")).toBeVisible();
+    await expect(page.locator("#schedule-added")).toContainText("# BEGIN RotaPress scheduled tasks for ");
+    await expect(page.locator("#schedule-added")).toContainText("cron.curl");
+    await expect(page.locator("#schedule-added")).toContainText("update --scheduled --data");
+    await expect(page.locator("main")).toContainText("Check that it works: after five minutes, open");
+    await expect(page.locator("#cron-command")).toHaveCount(0);
+    expect(crontab.startsWith(existingCrontab)).toBe(true);
+    expect(crontab.match(/cron\.curl/gu)).toHaveLength(1);
+    expect(crontab.match(/update --scheduled/gu)).toHaveLength(1);
+  } else {
+    await expect(page.getByText("Not set up yet")).toBeVisible();
+    await expect(page.locator("#cron-command")).toContainText("cron.curl");
+    expect(crontab).toBe(existingCrontab);
+  }
   await expect(page.locator("#setup-link")).toContainText("https://club.rotapress-example.org/setup#setup=");
   // An expired link is renewed from the status page, without Terminal.
   await expect(page.locator("main")).toContainText("Link expired? Open https://club.rotapress-example.org/install and choose Email a new setup link.");
@@ -96,6 +112,8 @@ async function installed(page: Page, current: Installer) {
 
 test("installs with a database created by hand when cPanel's tools are missing", async ({ page }, info) => {
   installer = await startInstaller({ ROTAPRESS_UAPI: join(tmpdir(), "rotapress-no-uapi") });
+  // Nor may the application use crontab: no offer, the last page shows the Cron Jobs steps.
+  installer.crontab.setMode("unavailable");
   await page.goto(`${installer.origin}/install`);
   await checksDone(page);
   await expect(row(page, "cpanel")).toHaveAttribute("data-status", "unavailable");
@@ -110,6 +128,7 @@ test("installs with a database created by hand when cPanel's tools are missing",
   await enterDetails(page);
   await expect(page.getByRole("heading", { name: "Connect your database" })).toBeVisible();
   await expect(page.locator("main")).toContainText("does not offer cPanel's database tools");
+  await expect(page.getByLabel("Add these lines to Cron Jobs")).toHaveCount(0);
   await shot(page, info, "3-manual-database");
   const { migratorPassword, runtimePassword } = await createDatabaseByHand(installer);
   await page.getByLabel("Database server").fill("127.0.0.1");
@@ -137,6 +156,12 @@ test("reports a refused cPanel step, then retries and installs", async ({ page }
   await enterDetails(page, true);
   await expect(page.getByRole("heading", { name: "Review and install" })).toBeVisible();
   await expect(page.locator("main")).toContainText(installer.names.migrator);
+  // The owner reads the exact lines before agreeing to add them to Cron Jobs.
+  const offer = page.getByRole("group", { name: "Scheduled tasks" });
+  await expect(offer.locator("#schedule-lines")).toContainText("cron.curl");
+  await expect(offer.locator("#schedule-lines")).toContainText("update --scheduled --data");
+  await expect(offer.getByLabel("Add these lines to Cron Jobs")).not.toBeChecked();
+  await offer.getByLabel("Add these lines to Cron Jobs").check();
   await shot(page, info, "2-review");
   installer.deny("create_user");
   await page.getByRole("button", { name: "Create and install" }).click();
@@ -146,9 +171,12 @@ test("reports a refused cPanel step, then retries and installs", async ({ page }
   await expect(page.getByRole("alert")).toContainText("cPanel refused Mysql::create_user");
   await expect(page.locator("main")).toContainText("Anything already created is kept");
   await shot(page, info, "3-refused");
+  // Nothing was added to Cron Jobs while the installation stopped.
+  expect(installer.crontab.read()?.toString()).toBe(existingCrontab);
   installer.deny("");
+  // Try again keeps the owner's earlier consent.
   await page.getByRole("button", { name: "Try again" }).click();
-  await installed(page, installer);
+  await installed(page, installer, true);
   await shot(page, info, "4-installed");
   const calls = installer.calls();
   expect(calls.filter((call) => call === "create_database")).toHaveLength(1);

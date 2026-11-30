@@ -10,6 +10,8 @@ import { MemberAccountService } from "@/features/members/MemberAccountService";
 import { DomainService } from "@/core/organization/DomainService";
 import { UpdateService } from "@/core/installation/UpdateService";
 import { UpdateFiles } from "@/infrastructure/hosting/update_files";
+import { ScheduledTaskService } from "@/core/installation/ScheduledTaskService";
+import { HostingSchedule } from "@/infrastructure/hosting/hosting_schedule";
 import { BackupService } from "@/core/installation/BackupService";
 import { BackupFiles } from "@/infrastructure/hosting/backup_files";
 import { db } from "@/infrastructure/database/client";
@@ -260,6 +262,14 @@ export const services = {
   // Automatic updates and backups from Settings exist only for prebuilt releases
   // on shared Node hosting; Docker keeps its own documented backup.
   updates: new UpdateService(db, authorization, updateFiles),
+  scheduledTasks: new ScheduledTaskService(
+    db,
+    authorization,
+    updateFiles && config.ROTAPRESS_DATA_DIR
+      ? new HostingSchedule(config.ROTAPRESS_DATA_DIR, updateFiles)
+      : null,
+    updateFiles,
+  ),
   backups: new BackupService(
     db,
     authorization,

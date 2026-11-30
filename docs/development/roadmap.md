@@ -71,7 +71,10 @@ progress, a cron endpoint with a status page, backup, restore, gated deployment
 and signed automatic updates run by the scheduled task is described in
 [shared hosting](../guides/shared-hosting.md); live acceptance on the maintainers'
 `dev` site is next, and no signed release has been published yet. Owners make
-and download backups in Settings → Backups through the same scheduled task.
+and download backups in Settings → Backups through the same scheduled task. The
+installer and Settings → Updates can add both scheduled tasks to Cron Jobs with
+the owner's consent, falling back to the manual steps; whether `crontab` works from
+the application on Krystal's CageFS is still to be checked live.
 Restores and owner recovery on shared hosting still need Terminal or SSH; an
 expired setup link before the first owner is renewed from the status page.
 
