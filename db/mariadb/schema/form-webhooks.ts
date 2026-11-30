@@ -110,7 +110,7 @@ export const formWebhookDelivery = mysqlTable(
     ),
     check(
       "form_webhook_delivery_event",
-      sql`${table.sequence} >= 0 and (${table.sequence} = 0) = (${table.responseStatus} is null) and (${table.responseStatus} is null or ${table.responseStatus} in ('new','reviewing','closed'))`,
+      sql`${table.sequence} >= 0 and ${table.sequence} = 0 = (${table.responseStatus} is null) and (${table.responseStatus} is null or ${table.responseStatus} in ('new','reviewing','closed'))`,
     ),
     check(
       "form_webhook_delivery_lease",
