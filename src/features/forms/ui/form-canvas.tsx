@@ -6,6 +6,7 @@ import {
   isContentElement,
   MAX_FORM_ELEMENTS,
 } from "../form_elements";
+import { conditionSummary, dependentQuestions } from "../form_dependencies";
 import { FieldEditor } from "./field-editor";
 import { fieldGroups, fieldHints, fieldLabels } from "./field-names";
 import { FormDetails } from "./form-edit-panels";
@@ -15,6 +16,29 @@ import { Icon } from "@/ui/icon";
 import { Dialog } from "@/ui/dialog";
 
 type CardAction = "reorder" | "up" | "down";
+
+/** Says on the card how this question is tied to the others. */
+function CardLogic({ item, fields }: { item: FormField; fields: FormField[] }) {
+  const own = conditionSummary(item, fields);
+  const followUps = dependentQuestions(item.id, fields);
+  if (!own.length && !followUps.length) return null;
+  return (
+    <ul className="form-canvas-logic">
+      {own.map((sentence) => (
+        <li key={sentence}>{sentence}</li>
+      ))}
+      {followUps.length > 0 && (
+        <li>
+          Decides{" "}
+          {followUps.length === 1
+            ? `“${followUps[0].label}”`
+            : `${followUps.length} later questions`}
+          .
+        </li>
+      )}
+    </ul>
+  );
+}
 
 export function FormBuildPanel({
   draft,
@@ -27,6 +51,7 @@ export function FormBuildPanel({
   onRemove,
   onDuplicate,
   onAdd,
+  onFollowUp,
 }: {
   draft: FormDefinition;
   disabled: boolean;
@@ -38,6 +63,7 @@ export function FormBuildPanel({
   onRemove: (index: number) => void;
   onDuplicate: (index: number) => void;
   onAdd: (type: FormField["type"], at: number) => string | null;
+  onFollowUp: (index: number) => string | null;
 }) {
   const [inserting, setInserting] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -227,11 +253,6 @@ export function FormBuildPanel({
                     onClick={() => select(item.id)}
                   >
                     <span>{fieldLabels[item.type]}</span>
-                    {(item.condition ||
-                      item.visibility ||
-                      item.requiredWhen) && (
-                      <span className="forms-badge">Conditions</span>
-                    )}
                   </button>
                   <div
                     className="form-canvas-tools"
@@ -284,6 +305,7 @@ export function FormBuildPanel({
                     </button>
                   </div>
                 </div>
+                <CardLogic item={item} fields={draft.fields} />
                 <div
                   className="form-canvas-field"
                   onClick={() => select(item.id)}
@@ -354,8 +376,11 @@ export function FormBuildPanel({
           <FieldEditor
             key={field.id}
             field={field}
-            earlier={draft.fields.slice(0, index)}
+            fields={draft.fields}
             index={index}
+            full={full}
+            onSelect={select}
+            onFollowUp={() => setAdded(onFollowUp(index))}
             disabled={disabled}
             focusLabel={added === field.id}
             onChange={(next) => onUpdate(index, next)}

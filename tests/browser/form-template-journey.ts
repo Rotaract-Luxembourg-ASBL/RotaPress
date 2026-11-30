@@ -41,6 +41,19 @@ export async function formTemplateJourney(page: Page, visitor: Page) {
   });
   await expect(followup).toHaveCount(0);
   await page.getByRole("tab", { name: "Build", exact: true }).click();
+  // Each card says in words how it depends on another question.
+  const canvas = page.getByRole("region", { name: "Form canvas" });
+  await expect(
+    canvas.getByText(
+      "Shown only when “How would you like to help?” is “Something else”.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    canvas.getByText("Decides “Tell us how you would like to help”.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page
     .getByRole("button", {
       name: /^Edit question \d+: Tell us how you would like to help$/,
@@ -50,7 +63,7 @@ export async function formTemplateJourney(page: Page, visitor: Page) {
     has: page.locator('input[value="Tell us how you would like to help"]'),
   });
   const rules = followupEditor.getByRole("region", {
-    name: "Show only when conditions match",
+    name: "Only show this question when",
     exact: true,
   });
   await rules

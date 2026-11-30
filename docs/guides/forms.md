@@ -46,11 +46,20 @@ needed. Use the consent wording and help text for exactly what visitors should
 read. Required consent must be ticked. The published wording is retained with the
 response.
 
-A question can appear or become required when earlier answers meet All/Any
-conditions. Text, choice, multiple-selection and numeric comparisons are available.
-Hidden answers are excluded from submission. Dependencies must remain after their
-source questions; removing a source requires updating its dependent rules first.
-The rules are declarative and never execute scripts.
+A question can appear, or become required, only for certain earlier answers.
+The quickest way is **Add a follow-up question** on the question that decides:
+it adds a question that only appears for one of its answers, which you then
+adjust under **Conditions**. Up to six conditions can be combined, with every
+condition or at least one of them true, comparing text, choices, tick boxes and
+numbers.
+
+The builder says how questions are tied together in words. A card reads, for
+example, "Shown only when “How would you like to help?” is “Something else”",
+and the deciding question lists its follow-up questions. Rewording a choice
+updates the conditions that use it. Deleting a choice or changing an answer type
+that another question depends on is refused with the name of that question, and a
+question must stay after the one it depends on. Hidden answers are excluded from
+the response. The rules are declarative and never execute scripts.
 
 The working preview demonstrates questions, conditions, page navigation and the
 confirmation message. Preview answers are never submitted. **Save draft** keeps

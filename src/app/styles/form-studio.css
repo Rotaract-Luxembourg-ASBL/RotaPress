@@ -517,3 +517,42 @@
 .forms-choice-editor > .button {
   justify-self: start;
 }
+/* How questions depend on each other, in words. */
+.form-canvas-logic {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.45rem 1rem;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+  background: #fbf7ec;
+  color: #5d4a1c;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.forms-advanced .form-canvas-logic {
+  border: 0;
+  border-radius: 0.4rem;
+  padding: 0.6rem 0.75rem;
+}
+.forms-follow-ups {
+  display: grid;
+  gap: 0.6rem;
+}
+.forms-follow-ups h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.forms-follow-ups ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+.forms-follow-ups .inline-button {
+  text-align: left;
+}
+.forms-follow-ups > .button {
+  justify-self: start;
+}

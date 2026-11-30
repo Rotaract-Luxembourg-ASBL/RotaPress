@@ -27,6 +27,7 @@ import { FormSettingsPanel } from "./form-settings";
 import { ScopedEmailTemplates } from "@/integrations/email/ui/scoped-email-templates";
 import { FormArchiveAction, formArchiveMessage } from "./form-archive-action";
 import { ruleSources } from "../form_logic";
+import { applyQuestionChange, followUpQuestion } from "../form_dependencies";
 
 /** Says which question a draft cannot be saved with, and what to do about it. */
 function saveProblem(
@@ -177,30 +178,23 @@ function Builder({
   }
 
   function updateField(index: number, field: FormField) {
-    const dependents = draft.fields.filter(
-      (candidate) => candidate.condition?.fieldId === field.id,
-    );
-    if (
-      dependents.some(
-        (candidate) =>
-          ["checkbox", "consent"].includes(field.type) !==
-            (typeof candidate.condition!.equals === "boolean") ||
-          (field.type === "choice" &&
-            !field.options.includes(String(candidate.condition!.equals))),
-      )
-    ) {
-      explain(
-        "Another question is shown or required depending on this answer. Change that question's conditions before changing this answer type or choice.",
-      );
+    const result = applyQuestionChange(draft.fields, index, field);
+    if ("problem" in result) {
+      explain(result.problem);
       return;
     }
     setError(undefined);
-    change({
-      ...draft,
-      fields: draft.fields.map((current, position) =>
-        position === index ? field : current,
-      ),
-    });
+    change({ ...draft, fields: result.fields });
+  }
+
+  function addFollowUp(index: number): string | null {
+    if (draft.fields.length >= MAX_FORM_ELEMENTS) return null;
+    const id = `field_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const fields = [...draft.fields];
+    fields.splice(index + 1, 0, followUpQuestion(fields[index], id));
+    setSelected(id);
+    change({ ...draft, fields });
+    return id;
   }
 
   function duplicateField(index: number) {
@@ -507,6 +501,7 @@ function Builder({
           onRemove={removeField}
           onDuplicate={duplicateField}
           onAdd={addField}
+          onFollowUp={addFollowUp}
         />
       </div>
       <div

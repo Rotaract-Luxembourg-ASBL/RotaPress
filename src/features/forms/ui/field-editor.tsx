@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { FieldLogicEditor } from "./field-logic-editor";
 import { ChoiceListEditor } from "./choice-list-editor";
+import { FollowUps } from "./field-follow-ups";
 import {
   acceptsPlaceholder,
   fieldGroups,
@@ -14,19 +15,26 @@ import { hasOptions, isContentElement } from "../form_elements";
 
 export function FieldEditor({
   field,
-  earlier,
+  fields,
   index,
   disabled,
+  full,
   focusLabel,
   onChange,
+  onSelect,
+  onFollowUp,
 }: {
   field: FormField;
-  earlier: FormField[];
+  /** Every item of the form, to describe how questions depend on each other. */
+  fields: FormField[];
   index: number;
   disabled: boolean;
+  full: boolean;
   /** A question that was just added starts with its wording selected. */
   focusLabel: boolean;
   onChange: (next: FormField) => void;
+  onSelect: (id: string) => void;
+  onFollowUp: () => void;
 }) {
   const label = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -191,8 +199,20 @@ export function FieldEditor({
         {field.type !== "page_break" && (
           <FieldLogicEditor
             field={field}
-            earlier={earlier.filter((item) => !isContentElement(item.type))}
+            fields={fields}
+            earlier={fields
+              .slice(0, index)
+              .filter((item) => !isContentElement(item.type))}
             onChange={onChange}
+          />
+        )}
+        {question && (
+          <FollowUps
+            field={field}
+            fields={fields}
+            full={full}
+            onSelect={onSelect}
+            onFollowUp={onFollowUp}
           />
         )}
       </fieldset>

@@ -2,6 +2,7 @@
 import type { FormField } from "../form_schemas";
 import type { Rule, RuleGroup } from "../form_logic";
 import { hasOptions, isContentElement } from "../form_elements";
+import { conditionSummary, visibilityRules } from "../form_dependencies";
 
 function initialRule(field: FormField): Rule {
   return {
@@ -67,8 +68,8 @@ function RulesEditor({
                 })
               }
             >
-              <option value="all">All conditions</option>
-              <option value="any">Any condition</option>
+              <option value="all">Every condition below is true</option>
+              <option value="any">At least one condition below is true</option>
             </select>
           </label>
           {value.rules.map((rule, index) => {
@@ -126,28 +127,26 @@ function RulesEditor({
                   >
                     {!multiple && (
                       <>
-                        <option value="equals">Is equal to</option>
-                        <option value="not_equals">Is not equal to</option>
+                        <option value="equals">is</option>
+                        <option value="not_equals">is not</option>
                       </>
                     )}
                     {!boolean && (
                       <option value="contains">
-                        {multiple ? "Includes choice" : "Contains text"}
+                        {multiple ? "includes" : "contains"}
                       </option>
                     )}
                     {multiple && (
-                      <option value="not_contains">
-                        Does not include choice
-                      </option>
+                      <option value="not_contains">does not include</option>
                     )}
                     {source && ["number", "rating"].includes(source.type) && (
                       <>
-                        <option value="greater_than">Is greater than</option>
-                        <option value="less_than">Is less than</option>
+                        <option value="greater_than">is more than</option>
+                        <option value="less_than">is less than</option>
                       </>
                     )}
-                    <option value="answered">Has an answer</option>
-                    <option value="not_answered">Has no answer</option>
+                    <option value="answered">has an answer</option>
+                    <option value="not_answered">has no answer</option>
                   </select>
                 </label>
                 {needsValue && (
@@ -163,8 +162,8 @@ function RulesEditor({
                           })
                         }
                       >
-                        <option value="true">Checked</option>
-                        <option value="false">Not checked</option>
+                        <option value="true">Ticked</option>
+                        <option value="false">Not ticked</option>
                       </select>
                     ) : source &&
                       hasOptions(source.type) &&
@@ -230,27 +229,17 @@ function RulesEditor({
 
 export function FieldLogicEditor({
   field,
+  fields,
   earlier,
   onChange,
 }: {
   field: FormField;
+  fields: FormField[];
   earlier: FormField[];
   onChange: (field: FormField) => void;
 }) {
-  const visibility: RuleGroup | undefined =
-    field.visibility ??
-    (field.condition
-      ? {
-          mode: "all",
-          rules: [
-            {
-              fieldId: field.condition.fieldId,
-              operator: "equals",
-              value: field.condition.equals,
-            },
-          ],
-        }
-      : undefined);
+  const visibility = visibilityRules(field);
+  const summary = conditionSummary(field, fields);
   const limits = field.validation ?? {};
   return (
     <>
@@ -262,12 +251,20 @@ export function FieldLogicEditor({
           Conditions{visibility || field.requiredWhen ? " · On" : ""}
         </summary>
         <div className="forms-condition form-stack">
-          <p className="field-help">
-            Show this question, or make it required, only when earlier answers
-            match.
-          </p>
+          {summary.length ? (
+            <ul className="form-canvas-logic" aria-label="Conditions in words">
+              {summary.map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="field-help">
+              Show this question, or make it required, only for certain earlier
+              answers.
+            </p>
+          )}
           <RulesEditor
-            title="Show only when conditions match"
+            title="Only show this question when"
             earlier={earlier}
             value={visibility}
             onChange={(next) =>
@@ -276,7 +273,7 @@ export function FieldLogicEditor({
           />
           {!field.required && !isContentElement(field.type) && (
             <RulesEditor
-              title="Require an answer when conditions match"
+              title="Make this question required when"
               earlier={earlier}
               value={field.requiredWhen}
               onChange={(next) => onChange({ ...field, requiredWhen: next })}
