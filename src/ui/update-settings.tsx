@@ -45,7 +45,15 @@ export function ago(iso: string, now: number) {
   return hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
 }
 
-const stepOrder = ["check", "download", "unpack", "activate", "restart"];
+// "migrate" is the same stage for a release that only updates its database.
+const stepPosition: Record<string, number> = {
+  check: 0,
+  download: 1,
+  unpack: 2,
+  activate: 3,
+  migrate: 3,
+  restart: 4,
+};
 const stepNames = [
   "Check",
   "Download",
@@ -83,6 +91,7 @@ function Status({
   if (data.running)
     return (
       <StatusHeader
+        live
         tone="neutral"
         working
         title={`Updating to RotaPress ${data.running.version}`}
@@ -94,6 +103,7 @@ function Status({
   if (data.pending)
     return (
       <StatusHeader
+        live
         tone="neutral"
         working
         title={
@@ -330,7 +340,7 @@ export function UpdateSettings({
   if (loadError) return <Notice>{loadError}</Notice>;
   if (!data) return <Loading />;
   const action = data.available ? "update" : "check";
-  const step = data.running ? stepOrder.indexOf(data.running.step) : -1;
+  const step = data.running ? (stepPosition[data.running.step] ?? -1) : -1;
   return (
     <section className="form-stack">
       <Status data={data} now={now}>

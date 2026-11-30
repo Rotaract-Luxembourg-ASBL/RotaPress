@@ -512,7 +512,8 @@ export function GoogleSettings() {
       />
       {!allowed ? (
         <Notice>
-          Only an owner or administrator can set up Google sign-in.
+          Only an owner or administrator can open this page. Changing Google
+          sign-in is for the club&apos;s owner.
         </Notice>
       ) : error ? (
         <Notice>

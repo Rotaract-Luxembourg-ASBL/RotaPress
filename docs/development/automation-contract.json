@@ -8,7 +8,7 @@
     "composition": "70d7e884413e6e7275aa076e67aa5038808912c01f143679383e90259fceac3d",
     "core": "3f2970b9732b0d8dcb8f4e09c6cdb5f5c3a50d57bbb9e92be38289065a4a0e9c",
     "features/calendar": "5f5b159f49caab465b1017e71b5634f45624cbdf4782159f59373b14f764cf65",
-    "features/cms": "6064adf9a9ed8e3462a4c17e96e943a0cb60846f0ef500008fb699f70899ad27",
+    "features/cms": "24489c4ab887705b548954f34d8e6fca4de2aa8526c916b3bc2b582c4c90cf31",
     "features/events": "fa1b77b092a0250511d8f05f5ef4193cf9a684cea469c350d5ab7fef505da3d7",
     "features/forms": "70dc93839ca942ea096d636a5e2782ebb548e81630279c87c24d294b604e5555",
     "features/guests": "46d7808225be13818c8091790e496a7b74482920ebb772eab725cdda3c79888d",
@@ -17,9 +17,9 @@
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "456f4df5a28bc8b0ccd77b4722dde34ff7226652f9351c7404f35103574af417",
-    "integrations/automation": "aab3702f656e5ca871b1df84055b432a440cc5875d724c9b3acf5bc82d6b283e",
+    "integrations/automation": "fdd1d344872e94712f7f2e9bb081cad434827b974292b19a3b2a42332c7f4da2",
     "integrations/email": "4137e3b925603ff6f6fe4378e47e76ffb4eb547b07ee8100de334fbe09ac399c",
-    "integrations/google": "dd7c3e493522858cd796991e7ce59af5cd051cfb23f4361b58e3b2f6f9815365",
+    "integrations/google": "8d2f44cbdca717b6622fa7f07225cf6b7bb9579679ab78e6f995da9cd546d17a",
     "integrations/luma": "9de0d2d5667705cd510ad7572e87e13c270cb07ffe097edde5b16ce659b4fb0e",
     "integrations/ui": "d4f8e18bebc9ee51b19cd2ccf0c13e099ea78ee2e73c9619b4f499363d218323"
   }

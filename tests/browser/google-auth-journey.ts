@@ -279,8 +279,19 @@ export async function googleAuthJourney(
     await owner
       .getByLabel("Welcome message", { exact: true })
       .fill("Sign in to see your membership, events and club activities.");
-    await owner.getByLabel("Google button color").selectOption("dark");
-    await owner.getByLabel("Google button shape").selectOption("pill");
+    const color = owner.getByRole("group", {
+      name: "Google button color",
+      exact: true,
+    });
+    const shape = owner.getByRole("group", {
+      name: "Google button shape",
+      exact: true,
+    });
+    await color.getByRole("radio", { name: /^Dark/ }).check();
+    await shape.getByRole("radio", { name: /^Pill/ }).check();
+    await expect(
+      owner.locator(".staff-login-preview .google-sign-in"),
+    ).toHaveClass(/google-theme-dark google-shape-pill/);
     await owner
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
@@ -291,8 +302,8 @@ export async function googleAuthJourney(
     await expect(
       owner.getByLabel("Welcome heading", { exact: true }),
     ).toHaveValue("Welcome back");
-    await expect(owner.getByLabel("Google button color")).toHaveValue("dark");
-    await expect(owner.getByLabel("Google button shape")).toHaveValue("pill");
+    await expect(color.getByRole("radio", { name: /^Dark/ })).toBeChecked();
+    await expect(shape.getByRole("radio", { name: /^Pill/ })).toBeChecked();
     await owner.goto("/admin/integrations/google");
 
     // Policy fixture only: no Google identity/session or live callback is fabricated.

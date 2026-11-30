@@ -52,7 +52,7 @@ export function ConnectedSource({
       <span
         className={`editor-connection-status is-${enabled ? tone : "attention"}`}
       >
-        {enabled ? status : "Feature disabled"}
+        {enabled ? status : "Turned off"}
       </span>
       <p>
         {enabled
