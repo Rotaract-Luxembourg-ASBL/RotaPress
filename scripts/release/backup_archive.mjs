@@ -32,7 +32,8 @@ export const backupFormat = "rotapress-mariadb-backup";
 // (taken before updates and deployments) to stay within it.
 export const backupLimit = 10;
 export const automaticReasons = new Set(["update", "deploy"]);
-export const backupNamePattern = /^rotapress-\d{8}T\d{6}Z$/u;
+// rotapress-<UTC second>, with -02 … -99 for later backups started in the same second.
+export const backupNamePattern = /^rotapress-\d{8}T\d{6}Z(?:-\d{2})?$/u;
 export const uploadNamePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,8}$/u;
 const downloadSettings = ["rotapress.env", "cron.curl"];
 const withheldSettings = new Set(["DATABASE_URL", "ROTAPRESS_DATA_DIR"]);
