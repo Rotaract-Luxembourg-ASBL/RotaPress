@@ -206,13 +206,16 @@ export function ProgressSteps({
 /** Background for those who want it, closed until asked for. */
 export function Disclosure({
   summary,
+  open,
   children,
 }: {
   summary: string;
+  /** Open from the start, for steps the person needs now. */
+  open?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details className="settings-disclosure">
+    <details className="settings-disclosure" open={open}>
       <summary>
         <Icon name="next" width="16" height="16" />
         {summary}

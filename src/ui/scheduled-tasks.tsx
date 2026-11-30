@@ -3,7 +3,10 @@ import { useState } from "react";
 import type { ScheduleWorkspace } from "@/core/installation/ScheduledTaskService";
 import type { ScheduleResult } from "@/infrastructure/hosting/hosting_schedule";
 import { errorMessage, request, useResource } from "./api";
+import { StatusBadge } from "./collection";
+import { Icon } from "./icon";
 import { Notice } from "./primitives";
+import { Disclosure } from "./settings-widgets";
 import { ago } from "./time-ago";
 
 /*
@@ -46,6 +49,19 @@ function taskStatus(task: Task, now: number) {
   if (task.crontab === "other")
     return "Cron Jobs has a different line for this task; it has not run yet.";
   return "Not set up yet.";
+}
+
+/** The state in a word; the sentence beside it says what to do. */
+function taskBadge(task: Task): {
+  text: string;
+  tone: "success" | "warning" | "danger" | "neutral";
+} {
+  if (task.state === "ok") return { text: "Running", tone: "success" };
+  if (task.state === "late") return { text: "Late", tone: "warning" };
+  if (task.state === "failing") return { text: "Not finishing", tone: "danger" };
+  return task.crontab === "listed"
+    ? { text: "Waiting for first run", tone: "neutral" }
+    : { text: "Not set up", tone: "warning" };
 }
 
 const together = (tasks: Task[]) =>
@@ -155,16 +171,24 @@ export function ScheduledTasks({ now }: { now: number }) {
           ? "RotaPress needs two tasks in your hosting account's Cron Jobs. Each runs every five minutes, separately from the website:"
           : "RotaPress needs a task in your hosting account's Cron Jobs that runs every five minutes, separately from the website:"}
       </p>
-      <dl className="settings-facts">
-        {data.tasks.map((task) => (
-          <div key={task.id} data-task={task.id} data-state={task.state}>
-            <dt>{names[task.id].title}</dt>
-            <dd>
-              {names[task.id].purpose} <strong>{taskStatus(task, now)}</strong>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ul className="settings-task-list">
+        {data.tasks.map((task) => {
+          const badge = taskBadge(task);
+          return (
+            <li key={task.id} data-task={task.id} data-state={task.state}>
+              <span className="settings-link-icon" aria-hidden="true">
+                <Icon name={task.id === "jobs" ? "mail" : "refresh"} />
+              </span>
+              <div className="feature-row-copy">
+                <strong>{names[task.id].title}</strong>
+                <p>{names[task.id].purpose}</p>
+                <p className="settings-task-status">{taskStatus(task, now)}</p>
+              </div>
+              <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
+            </li>
+          );
+        })}
+      </ul>
       {!data.canManage && (
         <p className="field-help">
           The club&apos;s owner sets up these tasks in the hosting panel.
@@ -262,11 +286,11 @@ export function ScheduledTasks({ now }: { now: number }) {
         </p>
       )}
       {data.canManage && manual.length > 0 && (
-        <details className="settings-manual" open={manualOpen}>
-          <summary>
-            Add {manual.length > 1 ? "them" : "it"} yourself in cPanel
-          </summary>
-          <ol>
+        <Disclosure
+          summary={`Add ${manual.length > 1 ? "them" : "it"} yourself in cPanel`}
+          open={manualOpen}
+        >
+          <ol className="settings-steps">
             <li>In cPanel, open Cron Jobs.</li>
             <li>
               Under Add New Cron Job, choose Once Per Five Minutes (*/5 * * *
@@ -290,7 +314,7 @@ export function ScheduledTasks({ now }: { now: number }) {
           <p className="small muted">
             The commands hold no password. Come back after five minutes.
           </p>
-        </details>
+        </Disclosure>
       )}
     </section>
   );
