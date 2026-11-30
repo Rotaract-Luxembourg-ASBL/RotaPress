@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { DrawWorkspace } from "../../src/features/events/draw_schemas";
+import { typeDuringHeldRefresh } from "./held-refresh";
 
 /** B01 extends the existing real staff session and reviewed synthetic purchase entries. */
 export async function eventDrawJourney(
@@ -10,6 +11,17 @@ export async function eventDrawJourney(
   const endpoint = `/api/admin/events/${eventId}/draws`;
   const origin = new URL(manager.url()).origin;
   expect((await visitor.request.get(endpoint)).status()).toBe(401);
+  // A refresh that is still waiting for the server must not lock the editor.
+  await typeDuringHeldRefresh(
+    manager,
+    `/admin/events/${eventId}?tab=prizes`,
+    `/api/admin/events/${eventId}/prizes`,
+    (page) =>
+      page
+        .getByRole("region", { name: "Prize editor", exact: true })
+        .getByRole("textbox", { name: "Prize title", exact: true }),
+    "Typed while the prizes refresh",
+  );
   await manager.goto(`/admin/events/${eventId}?tab=prizes`);
   await manager
     .getByRole("tab", { name: "Prize gallery", exact: true })
@@ -18,15 +30,25 @@ export async function eventDrawJourney(
     name: "Prize editor",
     exact: true,
   });
-  await prize
-    .getByRole("textbox", { name: "Prize title", exact: true })
-    .fill("Synthetic demonstration prize");
-  await prize
-    .getByRole("textbox", { name: "Prize description", exact: true })
-    .fill("A practice prize with no real award.");
+  const prizeTitle = prize.getByRole("textbox", {
+    name: "Prize title",
+    exact: true,
+  });
+  const prizeDescription = prize.getByRole("textbox", {
+    name: "Prize description",
+    exact: true,
+  });
+  await expect(prizeTitle).toBeEditable();
+  await prizeTitle.fill("Synthetic demonstration prize");
+  await prizeDescription.fill("A practice prize with no real award.");
   await prize
     .getByRole("spinbutton", { name: "Quantity", exact: true })
     .fill("1");
+  // A lost value fails here, not as a missing save message later.
+  await expect(prizeTitle).toHaveValue("Synthetic demonstration prize");
+  await expect(prizeDescription).toHaveValue(
+    "A practice prize with no real award.",
+  );
   await prize
     .getByRole("button", { name: "Create prize draft", exact: true })
     .click();
