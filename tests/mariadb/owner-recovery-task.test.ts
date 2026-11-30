@@ -46,7 +46,8 @@ describe("M10 owner recovery requested on the website", () => {
       id: sent.id, userId: "owner-user", claimHash: "a".repeat(64), keepSessionId: "session-1", expired: false,
     });
     expect(existsSync(files.recoveryRequest)).toBe(false);
-    expect(status()).toEqual({ format: 1, lastResult: { requestId: sent.id, userId: "owner-user", at: now.toISOString(),
+    expect(status()).toEqual({ format: 1, lastResult: { requestId: sent.id, userId: "owner-user", sessionId: "session-1",
+      at: now.toISOString(),
       outcome: "issued", recoveryId: "0b0b3c0e-1d1a-4f2b-9c3d-123456789abc", message: expect.stringContaining("15 minutes") } });
     expect(readFileSync(files.recoveryStatus, "utf8")).not.toContain("a".repeat(64));
     // Taken once: the next run is idle.

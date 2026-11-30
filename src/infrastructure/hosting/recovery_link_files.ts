@@ -15,7 +15,8 @@ import type {
  * private data folder (mode 0600, written atomically, never through a link):
  *
  * - owner-recovery-links.json: the SHA-256 of each unexpired emailed link, its
- *   owner's user identifier and expiry, and the times of the last day's emails;
+ *   owner's user identifier and expiry, and the times of the last day's emails
+ *   (with the session identifier for those a signed-in owner asked for);
  * - owner-recovery-request.json: the confirmed request for the scheduled task
  *   (scripts/release/owner_recovery_task.mjs), which takes and removes it;
  * - owner-recovery-status.json: the task's last result, read here.
@@ -33,6 +34,10 @@ const linksSchema = z.object({
     )
     .max(20),
   attempts: z.array(z.iso.datetime()).max(50),
+  sessionAttempts: z
+    .array(z.object({ sessionId: identifier, at: z.iso.datetime() }))
+    .max(200)
+    .default([]),
 });
 const requestSchema = z.object({
   format: z.literal(1),
@@ -47,6 +52,7 @@ const statusSchema = z.object({
   lastResult: z.object({
     requestId: z.uuid(),
     userId: identifier,
+    sessionId: identifier,
     at: z.iso.datetime(),
     outcome: z.enum(["issued", "refused"]),
     recoveryId: z.uuid().nullable(),
@@ -70,13 +76,17 @@ export class RecoveryLinkFiles implements RecoveryLinkRecords {
     const parsed = linksSchema.safeParse(
       await this.readJson("owner-recovery-links.json"),
     );
-    if (!parsed.success) return { links: [], attempts: [] };
+    if (!parsed.success) return { links: [], attempts: [], sessionAttempts: [] };
     return {
       links: parsed.data.links.map((link) => ({
         ...link,
         expiresAt: new Date(link.expiresAt),
       })),
       attempts: parsed.data.attempts.map((at) => new Date(at)),
+      sessionAttempts: parsed.data.sessionAttempts.map((attempt) => ({
+        sessionId: attempt.sessionId,
+        at: new Date(attempt.at),
+      })),
     };
   }
 
@@ -88,6 +98,10 @@ export class RecoveryLinkFiles implements RecoveryLinkRecords {
         expiresAt: link.expiresAt.toISOString(),
       })),
       attempts: state.attempts.slice(-50).map((at) => at.toISOString()),
+      sessionAttempts: state.sessionAttempts.slice(-200).map((attempt) => ({
+        sessionId: attempt.sessionId,
+        at: attempt.at.toISOString(),
+      })),
     });
   }
 

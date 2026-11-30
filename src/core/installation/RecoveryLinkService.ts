@@ -30,7 +30,12 @@ import {
 
 /** A recovery link works for one hour, like a setup link. */
 export const recoveryLinkLifetimeMs = 60 * 60_000;
-/** Emails to the owner, failed ones included, so requests cannot flood the mailbox. */
+/**
+ * Emails to the owner, failed ones included, so requests cannot flood the
+ * mailbox. Anonymous requests share one allowance, which someone who knows the
+ * owner email can use up; each signed-in session of the recorded owner has its
+ * own, which nobody else can touch.
+ */
 export const recoveryLinkEmailsPerHour = 3;
 export const recoveryLinkEmailsPerDay = 10;
 /** The task drops a request it has not taken by then (scripts/release/owner_recovery_task.mjs). */
@@ -56,7 +61,15 @@ export type RecoveryLinkMailer = {
 };
 
 export type RecoveryLink = { hash: string; userId: string; expiresAt: Date };
-export type RecoveryLinkState = { links: RecoveryLink[]; attempts: Date[] };
+export type RecoveryLinkState = {
+  links: RecoveryLink[];
+  /** Emails asked for without signing in. */
+  attempts: Date[];
+  /** Emails asked for by a signed-in session of the recorded owner. */
+  sessionAttempts: { sessionId: string; at: Date }[];
+};
+/** A signed-in session of the recorded owner, with its own email allowance. */
+export type RecoveryLinkSession = { userId: string; sessionId: string };
 export type RecoveryRequest = {
   id: string;
   userId: string;
@@ -69,6 +82,8 @@ export type RecoveryRequest = {
 export type RecoveryResult = {
   requestId: string;
   userId: string;
+  /** The session that confirmed; only it sees the result. */
+  sessionId: string;
   at: Date;
   outcome: "issued" | "refused";
   recoveryId: string | null;
@@ -149,15 +164,38 @@ export class RecoveryLinkService {
   }
 
   /**
-   * Emails a recovery link when `input` is the recorded owner email. Runs after
-   * the response is sent; changes no session, claim or permission.
+   * Whether `actor` is a current, recently signed-in session of the recorded
+   * owner, which asks for links under its own allowance.
    */
-  async request(input: unknown): Promise<RecoveryLinkOutcome> {
+  async recordedOwnerSession(actor: TrustedActor): Promise<boolean> {
+    if (!this.records || !actor.emailVerified || !recent(actor)) return false;
+    const owner = await recordedOwner(this.db);
+    return (
+      owner?.userId === actor.userId &&
+      owner.email.trim().toLowerCase() === actor.email.trim().toLowerCase()
+    );
+  }
+
+  /**
+   * Emails a recovery link when `input` is the recorded owner email. Runs after
+   * the response is sent; changes no session, claim or permission. With
+   * `session`, the email counts against that session's allowance instead of the
+   * anonymous one.
+   */
+  async request(
+    input: unknown,
+    session?: RecoveryLinkSession,
+  ): Promise<RecoveryLinkOutcome> {
     const email = recoveryLinkEmail.parse(input);
     const records = this.records;
     if (!records) return "ignored";
     const owner = await recordedOwner(this.db);
-    if (!owner || owner.email.trim().toLowerCase() !== email) return "ignored";
+    if (
+      !owner ||
+      owner.email.trim().toLowerCase() !== email ||
+      (session && session.userId !== owner.userId)
+    )
+      return "ignored";
     const secret = randomBytes(32).toString("base64url");
     // The lock orders the records' read and write across application processes.
     // The email is sent after it is released: nothing waits on the mail server.
@@ -165,12 +203,18 @@ export class RecoveryLinkService {
       withTransactionLock(tx, lockKey, true, async () => {
         const now = this.now();
         const state = await records.links();
-        const ages = state.attempts.map((at) => now.getTime() - at.getTime());
+        const counted = session
+          ? state.sessionAttempts
+              .filter((attempt) => attempt.sessionId === session.sessionId)
+              .map((attempt) => attempt.at)
+          : state.attempts;
+        const ages = counted.map((at) => now.getTime() - at.getTime());
         if (
           ages.filter((age) => age < hourMs).length >= recoveryLinkEmailsPerHour ||
           ages.filter((age) => age < dayMs).length >= recoveryLinkEmailsPerDay
         )
           return false;
+        const lastDay = (at: Date) => now.getTime() - at.getTime() < dayMs;
         // Every unexpired link keeps working, so a request by someone else never
         // cancels the link the owner is using.
         await records.saveLinks({
@@ -187,10 +231,12 @@ export class RecoveryLinkService {
             },
           ],
           attempts: [
-            ...state.attempts.filter(
-              (at) => now.getTime() - at.getTime() < dayMs,
-            ),
-            now,
+            ...state.attempts.filter(lastDay),
+            ...(session ? [] : [now]),
+          ],
+          sessionAttempts: [
+            ...state.sessionAttempts.filter((attempt) => lastDay(attempt.at)),
+            ...(session ? [{ sessionId: session.sessionId, at: now }] : []),
           ],
         });
         return true;
@@ -259,7 +305,7 @@ export class RecoveryLinkService {
           action: "owner.recovery.link_confirmed",
           targetId: id,
         });
-        await records.saveLinks({ links: [], attempts: state.attempts });
+        await records.saveLinks({ ...state, links: [] });
         await records.request({
           id,
           userId: actor.userId,
@@ -278,27 +324,33 @@ export class RecoveryLinkService {
     return this.progress(actor, true);
   }
 
-  /** What the recovery page shows the signed-in owner; nothing for anyone else. */
+  /**
+   * What the recovery page shows: a recovery in progress only to the session
+   * that started it, and the update task's last run only to the recorded owner.
+   * Another session of the same owner, such as one on a lost device, sees none.
+   */
   async progress(
     actor: TrustedActor,
     hasLink: boolean,
   ): Promise<RecoveryProgress> {
     requireVerifiedActor(actor);
+    const records = this.records;
+    const owner = records ? await recordedOwner(this.db) : null;
+    const task = await this.taskState();
     const progress: RecoveryProgress = {
-      available: this.records !== null,
+      available: records !== null,
       state: "none",
       link: hasLink,
       requestedAt: null,
       expiresAt: null,
       message: null,
-      task: await this.taskState(),
+      task: owner?.userId === actor.userId ? task : { ...task, lastRunAt: null },
     };
-    const records = this.records;
-    const owner = records ? await recordedOwner(this.db) : null;
     if (!records || owner?.userId !== actor.userId) return progress;
     const now = this.now().getTime();
     const pending = await records.pendingRequest();
     if (pending?.userId === actor.userId) {
+      if (pending.keepSessionId !== actor.sessionId) return progress;
       const expired =
         now - pending.requestedAt.getTime() > recoveryRequestMaxAgeMs;
       return {
@@ -311,6 +363,7 @@ export class RecoveryLinkService {
     if (
       !result ||
       result.userId !== actor.userId ||
+      result.sessionId !== actor.sessionId ||
       now - result.at.getTime() > resultShownMs
     )
       return progress;
@@ -369,5 +422,14 @@ export class RecoveryLinkService {
       "This recovery link has expired, was already used or belongs to another account. Sign in with the owner email, or ask for a new link on this page.",
       409,
     );
+  }
+}
+
+function recent(actor: TrustedActor): boolean {
+  try {
+    requireRecentActor(actor);
+    return true;
+  } catch {
+    return false;
   }
 }

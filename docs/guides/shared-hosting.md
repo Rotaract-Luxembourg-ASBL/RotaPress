@@ -300,8 +300,9 @@ Docker installations do not show Backups; they use the
 If the owner's account may be in someone else's hands, for example on a lost
 phone or laptop that is still signed in, the owner can recover it from
 `/recovery`, without Terminal. Recovery signs the owner out on every other device
-and browser. If the club allowed only Google sign-in, staff can sign in with an
-email code again afterwards; change that back in **Settings** if you want.
+and browser and turns off the owner's API keys and AI connections (connect them
+again under **Integrations**). The club's sign-in method, roles and members stay
+as they are.
 
 1. Open `https://your-domain/recovery`. Under **Email a recovery link**, enter
    the owner email that was entered in the installer and choose **Email a
@@ -315,7 +316,10 @@ email code again afterwards; change that back in **Settings** if you want.
 
 Asking for a link changes nothing. Nobody is signed out until the link is opened
 and the owner signs in with that verified address, so a person without access to
-the owner's mailbox cannot use the page against the owner. The page shows the
+the owner's mailbox cannot use the page against the owner. A session left signed
+in on a lost device cannot hold up the recovery either: each signed-in browser
+has its own allowance on this page, and only the browser that started a recovery
+sees it. The page shows the
 same confirmation for any address and never shows the link, which goes only to
 the owner email recorded by the installer, through the club's email service (the
 one that sends sign-in codes). That address must still belong to one verified,
@@ -323,9 +327,13 @@ approved owner. Each link works once, and once a recovery starts every other lin
 stops working. Recovery never creates an owner or changes anyone's role. The
 audit log records each link sent, each recovery started and finished.
 
-RotaPress sends at most three recovery links an hour and ten a day, and each
-address can be entered five times a minute. It keeps only fingerprints of the
-links and the times they were sent (no addresses) in
+Without signing in, RotaPress sends at most three recovery links an hour and ten
+a day, and each address can be entered five times a minute. Someone who knows the
+owner email can use up that allowance. If links stop arriving, sign in with the
+owner email first and ask on the same page: a signed-in owner has a separate
+allowance (the same numbers for each signed-in browser) that nobody else can use
+up. RotaPress keeps only fingerprints of the links and the times they were sent
+(no addresses) in
 `rotapress-data/owner-recovery-links.json`, the started recovery in
 `owner-recovery-request.json` until the update task takes it, and the task's
 result in `owner-recovery-status.json`.
@@ -385,11 +393,13 @@ own backups. Owners can also make and download backups in
 [Settings → Backups](#back-up).
 
 **Owner recovery** in Terminal works for any verified, approved owner. It
-revokes all of that owner's sessions at once and writes a 15-minute claim to
-`rotapress-data/recovery-claim.txt`. The owner signs in again with their verified
-email, opens `/recovery` and pastes the claim (on shared hosting under **Have a
-recovery claim from Terminal?**). It never creates an owner or changes
-permissions. Without Terminal, see [Recover owner access](#recover-owner-access).
+revokes all of that owner's sessions, API keys and AI connections at once and
+writes a 15-minute claim to `rotapress-data/recovery-claim.txt`. The owner signs
+in again with their verified email, opens `/recovery` and pastes the claim (on
+shared hosting under **Have a recovery claim from Terminal?**). A claim from
+Terminal also turns sign-in with an email code back on if the club allowed only
+Google. It never creates an owner or changes permissions. Without Terminal, see
+[Recover owner access](#recover-owner-access).
 
 **Restore** goes into an **empty** database with fresh accounts (create them as in
 [Without cPanel's database tools](#without-cpanels-database-tools)), an empty
@@ -485,10 +495,11 @@ setup links or email codes.
   Cloudflare's abuse protection on. Setup link requests are counted per entered address; only a flood of 60
   requests a minute reaches their shared cap. Someone who knows the owner email
   can trigger the day's ten setup link emails, each replacing a link at least ten
-  minutes old. Recovery link requests are counted the same way (five a minute per
-address, 60 a minute for the club), and someone who knows the owner email can
-use up the day's ten recovery emails, without signing anyone out or stopping
-earlier links. Public forms and calendar feeds keep one limit for the club
+  minutes old. Recovery link requests without signing in are counted the same
+  way (five a minute per address, 60 a minute for the club), and someone who
+  knows the owner email can use up that day's ten recovery emails, without
+  signing anyone out or stopping earlier links; a signed-in owner has a separate
+  allowance per browser. Public forms and calendar feeds keep one limit for the club
   ([rate limits](../development/security-testing.md#rate-limits-without-a-trustworthy-address)).
 - Visual previews need the sandboxed Chromium that many shared hosts cannot run.
   They are optional, not part of the installer's checks; the editor reports when

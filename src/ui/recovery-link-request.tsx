@@ -12,11 +12,19 @@ type State =
 /**
  * "Email a recovery link" on /recovery (shared hosting). The confirmation is the
  * same for every address: the page never says whether it is the owner email,
- * and the link only ever goes to that mailbox.
+ * and the link only ever goes to that mailbox. Signed in, the field starts with
+ * the account's address; the owner's signed-in requests have their own allowance.
  */
-export function RecoveryLinkRequest({ again = false }: { again?: boolean }) {
+export function RecoveryLinkRequest({
+  again = false,
+  email: signedInEmail,
+}: {
+  again?: boolean;
+  /** The signed-in account's address. */
+  email?: string;
+}) {
   const id = useId();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(signedInEmail ?? "");
   const [state, setState] = useState<State>({ kind: "idle" });
   const field = useRef<HTMLInputElement>(null);
 
@@ -105,6 +113,9 @@ export function RecoveryLinkRequest({ again = false }: { again?: boolean }) {
               No email after ten minutes? Check the spam folder and the
               spelling of the address, then ask again. RotaPress sends at most
               three links an hour and ten a day.
+              {signedInEmail
+                ? ""
+                : " If someone else keeps asking with the owner email, sign in with it first and ask again: a signed-in owner has a separate allowance."}
             </p>
           </div>
         )}

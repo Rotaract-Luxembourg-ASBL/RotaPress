@@ -71,7 +71,10 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
       router.replace("/admin");
       router.refresh();
     } catch (cause: unknown) {
+      // Shown with Try again; a sign-in that is too old (401) offers a new one.
+      finishing.current = false;
       setError(errorMessage(cause));
+      setSignInAgain(cause instanceof ApiError && cause.status === 401);
       setBusy(null);
       await load();
     }
@@ -114,6 +117,19 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
     );
   if (!progress) return <Loading />;
 
+  const errorNotice = error && (
+    <Notice>
+      {error}
+      {signInAgain && (
+        <>
+          {" "}
+          <Link href="/sign-in?next=/recovery&reauth=1">
+            Sign in again with the owner email
+          </Link>
+        </>
+      )}
+    </Notice>
+  );
   const taskNotice =
     progress.task.state === "missing" ? (
       <Notice kind="info">
@@ -136,10 +152,14 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
         <h2>
           {progress.state === "ready" ? "Finishing recovery…" : "Recovery requested"}
         </h2>
-        {error && <Notice>{error}</Notice>}
+        {errorNotice}
         <div role="status" aria-live="polite">
           {progress.state === "ready" ? (
-            <p>Your other sessions are signed out. Opening administration…</p>
+            <p>
+              {error
+                ? "Your other sessions are signed out, but the recovery could not be finished yet."
+                : "Your other sessions are signed out. Opening administration…"}
+            </p>
           ) : (
             <p>
               The update task signs you out everywhere else and finishes the
@@ -155,6 +175,15 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
             Check now
           </button>
         )}
+        {progress.state === "ready" && error && busy === null && (
+          <button
+            type="button"
+            className="button button-accent"
+            onClick={() => void finish()}
+          >
+            Try again
+          </button>
+        )}
         {busy === "finish" && <Loading />}
       </section>
     );
@@ -163,7 +192,11 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
     return (
       <section className="panel">
         <h2>Owner access recovered</h2>
-        <p>Your other sessions were signed out and your access is restored.</p>
+        <p>
+          Your other sessions, API keys and AI connections were signed out, and
+          your access is restored. Connect AI clients again under Integrations
+          if you use them.
+        </p>
         <Link href="/admin" className="button button-accent">
           Open administration <Arrow />
         </Link>
@@ -177,26 +210,17 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
         <p className="muted section-description">
           You are signed in as {email}.
         </p>
-        {error && (
-          <Notice>
-            {error}
-            {signInAgain && (
-              <>
-                {" "}
-                <Link href="/sign-in?next=/recovery&reauth=1">
-                  Sign in again with the owner email
-                </Link>
-              </>
-            )}
-          </Notice>
-        )}
+        {errorNotice}
         <ul className="recovery-steps">
           <li>Every other device and browser signed in as {email} is signed out.</li>
           <li>
-            If the club allowed only Google sign-in, staff can sign in with an
-            email code again. You can change this in Settings afterwards.
+            Your API keys and AI connections stop working; connect them again
+            under Integrations afterwards.
           </li>
-          <li>Your role and the club’s members do not change.</li>
+          <li>
+            The club’s sign-in method, your role and the club’s members do not
+            change.
+          </li>
         </ul>
         {taskNotice}
         <button
@@ -226,7 +250,7 @@ export function RecoveryProgressPanel({ email }: { email: string }) {
           email again in this browser.
         </Notice>
       )}
-      <RecoveryLinkRequest again={progress.state !== "none"} />
+      <RecoveryLinkRequest again={progress.state !== "none"} email={email} />
     </>
   );
 }

@@ -4,12 +4,22 @@ import { db } from "@/infrastructure/database/client";
 import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { DomainError } from "@/core/DomainError";
+import {
+  requireRecentActor,
+  requireVerifiedActor,
+} from "@/core/authorization/AuthorizationService";
 import { handle, HttpError, json, readMutation } from "@/core/http";
 import { readRecoveryLink, recoveryCookie } from "@/core/installation/recovery_cookie";
 import { RecoveryService } from "@/core/installation/RecoveryService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/*
+ * Every limit here counts per signed-in session, never per user. A new session
+ * needs a real sign-in, so a session left on a lost device can use up only its
+ * own allowance, never that of the owner's fresh session that recovers.
+ */
 
 const input = z.strictObject({ step: z.enum(["start", "finish"]) });
 
@@ -30,11 +40,11 @@ function forgetting(error: unknown): Response {
   return response;
 }
 
-/** The signed-in owner's recovery progress; nothing for anyone else. */
+/** This session's recovery progress; nothing for any other session. */
 export async function GET(request: Request) {
   return handle(async () => {
     const actor = await signedIn(request);
-    await services.limiter.consume("owner-recovery-progress", actor.userId, 30, 60);
+    await services.limiter.consume("owner-recovery-progress", actor.sessionId, 30, 60);
     return json(
       await services.recoveryLinks.progress(actor, readRecoveryLink(request.headers) !== ""),
     );
@@ -43,8 +53,9 @@ export async function GET(request: Request) {
 
 /**
  * `start`: the opened link and the current verified sign-in ask the scheduled
- * task to revoke the owner's other sessions and issue the claim. `finish`:
- * redeems that claim through the existing owner recovery once it is issued.
+ * task to revoke the owner's other sessions and credentials and issue the claim.
+ * `finish`: redeems that claim through the existing owner recovery once it is
+ * issued, keeping the club's sign-in method.
  */
 export async function POST(request: Request) {
   return handle(async () => {
@@ -58,25 +69,27 @@ export async function POST(request: Request) {
         "Open the recovery link from your email in this browser first.",
       );
     if (step === "start") {
-      await services.limiter.consume("owner-recovery-start", actor.userId, 5, 60);
+      // Refused before anything is counted.
+      requireVerifiedActor(actor);
+      requireRecentActor(actor);
+      await services.limiter.consume("owner-recovery-start", actor.sessionId, 5, 60);
       try {
         return json(await services.recoveryLinks.start(actor, link));
       } catch (error) {
         return forgetting(error);
       }
     }
-    // The same allowance as pasting a claim from Terminal.
-    await services.limiter.consume("recovery", actor.userId, 5);
+    await services.limiter.consume("owner-recovery-finish", actor.sessionId, 5, 60);
     const progress = await services.recoveryLinks.progress(actor, true);
     if (progress.state !== "ready")
       throw new HttpError(
         409,
         progress.state === "waiting"
           ? "RotaPress is still waiting for the update task. Keep this page open."
-          : "There is no recovery to finish. Open your recovery link again, or ask for a new one.",
+          : "There is no recovery to finish in this browser. Open your recovery link again, or ask for a new one.",
       );
     try {
-      await new RecoveryService(db).complete(actor, { claim: link });
+      await new RecoveryService(db).complete(actor, { claim: link }, { resetSignInPolicy: false });
     } catch (error) {
       return forgetting(error);
     }

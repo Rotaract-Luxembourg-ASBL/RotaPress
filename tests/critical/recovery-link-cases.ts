@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { afterEach, expect, it } from "vitest";
 import { session, user } from "@schema/auth";
-import { auditEntry, membership, ownerRecovery } from "@schema/club";
+import { auditEntry, membership, organization, ownerRecovery } from "@schema/club";
 import type { Database } from "../../src/infrastructure/database/client";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import {
@@ -186,7 +186,13 @@ export function recoveryLinkChecks(
     expect(await audits("owner.recovery.link_confirmed")).toMatchObject([
       { organizationId: access.organizationId, actorUserId: owner.userId, targetId: request!.id },
     ]);
-    expect(await h.links.progress(outsider, true)).toMatchObject({ state: "none" });
+    expect(await h.links.progress(outsider, true)).toMatchObject({ state: "none", task: { lastRunAt: null } });
+    // Another session of the owner, such as one left on a lost device, sees nothing.
+    const lostDevice = { ...owner, sessionId: "owner-laptop" };
+    expect(await h.links.progress(lostDevice, true)).toMatchObject({ state: "none", requestedAt: null });
+    expect(await h.links.progress(owner, true)).toMatchObject({
+      state: "waiting", task: { lastRunAt: h.task.seen },
+    });
 
     // A confirmed link is used up, and so is every other link sent before.
     await expect(h.links.start(owner, secret)).rejects.toMatchObject(invalid);
@@ -236,7 +242,32 @@ export function recoveryLinkChecks(
     expect(h.sent).toHaveLength(8);
   });
 
-  it("C01 recovery by email: the task's claim is the link's secret, redeemed once by the signed-in owner; waiting, refusal and expiry are reported", async () => {
+  it("C01 recovery link: a signed-in session of the recorded owner has its own allowance that anonymous requests cannot use up", async () => {
+    const { actor, installedClub } = get();
+    const { owner } = await installedClub();
+    const other = await actor("recovery-allowance-other");
+    const h = harness();
+    for (let attempt = 0; attempt < 3; attempt++) expect(await h.links.request(owner.email)).toBe("sent");
+    expect(await h.links.request(owner.email)).toBe("limited");
+    const session = { userId: owner.userId, sessionId: owner.sessionId };
+    for (let attempt = 0; attempt < 3; attempt++) expect(await h.links.request(owner.email, session)).toBe("sent");
+    expect(await h.links.request(owner.email, session)).toBe("limited");
+    // Each session counts on its own; anonymous requests stay limited.
+    expect(await h.links.request(owner.email, { ...session, sessionId: "owner-second-browser" })).toBe("sent");
+    expect(await h.links.request(owner.email)).toBe("limited");
+    // A session of anyone else, or for another address, gets nothing.
+    expect(await h.links.request(owner.email, { userId: other.userId, sessionId: other.sessionId })).toBe("ignored");
+    expect(await h.links.request(other.email, { userId: other.userId, sessionId: other.sessionId })).toBe("ignored");
+    expect(h.sent).toHaveLength(7);
+    expect(h.sent.every((sent) => sent.to === owner.email)).toBe(true);
+    // Which sessions may use it: recent, verified sessions of the recorded owner.
+    expect(await h.links.recordedOwnerSession(owner)).toBe(true);
+    expect(await h.links.recordedOwnerSession(other)).toBe(false);
+    expect(await h.links.recordedOwnerSession({ ...owner, authenticatedAt: new Date(Date.now() - minutes(13 * 60)) })).toBe(false);
+    expect(await h.links.recordedOwnerSession({ ...owner, emailVerified: false })).toBe(false);
+  });
+
+  it("C01 recovery by email: the task's claim is the link's secret, redeemed once by the confirming session without changing the sign-in method; waiting, refusal and expiry are reported", async () => {
     const { db, migrator, actor, installedClub } = get();
     const { owner, access } = await installedClub();
     const outsider = await actor("recovery-progress-outsider");
@@ -261,18 +292,29 @@ export function recoveryLinkChecks(
     const result = (outcome: "issued" | "refused", message: string) =>
       writeFileSync(join(h.directory, "owner-recovery-status.json"), JSON.stringify({
         format: 1,
-        lastResult: { requestId: request.id, userId: owner.userId, at: new Date(h.clock.at).toISOString(), outcome,
+        lastResult: { requestId: request.id, userId: owner.userId, sessionId: owner.sessionId,
+          at: new Date(h.clock.at).toISOString(), outcome,
           recoveryId: outcome === "issued" ? recoveryId : null, message },
       }));
     result("issued", "Your other sessions were signed out.");
     expect(await h.links.progress(owner, true)).toMatchObject({ state: "ready", link: true });
     expect(await h.links.progress(outsider, true)).toMatchObject({ state: "none" });
-    await expect(new RecoveryService(db).complete(outsider, { claim: secret })).rejects.toMatchObject({
+    expect(await h.links.progress({ ...owner, sessionId: "owner-laptop" }, true)).toMatchObject({ state: "none" });
+    const browser = { resetSignInPolicy: false };
+    await expect(new RecoveryService(db).complete(outsider, { claim: secret }, browser)).rejects.toMatchObject({
       code: "RECOVERY_CLAIM_INVALID",
     });
-    await new RecoveryService(db).complete(owner, { claim: secret });
+    // A Google-only club confirmed with a Google session stays Google-only:
+    // recovery by email does not reopen email codes for staff.
+    await migrator.update(organization).set({ staffAuthPolicy: "google" })
+      .where(eq(organization.id, access.organizationId));
+    const google = { ...owner, authMethod: "google" as const };
+    await new RecoveryService(db).complete(google, { claim: secret }, browser);
+    const [club] = await migrator.select({ policy: organization.staffAuthPolicy }).from(organization)
+      .where(eq(organization.id, access.organizationId));
+    expect(club?.policy).toBe("google");
     expect(await h.links.progress(owner, false)).toMatchObject({ state: "completed" });
-    await expect(new RecoveryService(db).complete(owner, { claim: secret })).rejects.toMatchObject({
+    await expect(new RecoveryService(db).complete(google, { claim: secret }, browser)).rejects.toMatchObject({
       code: "RECOVERY_CLAIM_INVALID",
     });
     expect(await audits("owner.recovery.completed")).toMatchObject([{ actorUserId: owner.userId, targetId: recoveryId }]);

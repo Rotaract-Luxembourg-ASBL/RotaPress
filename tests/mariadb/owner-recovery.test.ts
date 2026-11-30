@@ -23,8 +23,9 @@ import { mariaDbTargets, openSession, resetFoundation, rows } from "./harness";
 /*
  * M10 on real MariaDB 11.4 with cPanel-shaped accounts: the scheduled task issues
  * the claim for an owner recovery confirmed on /recovery with the installer
- * account, keeps only the confirming session, refuses anyone but the recorded
- * owner and a replayed request, and the website account redeems the claim once.
+ * account, keeps only the confirming session, revokes the owner's API keys and
+ * OAuth tokens, refuses anyone but the recorded owner and a replayed request,
+ * and the website account redeems the claim once.
  * `recover-owner` in Terminal shares the transaction and still ends every session.
  */
 
@@ -79,6 +80,31 @@ const claims = () =>
     `SELECT id, user_id AS userId, nominated_email AS nominatedEmail, claim_hash AS claimHash, used_at AS usedAt,
        TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(3), expires_at) AS remaining FROM owner_recovery ORDER BY created_at`,
   );
+/** Synthetic automation credentials: API keys and OAuth tokens of a test client. */
+async function credentials(client: string, userId: string, sessionId: string) {
+  await migrator.query(
+    "INSERT INTO apikey (id, reference_id, `key`, created_at, updated_at, metadata) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), ?)",
+    [randomUUID(), userId, randomUUID(), JSON.stringify({ sessionId })],
+  );
+  const refreshId = randomUUID();
+  await migrator.query(
+    `INSERT INTO oauth_refresh_token (id, token, client_id, session_id, user_id, expires_at, created_at, scopes, rotation_replay_response)
+     VALUES (?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 7 DAY), UTC_TIMESTAMP(3), '[]', 'synthetic-replay')`,
+    [refreshId, randomUUID(), client, sessionId, userId],
+  );
+  await migrator.query(
+    `INSERT INTO oauth_access_token (id, token, client_id, session_id, user_id, refresh_id, expires_at, created_at, scopes)
+     VALUES (?, ?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE), UTC_TIMESTAMP(3), '[]')`,
+    [randomUUID(), randomUUID(), client, sessionId, userId, refreshId],
+  );
+}
+const live = async (userId: string) => ({
+  keys: (await rows(migrator, "SELECT id FROM apikey WHERE reference_id = ?", [userId])).length,
+  access: (await rows(migrator, "SELECT id FROM oauth_access_token WHERE user_id = ? AND revoked IS NULL", [userId])).length,
+  refresh: (await rows(migrator, "SELECT id FROM oauth_refresh_token WHERE user_id = ? AND revoked IS NULL", [userId])).length,
+  replays: (await rows(migrator, "SELECT id FROM oauth_refresh_token WHERE user_id = ? AND rotation_replay_response IS NOT NULL", [userId])).length,
+});
+
 const request = (body: Record<string, unknown>) =>
   writeFileSync(files.recoveryRequest, JSON.stringify({
     format: 1, id: randomUUID(), keepSessionId: "keep-me", requestedAt: new Date().toISOString(), ...body,
@@ -114,40 +140,55 @@ describe("M10 owner recovery finished by the scheduled task on real MariaDB 11.4
     await signedIn(owner.userId, "keep-me");
     await signedIn(owner.userId, "stolen-laptop");
     await signedIn(other.userId, "other-member");
-    const secret = randomBytes(32).toString("base64url");
-    const requestId = randomUUID();
-    request({ id: requestId, userId: owner.userId, claimHash: sha256(secret) });
+    const client = `recovery-client-${randomUUID()}`;
+    await migrator.query("INSERT INTO oauth_client (id, client_id, redirect_uris) VALUES (?, ?, ?)",
+      [randomUUID(), client, JSON.stringify(["https://client.rotapress-example.org/callback"])]);
+    try {
+      await credentials(client, owner.userId, "stolen-laptop");
+      await credentials(client, owner.userId, "keep-me");
+      await credentials(client, other.userId, "other-member");
+      const secret = randomBytes(32).toString("base64url");
+      const requestId = randomUUID();
+      request({ id: requestId, userId: owner.userId, claimHash: sha256(secret) });
 
-    expect(await runOwnerRecoveryRequest({ files })).toMatchObject({ outcome: "issued" });
-    expect(existsSync(files.recoveryRequest)).toBe(false);
-    expect(await sessions()).toEqual(["keep-me", "other-member"]);
-    const [claim, ...more] = await claims();
-    expect(more).toEqual([]);
-    expect(claim).toMatchObject({ userId: owner.userId, nominatedEmail: owner.email, claimHash: sha256(secret), usedAt: null });
-    expect(Number(claim!.remaining)).toBeGreaterThan(14 * 60);
-    expect(Number(claim!.remaining)).toBeLessThanOrEqual(15 * 60);
-    expect(await rows(migrator, "SELECT organization_id AS organizationId, actor_user_id AS actorUserId, target_id AS targetId FROM audit_entry WHERE action = 'owner.recovery.requested'"))
-      .toEqual([{ organizationId, actorUserId: owner.userId, targetId: claim!.id }]);
-    const recorded = readFileSync(files.recoveryStatus, "utf8");
-    expect(JSON.parse(recorded)).toMatchObject({ format: 1, lastResult: { requestId, userId: owner.userId, outcome: "issued", recoveryId: claim!.id } });
-    expect(recorded).not.toContain(owner.email);
-    expect(recorded).not.toContain(sha256(secret));
+      expect(await runOwnerRecoveryRequest({ files })).toMatchObject({ outcome: "issued" });
+      // Every API key and OAuth token of the owner is revoked; nobody else's.
+      expect(await live(owner.userId)).toEqual({ keys: 0, access: 0, refresh: 0, replays: 0 });
+      expect(await live(other.userId)).toEqual({ keys: 1, access: 1, refresh: 1, replays: 1 });
+      expect(existsSync(files.recoveryRequest)).toBe(false);
+      expect(await sessions()).toEqual(["keep-me", "other-member"]);
+      const [claim, ...more] = await claims();
+      expect(more).toEqual([]);
+      expect(claim).toMatchObject({ userId: owner.userId, nominatedEmail: owner.email, claimHash: sha256(secret), usedAt: null });
+      expect(Number(claim!.remaining)).toBeGreaterThan(14 * 60);
+      expect(Number(claim!.remaining)).toBeLessThanOrEqual(15 * 60);
+      expect(await rows(migrator, "SELECT organization_id AS organizationId, actor_user_id AS actorUserId, target_id AS targetId FROM audit_entry WHERE action = 'owner.recovery.requested'"))
+        .toEqual([{ organizationId, actorUserId: owner.userId, targetId: claim!.id }]);
+      const recorded = readFileSync(files.recoveryStatus, "utf8");
+      expect(JSON.parse(recorded)).toMatchObject({ format: 1, lastResult: { requestId, userId: owner.userId, sessionId: "keep-me",
+        outcome: "issued", recoveryId: claim!.id } });
+      expect(recorded).not.toContain(owner.email);
+      expect(recorded).not.toContain(sha256(secret));
 
-    // The website account redeems it with the link's secret, once.
-    const confirming = { ...owner, sessionId: "keep-me" };
-    await new RecoveryService(db).complete(confirming, { claim: secret });
-    await expect(new RecoveryService(db).complete(confirming, { claim: secret })).rejects.toMatchObject({
-      code: "RECOVERY_CLAIM_INVALID",
-    });
-    expect((await claims())[0]!.usedAt).toBeInstanceOf(Date);
+      // The website account redeems it with the link's secret, once.
+      const confirming = { ...owner, sessionId: "keep-me" };
+      await new RecoveryService(db).complete(confirming, { claim: secret });
+      await expect(new RecoveryService(db).complete(confirming, { claim: secret })).rejects.toMatchObject({
+        code: "RECOVERY_CLAIM_INVALID",
+      });
+      expect((await claims())[0]!.usedAt).toBeInstanceOf(Date);
 
-    // A replayed request is refused and changes nothing.
-    await signedIn(owner.userId, "new-phone");
-    request({ userId: owner.userId, claimHash: sha256(secret) });
-    expect(await runOwnerRecoveryRequest({ files })).toEqual({
-      outcome: "refused", message: "This recovery link was already used. Ask for a new one." });
-    expect(await sessions()).toEqual(["keep-me", "new-phone", "other-member"]);
-    expect(await claims()).toHaveLength(1);
+      // A replayed request is refused and changes nothing.
+      await signedIn(owner.userId, "new-phone");
+      request({ userId: owner.userId, claimHash: sha256(secret) });
+      expect(await runOwnerRecoveryRequest({ files })).toEqual({
+        outcome: "refused", message: "This recovery link was already used. Ask for a new one." });
+      expect(await sessions()).toEqual(["keep-me", "new-phone", "other-member"]);
+      expect(await claims()).toHaveLength(1);
+    } finally {
+      await migrator.query("DELETE FROM oauth_client WHERE client_id = ?", [client]);
+      await migrator.query("DELETE FROM apikey WHERE reference_id IN (?, ?)", [owner.userId, other.userId]);
+    }
   });
 
   it("refuses anyone but the one verified, approved owner with the recorded email, changing nothing", async () => {
@@ -174,13 +215,18 @@ describe("M10 owner recovery finished by the scheduled task on real MariaDB 11.4
     expect(await rows(migrator, "SELECT id FROM audit_entry WHERE action = 'owner.recovery.requested'")).toEqual([]);
   });
 
-  it("keeps recover-owner in Terminal: every session ends and the claim goes to the private file", async () => {
+  it("keeps recover-owner in Terminal: every session and API key ends and the claim goes to the private file", async () => {
     const { owner } = await installedClub();
     await signedIn(owner.userId, "owner-a");
     await signedIn(owner.userId, "owner-b");
+    await migrator.query(
+      "INSERT INTO apikey (id, reference_id, `key`, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+      [randomUUID(), owner.userId, randomUUID()],
+    );
     const result = await recoverOwner({ files, migratorUrl, appUrl: "https://club.rotapress-example.org", email: ` ${owner.email.toUpperCase()}` });
     expect(result).toEqual({ recoveryUrl: "https://club.rotapress-example.org/recovery", claimFile: files.recoveryClaim, expiresInMinutes: 15 });
     expect(await sessions()).toEqual([]);
+    expect(await rows(migrator, "SELECT id FROM apikey WHERE reference_id = ?", [owner.userId])).toEqual([]);
     const claim = readFileSync(files.recoveryClaim, "utf8").trim();
     expect(claim).toMatch(/^[A-Za-z0-9_-]{43}$/u);
     expect(await claims()).toMatchObject([{ userId: owner.userId, nominatedEmail: owner.email, claimHash: sha256(claim) }]);

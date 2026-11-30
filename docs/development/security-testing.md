@@ -121,11 +121,16 @@ so hourly and daily application windows hold; the limiter refuses longer ones.
 Other visitor limits keep one key in both modes: public form submissions (120 a
 minute for the installation), anonymous calendar reads (240) and feeds (120),
 Luma webhooks (120), refused cron calls (20), the setup link exchange (10), setup
-link requests (60 for the installation, 5 per entered address), owner recovery
-link requests (5 per entered address, then 60 for the installation under a fixed
-key, checked first so a refused address never counts) and unsubscribe links (20
-per link). Opening a recovery link only moves it into a cookie and looks nothing
-up. Signed-in requests are keyed by the trusted
+link requests (60 for the installation, 5 per entered address), anonymous owner
+recovery link requests (5 per entered address, then 60 for the installation under
+a fixed key, checked first so a refused address never counts) and unsubscribe
+links (20 per link). Someone who knows the owner email can use up the anonymous
+recovery allowance, so a recent session of the recorded owner asks under its own
+(5 requests a minute, 3 emails an hour and 10 a day per session). Starting,
+following and finishing a recovery count per session and check a recent sign-in
+first, so a session left on a lost device cannot block the owner's new one, and
+it never sees the recovery. Opening a recovery link only moves it into a cookie
+and looks nothing up. Signed-in requests are keyed by the trusted
 user, key or connection and do not depend on the proxy. Regressions:
 `visitor-limits.test.ts` (rules, trusted-mode keys, aliases, identical refusals,
 the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`

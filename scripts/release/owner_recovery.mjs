@@ -8,7 +8,7 @@ import { secret, sha256, writePrivate } from "./settings.mjs";
 
 /*
  * Owner recovery for an installed club, with the installer account: revoke the
- * owner's sessions and issue a 15-minute claim that the owner redeems at
+ * owner's sessions, API keys and AI connections and issue a 15-minute claim that the owner redeems at
  * /recovery after signing in again with their verified email. Like the local
  * recovery command, it never creates an owner or changes permissions.
  *
@@ -35,7 +35,8 @@ const recordedOwner = `SELECT m.organization_id AS organizationId, m.user_id AS 
 
 /**
  * One transaction: check the owner, end earlier unused claims, record the new
- * claim's hash, revoke the owner's sessions (except `keepSessionId`) and audit.
+ * claim's hash, revoke the owner's sessions (except `keepSessionId`), API keys
+ * and OAuth tokens, and audit.
  * @param {import("mysql2/promise").Connection} connection installer account
  * @param {{ email?: string, userId?: string, claimHash: string, keepSessionId?: string }} target
  * @returns {Promise<{ recoveryId: string }>}
@@ -75,6 +76,19 @@ export async function issueOwnerRecovery(connection, { email, userId, claimHash,
       await connection.query("DELETE FROM `session` WHERE user_id = ?", [owner.userId]);
     else
       await connection.query("DELETE FROM `session` WHERE user_id = ? AND id <> ?", [owner.userId, keepSessionId]);
+    // Automation already re-checks the session each key or token came from, so
+    // those of ended sessions stop working. Recovery also revokes them outright,
+    // whichever session created them: the owner connects AI clients again.
+    await connection.query("DELETE FROM apikey WHERE reference_id = ?", [owner.userId]);
+    await connection.query(
+      "UPDATE oauth_access_token SET revoked = UTC_TIMESTAMP(3) WHERE user_id = ? AND revoked IS NULL",
+      [owner.userId],
+    );
+    await connection.query(
+      `UPDATE oauth_refresh_token SET revoked = UTC_TIMESTAMP(3), rotation_replay_response = NULL,
+         rotation_replay_expires_at = NULL WHERE user_id = ? AND revoked IS NULL`,
+      [owner.userId],
+    );
     await connection.query(
       `INSERT INTO audit_entry (id, organization_id, actor_user_id, action, target_id)
        VALUES (?, ?, ?, 'owner.recovery.requested', ?)`,

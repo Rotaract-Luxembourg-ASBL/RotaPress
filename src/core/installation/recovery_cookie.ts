@@ -6,15 +6,21 @@
  */
 const cookieName = "rotapress_recovery";
 
+/**
+ * The opened link's secret, or "" when there is none. A browser sends one such
+ * cookie; several (one planted for a wider path or domain) count as none rather
+ * than letting the first one win.
+ */
 export function readRecoveryLink(headers: Headers): string {
-  const value =
+  const values =
     headers
       .get("cookie")
       ?.split(";")
       .map((part) => part.trim())
-      .find((part) => part.startsWith(`${cookieName}=`))
-      ?.slice(cookieName.length + 1) ?? "";
-  return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : "";
+      .filter((part) => part.startsWith(`${cookieName}=`))
+      .map((part) => part.slice(cookieName.length + 1)) ?? [];
+  const [value] = values;
+  return values.length === 1 && /^[A-Za-z0-9_-]{43}$/u.test(value ?? "") ? value! : "";
 }
 
 /** An empty secret clears the cookie. */

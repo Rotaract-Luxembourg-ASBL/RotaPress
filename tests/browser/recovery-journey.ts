@@ -87,7 +87,8 @@ async function playUpdateTask(database: Database) {
   rmSync(join(data, "owner-recovery-request.json"));
   writeFileSync(join(data, "owner-recovery-status.json"), JSON.stringify({
     format: 1,
-    lastResult: { requestId: request.id, userId: request.userId, at: new Date().toISOString(), outcome: "issued", recoveryId,
+    lastResult: { requestId: request.id, userId: request.userId, sessionId: request.keepSessionId,
+      at: new Date().toISOString(), outcome: "issued", recoveryId,
       message: "Your other sessions were signed out. Finish within 15 minutes." },
   }));
 }

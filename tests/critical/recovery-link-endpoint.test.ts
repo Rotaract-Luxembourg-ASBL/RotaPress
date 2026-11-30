@@ -21,7 +21,10 @@ const full = vi.fn<(scope: string, identity: string, max: number, window?: numbe
   async () => false,
 );
 const isComplete = vi.fn(async () => true);
-const requestLink = vi.fn<(email: string) => Promise<string>>(async () => "sent");
+const requestLink = vi.fn<(email: string, session?: { userId: string; sessionId: string }) => Promise<string>>(
+  async () => "sent",
+);
+const recordedOwnerSession = vi.fn(async () => false);
 const start = vi.fn(async () => ({ state: "waiting" }));
 const progress = vi.fn(async (_actor: unknown, link: boolean) => ({ state: "none", link }));
 const complete = vi.fn(async () => undefined);
@@ -30,16 +33,16 @@ const signedIn = { userId: "owner-user", email: owner, emailVerified: true, sess
   authenticatedAt: new Date(), authMethod: "email-otp" as const };
 let actor: typeof signedIn | null = null;
 
-async function routes(available = true) {
+async function routes(available = true, appUrl = origin) {
   vi.resetModules();
   vi.doMock("@/core/config", async () =>
-    (await import("../support/config")).boundaryConfig({ ROTAPRESS_PROXY: "none" }),
+    (await import("../support/config")).boundaryConfig({ ROTAPRESS_PROXY: "none", APP_URL: appUrl }),
   );
   vi.doMock("@/composition/services", () => ({
     services: {
       limiter: { consume, full },
       installation: { isComplete },
-      recoveryLinks: { available, request: requestLink, start, progress },
+      recoveryLinks: { available, request: requestLink, start, progress, recordedOwnerSession },
     },
   }));
   vi.doMock("@/core/auth/actor", () => ({ getActor: async () => actor }));
@@ -81,6 +84,18 @@ afterEach(() => {
   full.mockResolvedValue(false);
 });
 
+/** Counts like the real limiter: per scope and identity, refusing past `max`. */
+function countingLimiter() {
+  const buckets = new Map<string, number>();
+  const key = (scope: string, identity: string) => `${scope}:${identity}`;
+  consume.mockImplementation(async (scope, identity, max) => {
+    buckets.set(key(scope, identity), (buckets.get(key(scope, identity)) ?? 0) + 1);
+    if (buckets.get(key(scope, identity))! > max) throw await rateLimited();
+  });
+  full.mockImplementation(async (scope, identity, max) => (buckets.get(key(scope, identity)) ?? 0) >= max);
+  return buckets;
+}
+
 describe("C01 owner recovery link request endpoint", () => {
   it("exists only on shared hosting", async () => {
     const { link, open, progress: read, step } = await routes(false);
@@ -109,7 +124,8 @@ describe("C01 owner recovery link request endpoint", () => {
     }
     expect(answers[0]).toEqual({ status: 202, body: '{"requested":true}', cache: "no-store", cookie: null });
     expect(answers[1]).toEqual(answers[0]);
-    expect(requestLink.mock.calls).toEqual([[owner], ["stranger@rotapress-example.org"]]);
+    expect(requestLink.mock.calls).toEqual([[owner, undefined], ["stranger@rotapress-example.org", undefined]]);
+    expect(recordedOwnerSession).not.toHaveBeenCalled();
     expect(log.mock.calls.flat()).toEqual([
       '{"event":"owner_recovery_link_requested","outcome":"sent"}',
       '{"event":"owner_recovery_link_requested","outcome":"ignored"}',
@@ -125,13 +141,7 @@ describe("C01 owner recovery link request endpoint", () => {
   it("limits each address and caps a flood without ever keying on the shared client address", async () => {
     const { link } = await routes();
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const buckets = new Map<string, number>();
-    const key = (scope: string, identity: string) => `${scope}:${identity}`;
-    consume.mockImplementation(async (scope, identity, max) => {
-      buckets.set(key(scope, identity), (buckets.get(key(scope, identity)) ?? 0) + 1);
-      if (buckets.get(key(scope, identity))! > max) throw await rateLimited();
-    });
-    full.mockImplementation(async (scope, identity, max) => (buckets.get(key(scope, identity)) ?? 0) >= max);
+    const buckets = countingLimiter();
     for (let attempt = 0; attempt < 5; attempt++)
       expect((await link(post("/api/recovery/link", { email: "stranger@rotapress-example.org" }))).status).toBe(202);
     expect((await link(post("/api/recovery/link", { email: " STRANGER@rotapress-example.org" }))).status).toBe(429);
@@ -139,7 +149,7 @@ describe("C01 owner recovery link request endpoint", () => {
     expect(buckets.get("owner-recovery-requests:installation")).toBe(5);
     expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(202);
     await runScheduled();
-    expect(requestLink).toHaveBeenLastCalledWith(owner);
+    expect(requestLink).toHaveBeenLastCalledWith(owner, undefined);
     // Only a flood far beyond normal use reaches the cap, which refuses before counting an address.
     buckets.set("owner-recovery-requests:installation", 60);
     const before = buckets.get(`owner-recovery-address:${owner}`);
@@ -148,6 +158,43 @@ describe("C01 owner recovery link request endpoint", () => {
     const identities = [...consume.mock.calls, ...full.mock.calls].map(([, identity]) => identity);
     expect(identities).not.toContain("127.0.0.1");
     expect([...consume.mock.calls, ...full.mock.calls].every(([, , , window]) => window === 60)).toBe(true);
+  });
+
+  it("gives a recent session of the recorded owner its own allowance, which strangers cannot use up", async () => {
+    const { link } = await routes();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const buckets = countingLimiter();
+    // A stranger uses up the owner address's anonymous allowance and fills the club's cap.
+    for (let attempt = 0; attempt < 5; attempt++)
+      expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(202);
+    expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(429);
+    buckets.set("owner-recovery-requests:installation", 60);
+    expect((await link(post("/api/recovery/link", { email: "else@rotapress-example.org" }))).status).toBe(429);
+    await runScheduled();
+    requestLink.mockClear();
+    // Signed in as the recorded owner, the request counts against this session only.
+    actor = signedIn;
+    recordedOwnerSession.mockResolvedValue(true);
+    const answer = await link(post("/api/recovery/link", { email: ` ${owner.toUpperCase()}` }));
+    expect(answer.status).toBe(202);
+    expect(await answer.text()).toBe('{"requested":true}');
+    await runScheduled();
+    expect(requestLink).toHaveBeenCalledWith(owner, { userId: "owner-user", sessionId: "session-1" });
+    expect(consume).toHaveBeenLastCalledWith("owner-recovery-session", "session-1", 5, 60);
+    for (let attempt = 1; attempt < 5; attempt++)
+      expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(202);
+    expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(429);
+    // Another session (the owner's fresh sign-in) is not affected by that one.
+    actor = { ...signedIn, sessionId: "session-2" };
+    expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(202);
+    // A signed-in account asking for another address, or a session that is not
+    // the recorded owner's, uses the anonymous limits.
+    recordedOwnerSession.mockResolvedValue(false);
+    expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(429);
+    actor = { ...signedIn, email: "member@rotapress-example.org" };
+    recordedOwnerSession.mockClear();
+    expect((await link(post("/api/recovery/link", { email: owner }))).status).toBe(429);
+    expect(recordedOwnerSession).not.toHaveBeenCalled();
   });
 
   it("refuses other origins, invalid addresses and a club that is not set up", async () => {
@@ -184,6 +231,15 @@ describe("C01 opening a recovery link", () => {
     expect(start).not.toHaveBeenCalled();
     expect(progress).not.toHaveBeenCalled();
   });
+
+  it("marks the cookie Secure on an https website", async () => {
+    const site = "https://club.rotapress-example.org";
+    const { open } = await routes(true, site);
+    const response = await open(post("/api/recovery/link/open", { link: secret }, { origin: site, "content-type": "application/json" }));
+    expect(response.headers.get("set-cookie")).toBe(
+      `rotapress_recovery=${secret}; Path=/api/recovery; HttpOnly; SameSite=Strict; Max-Age=3600; Secure`,
+    );
+  });
 });
 
 describe("C01 confirming and finishing a recovery by email", () => {
@@ -202,8 +258,39 @@ describe("C01 confirming and finishing a recovery by email", () => {
     expect(start).not.toHaveBeenCalled();
     expect((await step(post("/api/recovery/request", { step: "start" }, withLink))).status).toBe(200);
     expect(start).toHaveBeenCalledWith(signedIn, secret);
-    expect(consume).toHaveBeenCalledWith("owner-recovery-start", "owner-user", 5, 60);
+    expect(consume).toHaveBeenCalledWith("owner-recovery-start", "session-1", 5, 60);
+    expect(consume).toHaveBeenCalledWith("owner-recovery-progress", "session-1", 30, 60);
     expect((await step(post("/api/recovery/request", { step: "revoke" }, withLink))).status).toBe(400);
+    // Two cookies of that name (one planted for a wider path) count as none.
+    const doubled = { ...json, cookie: `rotapress_recovery=${"t".repeat(43)}; rotapress_recovery=${secret}` };
+    expect((await step(post("/api/recovery/request", { step: "start" }, doubled))).status).toBe(409);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an old sign-in before counting anything", async () => {
+    const { step } = await routes();
+    actor = { ...signedIn, authenticatedAt: new Date(Date.now() - 13 * 60 * 60_000) };
+    expect((await step(post("/api/recovery/request", { step: "start" }, withLink))).status).toBe(401);
+    expect(consume).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("lets no other session of the owner, such as one on a lost device, block the owner's fresh session", async () => {
+    const { progress: read, step } = await routes();
+    countingLimiter();
+    const reading = () => read(new Request(`${origin}/api/recovery/request`, { headers: { cookie: `rotapress_recovery=${secret}` } }));
+    // The device's session floods with any well-formed cookie.
+    actor = { ...signedIn, sessionId: "lost-laptop" };
+    for (let attempt = 0; attempt < 5; attempt++)
+      expect((await step(post("/api/recovery/request", { step: "start" }, withLink))).status).toBe(200);
+    expect((await step(post("/api/recovery/request", { step: "start" }, withLink))).status).toBe(429);
+    for (let attempt = 0; attempt < 30; attempt++) expect((await reading()).status).toBe(200);
+    expect((await reading()).status).toBe(429);
+    // The owner's fresh sign-in has its own allowance.
+    actor = { ...signedIn, sessionId: "fresh-sign-in" };
+    expect((await reading()).status).toBe(200);
+    expect((await step(post("/api/recovery/request", { step: "start" }, withLink))).status).toBe(200);
+    expect(start).toHaveBeenLastCalledWith(actor, secret);
   });
 
   it("forgets a link that can no longer be used", async () => {
@@ -232,9 +319,10 @@ describe("C01 confirming and finishing a recovery by email", () => {
     const finished = await step(post("/api/recovery/request", { step: "finish" }, withLink));
     expect(finished.status).toBe(200);
     expect(await finished.json()).toEqual({ recovered: true });
-    expect(complete).toHaveBeenCalledWith(signedIn, { claim: secret });
+    // The club's sign-in method stays as it is.
+    expect(complete).toHaveBeenCalledWith(signedIn, { claim: secret }, { resetSignInPolicy: false });
     expect(finished.headers.get("set-cookie")).toContain("Max-Age=0");
-    expect(consume).toHaveBeenCalledWith("recovery", "owner-user", 5);
+    expect(consume).toHaveBeenCalledWith("owner-recovery-finish", "session-1", 5, 60);
   });
 });
 
@@ -246,13 +334,14 @@ describe("C01 recovery link records in the data folder", () => {
     const directory = folder();
     try {
       const records = new RecoveryLinkFiles(directory);
-      expect(await records.links()).toEqual({ links: [], attempts: [] });
+      expect(await records.links()).toEqual({ links: [], attempts: [], sessionAttempts: [] });
       const at = new Date("2026-11-30T09:00:00.000Z");
-      await records.saveLinks({ links: [{ hash, userId: "owner-user", expiresAt: at }], attempts: [at] });
+      await records.saveLinks({ links: [{ hash, userId: "owner-user", expiresAt: at }], attempts: [at],
+        sessionAttempts: [{ sessionId: "session-1", at }] });
       await records.request({ id: "11111111-1111-4111-8111-111111111111", userId: "owner-user", claimHash: hash,
         keepSessionId: "session-1", requestedAt: at });
       expect(await new RecoveryLinkFiles(directory).links()).toEqual({
-        links: [{ hash, userId: "owner-user", expiresAt: at }], attempts: [at] });
+        links: [{ hash, userId: "owner-user", expiresAt: at }], attempts: [at], sessionAttempts: [{ sessionId: "session-1", at }] });
       expect(await records.pendingRequest()).toMatchObject({ userId: "owner-user", claimHash: hash, requestedAt: at });
       for (const name of readdirSync(directory)) {
         const text = readFileSync(join(directory, name), "utf8");
@@ -262,7 +351,7 @@ describe("C01 recovery link records in the data folder", () => {
       writeFileSync(join(directory, "owner-recovery-links.json"), "not json");
       writeFileSync(join(directory, "owner-recovery-request.json"), JSON.stringify({ format: 1, userId: "x" }));
       writeFileSync(join(directory, "owner-recovery-status.json"), JSON.stringify({ format: 2 }));
-      expect(await records.links()).toEqual({ links: [], attempts: [] });
+      expect(await records.links()).toEqual({ links: [], attempts: [], sessionAttempts: [] });
       expect(await records.pendingRequest()).toBeNull();
       expect(await records.result()).toBeNull();
     } finally {

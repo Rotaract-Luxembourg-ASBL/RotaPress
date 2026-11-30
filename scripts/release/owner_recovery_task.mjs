@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { recoverRequestedOwner, recoveryClaimMinutes, RecoveryRefused } from "./owner_recovery.mjs";
 import { readSettings, writePrivate } from "./settings.mjs";
 
@@ -11,7 +11,8 @@ import { readSettings, writePrivate } from "./settings.mjs";
  * (`rotapress.mjs update --scheduled`) takes it first in each run and, with the
  * installer account, does what `recover-owner` does: it checks that the user is
  * still the one verified, approved owner with the recorded email, revokes that
- * owner's other sessions, issues the 15-minute claim and audits. It writes the
+ * owner's other sessions, API keys and AI connections, issues the 15-minute
+ * claim and audits. It writes the
  * result to owner-recovery-status.json, without addresses or secrets. The
  * website account cannot issue a claim itself.
  */
@@ -20,13 +21,26 @@ import { readSettings, writePrivate } from "./settings.mjs";
 export const recoveryRequestMaxAgeMs = 30 * 60_000;
 const identifier = /^[A-Za-z0-9_-]{1,64}$/u;
 
-const readJson = (path) => {
+/**
+ * A small regular file's JSON. Where the platform has O_NOFOLLOW, a link swapped
+ * in after the lstat check makes the open fail instead of being followed.
+ */
+function readRegularJson(path) {
+  let descriptor;
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    descriptor = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   } catch {
     return null;
   }
-};
+  try {
+    const stat = fstatSync(descriptor);
+    return stat.isFile() && stat.size <= 4096 ? JSON.parse(readFileSync(descriptor, "utf8")) : null;
+  } catch {
+    return null;
+  } finally {
+    closeSync(descriptor);
+  }
+}
 
 /**
  * Takes the pending request. Only a regular file counts: a link in its place is
@@ -39,7 +53,7 @@ export function takeRecoveryRequest(files, now = Date.now()) {
   } catch {
     return null;
   }
-  const request = stat.isFile() && !stat.isSymbolicLink() && stat.size <= 4096 ? readJson(files.recoveryRequest) : null;
+  const request = stat.isFile() && !stat.isSymbolicLink() && stat.size <= 4096 ? readRegularJson(files.recoveryRequest) : null;
   try {
     unlinkSync(files.recoveryRequest);
   } catch {
@@ -76,7 +90,8 @@ export async function runOwnerRecoveryRequest({ files, deps = {} }) {
   if (!request) return { outcome: "idle" };
   if (request.dropped) return { outcome: "dropped" };
   const finish = (outcome, message, recoveryId = null) => {
-    const lastResult = { requestId: request.id, userId: request.userId, at: o.now().toISOString(), outcome, recoveryId, message };
+    const lastResult = { requestId: request.id, userId: request.userId, sessionId: request.keepSessionId,
+      at: o.now().toISOString(), outcome, recoveryId, message };
     try {
       writePrivate(files.recoveryStatus, `${JSON.stringify({ format: 1, lastResult })}\n`);
     } catch {
@@ -89,7 +104,7 @@ export async function runOwnerRecoveryRequest({ files, deps = {} }) {
   try {
     if (!existsSync(files.migrator)) throw new RecoveryRefused("RotaPress is not installed in this data folder.");
     const { recoveryId } = await o.recover(readSettings(files.migrator).MIGRATION_DATABASE_URL, request);
-    return finish("issued", `Your other sessions were signed out. Finish within ${recoveryClaimMinutes} minutes.`, recoveryId);
+    return finish("issued", `Your other sessions, API keys and AI connections were signed out. Finish within ${recoveryClaimMinutes} minutes.`, recoveryId);
   } catch (error) {
     const code = /^[A-Z][A-Z0-9_]{2,30}$/u.test(error?.code ?? "") ? ` (${error.code})` : "";
     // Our own sentences are shown; driver and system errors only by their code.
