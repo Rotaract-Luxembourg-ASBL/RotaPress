@@ -111,7 +111,7 @@ export const operations: readonly Operation[] = [
   ...directoryManagementOperations,
   ...imageEditOperations,
 ];
-export const contractVersion = "2.0.0";
+export const contractVersion = "2.1.0";
 export function operationCatalogue(scopes?: readonly string[]) {
   return operations
     .filter((o) => operationAllowed(o, scopes))

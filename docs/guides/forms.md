@@ -217,6 +217,30 @@ and templates in [Email settings](email.md). Authoring forms and saving submissi
 do not need an email provider; queued email needs a working sender. A development
 capture inbox never sends messages to real recipients.
 
+## Tell another app
+
+Under the form's **Settings**, **Tell another app about new responses** sends a
+short notice to an address another app gives you (its webhook URL), for example
+a spreadsheet or chat tool. The notice holds the response's reference and a
+private link to it. It never holds answers, names or email addresses, so the
+other app reads the details through a signed-in link or the API.
+
+- **Send a notification for each new response** turns it on.
+- **Also when a response is marked In progress or Closed** adds a notice for each
+  status change, with the new status. It is off unless you choose it, and a
+  status saved again without changing sends nothing.
+- A notice is tried up to five times. Changing the address, the secret or either
+  choice cancels notices that were still waiting.
+
+The address and its signing secret can only be set here, in administration. The
+API and AI assistants can read whether a form notifies another app and how
+recent notices went (`forms_webhook_get`), but cannot change where they go.
+
+| Notice `type` | Sent when |
+| --- | --- |
+| `form.response.created`, `event.registration.created` | A response or registration arrives |
+| `form.response.status_changed`, `event.registration.status_changed` | Its status changes; `data.status` is `new`, `reviewing` or `closed` |
+
 ## Retention
 
 Recipients and retention settings are saved separately from published form

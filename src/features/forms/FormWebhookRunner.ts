@@ -59,6 +59,9 @@ export class FormWebhookRunner {
             submissionId: delivery.submissionId,
             organizationId: delivery.organizationId,
             webhookId: delivery.webhookId,
+            sequence: delivery.sequence,
+            responseStatus: delivery.responseStatus,
+            queuedAt: delivery.createdAt,
           })
           .from(delivery)
           .where(
@@ -128,18 +131,24 @@ export class FormWebhookRunner {
       }
       let sent = false;
       try {
+        // The first notice is the response arriving; later ones are status changes.
+        const changed = job.sequence > 0;
+        const subject =
+          target.kind === "registration"
+            ? "event.registration"
+            : "form.response";
         const body = JSON.stringify({
           id: job.id,
-          type:
-            target.kind === "registration"
-              ? "event.registration.created"
-              : "form.response.created",
-          createdAt: new Date(target.createdAt).toISOString(),
+          type: `${subject}.${changed ? "status_changed" : "created"}`,
+          createdAt: new Date(
+            changed ? job.queuedAt : target.createdAt,
+          ).toISOString(),
           data: {
             formId: job.formId,
             submissionId: job.submissionId,
             versionId: target.versionId,
             eventId: target.eventId,
+            ...(changed ? { status: job.responseStatus } : {}),
             url: new URL(
               `/admin/forms/${job.formId}/submissions/${job.submissionId}`,
               this.appUrl,

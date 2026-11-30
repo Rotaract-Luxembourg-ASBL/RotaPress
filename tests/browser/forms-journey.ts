@@ -19,6 +19,7 @@ import { formTemplateJourney } from "./form-template-journey";
 import {
   configureFormWebhook,
   reviewFormWebhook,
+  reviewStatusNotice,
 } from "./form-webhook-journey";
 
 type MailSummary = { ID: string; To: Array<{ Address: string }> };
@@ -545,6 +546,7 @@ export async function formsJourney({
   await expect(
     page.getByText("Review status saved.", { exact: true }),
   ).toBeVisible();
+  await reviewStatusNotice(page, form.id, receipt.id);
   await page
     .getByRole("link", { name: "Back to responses", exact: true })
     .click();

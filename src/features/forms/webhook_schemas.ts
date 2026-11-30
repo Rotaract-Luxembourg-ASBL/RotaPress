@@ -27,6 +27,8 @@ export const webhookSaveSchema = z
     expectedRevision: z.int().nonnegative(),
     endpoint: webhookEndpointSchema,
     enabled: z.boolean(),
+    /** Also notify when a response's status changes. Omitted keeps the saved choice. */
+    statusEvents: z.boolean().optional(),
     secret: z
       .string()
       .min(32)
@@ -40,12 +42,16 @@ export type WebhookSettings = {
   configured: boolean;
   endpoint: string;
   enabled: boolean;
+  statusEvents: boolean;
   revision: number;
   secretConfigured: boolean;
   deliveryEnabled: boolean;
   deliveries: {
     id: string;
     submissionId: string;
+    /** The response arriving, or its review status changing to `responseStatus`. */
+    event: "received" | "status_changed";
+    responseStatus: string | null;
     status: string;
     attempts: number;
     errorCode: string | null;

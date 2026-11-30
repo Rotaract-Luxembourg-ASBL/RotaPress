@@ -22,6 +22,8 @@ export const formWebhook = mysqlTable(
     endpoint: freeText("endpoint").notNull(),
     secret: freeText("secret").notNull(),
     enabled: boolean("enabled").notNull().default(false),
+    // Also notify when a response's review status changes.
+    statusEvents: boolean("status_events").notNull().default(false),
     revision: int("revision").notNull().default(1),
     updatedAt: recordedAt("updated_at"),
   },
@@ -49,6 +51,12 @@ export const formWebhookDelivery = mysqlTable(
     formId: uuid("form_id").notNull(),
     submissionId: uuid("submission_id").notNull(),
     webhookId: uuid("webhook_id").notNull(),
+    // 0 is the response arriving; a status change uses the response's version.
+    sequence: int("sequence").notNull().default(0),
+    responseStatus: varchar("response_status", {
+      length: 32,
+      enum: ["new", "reviewing", "closed"],
+    }),
     revision: int("revision").notNull(),
     status: varchar("status", {
       length: 32,
@@ -66,7 +74,11 @@ export const formWebhookDelivery = mysqlTable(
     sentAt: instant("sent_at"),
   },
   (table) => [
-    unique("form_webhook_submission").on(table.webhookId, table.submissionId),
+    unique("form_webhook_submission_event").on(
+      table.webhookId,
+      table.submissionId,
+      table.sequence,
+    ),
     foreignKey({
       name: "form_webhook_delivery_webhook_scope",
       columns: [table.webhookId, table.formId, table.organizationId],
@@ -95,6 +107,10 @@ export const formWebhookDelivery = mysqlTable(
     check(
       "form_webhook_delivery_attempts",
       sql`${table.attempts} >= 0 and ${table.revision} > 0`,
+    ),
+    check(
+      "form_webhook_delivery_event",
+      sql`${table.sequence} >= 0 and (${table.sequence} = 0) = (${table.responseStatus} is null) and (${table.responseStatus} is null or ${table.responseStatus} in ('new','reviewing','closed'))`,
     ),
     check(
       "form_webhook_delivery_lease",

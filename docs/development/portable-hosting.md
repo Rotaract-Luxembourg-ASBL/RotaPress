@@ -371,7 +371,7 @@ account-specific receipts in `.local/STATUS.md`.
 | S7 Automation and recovery | API keys, OAuth provider, receipts, jobs, owner recovery | Done (0007–0009); owner recovery through the release CLI or by email from `/recovery`, finished by the update task. Content reset remains PostgreSQL-only |
 | S8 Enablement | Lift the web-runtime guard; B01/B02 and a CI matrix on both engines | Done: guard lifted after both suites passed locally; `.github/workflows/ci.yml` runs the matrix |
 
-The MariaDB stream has 11 migrations (91 tables, 45 reviewed triggers). The critical
+The MariaDB stream has 12 migrations (91 tables, 45 reviewed triggers). The critical
 suite, `tests/mariadb` and both browser journeys pass on MariaDB 11.4.14; the
 invariants are recorded below.
 
