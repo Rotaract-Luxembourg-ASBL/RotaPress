@@ -13,7 +13,6 @@ import { AuditRepository } from "@/core/audit/AuditRepository";
 import {
   automationTransport,
   availabilityChange,
-  transportDescriptions,
   type AutomationTransport,
   type AutomationAvailabilityState,
 } from "./availability_schemas";
@@ -60,7 +59,9 @@ export class AutomationAvailability {
     )
       throw new DomainError(
         "AUTOMATION_DISABLED",
-        `${transportDescriptions[kind].name} is turned off. Turn it on in Settings → ${kind === "mcp" ? "AI assistants" : "Other apps (API)"} before connecting.`,
+        kind === "mcp"
+          ? "AI assistants are turned off. Turn them on in Settings → AI assistants before connecting."
+          : "API access is turned off. Turn it on in Settings → Other apps (API) before connecting.",
         409,
       );
   }

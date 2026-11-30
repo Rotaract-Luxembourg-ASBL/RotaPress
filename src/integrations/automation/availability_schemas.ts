@@ -12,8 +12,3 @@ export const availabilityChange = z.strictObject({
   expectedVersion: z.int().nonnegative(),
   confirmed: z.literal(true),
 });
-/** Protocol names, used in messages to people connecting software. */
-export const transportDescriptions = {
-  rest: { name: "REST API" },
-  mcp: { name: "MCP" },
-} as const;

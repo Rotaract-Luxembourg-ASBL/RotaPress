@@ -690,3 +690,10 @@
     justify-content: center;
   }
 }
+
+/* A heading above a list of panels, so headings never skip a level. */
+:is(.admin-layout, .admin-dialog) .settings-list-heading {
+  margin: 0.5rem 0 -0.25rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}

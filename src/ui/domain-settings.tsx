@@ -88,10 +88,11 @@ export function DomainSettings() {
       {message && <Notice kind="success">{message}</Notice>}
       {data?.canManage && (
         <form className="panel form-stack" onSubmit={add}>
-          <h2>Add your own domain name</h2>
+          <h2>Use your own web address</h2>
           <ChoiceCards
             legend="What should this domain open?"
             name="domain-destination"
+            disabled={busy}
             value={eventId ? "event" : "club"}
             onChange={(value) =>
               setEventId(
@@ -157,6 +158,9 @@ export function DomainSettings() {
           </button>
         </form>
       )}
+      {data && data.items.length > 0 && (
+        <h2 className="settings-list-heading">Your domain names</h2>
+      )}
       {data?.items.map((domain) => (
         <article className="panel form-stack" key={domain.id}>
           <div className="settings-row">
@@ -186,17 +190,24 @@ export function DomainSettings() {
               </span>
             </label>
           )}
-          <ol className="settings-steps">
-            <li>
-              Where you bought the domain, open its DNS settings and add a TXT
-              record with the name and value below.
-            </li>
-            <li>
-              Come back and choose Check the record. It can take an hour to
-              be visible.
-            </li>
-            <li>Keep the record: RotaPress checks it again later.</li>
-          </ol>
+          {domain.active ? (
+            <p>
+              Keep this TXT record at your domain provider: RotaPress checks it
+              again later.
+            </p>
+          ) : (
+            <ol className="settings-steps">
+              <li>
+                Where you bought the domain, open its DNS settings and add a
+                TXT record with the name and value below.
+              </li>
+              <li>
+                Come back and choose Check the record. It can take an hour to
+                be visible.
+              </li>
+              <li>Keep the record: RotaPress checks it again later.</li>
+            </ol>
+          )}
           <label>
             TXT record name
             <input

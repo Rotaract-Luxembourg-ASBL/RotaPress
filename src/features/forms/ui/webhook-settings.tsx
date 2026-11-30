@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
-import { CheckList, Disclosure, SwitchRow } from "@/ui/settings-widgets";
+import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 
 export function WebhookSettingsPanel({
@@ -148,14 +148,17 @@ function WebhookForm({
             A password both sides know, at least 32 characters. Enter the
             same one in the other app. It is stored encrypted and never shown.
           </p>
-          <SwitchRow
-            label="Send a notification for each new response"
-            checked={enabled}
-            onChange={setEnabled}
-          />
+          <label className="forms-check">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+            />
+            <span>Send a notification for each new response</span>
+          </label>
           <div>
             <button className="button button-accent" disabled={busy}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? "Saving…" : "Save notification settings"}
             </button>
           </div>
         </fieldset>

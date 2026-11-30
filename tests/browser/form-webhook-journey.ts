@@ -46,13 +46,13 @@ export async function configureFormWebhook(page: Page, formId: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }, randomBytes(32).toString("hex"));
   await settings
-    .getByRole("switch", {
+    .getByRole("checkbox", {
       name: "Send a notification for each new response",
       exact: true,
     })
     .check();
   await settings
-    .getByRole("button", { name: "Save", exact: true })
+    .getByRole("button", { name: "Save notification settings", exact: true })
     .click();
   await expect(settings.getByText(/^Saved\. Notifications that were waiting/)).toBeVisible();
   await expect(

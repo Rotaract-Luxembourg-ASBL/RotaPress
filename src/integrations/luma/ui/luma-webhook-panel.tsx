@@ -228,8 +228,8 @@ function WebhookSettings({
           </p>
           {!data.allowed && (
             <Notice kind="info">
-              Turn on both Luma and Events (Settings → Features) before
-              receiving updates.
+              Turn on Luma at the top of this page, and Events in Settings →
+              Features, before receiving updates.
             </Notice>
           )}
           {!data.encryptionReady && (

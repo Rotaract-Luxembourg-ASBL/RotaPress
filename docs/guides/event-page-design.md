@@ -93,7 +93,7 @@ address is `/events/<event-slug>/<language>/website`. Unlisted events are availa
 by link but absent from the directory. Private events still require scoped access.
 
 For an optional event subdomain, the owner uses **Settings → Web address** and
-selects **An individual event**. Setup retains the event destination and provides
+selects **One event**. Setup retains the event destination and provides
 a DNS ownership challenge. An event manager cannot change domain ownership.
 The domain record does not provision hosting or HTTPS. Configure an external
 redirect from the subdomain to the displayed event URL if you want to use it.
