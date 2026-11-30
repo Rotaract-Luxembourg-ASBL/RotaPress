@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "contract": "d93a3657f8fe79de08abbf4c52b98d86b6a1080ad489a0701bdf98df51d07d97",
   "domains": {
-    "../db/schema": "d0eccd0605e6923993b30f1c0f29a155f17dcbdab94800c9592b1c9a884a8b8c",
+    "../db/schema": "e13bc15f76f97ece5843ce6b4a0c427f6c43bde07e3e99cd7404451d6c3a0a31",
     "app/api": "4b136b09540213e0edffed514248091c085ae4170d28370b6054209eeb581a55",
     "app/automation-preview": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876",
     "composition": "c0c9e3cbbfc95742dcfecbd2a137b2fea7962192c2ab4ff76feb0058c0e77128",
@@ -17,7 +17,7 @@
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "d8251a996015cf7c585d6d634e8d8f5668d2186d98890e93bbb6eae426be49e9",
-    "integrations/automation": "5b7201e7bd0274763cfa436cfe4ceb60811c86b5978a1e178e2f72e744064a11",
+    "integrations/automation": "4e1d071966e868c981417bd163998ec84949b7b8c8bf359e7af804ffcccf042f",
     "integrations/email": "e79d29d0ab5a8ea94cfc303e9386dc4c8a3116b5117ea81ddebe90626f903342",
     "integrations/google": "83884a2f24ac605854937a659cee7f6bc789db93ef46f7b19d9c9fbc2a66e8f8",
     "integrations/luma": "bf38bbbb664ebd849d92d5f95797fb398ea0c31e0f3637c92cb1094797193a93",

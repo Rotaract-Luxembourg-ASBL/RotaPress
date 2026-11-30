@@ -57,9 +57,11 @@ export async function readPreviewStatic(
     next ? pathname.slice("/_next/static/".length) : pathname.slice(1),
   );
   try {
+    // Turbopack (Next 16.4+) also analyses realpath(); keep these runtime paths
+    // out of the trace, or the whole project ships in the standalone server.
     const [canonicalDirectory, canonicalFile] = await Promise.all([
-      realpath(directory),
-      realpath(file),
+      realpath(/* turbopackIgnore: true */ directory),
+      realpath(/* turbopackIgnore: true */ file),
     ]);
     const within = relative(canonicalDirectory, canonicalFile);
     if (!within || isAbsolute(within) || within.startsWith("..")) return null;

@@ -11,12 +11,12 @@ import {
 import { freeText, identifier, instant, recordedAt } from "./columns";
 
 /*
- * Better Auth 1.7.5 core schema for MariaDB, mirroring db/schema/auth.ts.
+ * Better Auth 1.7.7 core schema for MariaDB, mirroring db/schema/auth.ts.
  * Indexed text uses bounded VARCHAR; the PostgreSQL schema remains authoritative
  * for field meaning. OAuth provider tables live in ./oauth.ts.
  */
 
-// Better Auth API-key plugin 1.7.5. Tokens are hashed by the library.
+// Better Auth API-key plugin 1.7.7. Tokens are hashed by the library.
 export const apikey = mysqlTable(
   "apikey",
   {
