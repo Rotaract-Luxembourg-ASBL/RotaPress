@@ -35,8 +35,11 @@ export async function lumaConnectionJourney(
       })
     ).status(),
   ).toBe(403);
-  await owner.goto("/admin/settings");
-  await owner.getByRole("link", { name: /^Luma/ }).click();
+  await owner.goto("/admin/integrations");
+  await owner
+    .getByRole("article", { name: "Luma", exact: true })
+    .getByRole("link")
+    .click();
   await expect(owner).toHaveURL(/\/admin\/integrations\/luma$/);
   const panel = owner.getByRole("region", {
     name: "Guests from Luma (optional)",
@@ -111,9 +114,10 @@ export async function lumaConnectionJourney(
     .getByRole("main")
     .getByRole("link", { name: "Settings", exact: true })
     .click();
-  const card = owner.getByRole("link", { name: /^Luma/ });
-  await expect(card.getByText("On", { exact: true })).toBeVisible();
-  // The Settings home never renders a credential field.
+  await owner.getByRole("link", { name: /^Apps/ }).click();
+  const card = owner.getByRole("article", { name: "Luma", exact: true });
+  await expect(card.getByText("Turned on", { exact: true })).toBeVisible();
+  // The Apps catalogue never renders a credential field.
   await expect(owner.locator('input[type="password"]')).toHaveCount(0);
   for (const [device, width] of [
     ["desktop", 1440],
@@ -131,7 +135,7 @@ export async function lumaConnectionJourney(
       mask: [owner.locator(".admin-account")],
     });
   }
-  await card.click();
+  await card.getByRole("link", { name: "Open Luma", exact: true }).click();
   await expect(
     panel.getByText("Calendar access checked", { exact: true }),
   ).toBeVisible();

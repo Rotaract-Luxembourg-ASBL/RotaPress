@@ -10,7 +10,7 @@ const endpoint = "/api/admin/integrations/automation/availability";
 
 /** Plain names for the two ways other software reaches RotaPress. */
 export const transportNames = {
-  mcp: { page: "AI assistants", thing: "AI assistants", are: "are" },
+  mcp: { page: "AI assistants (MCP)", thing: "AI assistants", are: "are" },
   rest: { page: "Other apps (API)", thing: "API access", are: "is" },
 } as const;
 

@@ -205,7 +205,7 @@ function BackupHelp({ data }: { data: Workspace }) {
                 Change the email sender&apos;s password with your email provider, then enter the new one under Settings
                 → Email sending.
               </li>
-              <li>Reconnect your apps and AI assistants under Settings → Connect other apps.</li>
+              <li>Reconnect your apps and AI assistants under Settings → Apps.</li>
               <li>Ask your hosting support to replace the sign-in secret.</li>
             </ol>
           </Disclosure>

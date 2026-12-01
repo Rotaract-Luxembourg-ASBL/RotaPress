@@ -14,7 +14,7 @@ const config: NextConfig = {
   typescript: {
     tsconfigPath:
       process.env.DATABASE_ENGINE === "mariadb"
-        ? "tsconfig.mariadb.json"
+        ? "db/mariadb/tsconfig.json"
         : "tsconfig.json",
   },
   serverExternalPackages: [

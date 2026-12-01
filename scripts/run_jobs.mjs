@@ -21,7 +21,7 @@ const result = spawnSync(
     windowsHide: true,
     env: {
       ...process.env,
-      TSX_TSCONFIG_PATH: engine === "mariadb" ? "tsconfig.mariadb.json" : "tsconfig.json",
+      TSX_TSCONFIG_PATH: engine === "mariadb" ? "db/mariadb/tsconfig.json" : "tsconfig.json",
     },
   },
 );

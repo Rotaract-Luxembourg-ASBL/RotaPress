@@ -5,7 +5,7 @@ import { CheckList, Disclosure, SettingsBack } from "@/ui/settings-widgets";
 import { BuiltinFeatureCards } from "./builtin-feature-cards";
 
 /** Settings → Features: the tools a club chooses to use. Connected apps have their own pages. */
-export function IntegrationCatalogue() {
+export function FeatureSettings() {
   const { capabilities } = useCurrentUser();
   return (
     <div className="settings-section">
