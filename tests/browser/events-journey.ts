@@ -1,5 +1,6 @@
 import { expect, type Page, type Browser } from "@playwright/test";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
+import { futureDateTime } from "./future-date";
 import { eventWebsiteJourney } from "./event-website-journey";
 import { eventRegistrationJourney } from "./event-registration-journey";
 import { eventTemplateJourney } from "./event-template-journey";
@@ -47,7 +48,7 @@ export async function eventDraftJourney(
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await creation
     .getByLabel("Start time", { exact: true })
-    .fill("2026-12-01T18:00");
+    .fill(futureDateTime(30));
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
@@ -63,7 +64,7 @@ export async function eventDraftJourney(
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await creation
     .getByLabel("Start time", { exact: true })
-    .fill("2026-12-02T18:00");
+    .fill(futureDateTime(31));
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
