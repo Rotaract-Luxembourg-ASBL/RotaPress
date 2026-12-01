@@ -2,7 +2,7 @@
 
 RotaPress can be added through an AI client's MCP, connectors or plugins screen.
 You do not need to write a program to connect a web client that supports a
-predefined OAuth client. Start in **Settings → AI assistants** and choose **Turn on AI
+predefined OAuth client. Start in **Settings → Apps → AI assistants (MCP)** and choose **Turn on AI
 assistants**. In **Connections**, choose **Sign in and approve · recommended**
 (OAuth). AI assistants
 start turned off.
@@ -15,7 +15,7 @@ use the same permissions, private drafts and deliberate publication rules as the
 
 ## Connect ChatGPT, Claude or another MCP client
 
-1. In RotaPress, open **Settings → AI assistants → Connections → OAuth**.
+1. In RotaPress, open **Settings → Apps → AI assistants (MCP) → Connections → OAuth**.
    Choose your **AI app**: **ChatGPT** or **Claude (web or desktop connector)**.
    RotaPress fills in a connection name, the documented callback and client
    authentication. You can rename the connection without changing those settings.
@@ -112,7 +112,7 @@ then verify the connection with the actual client and account you intend to use.
 
 ## Manage existing connections
 
-Open **Settings → AI assistants → Existing connections**. Search all OAuth connections
+Open **Settings → Apps → AI assistants (MCP) → Existing connections**. Search all OAuth connections
 registered by your account by name, callback website or client ID. Results use
 server pagination with an accurate matching total, including older revoked
 connections; search and page survive reloading. Each row shows allowed actions, approved actions, consent status and the

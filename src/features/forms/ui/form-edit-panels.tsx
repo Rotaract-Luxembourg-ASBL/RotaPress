@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { FormDefinition } from "../form_schemas";
 import type { FormDto } from "../form_types";
 import { Icon } from "@/ui/icon";
 import { Notice } from "@/ui/primitives";
 import { PublicFields, type FormAnswers } from "./public-fields";
+import { ErrorSummary, useAnswerErrors } from "./form-errors";
 import { FormPlacement } from "./form-placement";
 import {
   appearanceAttributes,
@@ -109,6 +110,8 @@ export function DraftPreview({
   const [device, setDevice] = useState("desktop");
   const [pageId, setPageId] = useState("first");
   const [complete, setComplete] = useState(false);
+  const idPrefix = useId();
+  const validation = useAnswerErrors(definition.fields, answers);
   const pages = visibleFormPages(definition, answers);
   const pageIndex = Math.max(
     0,
@@ -151,20 +154,34 @@ export function DraftPreview({
         ) : (
           <form
             className="form-stack"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              if (!validation.check(pages[pageIndex].fields)) return;
               if (pageIndex < pages.length - 1)
                 setPageId(pages[pageIndex + 1].id);
               else setComplete(true);
             }}
           >
             <FormProgress pages={pages} index={pageIndex} />
+            {validation.attempted && (
+              <ErrorSummary
+                errors={validation.errors}
+                fields={definition.fields}
+                pageIds={pages[pageIndex].fields}
+                idPrefix={idPrefix}
+                summaryRef={validation.summary}
+              />
+            )}
             <PublicFields
               fields={definition.fields}
               shownIds={pages[pageIndex].fields}
               layout={definition.layout}
               answers={answers}
               onChange={(id, value) => setAnswers({ ...answers, [id]: value })}
+              errors={validation.errors}
+              onBlur={validation.touch}
+              idPrefix={idPrefix}
             />
             <div className="forms-actions">
               {pageIndex > 0 && (
@@ -197,6 +214,7 @@ export function DraftPreview({
           className="text-link forms-reset-preview"
           onClick={() => {
             setAnswers({});
+            validation.reset();
             setPageId("first");
             setComplete(false);
           }}

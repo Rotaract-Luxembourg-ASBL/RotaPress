@@ -108,6 +108,26 @@ The website defaults to `http://127.0.0.1:3000`; all local services bind to loop
 See [local development](docs/development/local-development.md) for configuration,
 alternative ports, stopping services and owner recovery.
 
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/` | The application: routes (`app/`), domain features, integrations, infrastructure adapters and shared UI |
+| `db/` | Drizzle schema and forward-only migrations for PostgreSQL, the `mariadb/` stream for shared hosting, and the `drizzle.config.ts` files |
+| `tests/` | `critical/` data and security checks, `browser/` Playwright journeys, `installer/` shared-hosting journey and `config/` (Vitest and Playwright configuration) |
+| `scripts/` | Project commands behind `node scripts/pnpm.mjs <command>`: setup, services, migrations, checks and the shared-hosting `release/` |
+| `deploy/` | Container hosting: production and MariaDB Compose files and the HTTPS proxy configuration |
+| `docs/` | Guides for people running a club (`guides/`) and for contributors (`development/`, `contributing/`) |
+| `public/` | Static assets: brand artwork and website template images |
+| `skills/` | Repository guidance for coding agents |
+| `compose.yaml` | Local development services: PostgreSQL and the optional Mailpit |
+
+The top level otherwise holds only tool configuration (`package.json`,
+`tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `postcss.config.mjs`,
+`Dockerfile`) and the community files. Local secrets, data and build output stay in
+the ignored `.env.local`, `.local/`, `.data/` and `.next/`. See
+[architecture](docs/development/architecture.md) for the full layout.
+
 ## Verify a change
 
 After local setup, install the test browser once and run the checks:

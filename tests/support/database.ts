@@ -16,8 +16,8 @@ import {
 } from "@schema/club";
 
 /*
- * Engine-neutral harness for the critical suite. vitest.config.mts runs it on
- * PostgreSQL and vitest.mariadb.config.mts on MariaDB; both target only the local
+ * Engine-neutral harness for the critical suite. tests/config/vitest.config.mts runs it on
+ * PostgreSQL and tests/config/vitest.mariadb.config.mts on MariaDB; both target only the local
  * disposable rotapress_test database, through a restricted runtime account and a
  * separate migrator account for privileged fixtures.
  */

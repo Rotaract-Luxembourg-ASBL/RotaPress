@@ -29,22 +29,11 @@ export function visibleFields(fields: FormField[], answers: FormAnswers) {
   });
 }
 
-export function PublicFields({
-  fields,
-  answers,
-  onChange,
-  disabled = false,
-  layout = "stacked",
-  shownIds,
-}: {
-  fields: FormField[];
-  answers: FormAnswers;
-  onChange: (id: string, value: AnswerValue) => void;
-  disabled?: boolean;
-  layout?: "stacked" | "two-column";
-  shownIds?: string[];
-}) {
-  const prefix = useId();
+/** The visible questions, each with "required" resolved for these answers. */
+export function resolveFields(
+  fields: FormField[],
+  answers: FormAnswers,
+): FormField[] {
   const visible = visibleFields(fields, answers);
   const accepted: FormAnswers = {};
   for (const field of visible) {
@@ -64,23 +53,65 @@ export function PublicFields({
       .filter((field) => !isContentElement(field.type))
       .map((field) => field.id),
   );
+  return visible.map((field) => ({
+    ...field,
+    required: fieldIsRequired(field, accepted, available),
+  }));
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? (
+    <span className="forms-error" id={id}>
+      {message}
+    </span>
+  ) : null;
+}
+
+export function PublicFields({
+  fields,
+  answers,
+  onChange,
+  disabled = false,
+  layout = "stacked",
+  shownIds,
+  errors = {},
+  onBlur,
+  idPrefix,
+}: {
+  fields: FormField[];
+  answers: FormAnswers;
+  onChange: (id: string, value: AnswerValue) => void;
+  disabled?: boolean;
+  layout?: "stacked" | "two-column";
+  shownIds?: string[];
+  /** Problems to show beside their questions, keyed by question. */
+  errors?: Record<string, string>;
+  onBlur?: (id: string) => void;
+  /** Lets a list of problems link to each question's control. */
+  idPrefix?: string;
+}) {
+  const ownPrefix = useId();
+  const prefix = idPrefix ?? ownPrefix;
   return (
     <div className="forms-fields" data-layout={layout}>
-      {visible
+      {resolveFields(fields, answers)
         .filter((field) => !shownIds || shownIds.includes(field.id))
-        .map((original) => {
-          const field = {
-            ...original,
-            required: fieldIsRequired(original, accepted, available),
-          };
+        .map((field) => {
           const id = `${prefix}-${field.id}`;
           const helpId = field.description ? `${id}-help` : undefined;
+          const error = errors[field.id];
+          const errorId = `${id}-error`;
+          const describedBy =
+            [error ? errorId : undefined, helpId].filter(Boolean).join(" ") ||
+            undefined;
           const common = {
             id,
             name: field.id,
             required: field.required,
             disabled,
-            "aria-describedby": helpId,
+            "aria-describedby": describedBy,
+            "aria-invalid": error ? true : undefined,
+            onBlur: () => onBlur?.(field.id),
           };
           const value = answers[field.id];
           const className =
@@ -116,9 +147,10 @@ export function PublicFields({
             return (
               <fieldset
                 key={field.id}
+                id={id}
                 className={`forms-choice-group ${className ?? ""}`}
                 disabled={disabled}
-                aria-describedby={helpId}
+                aria-describedby={describedBy}
               >
                 <legend>
                   {field.label}
@@ -165,6 +197,7 @@ export function PublicFields({
                     </label>
                   ))}
                 </div>
+                <FieldError id={errorId} message={error} />
                 {field.description && (
                   <p id={helpId} className="field-help">
                     {field.description}
@@ -192,6 +225,7 @@ export function PublicFields({
                     )}
                   </span>
                 </label>
+                <FieldError id={errorId} message={error} />
                 {field.description && (
                   <p className="field-help" id={helpId}>
                     {field.description}
@@ -259,6 +293,7 @@ export function PublicFields({
                   onChange={(event) => onChange(field.id, event.target.value)}
                 />
               )}
+              <FieldError id={errorId} message={error} />
               {field.description && (
                 <span className="field-help" id={helpId}>
                   {field.description}

@@ -12,6 +12,7 @@ dist/
 .turbo/
 *.tsbuildinfo
 .eslintcache
+next-env.d.ts
 
 # Local configuration, credentials and private installation data
 .env
@@ -31,6 +32,11 @@ logs/
 *.pid
 *.pid.lock
 report.*.json
+
+# Claude Code helper worktrees and machine-local settings
+.claude/worktrees/
+.claude/settings.local.json
+.claude/*.lock
 
 # Editor and operating-system files
 .vscode/
