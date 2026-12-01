@@ -405,7 +405,7 @@ export async function formsJourney({
   await renderedForm
     .getByRole("button", { name: "Send message", exact: true })
     .click();
-  const problems = renderedForm.getByRole("alert");
+  const problems = renderedForm.locator(".forms-error-summary");
   await expect(problems).toContainText("3 answers need your attention");
   await expect(problems).toBeFocused();
   await expect(
