@@ -19,7 +19,7 @@ is `/admin/integrations/rest`; append `?tab=docs` to open the reference.
    mutation, including publication for an authorized publish endpoint. Review
    example IDs and facts first. Download OpenAPI for another client.
 
-Token generation requires identity confirmation within the last 12 hours in the
+Token generation requires identity confirmation within the club's re-confirmation window (12 hours unless the owner changes it in Settings → Sign-in options) in the
 same browser and network. The screen provides
 **Sign in again** when renewal is needed. Tokens expire after 5 minutes to 8 hours
 and stop when their parent session ends. Revoke unwanted tokens from this workspace.

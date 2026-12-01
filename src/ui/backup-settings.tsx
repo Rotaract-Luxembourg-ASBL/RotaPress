@@ -360,7 +360,7 @@ export function BackupSettings({
         )}
         {downloadProblem === "sign-in" && (
           <Notice>
-            Downloading a backup needs a sign-in from the last 12 hours.{" "}
+            Downloading a backup needs a recent sign-in.{" "}
             <Link href={reauthentication}>Confirm your identity</Link>, then choose Download again.
           </Notice>
         )}

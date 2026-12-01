@@ -10,7 +10,8 @@ export async function getActor(headers: Headers): Promise<TrustedActor | null> {
   const result = await auth.api.getSession({ headers });
   if (!result) return null;
   const method = result.session.authMethod;
-  if (!(await signInPolicy.acceptsSession(method))) return null;
+  const rules = await signInPolicy.sessionRules(method);
+  if (!rules.accepted) return null;
   const providerVersion =
     method === "google"
       ? await currentGoogleSessionVersion(result.session.id)
@@ -29,6 +30,7 @@ export async function getActor(headers: Headers): Promise<TrustedActor | null> {
     ),
     authMethod:
       method === "google" || method === "email-otp" ? method : "unknown",
+    recentSignInHours: rules.recentSignInHours,
     ...(providerVersion ? { authProviderVersion: providerVersion } : {}),
   };
 }

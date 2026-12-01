@@ -19,7 +19,7 @@ link back to that home. The groups follow what a club wants to do:
 | Your website           | Web address                | Your own domain names and where each one leads                      | `/admin/settings?tab=domains`          |
 |                        | Look, menus and search ↗   | Link only: these live in **Website**, with their preview            | `/admin/website?tab=appearance`        |
 | Email                  | Email sending              | How emails are sent, the sender, email designs                      | `/admin/integrations/email`            |
-| Sign-in                | Sign-in options            | Who signs in how; the look of the Google button                     | `/admin/settings?tab=security`         |
+| Sign-in                | Sign-in options            | Who signs in how; how often to confirm it's you; the Google button  | `/admin/settings?tab=security`         |
 |                        | Google sign-in             | Connecting the club's Google account for sign-in                    | `/admin/integrations/google`           |
 | Apps                   | Apps                       | Catalogue of every built-in app, with its state and main action     | `/admin/integrations`                  |
 | Updates and backups    | Updates                    | Installed version, checks and automatic updates                     | `/admin/settings?tab=updates`          |

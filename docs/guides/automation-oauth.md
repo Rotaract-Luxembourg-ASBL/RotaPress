@@ -66,7 +66,7 @@ use the same permissions, private drafts and deliberate publication rules as the
 Each administrator registers their own connection. Registration does not approve
 another member or give the assistant capabilities that the administrator lacks.
 Creating a connection, approving it for the first time or approving broader grants
-requires identity confirmation within the last 12 hours in the same browser and
+requires identity confirmation within the club's re-confirmation window (12 hours unless the owner changes it in Settings → Sign-in options) in the same browser and
 network. Reusing the same or narrower approval uses your current valid staff
 session without asking you to sign in again just because the sensitive-change
 window has passed. A sign-in link explains when authentication needs renewal.
@@ -121,8 +121,8 @@ prove the assistant is currently connected or that its staff session is valid.
 
 - **Permissions** shows the saved allowed actions and the actions approved during
   consent. Change the grouped action selection and approved reference websites,
-  then choose **Save permissions**. Identity confirmation within 12 hours is
-  required; a browser or detected network change requires confirmation sooner.
+  then choose **Save permissions**. Identity confirmation within the club's
+  re-confirmation window is required; a browser or detected network change requires confirmation sooner.
 - Saving stops current access, revokes existing access and refresh tokens, clears
   remembered consent and retains the same client ID, secret and callbacks.
   Reconnect from your AI app and review consent again. New actions never appear
