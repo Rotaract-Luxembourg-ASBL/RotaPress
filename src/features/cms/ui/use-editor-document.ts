@@ -180,16 +180,33 @@ export function useEditorDocument(initial: CmsDetail) {
       apply(next, false);
       setMessage("Published. Visitors now see this version.");
     } catch (cause) {
+      const rejected = cause instanceof ApiError && cause.status === 409;
       if (dirty && !saved) {
-        if (cause instanceof ApiError && cause.status === 409)
-          setConflicted(true);
+        if (rejected) setConflicted(true);
         setError(`${errorMessage(cause)} Your entered content is still here.`);
-      } else
+      } else {
+        // A rejected publish is either a newer saved draft or a publication
+        // rule. Only the first is settled by comparing with the latest draft,
+        // so ask the server which draft is current before offering that.
+        let newerDraft = false;
+        if (rejected)
+          try {
+            const latest = await request<CmsDetail>(
+              `${base}?locale=${detail.locale}`,
+            );
+            newerDraft = latest.draft.id !== revisionId;
+          } catch {
+            // The original rejection below is still the useful message.
+          }
+        if (newerDraft) setConflicted(true);
         setError(
-          saved
-            ? `${errorMessage(cause)} Your changes are saved as a draft; the public page has not changed.`
-            : errorMessage(cause),
+          newerDraft
+            ? "Someone saved a newer draft of this page, so nothing was published. Compare it with yours, then publish again."
+            : saved
+              ? `${errorMessage(cause)} Your changes are saved as a draft; the public page has not changed.`
+              : errorMessage(cause),
         );
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
