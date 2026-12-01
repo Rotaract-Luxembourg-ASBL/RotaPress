@@ -4,11 +4,13 @@ import type { CSSProperties } from "react";
 // Trusted built-in presentation only. Blocks and event features have separate schemas.
 export const themeIdSchema = z.enum([
   "default",
+  "simple",
   "minimal",
   "rotary-service",
   "rotaract-action",
 ]);
 export const appearanceSchema = z.strictObject({
+  // Settings saved before themes existed have no ID and keep the look they had.
   themeId: themeIdSchema.default("default"),
   accentColor: z
     .string()
@@ -53,8 +55,8 @@ export const websiteThemes = {
     width: "1200px",
     blockGap: "64px",
   },
-  // The stable "default" ID stays readable by saved settings; its look is plain.
-  default: {
+  // The look of a website nobody has styled yet (`defaultSiteSettings`).
+  simple: {
     name: "Simple",
     description:
       "Clean white pages, your club colour and comfortable spacing.",
@@ -70,6 +72,25 @@ export const websiteThemes = {
     coverRadius: "12px",
     width: "1200px",
     blockGap: "48px",
+  },
+  // Saved by earlier installations, so its look never changes. Its palette is
+  // the application base in `src/app/styles/foundation.css`.
+  default: {
+    name: "Community",
+    description:
+      "The existing warm design with generous spacing and soft surfaces.",
+    paper: "#f8f6f0",
+    panel: "#fffefb",
+    ink: "#24362c",
+    muted: "#667268",
+    line: "#dfe3d9",
+    accent: "#25636b",
+    font: "sans",
+    soft: "#e8ecdf",
+    radius: "8px",
+    coverRadius: "12px",
+    width: "1240px",
+    blockGap: "40px",
   },
   minimal: {
     name: "Minimal",

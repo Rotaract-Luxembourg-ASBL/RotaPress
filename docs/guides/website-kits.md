@@ -13,12 +13,16 @@ setup finishes, and every page stays editable. Review your selections before
 creating the club; Back preserves entered details.
 
 **Start without a template** creates no pages. Visitors see a plain welcome page
-with your club name, tagline and description until you publish a homepage of
-your own or choose a template later.
+with your club name, tagline and description, in the club's language, until you
+publish a homepage of your own or choose a template later. A website nobody has
+styled uses the **Simple** appearance: white pages and the club colour.
 
 Setup publishes through the same reviewed website publication used afterwards,
-with saved versions and an audit record. It never resets a previously installed
-website. Existing installations keep their pages and published content.
+with saved versions and an audit record. If that publication is refused, setup
+still finishes: the template is saved as a draft, setup tells you so, and you
+publish it from **Website** with **Publish website**. It never resets a
+previously installed website. Existing installations keep their pages, published
+content and saved appearance, including the earlier **Community** appearance.
 
 Open **Website → Templates** at `/admin/website?tab=templates`.
 

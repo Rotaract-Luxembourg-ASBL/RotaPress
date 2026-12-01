@@ -1,9 +1,31 @@
 import Link from "next/link";
 import { en } from "@/locales/en";
 import type { PublicOrganization } from "@/core/organization/organization_schemas";
-import type { PublicSite } from "@/features/cms/cms_schemas";
+import type { CmsLocale, PublicSite } from "@/features/cms/cms_schemas";
 import { Arrow } from "./primitives";
 import { PublicSiteShell } from "./public-site-shell";
+
+/** The welcome page greets visitors in the club's own language. */
+const welcome: Record<
+  CmsLocale,
+  { title: (name: string) => string; join: string; events: string }
+> = {
+  en: {
+    title: (name) => `Welcome to ${name}`,
+    join: en.public.join,
+    events: "See our events",
+  },
+  fr: {
+    title: (name) => `Bienvenue chez ${name}`,
+    join: "Devenir membre",
+    events: "Voir nos événements",
+  },
+  lb: {
+    title: (name) => `Wëllkomm bei ${name}`,
+    join: "Member ginn",
+    events: "Eis Evenementer kucken",
+  },
+};
 
 /**
  * The plain welcome page a club has until it publishes a homepage of its own:
@@ -19,6 +41,7 @@ export function PublicHome({
   events?: boolean;
 }) {
   const locale = club?.locale ?? "en";
+  const text = welcome[locale];
   const description = club ? club.description : en.public.emptyDescription;
 
   return (
@@ -27,7 +50,7 @@ export function PublicHome({
         <div className="welcome-copy">
           <h1 lang={locale}>
             {club
-              ? club.tagline || `Welcome to ${club.name}`
+              ? club.tagline || text.title(club.name)
               : en.public.emptyTitle}
           </h1>
           {description && (
@@ -40,12 +63,12 @@ export function PublicHome({
               href={club ? "/membership" : "/setup"}
               className="button button-accent"
             >
-              {club ? en.public.join : en.public.setup}
+              {club ? text.join : en.public.setup}
               <Arrow />
             </Link>
             {club && events && (
               <Link href="/events" className="button button-outline">
-                See our events
+                {text.events}
               </Link>
             )}
           </div>

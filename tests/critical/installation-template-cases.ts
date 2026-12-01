@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Database } from "../../src/infrastructure/database/client";
 import { auditEntry, installation, organization } from "@schema/club";
+import { form } from "@schema/forms";
 import type {
   AuthorizationService,
   TrustedActor,
@@ -11,6 +12,7 @@ import { CmsService } from "../../src/features/cms/CmsService";
 import { WebsiteSetupService } from "../../src/features/cms/WebsiteSetupService";
 import { CmsKitService } from "../../src/features/cms/kits/CmsKitService";
 import { kits, type KitId } from "../../src/features/cms/kits/catalogue";
+import { websiteThemes } from "../../src/features/cms/appearance";
 import { FormService } from "../../src/features/forms/FormService";
 import { MediaService } from "../../src/features/media/MediaService";
 import { LocalStorageDriver } from "../../src/infrastructure/storage/LocalStorageDriver";
@@ -58,7 +60,8 @@ export function installationTemplateChecks(
       const { db, cms, forms, website } = services();
       const owner = await actor("template-owner");
       const claim = await prepareClaim(owner);
-      // A failure in either step keeps the claim and installation for a safe retry.
+      // An unexpected failure in either step keeps the claim and installation
+      // for a safe retry. A refused publication is the next case.
       for (const failing of ["selectTemplate", "publishSelected"] as const) {
         const broken = new InstallationService(
           new DatabaseInstallationStore(db),
@@ -101,6 +104,7 @@ export function installationTemplateChecks(
         districtNumber: "2160",
         city: "Example city",
       });
+      expect(result.website).toBe("published");
 
       // Theme, homepage, inner pages, menu, header and footer are live together.
       const workspace = await website.workspace(owner, "en");
@@ -174,6 +178,69 @@ export function installationTemplateChecks(
     },
   );
 
+  it("C01 finishes setup with the template as a draft when publication is refused", async () => {
+    const { actor, prepareClaim } = get();
+    const { db, cms, forms, website } = services();
+    const owner = await actor("refused-owner");
+    const claim = await prepareClaim(owner);
+    // A real refusal: the Contact page embeds a form that can no longer be
+    // published, so the reviewed publication rejects the website.
+    const installer = new InstallationService(
+      new DatabaseInstallationStore(db),
+      {
+        selectTemplate: async (selecting, input, tx) => {
+          await website.selectTemplate(selecting, input, tx);
+          const [contact] = await tx.select().from(form);
+          await forms.archive(
+            selecting,
+            contact.id,
+            { expectedRevision: contact.draftRevision, archived: true },
+            tx,
+          );
+        },
+        publishSelected: (...input) => website.publishSelected(...input),
+      },
+    );
+    const result = await installer.complete(owner, {
+      ...claim,
+      templateId: "rotaract-action",
+    });
+    expect(result.website).toBe("draft");
+    expect(await db.select().from(organization)).toHaveLength(1);
+    expect((await db.select().from(installation))[0].completedAt).toBeTruthy();
+
+    // Nothing of the refused attempt is public; the whole template is kept.
+    const workspace = await website.workspace(owner, "en");
+    expect(workspace.selection?.kitId).toBe("rotaract-action");
+    expect(workspace.site.published).toBeNull();
+    expect(workspace.contents).toHaveLength(
+      kits["rotaract-action"].websiteRecipes.length,
+    );
+    expect(
+      workspace.contents.every((item) => item.publishedRevisionId === null),
+    ).toBe(true);
+    expect(await cms.publicHome("en")).toEqual({
+      configured: false,
+      page: null,
+    });
+    expect(await cms.publicPage("en", "about")).toBeNull();
+    const actions = (
+      await db.select({ action: auditEntry.action }).from(auditEntry)
+    ).map((entry) => entry.action);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        "cms.website.template_selected",
+        "cms.website.setup_publication_deferred",
+        "installation.completed",
+      ]),
+    );
+    expect(actions).not.toContain("cms.website.published");
+    // Setup is finished: the consumed claim cannot run it again.
+    await expect(
+      installer.complete(owner, { ...claim, templateId: "rotaract-action" }),
+    ).rejects.toMatchObject({ code: "SETUP_CLAIM_INVALID" });
+  });
+
   it("C01 without a template creates no pages and keeps the plain welcome page", async () => {
     const { actor, prepareClaim } = get();
     const { db, cms, website } = services();
@@ -190,8 +257,17 @@ export function installationTemplateChecks(
       configured: false,
       page: null,
     });
+    // A website nobody has styled is plain. The earlier look keeps its own ID,
+    // so installations that saved it are unchanged.
     const site = await cms.publicSite("en");
-    expect(site.themeId).toBe("default");
+    expect(site.themeId).toBe("simple");
+    expect(websiteThemes.default).toMatchObject({
+      name: "Community",
+      paper: "#f8f6f0",
+      accent: "#25636b",
+      width: "1240px",
+      blockGap: "40px",
+    });
     expect(site.header).toBeNull();
     expect(site.footer).toBeNull();
   });
