@@ -167,7 +167,9 @@ task:
 2. **Check that it works.** After five minutes, open `https://your-domain/install`.
    This installation status page shows the installation, database health, club
    setup and when the scheduled task last ran. It names no accounts or paths.
-   If a run fails, cPanel emails the error to the Cron Email address at the top
+   Once the club is set up, only signed-in owners and administrators see these
+   details; everyone else sees only "This website is installed." with links to
+   the website and to sign in. If a run fails, cPanel emails the error to the Cron Email address at the top
    of the Cron Jobs page.
 3. **Set up your club within one hour.** The installer emails the private setup
    link to the owner email through the email service you chose. Open it, sign in
