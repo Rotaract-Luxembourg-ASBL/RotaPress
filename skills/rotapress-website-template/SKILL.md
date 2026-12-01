@@ -53,6 +53,7 @@ template actually needs it. Keep their common lifecycle:
 5. Owner setup runs steps 2 and 4 in the installation transaction
    (`WebsiteSetupService.publishSelected`), including the template's new Contact
    form. A new template must therefore publish cleanly on an empty installation.
+   A refused publication does not fail setup; the template then stays a draft.
 
 Do not add template-specific editors, content tables, permission systems or
 activation paths. Pages stay editable with common blocks; menus remain shared

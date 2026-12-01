@@ -407,7 +407,7 @@ export const defaultSiteSettings: SiteSettings = {
   navigation: [],
   footerText: "",
   socialLinks: [],
-  themeId: "default",
+  themeId: "simple",
   accentColor: null,
   font: null,
 };

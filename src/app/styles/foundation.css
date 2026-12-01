@@ -377,6 +377,13 @@ input:focus, textarea:focus, select:focus {
   gap: 18px;
 }
 
+/* Two related fields side by side when there is room, stacked when there is not. */
+.form-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 18px;
+}
+
 .field-help {
   color: var(--muted);
   font-size: 12px;

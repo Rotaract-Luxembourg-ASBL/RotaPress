@@ -96,37 +96,6 @@
   background: #fafaf5;
 }
 
-.forms-field-editor summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.forms-field-editor[open] summary {
-  margin-bottom: 20px;
-}
-
-.forms-field-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.forms-field-tools button {
-  min-width: 35px;
-  min-height: 35px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
-  padding: 5px 9px;
-  font-size: 12px;
-}
-
 .forms-condition {
   border-top: 1px solid var(--line);
   padding-top: 18px;

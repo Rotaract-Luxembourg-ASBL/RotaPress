@@ -261,10 +261,49 @@ export class WebsiteSetupService {
 
   /**
    * Owner setup puts the chosen template live in the installation transaction.
-   * It builds the same reviewed request an editor confirms later: the exact saved
-   * revisions, plus the template's own new Contact form.
+   * A website that cannot be published must never stop a club from being set up:
+   * the attempt runs in a savepoint, and when it is refused the template stays a
+   * draft for the owner to publish from Website. Returns whether it went live.
    */
   async publishSelected(
+    actor: TrustedActor,
+    rawLocale: unknown,
+    tx: Transaction,
+  ): Promise<boolean> {
+    const { organizationId } = await this.authorization.require(
+      actor,
+      "cms.edit",
+      tx,
+    );
+    try {
+      await tx.transaction((attempt) =>
+        this.publishChosen(actor, rawLocale, attempt),
+      );
+      return true;
+    } catch (error) {
+      // Only a stable code or error name is logged, never content or input.
+      console.error(
+        "Owner setup kept the chosen website as a draft; publication was refused:",
+        error instanceof DomainError
+          ? error.code
+          : error instanceof Error
+            ? error.name
+            : "unknown error",
+      );
+      await new AuditRepository().record(tx, {
+        organizationId,
+        actorUserId: actor.userId,
+        action: "cms.website.setup_publication_deferred",
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Builds the same reviewed request an editor confirms later: the exact saved
+   * revisions, plus the template's own new Contact form.
+   */
+  private async publishChosen(
     actor: TrustedActor,
     rawLocale: unknown,
     tx: Transaction,

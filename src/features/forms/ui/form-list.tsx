@@ -21,7 +21,7 @@ import {
 } from "@/ui/collection";
 import { FormArchiveAction, formArchiveMessage } from "./form-archive-action";
 import { FormCreatePanel } from "./form-create-panel";
-import { isContentElement } from "../form_elements";
+import { formSizeSummary } from "../form_elements";
 
 export function FormList() {
   const user = useCurrentUser();
@@ -230,22 +230,7 @@ export function FormList() {
                         {form.kind === "membership"
                           ? "Membership application"
                           : "Website form"}{" "}
-                        ·{" "}
-                        {
-                          form.draft.fields.filter(
-                            (field) => !isContentElement(field.type),
-                          ).length
-                        }{" "}
-                        questions ·{" "}
-                        {1 +
-                          form.draft.fields.filter(
-                            (field) => field.type === "page_break",
-                          ).length}{" "}
-                        {form.draft.fields.some(
-                          (field) => field.type === "page_break",
-                        )
-                          ? "pages"
-                          : "page"}
+                        · {formSizeSummary(form.draft.fields)}
                       </span>
                       {form.responses && (
                         <span>
