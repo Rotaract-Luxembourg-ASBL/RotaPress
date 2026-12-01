@@ -1,18 +1,9 @@
 // Only these settings reach the non-root web and jobs processes. Installation
-// credentials, Docker/provider tokens and the master key stay in the root parent.
+// credentials, Docker/provider tokens, the master key and the email account's
+// password or key stay in the root parent (the account is saved in the database).
 const permitted = [
   "APP_URL",
   "ROTAPRESS_PROXY",
-  "EMAIL_PROVIDER",
-  "EMAIL_FROM_NAME",
-  "EMAIL_FROM_ADDRESS",
-  "EMAIL_REPLY_TO",
-  "RESEND_API_KEY",
-  "SMTP_HOST",
-  "SMTP_PORT",
-  "SMTP_USERNAME",
-  "SMTP_PASSWORD",
-  "SMTP_SECURITY",
   "EMAIL_REMOTE_DELIVERY_ENABLED",
   "LUMA_API_REQUESTS_ENABLED",
   "CALENDAR_FEED_REQUESTS_ENABLED",

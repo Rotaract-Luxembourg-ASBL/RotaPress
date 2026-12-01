@@ -235,6 +235,12 @@ try {
     !diagnostics.includes(setupClaim) && !diagnostics.includes(fields.smtpPassword),
   "installer pages and progress hold no generated passwords, setup link or email secret");
   check(!JSON.stringify(settings).includes("rotapressmigrator"), "website settings hold only the restricted account");
+  // The email account is in the database, sealed with the installation's key; no file holds its password.
+  const [mail] = await admin.query("SELECT organization_id AS club, source, is_default AS inUse, secret FROM `rpcheck1_rotapress`.email_connection");
+  check(!readFileSync(join(data, "rotapress.env"), "utf8").includes(fields.smtpPassword) &&
+    ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PASSWORD"].every((key) => !(key in settings)) && mail.length === 1 &&
+    mail[0].club === null && mail[0].source === "installation" && Number(mail[0].inUse) === 1 && !String(mail[0].secret).includes(fields.smtpPassword),
+  "installer saves the email account encrypted in the database, not in the settings file");
   const grants = (await admin.query("SHOW GRANTS FOR ?@'%'", ["rpcheck1_rotapressapp"]))[0].map((row) => String(Object.values(row)[0]));
   check(grants.some((grant) => grant.startsWith("GRANT SELECT, INSERT, UPDATE, DELETE ON `rpcheck1\\_rotapress`.*")) &&
     !grants.some((grant) => grant.includes("ALL PRIVILEGES")), "website account holds data access only");
@@ -313,6 +319,11 @@ try {
   check(!existsSync(join(extracted, "settings", "migrator.env")) && !downloadedSettings.includes("DATABASE_URL") &&
     !downloadedSettings.includes(decodeURIComponent(runtimeUrl.password)) && downloadedSettings.includes("BETTER_AUTH_SECRET"),
   "backup download keeps the keys a restore needs, without the installer account or database password");
+  // The email account travels encrypted in the database copy; the key that opens it is in the settings (restore needs both).
+  const everything = readdirSync(extracted, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).join("\n");
+  check(downloadedSettings.includes("INTEGRATION_ENCRYPTION_KEY") && everything.includes("email_connection") &&
+    !everything.includes(fields.smtpPassword), "backup download holds the email account only encrypted, with the key a restore needs");
   server.child.kill();
   await server.exited;
 
@@ -344,7 +355,8 @@ try {
 
   // Automatic updates through the real updater command, which runs the new
   // release's activation (shared with the Deploy dev workflow).
-  await rehearseUpdates({ release, site, work, dataDir: restored, environment, origin, check, waitFor, servers });
+  await rehearseUpdates({ release, site, work, dataDir: restored, environment, origin, check, waitFor, servers,
+    admin, database: second.database });
   console.log(JSON.stringify({ release: name, steps }, null, 2));
 } catch (error) {
   console.log(JSON.stringify({ steps, failed: error instanceof Error ? error.message : "unknown failure" }, null, 2));

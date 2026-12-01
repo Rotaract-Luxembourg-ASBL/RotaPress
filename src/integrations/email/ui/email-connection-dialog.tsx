@@ -34,6 +34,12 @@ export function EmailConnectionDialog({
   });
   const [secret, setSecret] = useState("");
   const [problem, setProblem] = useState<string>();
+  // The saved password or key still applies while the provider and SMTP account stay the same.
+  const keepsSecret = Boolean(
+    current?.hasSecret &&
+      current.provider === value.provider &&
+      JSON.stringify(current.smtp) === JSON.stringify(value.smtp),
+  );
   const change = <K extends keyof ConnectionInput>(
     key: K,
     next: ConnectionInput[K],
@@ -62,8 +68,9 @@ export function EmailConnectionDialog({
         onSubmit={(event) => void submit(event)}
       >
         <p>
-          Save the account, send yourself a test email, then choose Send
-          with this.
+          {current?.isDefault
+            ? "This account sends your sign-in codes. When you save, RotaPress first sends a test email to you with the new details, and saves them only if the email service accepts it."
+            : "Save the account, send yourself a test email, then choose Send with this."}
         </p>
         <fieldset disabled={busy}>
           <label>
@@ -172,19 +179,24 @@ export function EmailConnectionDialog({
             </>
           )}
           <label>
-            {value.provider === "resend" ? "Resend API key" : "Password"}
+            <span>
+              {value.provider === "resend" ? "Resend API key" : "Password"}
+              {keepsSecret && (
+                <span className="status-badge email-secret-saved">Saved</span>
+              )}
+            </span>
             <input
               type="password"
               autoComplete="new-password"
               maxLength={200}
-              required={!current}
+              required={!keepsSecret}
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
             />
           </label>
           <p className="muted">
-            {current
-              ? "Leave empty to keep the saved one. "
+            {keepsSecret
+              ? `Leave empty to keep the saved ${value.provider === "resend" ? "key" : "password"}. `
               : ""}
             It is stored encrypted and never shown again.
           </p>
@@ -211,7 +223,13 @@ export function EmailConnectionDialog({
             Cancel
           </button>
           <button className="button button-accent" disabled={busy}>
-            {busy ? "Saving…" : "Save email account"}
+            {busy
+              ? current?.isDefault
+                ? "Testing…"
+                : "Saving…"
+              : current?.isDefault
+                ? "Test and save changes"
+                : "Save email account"}
           </button>
         </div>
       </form>

@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import nodemailer from "nodemailer";
 import { serverEmailConfiguration } from "../../src/infrastructure/email/server_email_configuration";
 import { EmailTransport } from "../../src/infrastructure/email/EmailTransport";
+import { senderFromSettings } from "../../scripts/release/email_accounts.mjs";
 import {
   sendVerificationEmail,
   withVerificationDelivery,
@@ -51,7 +52,7 @@ it("reports callback delivery failures without leaking details or crossing concu
 
 it("production defaults to no sender and rejects development capture even on loopback", () => {
   expect(serverEmailConfiguration({}, origin, database)).toEqual({
-    connection: null,
+    development: null,
     remoteEnabled: false,
     localEnabled: false,
   });
@@ -99,7 +100,7 @@ it("production defaults to no sender and rejects development capture even on loo
   ).toMatchObject({ localEnabled: true, remoteEnabled: false });
 });
 
-it("bootstraps SMTP or Resend without an organization and rejects malformed settings without echoing secrets", () => {
+it("never reads an email password or key from the server environment; older settings are only checked for the import", () => {
   const key = `re_${randomBytes(24).toString("hex")}`;
   const resend = {
     EMAIL_PROVIDER: "resend",
@@ -108,37 +109,48 @@ it("bootstraps SMTP or Resend without an organization and rejects malformed sett
     RESEND_API_KEY: key,
     EMAIL_REMOTE_DELIVERY_ENABLED: "true",
   };
-  expect(serverEmailConfiguration(resend, origin, database)).toMatchObject({
-    connection: { provider: "resend", secret: key },
+  const website = serverEmailConfiguration(resend, origin, database);
+  expect(website).toEqual({
+    development: null,
     remoteEnabled: true,
     localEnabled: false,
   });
-  expect(
-    serverEmailConfiguration(
-      {
-        ...resend,
-        EMAIL_PROVIDER: "smtp",
-        SMTP_HOST: "smtp.provider.org",
-        SMTP_PORT: "465",
-        SMTP_USERNAME: "synthetic",
-        SMTP_PASSWORD: "synthetic#password",
-      },
-      origin,
-      database,
-    ),
-  ).toMatchObject({
-    connection: { provider: "smtp", settings: { port: 465 } },
-    localEnabled: false,
+  expect(JSON.stringify(website)).not.toContain(key);
+  // What the installer, the update task and Docker start save in the database.
+  expect(senderFromSettings(resend)).toEqual({
+    sender: {
+      provider: "resend",
+      senderName: "My club",
+      senderEmail: "sender@club.example.org",
+      replyTo: "",
+      smtp: null,
+      secret: key,
+    },
+    problems: [],
   });
+  expect(
+    senderFromSettings({
+      ...resend,
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.provider.org",
+      SMTP_PORT: "465",
+      SMTP_USERNAME: "synthetic",
+      SMTP_PASSWORD: "synthetic#password",
+    }).sender,
+  ).toMatchObject({ provider: "smtp", smtp: { port: 465 } });
   for (const overrides of [
     { EMAIL_FROM_NAME: "injected\r\nBcc: outsider@example.test" },
     { RESEND_API_KEY: "invalid" },
     { EMAIL_PROVIDER: "smtp", SMTP_HOST: "127.0.0.1", SMTP_PORT: "25" },
   ]) {
-    expect(() =>
-      serverEmailConfiguration({ ...resend, ...overrides }, origin, database),
-    ).toThrow("Server email configuration is incomplete or invalid.");
+    const { problems } = senderFromSettings({ ...resend, ...overrides });
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.join(" ")).not.toContain(key);
   }
+  expect(senderFromSettings({ EMAIL_PROVIDER: "disabled" })).toEqual({
+    sender: null,
+    problems: [],
+  });
 });
 
 it("transport refuses local delivery by default before creating any SMTP connection", async () => {

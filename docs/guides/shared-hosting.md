@@ -98,7 +98,10 @@ service with its sender address. The form shows only the chosen service's
 fields: an API key for Resend (for a domain verified in Resend), or server, port,
 username and password for SMTP. For a hosting mailbox, cPanel's **Email Accounts →
 Connect Devices** shows them. **Send test email** sends one message to the owner
-email with these settings before anything is installed.
+email with these settings before anything is installed. The installer saves this
+email account in the database, with the password or API key encrypted, and labels
+it **Set up during installation**; no file on the server holds the password. The
+owner can change it later in **Settings → Email sending**.
 
 ### 6. Review and install
 
@@ -124,7 +127,7 @@ not let applications use `crontab` show no box.
 RotaPress then shows each step as it runs: create the database, create the two
 accounts, set permissions, check the database (MariaDB version, InnoDB, triggers,
 generated keys, the website account's limited privileges and protected records),
-prepare the tables, save settings and email the setup link to the owner. It
+prepare the tables, save the email account and settings, and email the setup link to the owner. It
 generates both 40-character passwords
 and keeps them in `rotapress-data` (mode 0600); you never see or type them, and
 the website only ever receives the restricted account. It uses cPanel's own
@@ -199,7 +202,8 @@ page can email a new one, without Terminal and without installing again:
 
 The page shows the same confirmation for any address, so it never reveals the
 owner email. The link goes only to the owner email recorded by the installer,
-through the installer's email service and sender name; it is never shown on the
+through the email account saved during installation (if that account stopped
+working, see [when nobody can sign in](email-setup.md#when-nobody-can-sign-in-because-email-stopped-working)); it is never shown on the
 page or written to logs. A new link stops every earlier one from working, and
 `rotapress-data/setup-link.txt` then holds a note instead of the old link. Setup
 still needs the owner to verify that email address.
@@ -263,7 +267,10 @@ Until the database matches the release, the website answers with a maintenance
 page and `/api/health` returns 503; an older release also refuses a newer
 database. Migrations are forward-only: to go back after an update that changed
 the database, restore the backup taken before it together with the previous
-release.
+release. Installations from before email accounts moved into the database keep
+their email password in `rotapress.env` until the first update to a release that
+moves it; that backup still holds it, so a restored older release sends email as
+before.
 
 ## Back up
 
@@ -291,18 +298,22 @@ then delete their folders in File Manager under `rotapress-data/backups`. A fold
 there without a `manifest.json` is an unfinished backup; RotaPress removes the one
 an interrupted backup was writing on its next run.
 
-A download is private: it holds every member's details and three keys a
+A download is private: it holds every member's details and the keys a
 restored website cannot work without: the sign-in secret (it encrypts the
-credentials of connected AI assistants), the key that protects stored service
-passwords, and the email sender's password (a restored website sends sign-in
-codes with it). It also holds the scheduled-jobs key, which a
+credentials of connected AI assistants) and the key that protects stored service
+passwords (`INTEGRATION_ENCRYPTION_KEY`). The email accounts, including the one
+set up during installation, are in the database copy with their passwords and API
+keys encrypted; the download includes that key because a restored website must
+read them to send sign-in codes. Backups taken before email accounts moved into
+the database hold the email password in their settings instead; `restore` moves it
+into the database right away and removes it from the restored settings. It also holds the scheduled-jobs key, which a
 [restore](#advanced-operation) reuses. It leaves out everyone's sign-in sessions,
 sign-in codes and connection tokens and Google's tokens for linked accounts, so
 members sign in again after a restore; it also leaves out the database passwords
 and the installer account, which a restore creates anew. Keep downloads offline
 or in encrypted storage. If one is lost or shared by mistake, change the email
-sender's password with your email provider and enter the new one under
-**Settings → Email sending**, reconnect your apps under **Settings →
+account's password or API key with your email provider and enter the new one with
+**Edit** under **Settings → Email sending**, reconnect your apps under **Settings →
 Apps**, and ask
 your hosting support to replace `BETTER_AUTH_SECRET` in `rotapress-data/rotapress.env`
 (connected AI assistants then connect again). Downloads are streamed from the

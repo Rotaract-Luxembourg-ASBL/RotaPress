@@ -70,5 +70,5 @@ await check("configured local application", async () => {
 });
 console.log(`Doctor finished with ${failures} issue(s). ${existsSync(resolve(root, ".env.local")) ? "Runtime environment exists." : "Run node scripts/pnpm.mjs setup."}`);
 if (!runtimeConfig.EMAIL_PROVIDER || runtimeConfig.EMAIL_PROVIDER === "disabled")
-  console.log("Owner sign-in needs a server email sender. Follow docs/guides/email-setup.md before requesting a code.");
+  console.log("Owner sign-in needs an email account: add SMTP or Resend settings to .env.local and run setup (it saves them in the database), or use setup --development-mail. See docs/guides/email-setup.md.");
 process.exitCode = failures ? 1 : 0;

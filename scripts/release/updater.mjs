@@ -7,6 +7,7 @@ import { layoutOf, pointTo, readCurrent, releaseManifest, requestRestart } from 
 import { readSettings } from "./settings.mjs";
 import { downloadVerified, fetchText, FeedUnavailable, updateFeed } from "./update_feed.mjs";
 import { decideUpdate, readTrustedKeys, UpdateRefused, verifyManifest } from "./update_manifest.mjs";
+import { importEmailSettings, moveEmailSettings } from "./email_import.mjs";
 import { notifyOwners } from "./update_notify.mjs";
 import { acquireUpdateLock, readUpdateSettings, takeRequest, writeStatus } from "./update_state.mjs";
 import * as steps from "./update_steps.mjs";
@@ -60,6 +61,7 @@ function dependencies(deps = {}) {
     nodeVersion: process.version,
     appliedTags: steps.appliedTags,
     ownerEmails: steps.ownerEmails,
+    senderInUse: steps.emailSenderInUse,
     activate: steps.activateRelease,
     extract: steps.extractArchive,
     freeBytes: steps.freeBytes,
@@ -76,9 +78,13 @@ function dependencies(deps = {}) {
           backup = undefined;
         }
       }
-      return { backup, applied: await applyMariaDbMigrations(migratorUrl) };
+      const applied = await applyMariaDbMigrations(migratorUrl);
+      // A release uploaded by hand moves the email settings into the database here.
+      await importEmailSettings({ files, migratorUrl });
+      return { backup, applied };
     },
     send: undefined,
+    moveEmailSettings,
     ...deps,
   };
 }
@@ -123,7 +129,12 @@ export async function runUpdater({ files, releaseRoot, request, deps }) {
   }, 30_000);
   timer.unref();
   try {
-    return await check({ o, lock, files, releaseRoot, forced: request });
+    const result = await check({ o, lock, files, releaseRoot, forced: request });
+    // Email settings still in rotapress.env move into the database only under this
+    // lock: an update run by the previous release may still be waiting for its
+    // health check and needs the file to email the owners about it.
+    await o.moveEmailSettings(files);
+    return result;
   } finally {
     clearInterval(timer);
     lock.release();
@@ -341,13 +352,14 @@ async function finish(c, kind, details, { notify = true, hold, retryAt, watch, d
   const message = summaries[kind]?.(details) ?? details.message;
   const status = c.status;
   let notified = "skipped";
+  let note;
   let recipients = Array.isArray(status.recipients) ? status.recipients : [];
   if (notify)
-    ({ notified, recipients } = await notifyOwners({ files: c.files, kind, details, cached: recipients,
-      ownerEmails: c.o.ownerEmails, send: c.o.send }));
+    ({ notified, recipients, note } = await notifyOwners({ files: c.files, kind, details, cached: recipients,
+      ownerEmails: c.o.ownerEmails, senderInUse: c.o.senderInUse, send: c.o.send }));
   const succeeded = ["updated", "database-updated", "recovered"].includes(kind);
   c.status = writeStatus(c.files, {
-    lastResult: { at: c.at(), kind, from: details.from ?? null, to: details.to, message, notified },
+    lastResult: { at: c.at(), kind, from: details.from ?? null, to: details.to, message, notified, ...(note ? { notifyNote: note } : {}) },
     recipients,
     hold: succeeded ? null : hold ?? status.hold ?? null,
     retryAt: retryAt ? new Date(retryAt).toISOString() : null,

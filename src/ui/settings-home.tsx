@@ -85,9 +85,9 @@ export function SettingsHome() {
     settings ? "/api/admin/settings/backup" : null,
   );
   const features = Object.values(me.features);
-  const sender =
-    signals.email?.connections.find((item) => item.isDefault)?.senderEmail ??
-    signals.email?.server.senderEmail;
+  const sender = signals.email?.connections.find(
+    (item) => item.isDefault,
+  )?.senderEmail;
   const update = updates.data?.supported ? updates.data : undefined;
   return (
     <>

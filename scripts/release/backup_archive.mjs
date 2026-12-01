@@ -20,8 +20,10 @@ import { createGzip } from "node:zlib";
  * the installer account (migrator.env) and the database address, password and data
  * folder, which the restore replaces. It keeps what a restored website cannot work
  * without: the sign-in secret (it encrypts connected clients' secrets), the
- * encryption key of stored service credentials, the email sender (sign-in codes)
- * and the scheduled-jobs key (cron.curl). Node built-ins only: the website bundles
+ * encryption key of stored service credentials (including the email accounts,
+ * which travel encrypted in the database copy and send sign-in codes) and the
+ * scheduled-jobs key (cron.curl). Backups taken before email accounts moved into
+ * the database also keep the email settings of their rotapress.env. Node built-ins only: the website bundles
  * this module. Its paths are marked `turbopackIgnore`: they lie in the private
  * data folder at runtime, and joins such as `<folder>/settings/<file>` would
  * otherwise trace every matching project file (tests included) into the server.

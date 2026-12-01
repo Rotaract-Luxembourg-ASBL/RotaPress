@@ -91,13 +91,10 @@ export function emailStatus(data: EmailWorkspace | undefined) {
     return data.remoteEnabled
       ? ({ kind: "connected", text: "Ready" } as const)
       : ({ kind: "off", text: "Sending is off" } as const);
-  if (!data.server.provider)
-    return { kind: "not-set-up", text: "Needs setup" } as const;
-  if (!data.server.ready)
-    return { kind: "off", text: "Sending is off" } as const;
-  return data.server.provider === "development"
+  // Every account, including the one set up during installation, is in the list.
+  return data.developmentCapture
     ? ({ kind: "not-set-up", text: "Test mode" } as const)
-    : ({ kind: "connected", text: "Ready" } as const);
+    : ({ kind: "not-set-up", text: "Needs setup" } as const);
 }
 
 export function googleStatus(data: GoogleAuthSettings | undefined) {

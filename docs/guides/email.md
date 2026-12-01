@@ -6,18 +6,18 @@ alerts and Calendar notifications all use the same application mailer.
 
 ## Choose a sender
 
-First installation uses the **Sender set during installation**, configured by the operator before
-owner sign-in. Follow [Email before the first sign-in](email-setup.md) to configure
-SMTP or Resend securely. Administration manages later connections and templates.
-The server sender remains selected until the owner explicitly chooses a replacement.
+The page is one list of email accounts, all kept in the database. The account
+entered when RotaPress was installed carries the label **Set up during
+installation** and is in use until the owner chooses another; see
+[Email before the first sign-in](email-setup.md). Each row shows **In use**,
+**Tested** or **Not tested**, separately from the server's permission to send
+(**Email sending is turned off** when it is off). Saved passwords and API keys
+are never shown or returned: the form shows **Saved** and **Leave empty to keep
+the saved key**.
 
-Email settings reflect the selected environment provider automatically after an
-application and job runner restart. Its card is titled **Sender set during
-installation**; **Technical details** shows the sender, reply-to and SMTP
-details, with credentials shown only as **Configured**. It stays visible when
-sending is off. These settings are read-only here; email accounts added in
-administration do not rewrite the environment. **In use** or **Not in use**
-identifies which account sends, separately from the server's permission to send.
+To change the account in use, choose **Edit** and **Test and save changes**: RotaPress
+sends a test to your address with the new details and saves them only if the
+email service accepts it. To switch to another account:
 
 1. Choose **Add email account**, name it and select **Resend** or **Your email
    provider (SMTP)**.
@@ -131,13 +131,12 @@ ports, plaintext remote SMTP and TLS bypasses are unavailable. IPv6-only SMTP
 servers are not supported. Resend uses only its fixed HTTPS sending endpoint,
 rejects redirects and bounds request time. Raw provider errors are discarded.
 
-Keep the encryption key in the installation backup. A selected provider failure
-also affects email sign-in. Retain an authorized owner session while changing
-delivery. **Test and use server sender** checks delivery before switching back
-to the server configuration; failure preserves the current sender. If every owner
-session has expired and the selected sender fails, repair that sender to restore
-sign-in delivery. Changing server environment settings does not override a selected
-admin connection. Keep [protected backups](hosting.md#updates-and-backups) and
+Keep the encryption key in the installation backup: without it, saved passwords
+and keys cannot be read. A failure of the account in use also affects email
+sign-in. Retain an authorized owner session while changing delivery; a failed
+test before saving keeps the current details. If every owner session has expired
+and the account in use fails, repair it to restore sign-in delivery. No settings
+file overrides the account in use. Keep [protected backups](hosting.md#updates-and-backups) and
 verify the sending domain and owner inbox before relying on email for access.
 
 Reference contracts: [Resend sending API](https://resend.com/docs/api-reference/emails/send-email),

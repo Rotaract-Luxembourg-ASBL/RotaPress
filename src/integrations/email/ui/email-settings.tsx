@@ -14,7 +14,6 @@ import {
 } from "@/ui/settings-widgets";
 import { EmailConnectionDialog } from "./email-connection-dialog";
 import { EmailTemplateEditor } from "./email-template-editor";
-import { EmailServerConnection } from "./email-server-connection";
 import { emailTemplateCatalogue } from "../email_templates";
 import type {
   EmailConnectionView,
@@ -31,10 +30,7 @@ function closeConnectionMenu(event: MouseEvent<HTMLButtonElement>) {
 /** Whether emails leave this website, and from which address. */
 function EmailStatus({ data }: { data: EmailWorkspace }) {
   const selected = data.connections.find((c) => c.isDefault);
-  if (
-    (selected && !data.remoteEnabled) ||
-    (!selected && data.server.provider && !data.server.ready)
-  )
+  if (selected && !data.remoteEnabled)
     return (
       <StatusHeader
         tone="warning"
@@ -53,20 +49,7 @@ function EmailStatus({ data }: { data: EmailWorkspace }) {
         badge="Ready"
       />
     );
-  if (!data.server.ready)
-    return (
-      <StatusHeader
-        tone="warning"
-        title="Email is not set up yet"
-        detail={
-          data.canManageConnections
-            ? "Add an email account below so the website can send sign-in codes and notifications."
-            : "The club's owner can add an email account here."
-        }
-        badge="Needs setup"
-      />
-    );
-  if (data.server.provider === "development")
+  if (data.developmentCapture)
     return (
       <StatusHeader
         tone="neutral"
@@ -78,11 +61,14 @@ function EmailStatus({ data }: { data: EmailWorkspace }) {
     );
   return (
     <StatusHeader
-      tone="success"
-      icon="mail"
-      title={`Emails are sent from ${data.server.senderEmail}`}
-      detail={`As “${data.server.senderName}”, using the sender set during installation.`}
-      badge="Ready"
+      tone="warning"
+      title="Email is not set up yet"
+      detail={
+        data.canManageConnections
+          ? "Add an email account below so the website can send sign-in codes and notifications."
+          : "The club's owner can add an email account here."
+      }
+      badge="Needs setup"
     />
   );
 }
@@ -101,6 +87,8 @@ export function EmailSettings() {
   const [receipt, setReceipt] = useState<string>();
   const inFlight = useRef(false);
   const data = saved ?? resource.data;
+  const editingInUse =
+    connection !== undefined && connection !== "new" && connection.isDefault;
   async function act(operation: string, values: unknown) {
     if (inFlight.current) return false;
     inFlight.current = true;
@@ -125,7 +113,9 @@ export function EmailSettings() {
                 ? "Emails are now sent with this account."
                 : operation === "deleteConnection"
                   ? "Email account deleted."
-                  : "Email account saved. Send a test email before sending with it.",
+                  : editingInUse
+                    ? `Test email sent to ${me.actor?.email ?? "your own address"} and the changes are saved. Emails now go out with the new details.`
+                    : "Email account saved. Send a test email before sending with it.",
       );
       return true;
     } catch (cause) {
@@ -147,9 +137,9 @@ export function EmailSettings() {
     ) : (
       <Loading />
     );
-  const actionValues = (c?: EmailConnectionView) => ({
-    id: c?.id ?? null,
-    expectedVersion: c?.version ?? 0,
+  const actionValues = (c: EmailConnectionView) => ({
+    id: c.id,
+    expectedVersion: c.version,
   });
   const row = data.templates.find((t) => t.key === template)!;
   return (
@@ -229,13 +219,6 @@ export function EmailSettings() {
           </Notice>
         )}
         <div className="email-connection-list">
-          <EmailServerConnection
-            server={data.server}
-            canManage={data.canManageConnections}
-            busy={busy}
-            onTest={() => void act("testConnection", actionValues())}
-            onUse={() => void act("useConnection", actionValues())}
-          />
           {data.connections.map((c) => (
             <article
               className="panel email-connection-row"
@@ -251,13 +234,20 @@ export function EmailSettings() {
                   {c.provider === "resend" ? "Resend" : "SMTP"} ·{" "}
                   {c.senderEmail}
                 </p>
-                <span className="status-badge">
-                  {c.isDefault
-                    ? "In use"
-                    : c.verifiedAt
-                      ? "Tested"
-                      : "Not tested"}
-                </span>
+                <div className="email-actions">
+                  <span className="status-badge">
+                    {c.isDefault
+                      ? "In use"
+                      : c.verifiedAt
+                        ? "Tested"
+                        : "Not tested"}
+                  </span>
+                  {c.fromInstallation && (
+                    <span className="status-badge">
+                      Set up during installation
+                    </span>
+                  )}
+                </div>
               </div>
               {data.canManageConnections && (
                 <div className="email-actions">
@@ -282,7 +272,7 @@ export function EmailSettings() {
                     disabled={busy}
                   >
                     <button
-                      disabled={c.isDefault}
+                      disabled={c.isDefault && !data.remoteEnabled}
                       onClick={(event) => {
                         closeConnectionMenu(event);
                         setError(undefined);
@@ -303,10 +293,10 @@ export function EmailSettings() {
                   </ActionsMenu>
                 </div>
               )}
-              {c.isDefault && (
+              {c.isDefault && data.canManageConnections && (
                 <p className="muted email-connection-help">
-                  To edit or delete this account, first send with another
-                  one.
+                  Changing its details sends you a test email first. To use
+                  another account, add it, test it and choose Send with this.
                 </p>
               )}
             </article>
