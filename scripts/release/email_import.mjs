@@ -100,7 +100,7 @@ export async function importEmailSettings({ files, migratorUrl, keepSettings = f
 /** What Settings → Updates says about the last move, without any value from the file. */
 const outcomeMessages = {
   imported: "The email account from rotapress.env is now saved in the database, encrypted, and the file no longer holds it.",
-  kept: "rotapress.env held email settings again. The account already saved in the database was kept and the settings were removed from the file. To replace that account from the file, add EMAIL_REPLACE=\"yes\" with the new settings.",
+  kept: "The email settings left in rotapress.env were removed from the file. The account saved in the database is used. To replace that account from the file, add EMAIL_REPLACE=\"yes\" with the new settings.",
   replaced: "The email account set up during installation was replaced with the settings from rotapress.env and is now the one in use. They were removed from the file.",
   removed: "Email switches without an account were removed from rotapress.env.",
 };

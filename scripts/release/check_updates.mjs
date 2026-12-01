@@ -110,15 +110,20 @@ export async function rehearseUpdates({ release, site, work, dataDir, environmen
     const backups = readdirSync(join(dataDir, "backups")).map((name) => readJson(join(dataDir, "backups", name, "manifest.json")));
     check(backups.some((manifest) => manifest.reason === "update" && manifest.release?.name === next.name),
       "updater backs up before the switch");
+    // The activation saves the account and leaves the file; the update task then
+    // removes it while it still holds the update lock, after its own result email.
+    // (Here the previous release already has that step; an older one leaves it to
+    // the new release's next run.)
     const moved = await mail();
-    check(moved.length === 1 && moved[0].source === "installation" && Number(moved[0].inUse) === 1 &&
-      !String(moved[0].secret).includes(legacyPassword) && readFileSync(settingsFile, "utf8").includes(legacyPassword),
-    "the activation saves rotapress.env's email account encrypted in the database and leaves the file to the next run");
-    execFileSync(process.execPath, ["rotapress.mjs", "update", "--scheduled", "--data", dataDir], { cwd: site, env, windowsHide: true });
     const remaining = parseEnv(readFileSync(settingsFile, "utf8"));
-    check(!readFileSync(settingsFile, "utf8").includes(legacyPassword) && !("EMAIL_PROVIDER" in remaining) &&
-      Boolean(remaining.INTEGRATION_ENCRYPTION_KEY) && (await mail()).length === 1 && status().emailSettings?.outcome === "kept",
-    "the next scheduled run removes the email settings from rotapress.env, once", status().emailSettings?.message);
+    check(moved.length === 1 && moved[0].source === "installation" && Number(moved[0].inUse) === 1 &&
+      !String(moved[0].secret).includes(legacyPassword) && !readFileSync(settingsFile, "utf8").includes(legacyPassword) &&
+      !("EMAIL_PROVIDER" in remaining) && Boolean(remaining.INTEGRATION_ENCRYPTION_KEY) && status().emailSettings?.outcome === "kept",
+    "an update saves rotapress.env's email account encrypted in the database, then removes it from the file under the update lock",
+    status().emailSettings?.message);
+    execFileSync(process.execPath, ["rotapress.mjs", "update", "--scheduled", "--data", dataDir], { cwd: site, env, windowsHide: true });
+    check((await mail()).length === 1 && !readFileSync(settingsFile, "utf8").includes(legacyPassword),
+      "the next scheduled run finds nothing left to move");
     await waitFor("/api/health", (response) => response.status === 200, 120);
 
     const broken = fabricate({ release, into: join(work, "build-broken"), version: `${major}.${minor}.${patch + 2}`, publicEntry, broken: true });

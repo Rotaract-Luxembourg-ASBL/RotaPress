@@ -175,8 +175,10 @@ export async function saveInstallationSender(db, key, sender, { replacePending =
           sealEmailSecret(key, sender.secret, organizationId, id), id]);
       return { id, action: "replaced", inUse: true };
     }
-    if (existing.length && !(organizationId === null && (replacePending || replace)))
-      return { id: String(existing[0].id), action: "kept", inUse: truthy(existing[0].is_default) };
+    const keep = () => ({ id: String(existing[0].id), action: "kept", inUse: truthy(existing[0].is_default) });
+    if (existing.length && !(organizationId === null && (replacePending || replace))) return keep();
+    // Before setup, the same details read again (the next run after an import) change nothing.
+    if (existing.length === 1 && !replace && (await savedSenderMatches(db, key, String(existing[0].id), sender))) return keep();
     if (existing.length) await db.query(`DELETE FROM ${db.table} WHERE organization_id IS NULL`);
     if (organizationId && replace)
       await db.query(`UPDATE ${db.table} SET is_default = FALSE, version = version + 1 WHERE organization_id = ? AND is_default`, [organizationId]);
@@ -206,12 +208,17 @@ export async function savedSenderReadable(db, key, id) {
 
 /**
  * Reads one saved account back and compares it with what was meant to be saved,
- * including the decrypted password or key.
+ * including the decrypted password or key. False when this key cannot open it.
  */
 export async function savedSenderMatches(db, key, id, sender) {
   const [row] = await db.query(`SELECT ${columns} FROM ${db.table} WHERE id = ?`, [id]);
   if (!row) return false;
-  const saved = rowSender(key, row);
+  let saved;
+  try {
+    saved = rowSender(key, row);
+  } catch {
+    return false;
+  }
   return saved.provider === sender.provider && saved.senderEmail === sender.senderEmail &&
     saved.secret === sender.secret && JSON.stringify(saved.smtp) === JSON.stringify(sender.smtp ?? null);
 }
