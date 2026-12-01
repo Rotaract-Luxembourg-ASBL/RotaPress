@@ -14,7 +14,7 @@ it("C05 builder keeps conditions valid when a question they use changes", () => 
   const source = fields.findIndex((field) => field.id === "interest");
   const followUp = fields.find((field) => field.id === "other_interest")!;
   expect(conditionSummary(followUp, fields)).toEqual([
-    "Shown only when “How would you like to help?” is “Something else”.",
+    "Shown when “How would you like to help?” is “Something else”",
   ]);
   expect(
     dependentQuestions("interest", fields).map((field) => field.id),
@@ -88,7 +88,7 @@ it("C05 builder keeps conditions valid when a question they use changes", () => 
       .success,
   ).toBe(true);
   expect(conditionSummary(withFollowUp[interests + 1], withFollowUp)).toEqual([
-    "Shown only when “News you are interested in” includes “Volunteering”.",
+    "Shown when “News you are interested in” includes “Volunteering”",
   ]);
   const renamed = applyQuestionChange(withFollowUp, interests, {
     ...withFollowUp[interests],

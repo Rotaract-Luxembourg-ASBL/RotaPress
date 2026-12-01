@@ -1,6 +1,7 @@
 "use client";
 import type { FormDefinition } from "../form_schemas";
 import { DraftPreview } from "./form-edit-panels";
+import { Segments } from "./question-options";
 
 export function FormDesignPanel({
   draft,
@@ -20,10 +21,6 @@ export function FormDesignPanel({
     <div className="form-design-layout">
       <fieldset className="panel form-stack forms-fieldset" disabled={disabled}>
         <h2>Form design</h2>
-        <p className="muted">
-          Style this form. The same design appears in your preview, public link
-          and website block.
-        </p>
         <div
           className="form-theme-choices"
           role="group"
@@ -51,44 +48,45 @@ export function FormDesignPanel({
             </button>
           ))}
         </div>
-        <label>
-          Field corners
-          <select
-            value={appearance.corners}
-            onChange={(event) =>
-              onChange({
-                ...draft,
-                appearance: {
-                  ...appearance,
-                  corners: event.target.value as "rounded" | "square",
-                },
-              })
-            }
-          >
-            <option value="rounded">Rounded</option>
-            <option value="square">Square</option>
-          </select>
-        </label>
-        <label>
-          Spacing
-          <select
-            value={appearance.density}
-            onChange={(event) =>
-              onChange({
-                ...draft,
-                appearance: {
-                  ...appearance,
-                  density: event.target.value as "comfortable" | "compact",
-                },
-              })
-            }
-          >
-            <option value="comfortable">Comfortable</option>
-            <option value="compact">Compact</option>
-          </select>
-        </label>
+        <Segments
+          label="Columns"
+          value={draft.layout ?? "stacked"}
+          options={
+            [
+              ["stacked", "One"],
+              ["two-column", "Two on wide screens"],
+            ] as const
+          }
+          onChange={(layout) => onChange({ ...draft, layout })}
+        />
+        <Segments
+          label="Corners"
+          value={appearance.corners}
+          options={
+            [
+              ["rounded", "Rounded"],
+              ["square", "Square"],
+            ] as const
+          }
+          onChange={(corners) =>
+            onChange({ ...draft, appearance: { ...appearance, corners } })
+          }
+        />
+        <Segments
+          label="Spacing"
+          value={appearance.density}
+          options={
+            [
+              ["comfortable", "Comfortable"],
+              ["compact", "Compact"],
+            ] as const
+          }
+          onChange={(density) =>
+            onChange({ ...draft, appearance: { ...appearance, density } })
+          }
+        />
         <p className="field-help">
-          Save your draft, then publish to update the design visitors see.
+          Visitors see the new design after you publish the form.
         </p>
       </fieldset>
       <DraftPreview definition={draft} />

@@ -295,10 +295,11 @@ export async function formsJourney({
   await page
     .getByRole("textbox", { name: "Introduction", exact: true })
     .fill("Tell our synthetic club how you would like to take part.");
-  await page.getByText("Layout and confirmation", { exact: true }).click();
+  await page.getByRole("tab", { name: "Design", exact: true }).click();
   await page
-    .getByRole("combobox", { name: /^Field layout/ })
-    .selectOption("two-column");
+    .getByRole("group", { name: "Columns", exact: true })
+    .getByRole("button", { name: "Two on wide screens", exact: true })
+    .click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
     page.getByText("Draft saved. Publish when it is ready for visitors.", {
@@ -326,7 +327,7 @@ export async function formsJourney({
   ).toBeVisible();
   await configureFormWebhook(page, form.id);
   await publishForm(page);
-  await page.getByRole("tab", { name: "Build", exact: true }).click();
+  await page.getByRole("tab", { name: "Questions", exact: true }).click();
   await page.screenshot({
     path: ".local/forms-builder-desktop.png",
     fullPage: true,
