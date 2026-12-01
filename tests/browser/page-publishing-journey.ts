@@ -143,4 +143,57 @@ export async function pagePublishingJourney(
     .then((response) => response.json())) as CmsDetail;
   expect(saved.draft.title).toBe(changed);
   expect(saved.publishedRevisionId).toBe(saved.draft.id);
+
+  // A colleague saves a newer draft while this editor holds an older one.
+  // Update publishes nothing, says why, and offers the latest draft.
+  const saveDraft = async (expected: CmsDetail, next: string) => {
+    const response = await page.request.post(
+      `/api/admin/cms/content/${content.id}/save`,
+      {
+        headers: { origin },
+        data: {
+          locale: "en",
+          expectedRevisionId: expected.draft.id,
+          title: next,
+          slug: expected.draft.slug,
+          description: expected.draft.description,
+          socialImageId: expected.draft.socialImageId,
+          data: expected.draft.data,
+        },
+      },
+    );
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()) as CmsDetail;
+  };
+  const first = await saveDraft(saved, "Publishing flow first draft");
+  await page.reload();
+  await expect(update).toBeEnabled();
+  const latest = "Publishing flow latest draft";
+  await saveDraft(first, latest);
+  await update.click();
+  await review.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(
+    page.getByText(/^Someone saved a newer draft of this page/),
+  ).toBeVisible();
+  await visitor.reload();
+  await expect(visitor).toHaveTitle(new RegExp(`^${changed} \\|`));
+  await page
+    .getByRole("button", { name: "Compare changes", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Compare with the latest draft", exact: true })
+    .getByRole("button", { name: "Use latest saved draft", exact: true })
+    .click();
+  await expect(page.getByLabel("Page title", { exact: true })).toHaveValue(
+    latest,
+  );
+  await update.click();
+  await review.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(
+    page.getByText("Published. Visitors now see this version.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await visitor.reload();
+  await expect(visitor).toHaveTitle(new RegExp(`^${latest} \\|`));
 }
