@@ -150,7 +150,9 @@ describe("M08 email settings move from rotapress.env into the database", () => {
       `INSERT INTO email_connection (id, organization_id, name, provider, sender_name, sender_email, secret, is_default, verified_at)
        VALUES (?, ?, 'Chosen', 'resend', 'Club', 'news@club.example.org', ?, FALSE, UTC_TIMESTAMP(3))`,
       [chosen, organizationId, sealEmailSecret(key, `re_${randomBytes(16).toString("hex")}`, organizationId, chosen)]);
-    await migrator.query("UPDATE email_connection SET is_default = (id = ?)", [chosen]);
+    // One statement would hit the unique "in use" key mid-update on MariaDB: clear first.
+    await migrator.query("UPDATE email_connection SET is_default = FALSE");
+    await migrator.query("UPDATE email_connection SET is_default = TRUE WHERE id = ?", [chosen]);
     // Without the marker, settings in the file never override the database.
     const rotated = `rotated-${randomBytes(8).toString("hex")}`;
     runtime({ ...legacy, SMTP_PASSWORD: rotated });
