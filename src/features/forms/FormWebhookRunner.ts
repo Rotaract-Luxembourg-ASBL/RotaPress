@@ -148,7 +148,10 @@ export class FormWebhookRunner {
             submissionId: job.submissionId,
             versionId: target.versionId,
             eventId: target.eventId,
-            ...(changed ? { status: job.responseStatus } : {}),
+            // The response's version: a receiver drops a notice older than one it has.
+            ...(changed
+              ? { status: job.responseStatus, sequence: job.sequence }
+              : {}),
             url: new URL(
               `/admin/forms/${job.formId}/submissions/${job.submissionId}`,
               this.appUrl,

@@ -7,6 +7,7 @@ import {
   formSettingsSchema,
   savedFormSettings,
 } from "@/features/forms/form_schemas";
+import { maskedDestination } from "@/features/forms/webhook_schemas";
 import { operation, type AutomationContext } from "./operation";
 import {
   canonicalJson,
@@ -25,7 +26,7 @@ const settings = z.strictObject({
 });
 const webhook = z.strictObject({
   configured: z.boolean(),
-  endpoint: z.string(),
+  destination: z.string(),
   enabled: z.boolean(),
   statusEvents: z.boolean(),
   deliveryEnabled: z.boolean(),
@@ -85,7 +86,7 @@ export const formManagementOperations = [
       scope: "forms:settings",
       effect: "read",
       description:
-        "Read whether the authorized form notifies another app (its webhook): the destination address, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: the address and signing secret are set in administration only, and the secret is never returned.",
+        "Read whether the authorized form notifies another app (its webhook): the destination's site with its path masked, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: the address and signing secret are set in administration only; neither the full address, which can carry a token, nor the secret is ever returned.",
       input: z.strictObject({ id: z.uuid() }),
       output: webhook,
       example: { id: exampleId },
@@ -94,7 +95,7 @@ export const formManagementOperations = [
       const value = await services.formWebhooks.settings(principal.actor, id);
       return {
         configured: value.configured,
-        endpoint: value.endpoint,
+        destination: maskedDestination(value.endpoint),
         enabled: value.enabled,
         statusEvents: value.statusEvents,
         deliveryEnabled: value.deliveryEnabled,
