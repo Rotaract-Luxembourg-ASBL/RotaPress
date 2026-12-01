@@ -102,7 +102,7 @@ updating saved club identity updates connected blocks immediately. This is publi
 information, never private membership records. A Polaris link opens the existing
 portal and does not import or authenticate members.
 
-**Custom HTML / JS** accepts bounded HTML, CSS and JavaScript inside an isolated
+**Custom code** (under **Advanced** in the block library) accepts bounded HTML, CSS and JavaScript inside an isolated
 frame with its own height and accessible title. It can run a self-contained widget,
 but cannot access the surrounding page, cookies, club APIs or editor. External
 scripts, images other than embedded data images, network requests and form

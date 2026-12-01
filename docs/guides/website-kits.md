@@ -35,8 +35,8 @@ Open **Website → Templates** at `/admin/website?tab=templates`.
 Saving settings or selecting a template leaves the public website unchanged.
 Selecting the current template again preserves edited content and settings. When
 switching back to a previously used template, its existing copies are reused.
-Unrelated pages are never deleted by selection. **Pages → Collection** distinguishes
-This website, All saved pages and Previous examples; Publication includes Archived.
+Unrelated pages are never deleted by selection. **Pages → Show** distinguishes
+On this website, Everything saved and Earlier template examples; the status filter includes Archived.
 Archived copies remain readable and can be restored as private drafts or duplicated.
 
 New template setups allocate readable page slugs such as `about` and `contact`,
