@@ -14,16 +14,21 @@ interest only) and **Event sign-up** (names, guests and dietary needs; it does n
 limit places, which event registration does). **Membership application** is the
 form for applicants who sign in and are reviewed as members.
 
-The **Build** tab shows the form as visitors will see it, with the selected
-question's settings beside it. **Add question** opens the list of question types;
-the round plus under a question adds one at that position. A new question opens
-with its wording selected, ready to be typed over.
+The **Questions** tab is the form itself, as visitors will see it. Type the
+title, the introduction, the button's text and the message shown after sending
+straight onto it. On a wide screen the kinds of question sit beside the form, each
+with a small drawing and a plain name: choose one to add it at the end. **Add
+question** under the form, and the round plus under a question, open the same list
+where the new question will go. A new question opens with its wording selected,
+ready to be typed over.
 
-Every question card has its own buttons: move up, move down, duplicate and
-delete. Deleting needs no confirmation because **Undo** brings the question back.
-To reorder, use those arrows, drag the handle, or focus the handle and press the
-up and down arrow keys. A question with conditions has to stay after the question
-it depends on, and the builder says so when a move is not possible.
+Select a question to change it where it stands: its wording, its help text, a
+**Required** switch and **Show only when…** for a condition. The same card has
+move up, move down, duplicate and delete. Deleting needs no confirmation because
+**Undo** brings the question back. To reorder, use those arrows, drag the handle
+at the top of the card, or focus the handle and press the up and down arrow keys.
+Escape closes the question. A question with a condition has to stay after the
+question it depends on, and the builder says so when a move is not possible.
 
 | Question type | What the visitor does |
 | --- | --- |
@@ -33,36 +38,44 @@ it depends on, and the builder says so when a move is not possible.
 | Checkboxes | Ticks every option that applies |
 | Tick box, Consent | Ticks one box; consent keeps your exact wording |
 | Number, Rating, Date, Time | Gives a number, a score from 1 to 5 or 10, a day or a time |
-| Heading and text, New page | No answer: introduces a section or starts the next step |
+| Heading, New page | No answer: introduces a section or starts the next step |
 
-Choices are edited one per row, with their own add, move and delete buttons, up to
-30 per question. A form holds up to 60 items on up to ten pages. The Design tab
-controls themes, corners and spacing.
+**Question options**, beside the form (under **More options** on a phone), holds
+only what that kind of question has: the answer type, its choices, a rating scale,
+an example answer, the fewest and most characters or the smallest and largest
+number, and the width (automatic, full or half). Choices are edited one per row,
+with their own add, move and delete buttons, up to 30 per question. A form holds
+up to 60 items on up to ten pages. The Design tab controls the theme, one or two
+columns, corners and spacing. Use the consent wording and help text for exactly
+what visitors should read. Required consent must be ticked. The published wording
+is retained with the response.
 
-Each question has its wording, answer type, an **Answer is required** tick box and
-help text shown under the question. **More options** holds an example answer and
-the width (full or half). **Conditions** and **Answer limits** stay folded until
-needed. Use the consent wording and help text for exactly what visitors should
-read. Required consent must be ticked. The published wording is retained with the
-response.
+A condition is one sentence that you fill in: **Show this question when**, then an
+earlier question, a comparison and, where needed, an answer. The comparisons are
+in plain words and depend on the earlier question: "is filled in", "is empty",
+"is", "is not", "contains", "includes" for checkboxes, "is ticked" for a tick box,
+"is more than" for numbers. **Add “and” or “or”** adds another line, up to six,
+and one choice says whether all of them or any of them must be true. A line counts
+only once it is complete: while it still waits for its question or answer it says
+what is missing, and it is not part of the form or of what **Save draft** keeps.
+Remove a line with its cross; removing the last one removes the condition.
+**Required only for some answers…** under Question options works the same way
+for a question that must be answered only in certain cases.
 
-A question can appear, or become required, only for certain earlier answers.
-The quickest way is **Add a follow-up question** on the question that decides:
-it adds a question that only appears for one of its answers, which you then
-adjust under **Conditions**. Up to six conditions can be combined, with every
-condition or at least one of them true, comparing text, choices, tick boxes and
-numbers.
+The quickest way to start is **Add a follow-up question** on the question that
+decides: it adds a question that only appears for one of its answers. A question
+with a condition carries a small label on the form, for example "Shown when “How
+would you like to help?” is “Something else”", and the deciding question lists
+its follow-up questions under Question options. Rewording a choice updates the
+conditions that use it. Deleting a choice or changing an answer type that another
+question depends on is refused with the name of that question. Hidden answers are
+excluded from the response. The rules are declarative and never execute scripts.
 
-The builder says how questions are tied together in words. A card reads, for
-example, "Shown only when “How would you like to help?” is “Something else”",
-and the deciding question lists its follow-up questions. Rewording a choice
-updates the conditions that use it. Deleting a choice or changing an answer type
-that another question depends on is refused with the name of that question, and a
-question must stay after the one it depends on. Hidden answers are excluded from
-the response. The rules are declarative and never execute scripts.
-
-The working preview demonstrates questions, conditions, page navigation and the
-confirmation message. Preview answers are never submitted. **Save draft** keeps
+**Preview**, beside Save draft and Publish form, lets you try the form as a
+visitor: questions, conditions, page navigation and the message after sending.
+Preview answers are never submitted, and **Back to editing** returns to the
+questions. The line under the form's name says where it stands: "Unsaved changes",
+or "Saved" with "Draft", "Changes not published" or "Published". **Save draft** keeps
 changes private; **Publish form** saves entered changes and publishes the resulting
 revision. The server validates every page when accepting answers. Editing a draft leaves
 the existing published version available. A concurrent draft conflict retains

@@ -12,9 +12,10 @@ import {
 import type { FormDto } from "../form_types";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
-import { Loading, Notice, PageHeading } from "@/ui/primitives";
+import { Loading, Notice } from "@/ui/primitives";
 import { newQuestionLabels } from "./field-names";
 import { Icon } from "@/ui/icon";
+import { BuilderIcon } from "./field-icons";
 import { DraftPreview, FormSharePanel } from "./form-edit-panels";
 import { FormBuildPanel } from "./form-canvas";
 import { FormDesignPanel } from "./form-design-panel";
@@ -63,6 +64,8 @@ function Builder({
   const [past, setPast] = useState<FormDefinition[]>([]);
   const [future, setFuture] = useState<FormDefinition[]>([]);
   const [tab, setTab] = useState("build");
+  const [previewing, setPreviewing] = useState(false);
+  const [activity, setActivity] = useState<"save" | "publish">();
   const [emailDirty, setEmailDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,12 +134,14 @@ function Builder({
         if (position !== null) {
           setSelected(draft.fields[position]?.id ?? null);
           setTab("build");
+          setPreviewing(false);
         }
         setError(saveProblem(first.path, first.message, draft));
         return;
       }
     }
     setBusy(true);
+    setActivity(operation);
     try {
       let base = saved;
       if (operation === "publish" && dirty) {
@@ -174,6 +179,7 @@ function Builder({
       setFailed(true);
     } finally {
       setBusy(false);
+      setActivity(undefined);
     }
   }
 
@@ -285,13 +291,34 @@ function Builder({
     ? saved.event.canPublish
     : user.capabilities.includes("forms.settings");
   const tabs = [
-    ["build", "Build"],
+    ["build", "Questions"],
     ["design", "Design"],
-    ["preview", "Preview"],
     ...(canSettings ? [["settings", "Settings"]] : []),
     ...(canSettings ? [["emails", "Emails"]] : []),
     ["share", "Share"],
   ];
+  const upToDate = saved.publishedVersionNumber === saved.draftRevision;
+  const state = saved.archived
+    ? "locked"
+    : activity
+      ? "working"
+      : dirty
+        ? "dirty"
+        : "saved";
+  const stateText = {
+    locked: "Archived · Read-only",
+    working: activity === "publish" ? "Publishing…" : "Saving…",
+    dirty: "Unsaved changes",
+    saved: `Saved · ${
+      upToDate
+        ? "Published"
+        : saved.publishedVersionId
+          ? "Changes not published"
+          : "Draft"
+    }`,
+  }[state];
+  // Emails are saved on their own tab, apart from the form's draft.
+  const drafting = previewing || tab !== "emails";
   return (
     <div className="form-editor">
       <Link
@@ -305,41 +332,73 @@ function Builder({
         <Icon name="back" />
         {saved.event ? "Back to event" : "All forms"}
       </Link>
-      <PageHeading
-        title={draft.title || "Untitled form"}
-        description={
-          saved.event
-            ? `Event form · ${saved.event.title}`
-            : saved.kind === "membership"
-              ? "Membership application"
-              : "Website form"
-        }
-      >
-        {tab !== "emails" && (
-          <div className="forms-actions">
+      <header className="form-editor-bar">
+        <div className="form-editor-name">
+          <h1>{draft.title || "Untitled form"}</h1>
+          <p>
+            <span>
+              {saved.event
+                ? `Event form · ${saved.event.title}`
+                : saved.kind === "membership"
+                  ? "Membership application"
+                  : "Website form"}
+            </span>
+            {drafting && (
+              <span
+                className="form-save-state"
+                data-state={state}
+                role="status"
+              >
+                <span className="form-save-dot" aria-hidden="true" />
+                {stateText}
+              </span>
+            )}
+          </p>
+        </div>
+        {drafting && (
+          <div className="form-editor-actions">
+            <div className="form-editor-history">
+              <button
+                className="forms-icon-button"
+                aria-label="Undo"
+                title="Undo"
+                disabled={disabled || !past.length}
+                onClick={() => {
+                  setFuture([draft, ...future]);
+                  setDraft(past[past.length - 1]);
+                  setPast(past.slice(0, -1));
+                  setMessage(undefined);
+                }}
+              >
+                <Icon name="undo" />
+              </button>
+              <button
+                className="forms-icon-button"
+                aria-label="Redo"
+                title="Redo"
+                disabled={disabled || !future.length}
+                onClick={() => {
+                  setPast([...past, draft]);
+                  setDraft(future[0]);
+                  setFuture(future.slice(1));
+                  setMessage(undefined);
+                }}
+              >
+                <Icon name="redo" />
+              </button>
+            </div>
             <button
               className="button button-outline"
-              disabled={disabled || !past.length}
-              onClick={() => {
-                setFuture([draft, ...future]);
-                setDraft(past[past.length - 1]);
-                setPast(past.slice(0, -1));
-                setMessage(undefined);
-              }}
+              aria-pressed={previewing}
+              title={
+                previewing
+                  ? "Return to your questions"
+                  : "Try the form as a visitor. Nothing is sent."
+              }
+              onClick={() => setPreviewing(!previewing)}
             >
-              Undo
-            </button>
-            <button
-              className="button button-outline"
-              disabled={disabled || !future.length}
-              onClick={() => {
-                setPast([...past, draft]);
-                setDraft(future[0]);
-                setFuture(future.slice(1));
-                setMessage(undefined);
-              }}
-            >
-              Redo
+              <BuilderIcon name={previewing ? "text" : "preview"} />
+              {previewing ? "Back to editing" : "Preview"}
             </button>
             {!saved.archived && (
               <>
@@ -352,15 +411,17 @@ function Builder({
                 </button>
                 <button
                   className="button button-accent"
-                  disabled={
-                    disabled ||
-                    !canPublish ||
-                    (!dirty &&
-                      saved.publishedVersionNumber === saved.draftRevision)
+                  disabled={disabled || !canPublish || (!dirty && upToDate)}
+                  title={
+                    !canPublish
+                      ? "Your event manager can publish this form"
+                      : !dirty && upToDate
+                        ? "Visitors already see this version"
+                        : "Make this version the one visitors see"
                   }
                   onClick={() => operate("publish")}
                 >
-                  {busy ? "Working…" : "Publish form"}
+                  Publish form
                 </button>
               </>
             )}
@@ -382,86 +443,12 @@ function Builder({
             />
           </div>
         )}
-      </PageHeading>
-      {tab !== "emails" && (
-        <div className="form-editor-status" aria-live="polite">
-          <span
-            className="form-status"
-            data-status={
-              saved.archived
-                ? "archived"
-                : saved.publishedVersionId
-                  ? "published"
-                  : "draft"
-            }
-          >
-            {saved.archived
-              ? "Archived · read only"
-              : saved.publishedVersionNumber === saved.draftRevision
-                ? "Up to date. Visitors see this version."
-                : saved.publishedVersionId
-                  ? "Published"
-                  : "Private draft"}
-          </span>
-          <span>
-            {dirty
-              ? "Unsaved changes. Save privately or publish to update the public form."
-              : saved.publishedVersionNumber === saved.draftRevision
-                ? "All changes saved and published."
-                : saved.publishedVersionId
-                  ? "Draft saved. Publish to update what visitors see."
-                  : "Draft saved. Publish when you are ready."}
-          </span>
-          {!canPublish && (
-            <span>Your event manager can publish this form.</span>
-          )}
-        </div>
+      </header>
+      {!canPublish && drafting && (
+        <p className="form-editor-note">
+          Your event manager can publish this form.
+        </p>
       )}
-      <div className="form-editor-navigation">
-        <div
-          className="form-editor-tabs"
-          role="tablist"
-          aria-label="Form editor"
-          onKeyDown={(event) => {
-            const index = tabs.findIndex(([value]) => value === tab);
-            const next =
-              event.key === "ArrowRight"
-                ? (index + 1) % tabs.length
-                : event.key === "ArrowLeft"
-                  ? (index + tabs.length - 1) % tabs.length
-                  : event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? tabs.length - 1
-                      : null;
-            if (next === null) return;
-            event.preventDefault();
-            setTab(tabs[next][0]);
-            document.getElementById(`form-tab-${tabs[next][0]}`)?.focus();
-          }}
-        >
-          {tabs.map(([value, label]) => (
-            <button
-              type="button"
-              role="tab"
-              key={value}
-              id={`form-tab-${value}`}
-              aria-selected={tab === value}
-              aria-controls={`form-panel-${value}`}
-              tabIndex={tab === value ? 0 : -1}
-              onClick={() => setTab(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {canRead && (
-          <Link className="text-link" href={`/admin/inbox?formId=${saved.id}`}>
-            <Icon name="mail" />
-            View responses
-          </Link>
-        )}
-      </div>
       {error && (
         <Notice>
           {error}{" "}
@@ -484,85 +471,138 @@ function Builder({
         </Notice>
       )}
       {message && <Notice kind="success">{message}</Notice>}
-      <div
-        id="form-panel-build"
-        role="tabpanel"
-        aria-labelledby="form-tab-build"
-        hidden={tab !== "build"}
-      >
-        <FormBuildPanel
-          draft={draft}
-          disabled={disabled}
-          selected={selected}
-          onSelect={setSelected}
-          onChange={change}
-          onUpdate={updateField}
-          onMove={moveField}
-          onRemove={removeField}
-          onDuplicate={duplicateField}
-          onAdd={addField}
-          onFollowUp={addFollowUp}
-        />
-      </div>
-      <div
-        id="form-panel-preview"
-        role="tabpanel"
-        aria-labelledby="form-tab-preview"
-        hidden={tab !== "preview"}
+      <section
+        className="form-editor-preview"
+        aria-label="Preview"
+        hidden={!previewing}
       >
         <DraftPreview definition={draft} />
-      </div>
-      <div
-        id="form-panel-design"
-        role="tabpanel"
-        aria-labelledby="form-tab-design"
-        hidden={tab !== "design"}
-      >
-        <FormDesignPanel draft={draft} disabled={disabled} onChange={change} />
-      </div>
-      {canSettings && (
+      </section>
+      <div hidden={previewing}>
+        <div className="form-editor-navigation">
+          <div
+            className="form-editor-tabs"
+            role="tablist"
+            aria-label="Form editor"
+            onKeyDown={(event) => {
+              const index = tabs.findIndex(([value]) => value === tab);
+              const next =
+                event.key === "ArrowRight"
+                  ? (index + 1) % tabs.length
+                  : event.key === "ArrowLeft"
+                    ? (index + tabs.length - 1) % tabs.length
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? tabs.length - 1
+                        : null;
+              if (next === null) return;
+              event.preventDefault();
+              setTab(tabs[next][0]);
+              document.getElementById(`form-tab-${tabs[next][0]}`)?.focus();
+            }}
+          >
+            {tabs.map(([value, label]) => (
+              <button
+                type="button"
+                role="tab"
+                key={value}
+                id={`form-tab-${value}`}
+                aria-selected={tab === value}
+                aria-controls={`form-panel-${value}`}
+                tabIndex={tab === value ? 0 : -1}
+                onClick={() => setTab(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {canRead && (
+            <Link
+              className="text-link"
+              href={`/admin/inbox?formId=${saved.id}`}
+            >
+              <Icon name="mail" />
+              View responses
+            </Link>
+          )}
+        </div>
         <div
-          id="form-panel-emails"
+          id="form-panel-build"
           role="tabpanel"
-          aria-labelledby="form-tab-emails"
-          hidden={tab !== "emails"}
+          aria-labelledby="form-tab-build"
+          hidden={tab !== "build"}
         >
-          <ScopedEmailTemplates
-            key={saved.id}
-            target={{ kind: "form", id: saved.id }}
-            onDirtyChange={setEmailDirty}
+          <FormBuildPanel
+            draft={draft}
+            disabled={disabled}
+            selected={selected}
+            onSelect={setSelected}
+            onChange={change}
+            onUpdate={updateField}
+            onMove={moveField}
+            onRemove={removeField}
+            onDuplicate={duplicateField}
+            onAdd={addField}
+            onFollowUp={addFollowUp}
           />
         </div>
-      )}
-      {canSettings && (
         <div
-          id="form-panel-settings"
+          id="form-panel-design"
           role="tabpanel"
-          aria-labelledby="form-tab-settings"
-          hidden={tab !== "settings"}
+          aria-labelledby="form-tab-design"
+          hidden={tab !== "design"}
         >
-          <div className="form-settings-layout">
-            <FormSettingsPanel
-              formId={saved.id}
-              archived={saved.archived}
-              registration={saved.kind === "registration"}
-              canReview={saved.event?.canReadSubmissions}
+          <FormDesignPanel
+            draft={draft}
+            disabled={disabled}
+            onChange={change}
+          />
+        </div>
+        {canSettings && (
+          <div
+            id="form-panel-emails"
+            role="tabpanel"
+            aria-labelledby="form-tab-emails"
+            hidden={tab !== "emails"}
+          >
+            <ScopedEmailTemplates
+              key={saved.id}
+              target={{ kind: "form", id: saved.id }}
+              onDirtyChange={setEmailDirty}
             />
           </div>
+        )}
+        {canSettings && (
+          <div
+            id="form-panel-settings"
+            role="tabpanel"
+            aria-labelledby="form-tab-settings"
+            hidden={tab !== "settings"}
+          >
+            <div className="form-settings-layout">
+              <FormSettingsPanel
+                formId={saved.id}
+                archived={saved.archived}
+                registration={saved.kind === "registration"}
+                canReview={saved.event?.canReadSubmissions}
+              />
+            </div>
+          </div>
+        )}
+        <div
+          id="form-panel-share"
+          role="tabpanel"
+          aria-labelledby="form-tab-share"
+          hidden={tab !== "share"}
+        >
+          <FormSharePanel
+            form={saved}
+            dirty={dirty}
+            busy={busy}
+            canPlace={user.capabilities.includes("cms.edit")}
+          />
         </div>
-      )}
-      <div
-        id="form-panel-share"
-        role="tabpanel"
-        aria-labelledby="form-tab-share"
-        hidden={tab !== "share"}
-      >
-        <FormSharePanel
-          form={saved}
-          dirty={dirty}
-          busy={busy}
-          canPlace={user.capabilities.includes("cms.edit")}
-        />
       </div>
     </div>
   );

@@ -29,14 +29,14 @@ export function visibilityRules(field: FormField): RuleGroup | undefined {
   );
 }
 
-/** "is “Something else”", "is ticked", "has an answer". */
+/** "is “Something else”", "is ticked", "is filled in". */
 export function rulePhrase(rule: Rule, source?: FormField): string {
   const value = typeof rule.value === "string" ? quoted(rule.value) : "";
   switch (rule.operator) {
     case "answered":
-      return "has an answer";
+      return "is filled in";
     case "not_answered":
-      return "has no answer";
+      return "is empty";
     case "greater_than":
       return `is more than ${rule.value}`;
     case "less_than":
@@ -54,8 +54,16 @@ export function rulePhrase(rule: Rule, source?: FormField): string {
   }
 }
 
+/** A rule that waits for an answer nobody typed says nothing worth showing. */
+const hasItsAnswer = (rule: Rule) =>
+  rule.operator === "answered" ||
+  rule.operator === "not_answered" ||
+  typeof rule.value === "boolean" ||
+  Boolean(rule.value?.trim());
+
 function groupSentence(group: RuleGroup, fields: FormField[]): string {
   return group.rules
+    .filter(hasItsAnswer)
     .map((rule) => {
       const source = fields.find((field) => field.id === rule.fieldId);
       return `${quoted(source?.label ?? "a deleted question")} ${rulePhrase(rule, source)}`;
@@ -63,18 +71,19 @@ function groupSentence(group: RuleGroup, fields: FormField[]): string {
     .join(group.mode === "all" ? " and " : " or ");
 }
 
-/** Sentences for a question's own conditions, or none when it has no rules. */
+/** A short line for each of a question's own conditions, or none. */
 export function conditionSummary(
   field: FormField,
   fields: FormField[],
 ): string[] {
   const shown = visibilityRules(field);
-  return [
-    ...(shown ? [`Shown only when ${groupSentence(shown, fields)}.`] : []),
-    ...(field.requiredWhen
-      ? [`Required when ${groupSentence(field.requiredWhen, fields)}.`]
-      : []),
+  const lines = [
+    shown ? ["Shown when", groupSentence(shown, fields)] : null,
+    field.requiredWhen
+      ? ["Required when", groupSentence(field.requiredWhen, fields)]
+      : null,
   ];
+  return lines.flatMap((line) => (line?.[1] ? [`${line[0]} ${line[1]}`] : []));
 }
 
 /** The questions that are shown or required depending on this answer. */
