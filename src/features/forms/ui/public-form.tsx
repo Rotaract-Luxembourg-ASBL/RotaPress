@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { PublicFormDto, SubmissionReceipt } from "../form_types";
 import {
   ApiError,
@@ -11,6 +11,8 @@ import {
   useResource,
 } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
+import { Icon } from "@/ui/icon";
+import { ErrorSummary, useAnswerErrors } from "./form-errors";
 import { PublicFields, visibleFields, type FormAnswers } from "./public-fields";
 import { isContentElement } from "../form_elements";
 import {
@@ -32,8 +34,25 @@ type SubmittedResponse = {
   answers: FormAnswers;
 };
 
+/** The confirmation takes focus, so it is seen and read out after sending. */
+function Received({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div className="forms-success" role="status" tabIndex={-1} ref={ref}>
+      <Icon name="check" />
+      <p>{message}</p>
+    </div>
+  );
+}
+
 function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
   const [answers, setAnswers] = useState<FormAnswers>({});
+  const idPrefix = useId();
+  const validation = useAnswerErrors(form.definition.fields, answers);
   const [pageId, setPageId] = useState("first");
   const pages = visibleFormPages(form.definition, answers);
   const pageIndex = Math.max(
@@ -51,6 +70,8 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // A response already sent is retried exactly as it was, so it is not rechecked.
+    if (!uncertain && !validation.check(pages[pageIndex].fields)) return;
     if (!uncertain && pageIndex < pages.length - 1) {
       setPageId(pages[pageIndex + 1].id);
       return;
@@ -135,9 +156,9 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
       )}
       {receipt ? (
         <div>
-          <Notice kind="success">
-            {receipt.message || form.definition.successMessage}
-          </Notice>
+          <Received
+            message={receipt.message || form.definition.successMessage}
+          />
           {form.kind === "membership" ? (
             <p>
               Your application is subject to human review. Sending this form
@@ -156,6 +177,7 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
               className="button button-outline"
               onClick={() => {
                 setReceipt(undefined);
+                validation.reset();
                 setAnswers({});
                 setPageId("first");
                 requestId.current = null;
@@ -168,11 +190,7 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
           )}
         </div>
       ) : (
-        <form className="form-stack" onSubmit={submit}>
-          <p className="field-help">
-            If you are signed in, this response will also appear in your private
-            account history.
-          </p>
+        <form className="form-stack" onSubmit={submit} noValidate>
           {error && (
             <Notice>
               {uncertain
@@ -182,6 +200,15 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
             </Notice>
           )}
           <FormProgress pages={pages} index={pageIndex} />
+          {validation.attempted && !uncertain && (
+            <ErrorSummary
+              errors={validation.errors}
+              fields={form.definition.fields}
+              pageIds={pages[pageIndex].fields}
+              idPrefix={idPrefix}
+              summaryRef={validation.summary}
+            />
+          )}
           <PublicFields
             fields={form.definition.fields}
             shownIds={pages[pageIndex].fields}
@@ -189,6 +216,9 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
             answers={answers}
             onChange={(id, value) => setAnswers({ ...answers, [id]: value })}
             disabled={busy || uncertain}
+            errors={uncertain ? {} : validation.errors}
+            onBlur={validation.touch}
+            idPrefix={idPrefix}
           />
           {form.kind === "membership" && (
             <p className="field-help">
@@ -227,6 +257,9 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
               </button>
             )}
           </div>
+          <p className="field-help forms-account-note">
+            Signed in? This response is also kept in your account history.
+          </p>
         </form>
       )}
     </section>

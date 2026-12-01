@@ -236,7 +236,7 @@ export function AdminShell({
                 </p>
                 {me.capabilities.includes("integrations.manage") && (
                   <Link
-                    href="/admin/integrations"
+                    href="/admin/settings/features"
                     className="button button-accent"
                   >
                     Manage features

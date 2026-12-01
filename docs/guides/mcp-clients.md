@@ -10,8 +10,8 @@ There is no AI model or model-provider key in RotaPress.
 
 ## Start in the application
 
-1. Sign in as an approved owner/administrator. Open **Settings → AI
-   assistants** and choose **Turn on AI assistants**. This page lives at
+1. Sign in as an approved owner/administrator. Open **Settings → Apps →
+   AI assistants (MCP)** and choose **Turn on AI assistants**. This page lives at
    `/admin/integrations/mcp`.
 2. For ChatGPT or Claude web clients, follow the [OAuth connection guide](automation-oauth.md).
    Choose the AI app in RotaPress to fill its callback automatically, create the
@@ -80,8 +80,8 @@ Claude Code's `.mcp.json` can reference a protected environment variable:
 Launch the client with that variable available. See the
 [official Claude Code MCP guide](https://code.claude.com/docs/en/mcp).
 
-For Codex, copy the current `config.toml` snippet from **Settings → AI assistants →
-Setup guide**. It includes your server URL, `bearer_token_env_var` and the current
+For Codex, copy the current `config.toml` snippet from **Settings → Apps → AI assistants
+(MCP) → Setup guide**. It includes your server URL, `bearer_token_env_var` and the current
 `enabled_tools` list. If you previously copied a shorter list, update it to include
 the website or calendar tools you intend to use. A client-side tool filter can hide
 an operation even when your connection grants it; it cannot grant server access.

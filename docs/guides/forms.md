@@ -96,6 +96,17 @@ keep their status view. The simple account-only application remains available
 only when the server confirms that no published membership form is configured.
 Errors loading that configuration do not fall back to the simple application.
 
+When someone tries to continue with an answer missing or mistyped, nothing is
+sent. A box at the top lists the questions that need attention, each a shortcut
+to its question, and every such question shows its own message, for example
+"Enter an email address like name@example.org." A message disappears as soon as
+the answer is fixed. A mistyped email, phone number, web address or number is
+also pointed out when the visitor leaves that question. On a form with several
+pages each page is checked before the next. After sending, the confirmation
+message replaces the form and takes focus, so it is seen and read out by a
+screen reader. These checks help the visitor; the server still validates every
+answer.
+
 The browser retains entered answers after an error. A definite rejection, such
 as invalid input, leaves the fields editable. If a network failure or server
 error makes receipt uncertain, the fields stay locked and **Retry response**
@@ -132,14 +143,19 @@ responses** returns to the list and selected item. The existing per-form submiss
 list also remains available. Search, filters, result page, People/Responses view and
 the selected response are stored in the URL and survive reloads. **Full response &
 delivery** returns to the same view and selection.
-CSV export preserves question labels and versions,
-neutralizes spreadsheet formulas and supports at most 5,000 responses per export.
+
+With one form selected, **Download spreadsheet (CSV)** in Response center downloads
+that form's responses. It follows the status and dates chosen there, not the
+search. The per-form list at `/admin/forms/{formId}/submissions` offers the same
+download with its own status and date filters. The file preserves question
+labels and versions, neutralizes spreadsheet formulas and holds at most 5,000
+responses.
 
 Submission detail displays the preserved labels, help and consent wording,
 answers, published version and received time. A membership response also shows
 the verified applicant and the membership status at submission. The current
-membership record remains in Members. Marking a response `reviewing` or
-`closed` never changes membership approval.
+membership record remains in Members. A response is **New**, **In progress** or
+**Closed**; changing that never changes membership approval.
 
 Only authorized reviewers can read submissions. Export and mutations are
 separate server capabilities. The editor preset can author forms but cannot
@@ -147,7 +163,7 @@ read or export answers or edit recipients and retention settings. CSV output
 quotes data and neutralizes spreadsheet formula prefixes. Private records and
 exports are returned without public caching.
 
-The **Delete submission permanently** action requires deliberate confirmation.
+The **Delete response permanently** action requires deliberate confirmation.
 It removes that response and its notification records. It does not delete or
 change the member's account or membership.
 
@@ -162,11 +178,11 @@ email delivery runs. An SMTP failure therefore leaves the response available
 for review. Notification messages contain a private administration link rather
 than copying submitted answers into email.
 
-The detail page shows queued, processing, sent or failed status, attempt count
-and a safe error code. Sent means the configured SMTP server accepted the
-message; it is not a guarantee that an external inbox received it. Failed
-notifications can be explicitly queued again for recipients still present in
-the form's settings. Removing a recipient stops its pending delivery.
+The full response page lists each alert as **Waiting to send**, **Sent** or
+**Could not be sent**, with the number of tries and a safe reason code. Sent means
+the configured SMTP server accepted the message; it is not a guarantee that an
+external inbox received it. **Send failed alerts again** queues them again for
+recipients still present in the form's settings. Removing a recipient stops its pending delivery.
 
 The small PostgreSQL outbox uses bounded batches, leases and delayed retries.
 After five unsuccessful attempts, the notification remains visibly failed.
