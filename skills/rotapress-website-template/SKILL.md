@@ -37,7 +37,9 @@ Use the exact built-in asset catalogue for packaged photographs and the dedicate
 SiteBrand option for official template artwork. Uploaded media remains subject
 to existing visibility checks. Do not add arbitrary asset URLs or relax validation.
 Keep official logos intact and distinguish masterbrands from club signatures.
-Capture the real template preview for `public/kit-previews/<stable-id>.png`.
+Capture the real template preview for `public/kit-previews/<stable-id>.png`: the
+first 1440 × 1000 pixels of the homepage (header and hero), saved as a palette PNG
+so the file stays well under 1 MB. Capture it again when the header or hero changes.
 
 ## Setup and editing
 

@@ -64,10 +64,10 @@ be changed, and menu links can be renamed, added, removed and reordered.
 | Layout          | Rotary Template                                                                                   | Rotaract Template                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Header/footer   | Compact family mark and club name, service invitation, light footer with blue accent              | Compact family mark and club name, activity invitation, light footer with cranberry accent |
-| Home            | Panoramic photograph overlay, three clear entry points, introduction, projects, events and agenda | Split hero, next activity, entry points, projects, agenda and masonry gallery              |
+| Home            | Panoramic photograph overlay, three clear entry points, introduction, projects and events         | Split hero, next activity, entry points, introduction, projects and masonry gallery        |
 | Projects/detail | Centered introduction, selected story cards, reading column                                       | Left-aligned stories, strong card accents and invitation                                   |
-| About           | People/story section and club values                                                              | Reversed image/story composition and values                                                |
-| Events          | Real published upcoming and past event feeds                                                      | Activity-led introduction with the same event service                                      |
+| About           | People/story section with a link to the team, and club values                                     | Reversed image/story composition, team link and values                                     |
+| Events          | Real published upcoming and past event feeds, then an invitation to the calendar                  | Activity-led introduction with the same event service and calendar invitation              |
 | Calendar        | Month calendar, event link and subscriptions                                                      | Same connected calendar with an activity-led introduction                                  |
 | Our team        | Published Team directory profiles and membership invitation                                       | Same directory connection with community-focused copy                                      |
 | Join            | Service introduction, steps and FAQ                                                               | People-led invitation, steps and FAQ                                                       |
@@ -86,14 +86,20 @@ keyboard navigation and focus return. These updated recipes do not rewrite
 existing installed pages or their published designs. Catalogue previews and newly
 created copies use the same public renderer and saved-block schema.
 
+A new homepage shows upcoming events and partners only once the club has published
+some, and leaves the full calendar to the Calendar page, so a fresh website has no
+empty tools on it. Each inner page ends with one invitation. Template styling, such
+as card titles and the footer, also applies to websites installed earlier; changed
+page content applies to new installations only.
+
 Both templates use a compact white header with the logo and community identity
 alongside navigation and account actions. The official family mark remains intact;
 the configured club name is separate. At narrower widths, navigation uses a compact
 menu and the account actions move onto a second row.
 
 The footer has a lightly tinted background, an accent top border and restrained
-headings. Identity, site navigation and the invitation occupy separate columns;
-menu links use two columns, and the layout stacks on smaller screens. These shared
+headings. Identity, site navigation and contact links occupy three columns of plain
+text links; menu links use two columns, and the layout stacks on smaller screens. These shared
 styles apply to the template website. Header/footer content and navigation remain
 editable through their CMS and menu controls.
 
