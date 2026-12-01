@@ -123,10 +123,10 @@ issue descriptions, screenshots and status notes.
 
 The first-run screens show email configuration, owner verification and club
 details. **About owner access** explains the nominated inbox and private claim.
-Setup offers Rotary and Rotaract website templates, or a blank website. A selected
-template and its theme are initialized in the same transaction as owner setup;
-content remains private for review. Continue in **Website → Templates** after
-setup. See the
+Setup offers Rotary and Rotaract website templates, or starting without one. A
+selected template and its theme are created and published in the same transaction
+as owner setup, so the website is live at once. Without a template, visitors see
+a plain welcome page. Continue in **Website** after setup. See the
 [product identity and reusable brand assets](../guides/rotapress-brand.md).
 
 The generic club accepts email verification. Configure Google from

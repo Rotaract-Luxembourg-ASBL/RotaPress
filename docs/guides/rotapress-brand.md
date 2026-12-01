@@ -35,9 +35,10 @@ Use gold as an accent, with blue or dark text where needed for readability.
 
 ## Product and club identity
 
-Setup offers Rotary and Rotaract website templates with matching themes, plus a
-blank website option. Template selection creates private editable content; it
-does not publish the site. Custom colors remain available. After setup,
+Setup offers Rotary and Rotaract website templates with matching themes, or
+starting without a template. The template chosen in setup is published with the
+club; a template selected later stays a private draft until you publish it.
+Custom colors remain available. After setup,
 **Website → Templates** selects an editable design, and **Website → Appearance**
 owns the club's branding.
 

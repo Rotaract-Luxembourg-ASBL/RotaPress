@@ -33,9 +33,10 @@ The installer handles:
 Open the link saved in the displayed `setup-link.txt` file, verify the code sent
 to your owner inbox, and introduce your club. The link carries the installation
 claim; there is no separate claim to paste. It grants no access without verified
-owner identity. During setup, select a Rotary or Rotaract template to create its
-private pages and matching theme, or choose a blank website. After setup,
-**Website → Templates** lets you select an editable website template.
+owner identity. During setup, select a Rotary or Rotaract template to publish its
+pages and matching theme straight away, or start without a template and show a
+plain welcome page. After setup, **Website → Templates** lets you select another
+editable website template.
 
 Email must work before the first owner signs in. The sender appears afterward
 in **Settings → Email sending** as server configuration, with credentials hidden.

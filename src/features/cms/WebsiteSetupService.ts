@@ -255,180 +255,284 @@ export class WebsiteSetupService {
     input: unknown,
   ): Promise<WebsiteWorkspace> {
     const parsed = publishInput.parse(input);
-    await this.db.transaction(async (tx) => {
-      const { organizationId } = await this.authorization.lock(
-        actor,
-        "cms.publish",
-        tx,
+    await this.db.transaction((tx) => this.publishReviewed(actor, parsed, tx));
+    return this.workspace(actor, parsed.locale);
+  }
+
+  /**
+   * Owner setup puts the chosen template live in the installation transaction.
+   * A website that cannot be published must never stop a club from being set up:
+   * the attempt runs in a savepoint, and when it is refused the template stays a
+   * draft for the owner to publish from Website. Returns whether it went live.
+   */
+  async publishSelected(
+    actor: TrustedActor,
+    rawLocale: unknown,
+    tx: Transaction,
+  ): Promise<boolean> {
+    const { organizationId } = await this.authorization.require(
+      actor,
+      "cms.edit",
+      tx,
+    );
+    try {
+      await tx.transaction((attempt) =>
+        this.publishChosen(actor, rawLocale, attempt),
       );
-      const current = await this.site.get(actor, parsed.locale, tx);
-      if (current.version !== parsed.expectedVersion) this.conflict();
-      if (parsed.scope === "menu") {
-        if (parsed.forms.length || parsed.assets.length)
-          throw new DomainError(
-            "WEBSITE_DEPENDENCY_INVALID",
-            "Menu publication cannot publish forms or files.",
-            422,
-          );
-        const contents = (
-          await this.repository.list(organizationId, tx)
-        ).filter((item) => item.locale === parsed.locale);
-        const required = websitePublicationItems(
-          { site: current, contents, selection: null },
-          "menu",
-        );
-        if (
-          parsed.pages.length !== required.length ||
-          required.some(
-            (item) => !parsed.pages.some((page) => page.id === item.id),
-          )
-        )
-          throw new DomainError(
-            "WEBSITE_REVIEW_INCOMPLETE",
-            "Review the current homepage and menu targets before publishing the menu.",
-            409,
-          );
-        for (const item of required) {
-          if (!item.publishedRevisionId)
-            throw new DomainError(
-              "NAVIGATION_NOT_PUBLISHED",
-              `Publish “${item.title}” first, or choose Entire website.`,
-              422,
-            );
-          if (
-            parsed.pages.find((page) => page.id === item.id)!
-              .expectedRevisionId !== item.publishedRevisionId
-          )
-            this.conflict();
-        }
-        await this.site.publishDraft(
-          actor,
-          { locale: parsed.locale, expectedVersion: current.version },
-          tx,
-          "menu",
-        );
-        return;
-      }
-      const setup = current.draft.templateSetup;
-      const selected = setup?.installations.find(
-        (item) => item.kitId === setup.selectedKitId,
-      );
-      const contents = (await this.repository.list(organizationId, tx)).filter(
-        (item) => item.locale === parsed.locale,
-      );
-      const workspace: WebsiteWorkspace = {
-        site: current,
-        contents,
-        selection: selected
-          ? {
-              kitId: selected.kitId,
-              contentIds: selected.recipes.map((item) => item.id),
-            }
-          : null,
-      };
-      const required = new Set(
-        [
-          ...websitePublicationItems(workspace).map((item) => item.id),
-          current.draft.homePageId,
-          current.draft.eventsPageId,
-          current.draft.headerId,
-          current.draft.footerId,
-          ...current.draft.navigation.flatMap((item) =>
-            "pageId" in item ? [item.pageId] : [],
-          ),
-        ].filter((id): id is string => Boolean(id)),
-      );
-      const reviewed = new Set(parsed.pages.map((page) => page.id));
-      if (
-        required.size !== reviewed.size ||
-        [...required].some((id) => !reviewed.has(id))
-      )
-        throw new DomainError(
-          "WEBSITE_REVIEW_INCOMPLETE",
-          "Review the selected website pages, header, footer and menu targets together before publishing.",
-          409,
-        );
-      // Recompute dependencies from current saved content under the same organization lock.
-      const review = await this.publicationReview.read(
-        actor,
-        workspace,
-        parsed.locale,
-        "website",
-        tx,
-      );
-      const forms = new FormService(this.db, this.authorization);
-      for (const form of parsed.forms) {
-        const dependency = review.forms.find((item) => item.id === form.id);
-        if (!dependency || dependency.status === "unavailable")
-          throw new DomainError(
-            "WEBSITE_DEPENDENCY_INVALID",
-            "Choose only forms referenced by this reviewed website.",
-            422,
-          );
-        await forms.publish(
-          actor,
-          form.id,
-          { expectedRevision: form.expectedRevision },
-          tx,
-        );
-      }
-      for (const asset of parsed.assets) {
-        if (!review.images.some((item) => item.id === asset.id))
-          throw new DomainError(
-            "WEBSITE_DEPENDENCY_INVALID",
-            "Choose only private files referenced by this reviewed website.",
-            422,
-          );
-      }
-      for (let offset = 0; offset < parsed.assets.length; offset += 50) {
-        await this.media.publishReviewed(
-          actor,
-          {
-            assets: parsed.assets
-              .slice(offset, offset + 50)
-              .map(({ id, expectedRevision }) => ({ id, expectedRevision })),
-            confirmed: true,
-          },
-          tx,
-          ["image", "document", "audio", "video"],
-        );
-      }
-      for (const page of parsed.pages) {
-        const content = await this.repository.content(
-          organizationId,
-          page.id,
-          tx,
-        );
-        if (
-          !content ||
-          content.eventId ||
-          content.archivedAt ||
-          content.kind === "section"
-        )
-          throw new DomainError(
-            "WEBSITE_PAGE_INVALID",
-            "Choose active club website pages and shared parts only.",
-            422,
-          );
-        await this.cms.publishRevision(
-          actor,
-          { ...page, locale: parsed.locale },
-          tx,
-        );
-      }
-      // Referenced pages are published earlier in this transaction, never through separate HTTP calls.
-      await this.site.publishDraft(
-        actor,
-        { locale: parsed.locale, expectedVersion: current.version },
-        tx,
+      return true;
+    } catch (error) {
+      // Only a stable code or error name is logged, never content or input.
+      console.error(
+        "Owner setup kept the chosen website as a draft; publication was refused:",
+        error instanceof DomainError
+          ? error.code
+          : error instanceof Error
+            ? error.name
+            : "unknown error",
       );
       await new AuditRepository().record(tx, {
         organizationId,
         actorUserId: actor.userId,
-        action: "cms.website.published",
+        action: "cms.website.setup_publication_deferred",
       });
+      return false;
+    }
+  }
+
+  /**
+   * Builds the same reviewed request an editor confirms later: the exact saved
+   * revisions, plus the template's own new Contact form.
+   */
+  private async publishChosen(
+    actor: TrustedActor,
+    rawLocale: unknown,
+    tx: Transaction,
+  ): Promise<void> {
+    const locale = cmsLocaleSchema.parse(rawLocale);
+    const { organizationId } = await this.authorization.lock(
+      actor,
+      "cms.publish",
+      tx,
+    );
+    const site = await this.site.get(actor, locale, tx);
+    const review = await this.publicationReview.read(
+      actor,
+      await this.selectedWorkspace(organizationId, site, locale, tx),
+      locale,
+      "website",
+      tx,
+    );
+    await this.publishReviewed(
+      actor,
+      publishInput.parse({
+        locale,
+        expectedVersion: site.version,
+        confirmed: true,
+        pages: review.pages.map(({ id, expectedRevisionId }) => ({
+          id,
+          expectedRevisionId,
+        })),
+        forms: review.forms
+          .filter((form) => form.status === "draft" && form.canPublish)
+          .map((form) => ({
+            id: form.id,
+            expectedRevision: form.expectedRevision,
+            confirmed: true,
+          })),
+      }),
+      tx,
+    );
+  }
+
+  private async selectedWorkspace(
+    organizationId: string,
+    site: WebsiteWorkspace["site"],
+    locale: CmsLocale,
+    tx: Transaction,
+  ): Promise<WebsiteWorkspace> {
+    const setup = site.draft.templateSetup;
+    const selected = setup?.installations.find(
+      (item) => item.kitId === setup.selectedKitId,
+    );
+    return {
+      site,
+      contents: (await this.repository.list(organizationId, tx)).filter(
+        (item) => item.locale === locale,
+      ),
+      selection: selected
+        ? {
+            kitId: selected.kitId,
+            contentIds: selected.recipes.map((item) => item.id),
+          }
+        : null,
+    };
+  }
+
+  private async publishReviewed(
+    actor: TrustedActor,
+    parsed: z.infer<typeof publishInput>,
+    tx: Transaction,
+  ): Promise<void> {
+    const { organizationId } = await this.authorization.lock(
+      actor,
+      "cms.publish",
+      tx,
+    );
+    const current = await this.site.get(actor, parsed.locale, tx);
+    if (current.version !== parsed.expectedVersion) this.conflict();
+    if (parsed.scope === "menu") {
+      if (parsed.forms.length || parsed.assets.length)
+        throw new DomainError(
+          "WEBSITE_DEPENDENCY_INVALID",
+          "Menu publication cannot publish forms or files.",
+          422,
+        );
+      const contents = (await this.repository.list(organizationId, tx)).filter(
+        (item) => item.locale === parsed.locale,
+      );
+      const required = websitePublicationItems(
+        { site: current, contents, selection: null },
+        "menu",
+      );
+      if (
+        parsed.pages.length !== required.length ||
+        required.some(
+          (item) => !parsed.pages.some((page) => page.id === item.id),
+        )
+      )
+        throw new DomainError(
+          "WEBSITE_REVIEW_INCOMPLETE",
+          "Review the current homepage and menu targets before publishing the menu.",
+          409,
+        );
+      for (const item of required) {
+        if (!item.publishedRevisionId)
+          throw new DomainError(
+            "NAVIGATION_NOT_PUBLISHED",
+            `Publish “${item.title}” first, or choose Entire website.`,
+            422,
+          );
+        if (
+          parsed.pages.find((page) => page.id === item.id)!
+            .expectedRevisionId !== item.publishedRevisionId
+        )
+          this.conflict();
+      }
+      await this.site.publishDraft(
+        actor,
+        { locale: parsed.locale, expectedVersion: current.version },
+        tx,
+        "menu",
+      );
+      return;
+    }
+    const workspace = await this.selectedWorkspace(
+      organizationId,
+      current,
+      parsed.locale,
+      tx,
+    );
+    const required = new Set(
+      [
+        ...websitePublicationItems(workspace).map((item) => item.id),
+        current.draft.homePageId,
+        current.draft.eventsPageId,
+        current.draft.headerId,
+        current.draft.footerId,
+        ...current.draft.navigation.flatMap((item) =>
+          "pageId" in item ? [item.pageId] : [],
+        ),
+      ].filter((id): id is string => Boolean(id)),
+    );
+    const reviewed = new Set(parsed.pages.map((page) => page.id));
+    if (
+      required.size !== reviewed.size ||
+      [...required].some((id) => !reviewed.has(id))
+    )
+      throw new DomainError(
+        "WEBSITE_REVIEW_INCOMPLETE",
+        "Review the selected website pages, header, footer and menu targets together before publishing.",
+        409,
+      );
+    // Recompute dependencies from current saved content under the same organization lock.
+    const review = await this.publicationReview.read(
+      actor,
+      workspace,
+      parsed.locale,
+      "website",
+      tx,
+    );
+    const forms = new FormService(this.db, this.authorization);
+    for (const form of parsed.forms) {
+      const dependency = review.forms.find((item) => item.id === form.id);
+      if (!dependency || dependency.status === "unavailable")
+        throw new DomainError(
+          "WEBSITE_DEPENDENCY_INVALID",
+          "Choose only forms referenced by this reviewed website.",
+          422,
+        );
+      await forms.publish(
+        actor,
+        form.id,
+        { expectedRevision: form.expectedRevision },
+        tx,
+      );
+    }
+    for (const asset of parsed.assets) {
+      if (!review.images.some((item) => item.id === asset.id))
+        throw new DomainError(
+          "WEBSITE_DEPENDENCY_INVALID",
+          "Choose only private files referenced by this reviewed website.",
+          422,
+        );
+    }
+    for (let offset = 0; offset < parsed.assets.length; offset += 50) {
+      await this.media.publishReviewed(
+        actor,
+        {
+          assets: parsed.assets
+            .slice(offset, offset + 50)
+            .map(({ id, expectedRevision }) => ({ id, expectedRevision })),
+          confirmed: true,
+        },
+        tx,
+        ["image", "document", "audio", "video"],
+      );
+    }
+    for (const page of parsed.pages) {
+      const content = await this.repository.content(
+        organizationId,
+        page.id,
+        tx,
+      );
+      if (
+        !content ||
+        content.eventId ||
+        content.archivedAt ||
+        content.kind === "section"
+      )
+        throw new DomainError(
+          "WEBSITE_PAGE_INVALID",
+          "Choose active club website pages and shared parts only.",
+          422,
+        );
+      await this.cms.publishRevision(
+        actor,
+        { ...page, locale: parsed.locale },
+        tx,
+      );
+    }
+    // Referenced pages are published earlier in this transaction, never through separate HTTP calls.
+    await this.site.publishDraft(
+      actor,
+      { locale: parsed.locale, expectedVersion: current.version },
+      tx,
+    );
+    await new AuditRepository().record(tx, {
+      organizationId,
+      actorUserId: actor.userId,
+      action: "cms.website.published",
     });
-    return this.workspace(actor, parsed.locale);
   }
 
   preview(actor: TrustedActor, input: unknown) {
