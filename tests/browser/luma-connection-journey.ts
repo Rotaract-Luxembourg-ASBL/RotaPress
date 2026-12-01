@@ -116,7 +116,7 @@ export async function lumaConnectionJourney(
     .click();
   await owner.getByRole("link", { name: /^Apps/ }).click();
   const card = owner.getByRole("article", { name: "Luma", exact: true });
-  await expect(card.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(card.getByText("Turned on", { exact: true })).toBeVisible();
   // The Apps catalogue never renders a credential field.
   await expect(owner.locator('input[type="password"]')).toHaveCount(0);
   for (const [device, width] of [

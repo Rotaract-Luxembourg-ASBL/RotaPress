@@ -4,7 +4,6 @@ import Link from "next/link";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
 import {
-  apps as appEntries,
   appStatusTones,
   appStatusWords,
   appsInUse,
@@ -204,7 +203,7 @@ export function SettingsHome() {
           ]}
         />
         <SettingsGroup
-          title="Connect other apps"
+          title="Apps"
           rows={
             apps
               ? [
@@ -214,9 +213,10 @@ export function SettingsHome() {
                     description:
                       "Luma, AI assistants (MCP), calendar sync and more",
                     icon: "plug",
-                    state: signals.automation
+                    // Counted once every app's state has loaded, so it never jumps.
+                    state: signals.loaded
                       ? {
-                          text: `${appsInUse(signals)} of ${appEntries.length} connected`,
+                          text: `${appsInUse(signals)} in use`,
                           tone: "neutral",
                         }
                       : undefined,

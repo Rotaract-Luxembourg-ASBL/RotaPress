@@ -17,10 +17,10 @@
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "aa171b7e4297165efa97e53b49e4a5a856fcba8295ec24c0cd7db33ded217915",
-    "integrations/automation": "9a056e4e042bb185f265ba7de85669cc42f6804bdd911362e2c0f04a45119a96",
+    "integrations/automation": "e5afbb67804fb34c67a9ab413ce606d9fd2de52b891c6067e01ae152b054ee84",
     "integrations/email": "e78be49dd1fd97e9bf62cf9fa6b313010665d2ba5270b14986dc4ca32f52de4a",
     "integrations/google": "fd05de6ff4c9653c8cb9d82a366349d213207877c0f624f328fdc32f7a084ca5",
     "integrations/luma": "f7200fdabe694f86ee5e90040f3206e1ba915c5cb4a9abc0d55da9897438b84c",
-    "integrations/ui": "5b3444c407ec524b4d27cef4132b58ff006971ccd46359bcb4ee5c3d62813168"
+    "integrations/ui": "032c9e49cee78a7a03ff6e2820cdcfeaf1239ed456efb3fceab240cc3c8f6a9c"
   }
 }

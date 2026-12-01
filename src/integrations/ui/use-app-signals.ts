@@ -8,7 +8,11 @@ import { useResource } from "@/ui/api";
 import type { AppSignals } from "./app-registry";
 
 /** Reads each app's state; the server decides who may see it. */
-export function useAppSignals(): AppSignals & { allowed: boolean } {
+export function useAppSignals(): AppSignals & {
+  allowed: boolean;
+  /** Every state has loaded (never true without permission). */
+  loaded: boolean;
+} {
   const me = useCurrentUser();
   const allowed = me.capabilities.includes("integrations.manage");
   const email = useResource<EmailWorkspace>(
@@ -25,6 +29,7 @@ export function useAppSignals(): AppSignals & { allowed: boolean } {
   );
   return {
     allowed,
+    loaded: Boolean(email.data && google.data && luma.data && automation.data),
     features: me.features,
     email: email.data,
     google: google.data,

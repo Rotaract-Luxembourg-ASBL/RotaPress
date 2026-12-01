@@ -43,7 +43,7 @@ export async function automationAvailabilityJourney(
   ).toBeVisible();
   await owner.goto("/admin/settings");
   await expect(
-    owner.getByRole("link", { name: /^Apps/ }).getByText(/ of \d+ connected$/),
+    owner.getByRole("link", { name: /^Apps/ }).getByText(/^\d+ in use$/),
   ).toBeVisible();
   await owner.getByRole("link", { name: /^Apps/ }).click();
   await expect(
@@ -67,6 +67,10 @@ export async function automationAvailabilityJourney(
   await expect(
     owner.getByRole("list", { name: "Apps" }).getByRole("article"),
   ).toHaveCount(1);
+  await expect(owner.getByText(/^Showing 1 of \d+ apps$/)).toHaveAttribute(
+    "role",
+    "status",
+  );
   await owner
     .getByRole("group", { name: "App categories" })
     .getByRole("button", { name: /^All/ })

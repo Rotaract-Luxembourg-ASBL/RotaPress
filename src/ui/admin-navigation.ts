@@ -6,7 +6,12 @@ export type AdminDestination = {
   label: string;
   icon: IconName;
   group:
-    "" | "Website" | "Activities" | "Community" | "Administration" | "Settings";
+    | ""
+    | "Website"
+    | "Activities"
+    | "Community"
+    | "Administration"
+    | "Settings";
   keywords?: string;
 };
 
@@ -157,7 +162,7 @@ export function adminCommands(me: CurrentUser): AdminDestination[] {
         label: "Apps",
         icon: "plug",
         group: "Settings",
-        keywords: "integrations connect apps catalogue marketplace",
+        keywords: "integrations connect apps catalogue",
       },
       {
         href: "/admin/integrations/email",

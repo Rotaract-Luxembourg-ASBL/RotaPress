@@ -71,9 +71,9 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Test MCP connection", exact: true }),
   ).toHaveCount(0);
   await owner.getByRole("tab", { name: "Access keys", exact: true }).click();
-  await expect(
-    owner.getByLabel("Name for this key", { exact: true }),
-  ).toHaveValue("Synthetic REST script");
+  await expect(owner.getByLabel("Name for this key", { exact: true })).toHaveValue(
+    "Synthetic REST script",
+  );
   const created = owner.waitForResponse(
     (r) => r.url().endsWith(endpoint) && r.request().method() === "POST",
   );

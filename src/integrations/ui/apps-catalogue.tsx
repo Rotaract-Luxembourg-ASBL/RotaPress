@@ -108,6 +108,11 @@ export function AppsCatalogue() {
           onQuery={setQuery}
         />
       </div>
+      <p className="muted" role="status">
+        {shown.length === apps.length
+          ? `Showing all ${apps.length} apps`
+          : `Showing ${shown.length} of ${apps.length} apps`}
+      </p>
       {shown.length ? (
         <ul className="app-catalogue" aria-label="Apps">
           {shown.map((app) => (
@@ -132,10 +137,6 @@ export function AppsCatalogue() {
           </button>
         </CollectionEmpty>
       )}
-      <p className="muted">
-        More apps are coming. Each one is built into RotaPress and appears here
-        after an update.
-      </p>
     </div>
   );
 }

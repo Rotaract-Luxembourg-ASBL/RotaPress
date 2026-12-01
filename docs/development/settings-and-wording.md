@@ -21,7 +21,7 @@ link back to that home. The groups follow what a club wants to do:
 | Email                  | Email sending              | How emails are sent, the sender, email designs                      | `/admin/integrations/email`            |
 | Sign-in                | Sign-in options            | Who signs in how; the look of the Google button                     | `/admin/settings?tab=security`         |
 |                        | Google sign-in             | Connecting the club's Google account for sign-in                    | `/admin/integrations/google`           |
-| Connect other apps     | Apps                       | Catalogue of every built-in app, with its state and main action     | `/admin/integrations`                  |
+| Apps                   | Apps                       | Catalogue of every built-in app, with its state and main action     | `/admin/integrations`                  |
 | Updates and backups    | Updates                    | Installed version, checks and automatic updates                     | `/admin/settings?tab=updates`          |
 |                        | Backups                    | Back up now and download backups                                    | `/admin/settings?tab=backups`          |
 
@@ -42,8 +42,8 @@ Rules that keep it this way:
 with as a card: name, one sentence on what it does for the club, a category, its
 state and the main action. Categories (Email, Sign-in, Events, AI assistants,
 Notifications, For developers) filter the list, and a search box matches names,
-sentences and keywords. The Settings home shows one **Apps** row with how many are
-connected; Email sending and Google sign-in also keep their rows in their groups.
+sentences and keywords; a status line says how many are shown. The Settings home shows one **Apps** row with how many are
+in use (connected or turned on), once every state has loaded; Email sending and Google sign-in also keep their rows in their groups.
 
 | App                 | Category       | Opens                        |
 | ------------------- | -------------- | ---------------------------- |
@@ -55,8 +55,10 @@ connected; Email sending and Google sign-in also keep their rows in their groups
 | Form notifications  | Notifications  | `/admin/forms` (per form)    |
 | Other apps (API)    | For developers | `/admin/integrations/rest`   |
 
-States and actions: **Connected** (Open), **Turned off** (Turn on), **Not set up**
-(Set up), and **Ready to use** (Open) for tools that live inside a feature. An
+States and actions: **Connected** (Open, green) only for a working connection such as
+a verified sender or Google sign-in that is set up; **Turned on** (Open) when only a
+switch is on (Luma, AI assistants, API access); **Turned off** (Turn on); **Not set
+up** (Set up); and **Ready to use** (Open) for tools that live inside a feature. An
 app's own page may give a more exact word (Test mode, Saved, off).
 
 The catalogue is a list of built-in apps, not a plugin store: nothing installs or

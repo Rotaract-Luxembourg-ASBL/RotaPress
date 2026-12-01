@@ -21,15 +21,21 @@ export const appCategories = {
 } as const;
 export type AppCategory = keyof typeof appCategories;
 
-/** What a club can see about an app, in the words the catalogue uses. */
+/**
+ * What a club can see about an app, in the words the catalogue uses.
+ * "connected" means a working connection (a verified sender, Google set up);
+ * "on" means only that a switch is on.
+ */
 export type AppStatus =
   | { kind: "connected"; text?: string }
+  | { kind: "on"; text?: string }
   | { kind: "off"; text?: string }
   | { kind: "not-set-up"; text?: string }
   | { kind: "ready"; text?: string };
 
 export const appStatusWords: Record<AppStatus["kind"], string> = {
   connected: "Connected",
+  on: "Turned on",
   off: "Turned off",
   "not-set-up": "Not set up",
   ready: "Ready to use",
@@ -38,6 +44,7 @@ export const appStatusWords: Record<AppStatus["kind"], string> = {
 /** Badge colours: only a working connection is green; nothing here is an alarm. */
 export const appStatusTones = {
   connected: "success",
+  on: "neutral",
   off: "neutral",
   "not-set-up": "neutral",
   ready: "neutral",
@@ -46,6 +53,7 @@ export const appStatusTones = {
 /** The main action that follows from an app's status. */
 export const appActions: Record<AppStatus["kind"], string> = {
   connected: "Open",
+  on: "Open",
   off: "Turn on",
   "not-set-up": "Set up",
   ready: "Open",
@@ -104,9 +112,7 @@ function transport(kind: "mcp" | "rest") {
   return ({ automation }: AppSignals): AppStatus | undefined => {
     const item = automation?.find((entry) => entry.kind === kind);
     if (!item) return undefined;
-    return item.enabled
-      ? { kind: "connected", text: "Turned on" }
-      : { kind: "off" };
+    return item.enabled ? { kind: "on" } : { kind: "off" };
   };
 }
 
@@ -149,11 +155,7 @@ export const apps: readonly AppEntry[] = [
     href: "/admin/integrations/luma",
     keywords: "lu.ma registration tickets guests",
     status: ({ luma }) =>
-      luma
-        ? luma.enabled
-          ? { kind: "connected" }
-          : { kind: "off" }
-        : undefined,
+      luma ? (luma.enabled ? { kind: "on" } : { kind: "off" }) : undefined,
   },
   {
     id: "calendar-sync",
@@ -203,7 +205,10 @@ export const apps: readonly AppEntry[] = [
   },
 ];
 
-/** How many apps are in use, for the Settings home. */
+/** Apps whose state is loaded and that are connected or switched on. */
 export function appsInUse(signals: AppSignals) {
-  return apps.filter((app) => app.status(signals)?.kind === "connected").length;
+  return apps.filter((app) => {
+    const kind = app.status(signals)?.kind;
+    return kind === "connected" || kind === "on";
+  }).length;
 }
