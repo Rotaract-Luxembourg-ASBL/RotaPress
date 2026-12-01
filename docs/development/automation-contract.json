@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "contract": "d93a3657f8fe79de08abbf4c52b98d86b6a1080ad489a0701bdf98df51d07d97",
+  "contract": "da1ff7dcedab7e855d4eca8978ed5cbef13da878af19ce76fc3c4b668f9a53e2",
   "domains": {
     "../db/schema": "e13bc15f76f97ece5843ce6b4a0c427f6c43bde07e3e99cd7404451d6c3a0a31",
     "app/api": "1c900b471c324ceb08dfa86535401ecaeefc51418d23a2b5e2062869c5b9d293",
@@ -10,15 +10,15 @@
     "features/calendar": "5f5b159f49caab465b1017e71b5634f45624cbdf4782159f59373b14f764cf65",
     "features/cms": "6052323d4a28fcdb8de5f4b3ea549abcf80c955ac3d306f4242f223d6b0d90ed",
     "features/events": "39594c2222a217d99e8e10c81ccb5ca7183ec704c2c5e38003502a82eee57f58",
-    "features/forms": "e7b809657e64aa4fc30849bc66d199879a7f2cab893da596adacefe32d14e4f0",
+    "features/forms": "901d0ae14af7f50eacb9e1112fce31a1b263fd8901dd6c601a502300a836165a",
     "features/guests": "46d7808225be13818c8091790e496a7b74482920ebb772eab725cdda3c79888d",
     "features/media": "f49bc2f3d7d8d9a08279e012b9cb0d0e6a64980db933b7cd3c65fc9bc9948f63",
     "features/members": "648c9f9d1cc641c657af5c89eb2a04de380d7b8dfca7012e433b16517f7d17d8",
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "aa171b7e4297165efa97e53b49e4a5a856fcba8295ec24c0cd7db33ded217915",
-    "integrations/automation": "0fb80df0d5ac45f24bf0a3029b9d6349c1600bc53c1b26f362949cce9dae9600",
-    "integrations/email": "d387ec8f51ab86657dce013abf4358319e0aabd4d35d6395ebdc1064ccbb47e3",
+    "integrations/automation": "aab86a01ed0ac9792aae5020ff50dc01c98985db28636aea1f94c31f496506ad",
+    "integrations/email": "e78be49dd1fd97e9bf62cf9fa6b313010665d2ba5270b14986dc4ca32f52de4a",
     "integrations/google": "fd05de6ff4c9653c8cb9d82a366349d213207877c0f624f328fdc32f7a084ca5",
     "integrations/luma": "f7200fdabe694f86ee5e90040f3206e1ba915c5cb4a9abc0d55da9897438b84c",
     "integrations/ui": "d4f8e18bebc9ee51b19cd2ccf0c13e099ea78ee2e73c9619b4f499363d218323"

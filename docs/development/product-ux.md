@@ -151,6 +151,13 @@ not color alone. Tabs wrap or scroll deliberately on a small screen; action rows
 must not push the page sideways. Dialogs and editors must work at phone widths.
 Never solve overflow by hiding essential controls or shrinking text until unreadable.
 
+Administration pages use the width of the content area; do not cap a page, form or
+card at a narrow column. Cards, tables and forms stretch; fields that belong together
+(name and tagline, language and time zone) sit side by side with `form-pair` or
+`form-columns`, which stack on their own when there is no room. Only running text
+keeps a readable line length of about 70 characters; `admin.css` applies it to plain
+paragraphs, `muted`/`small` text and field help. Phones stay single-column.
+
 Main administration collections use the [shared workspace pattern](admin-workspaces.md):
 heading and primary action, workspace sections where needed, real count cards,
 counted filters, search, labeled rows and a result total. Reuse `src/ui/collection.tsx`
