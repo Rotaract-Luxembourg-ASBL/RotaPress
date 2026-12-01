@@ -16,7 +16,7 @@ export async function eventPreviewJourney(
     .click();
   await editor.getByRole("button", { name: "Add Text", exact: true }).click();
   const richTextPanel = editor.getByRole("region", {
-    name: "Rich text editor",
+    name: "Text editor",
     exact: true,
   });
   const richText = richTextPanel.locator(
