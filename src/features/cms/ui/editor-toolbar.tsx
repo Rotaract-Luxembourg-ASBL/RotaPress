@@ -74,14 +74,19 @@ export function EditorToolbar({
     doc.detail.publishedRevisionId === doc.detail.draft.id;
   // Two questions at a glance: is my work saved, and what do visitors see?
   const saveState = doc.busy
-    ? "saving"
+    ? "working"
     : doc.dirty
       ? "dirty"
       : doc.readOnly
         ? "locked"
         : "saved";
   const saveText = {
-    saving: "Saving…",
+    working:
+      doc.activity === "saving"
+        ? "Saving…"
+        : doc.activity === "publishing"
+          ? "Publishing…"
+          : "Working…",
     dirty: "Unsaved changes",
     locked: "Archived · Read-only",
     saved: "Saved",
@@ -195,17 +200,14 @@ export function EditorToolbar({
           className="editor-save-state"
           data-state={saveState}
           role="status"
-          title={
-            saveState === "dirty"
-              ? doc.checkpoint.status ||
-                "Save draft keeps these changes; Publish makes them public."
-              : undefined
-          }
         >
           <span className="editor-save-dot" aria-hidden="true" />
           {saveText}
           {saveState === "saved" && ` · ${publicText}`}
           <span className="editor-save-context">
+            {saveState === "dirty" &&
+              doc.checkpoint.status &&
+              ` · ${doc.checkpoint.status}`}
             {isSitePart(doc.detail.kind) && ` · Shared ${doc.detail.kind}`}
             {` · ${language}`}
           </span>

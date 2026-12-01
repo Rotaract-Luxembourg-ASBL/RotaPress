@@ -40,6 +40,10 @@ export function useEditorDocument(initial: CmsDetail) {
   });
   const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  // What a busy editor is doing, so the status never says "Saving" for other work.
+  const [activity, setActivity] = useState<"saving" | "publishing" | null>(
+    null,
+  );
   const inFlight = useRef(false);
   const history = useEditorHistory();
   const resetHistory = history.reset;
@@ -132,6 +136,7 @@ export function useEditorDocument(initial: CmsDetail) {
   const save = useCallback(async () => {
     if (inFlight.current || readOnly) return;
     inFlight.current = true;
+    setActivity("saving");
     setBusy(true);
     setError(undefined);
     setMessage(undefined);
@@ -148,6 +153,7 @@ export function useEditorDocument(initial: CmsDetail) {
       setError(`${errorMessage(cause)} Your entered content is still here.`);
     } finally {
       inFlight.current = false;
+      setActivity(null);
       setBusy(false);
     }
   }, [readOnly, saveDraft]);
@@ -160,6 +166,7 @@ export function useEditorDocument(initial: CmsDetail) {
   const publish = useCallback(async () => {
     if (inFlight.current || readOnly) return;
     inFlight.current = true;
+    setActivity("publishing");
     setBusy(true);
     setError(undefined);
     setMessage(undefined);
@@ -209,6 +216,7 @@ export function useEditorDocument(initial: CmsDetail) {
       }
     } finally {
       inFlight.current = false;
+      setActivity(null);
       setBusy(false);
     }
   }, [apply, base, detail.draft.id, detail.locale, dirty, readOnly, saveDraft]);
@@ -337,6 +345,7 @@ export function useEditorDocument(initial: CmsDetail) {
     readOnly,
     isLocked: () => inFlight.current || readOnly,
     busy,
+    activity,
     error,
     message,
     clearMessage: () => setMessage(undefined),

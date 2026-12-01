@@ -67,6 +67,9 @@
   justify-content: center;
   gap: 6px;
   max-width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
   white-space: nowrap;
 }
 .editor-save-dot {
@@ -83,7 +86,7 @@
 .editor-save-state[data-state="dirty"] .editor-save-dot {
   background: #d9892b;
 }
-.editor-save-state[data-state="saving"] .editor-save-dot,
+.editor-save-state[data-state="working"] .editor-save-dot,
 .editor-save-state[data-state="locked"] .editor-save-dot {
   background: #9aa3ab;
 }

@@ -56,6 +56,8 @@ export async function editorComfortJourney(page: Page, origin: string) {
   await page.keyboard.press("Enter");
   await expect(status).toHaveText(/^Unsaved changes/);
   await expect(status).toHaveAttribute("data-state", "dirty");
+  // Nothing about the state is left to a hover-only tooltip.
+  await expect(status).not.toHaveAttribute("title");
   await page.keyboard.press("Control+S");
   await expect(
     page.getByText("Draft saved. Your public page has not changed.", {

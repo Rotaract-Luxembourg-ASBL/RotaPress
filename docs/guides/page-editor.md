@@ -68,7 +68,7 @@ keeps the filtered list as the editor's return destination.
   **From your club**. Search by name, or press the **+** between two blocks to
   add one exactly there.
 - Under the page name, the status answers two questions: whether your work is
-  saved (**Saved**, **Unsaved changes**, **Saving…**) and what visitors see
+  saved (**Saved**, **Unsaved changes**, **Saving…**, **Publishing…**) and what visitors see
   (**Draft**, **Published**, **Changes not published**).
 - **Undo** and **Redo** (Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z) step through block
   changes.
