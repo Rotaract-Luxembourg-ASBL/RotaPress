@@ -32,6 +32,8 @@ export const form = club.table(
     publishedVersionId: uuid("published_version_id"),
     recipients: jsonb("recipients").notNull().default([]),
     retentionDays: integer("retention_days"),
+    // Emails the confirmation message to the address the visitor entered.
+    thankYou: boolean("thank_you").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -164,6 +166,10 @@ export const formNotification = club.table(
     formId: uuid("form_id").notNull(),
     submissionId: uuid("submission_id").notNull(),
     recipient: text("recipient").notNull(),
+    // 'alert' goes to the team's saved recipients; 'thank_you' to the visitor.
+    kind: text("kind", { enum: ["alert", "thank_you"] })
+      .notNull()
+      .default("alert"),
     status: text("status", {
       enum: ["pending", "processing", "sent", "failed"],
     })
@@ -185,9 +191,10 @@ export const formNotification = club.table(
       .defaultNow(),
   },
   (table) => [
-    unique("form_notification_submission_recipient").on(
+    unique("form_notification_submission_recipient_kind").on(
       table.submissionId,
       table.recipient,
+      table.kind,
     ),
     foreignKey({
       name: "form_notification_submission_scope",
@@ -202,6 +209,10 @@ export const formNotification = club.table(
     check(
       "form_notification_status",
       sql`${table.status} in ('pending', 'processing', 'sent', 'failed')`,
+    ),
+    check(
+      "form_notification_kind",
+      sql`${table.kind} in ('alert', 'thank_you')`,
     ),
     check("form_notification_attempts", sql`${table.attempts} >= 0`),
     check(

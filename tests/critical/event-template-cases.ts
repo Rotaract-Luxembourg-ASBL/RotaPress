@@ -492,6 +492,7 @@ export function eventTemplateChecks(get: () => Context) {
     expect(await s.forms.settings(s.owner, copiedForm.id)).toEqual({
       recipients: [],
       retentionDays: null,
+      thankYou: false,
     });
     expect(await s.registrations.workspace(s.owner, copy.id)).toMatchObject({
       authority: "native",
@@ -751,7 +752,7 @@ export function eventTemplateChecks(get: () => Context) {
       (
         await new FormNotificationRunner(
           s.db,
-          { sendSubmissionNotification },
+          { sendSubmissionNotification, sendSubmissionThankYou: vi.fn() },
           "http://127.0.0.1:4100",
         ).runBatch()
       ).processed,

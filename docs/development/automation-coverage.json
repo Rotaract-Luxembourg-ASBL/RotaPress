@@ -99,7 +99,7 @@
       "forms_deletion_preview",
       "forms_delete"
     ],
-    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Direct requests require current form/event authority and exact versions or selection fingerprints. Registration history cannot be deleted. Webhooks remain administration-only."
+    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Form settings also carry the thank-you email choice, which sends only the confirmation message to the address a visitor entered. Direct requests require current form/event authority and exact versions or selection fingerprints. Registration history cannot be deleted. Webhooks remain administration-only."
   },
   "features/projects": {
     "operations": [

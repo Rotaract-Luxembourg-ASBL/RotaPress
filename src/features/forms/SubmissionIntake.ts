@@ -9,6 +9,7 @@ import {
   type Transaction,
   type TrustedActor,
 } from "../../core/authorization/AuthorizationService";
+import { RequestLimiter } from "../../core/RequestLimiter";
 import type { Database } from "../../infrastructure/database/client";
 import { MembershipService } from "../members/MembershipService";
 import { FormRepository } from "./FormRepository";
@@ -16,21 +17,24 @@ import { SubmissionRepository } from "./SubmissionRepository";
 import { submissionHash, validateAnswers } from "./form_answers";
 import {
   formDefinitionSchema,
-  formSettingsSchema,
   formSubmitSchema,
+  savedFormSettings,
 } from "./form_schemas";
+import { thankYouBuckets, thankYouRecipient } from "./form_thank_you";
 import type { SubmissionReceipt } from "./form_types";
 
 /** Reused by normal submissions and capacity-bound registration in the caller's transaction. */
 export class SubmissionIntake {
   private readonly forms: FormRepository;
   private readonly repository: SubmissionRepository;
+  private readonly limiter: RequestLimiter;
   constructor(
     db: Database,
     private readonly memberships: MembershipService,
   ) {
     this.forms = new FormRepository(db);
     this.repository = new SubmissionRepository(db);
+    this.limiter = new RequestLimiter(db);
   }
   async accept(
     actor: TrustedActor | null,
@@ -109,10 +113,29 @@ export class SubmissionIntake {
       submittedByUserId: applicant?.userId ?? null,
       membershipStatus,
     });
-    const settings = formSettingsSchema.parse({
-      recipients: current.recipients,
-      retentionDays: current.retentionDays,
-    });
+    const settings = savedFormSettings(current);
+    // The visitor's address comes from validated answers and receives only the
+    // club's confirmation message, queued with the response like the alerts.
+    const visitor = settings.thankYou
+      ? thankYouRecipient(definition, answers)
+      : null;
+    // Counted on this transaction: no second connection while the club row is
+    // locked, and a response that rolls back gives its allowance back.
+    if (
+      visitor &&
+      (await this.limiter.admit(
+        tx,
+        thankYouBuckets(visitor, formId, organizationId),
+      ))
+    )
+      await tx.insert(formNotification).values({
+        organizationId,
+        formId,
+        submissionId: submission.id,
+        recipient: visitor,
+        kind: "thank_you",
+        reviewedAt: sqlClock(),
+      });
     if (settings.recipients.length) {
       await tx.insert(formNotification).values(
         settings.recipients.map((recipient) => ({

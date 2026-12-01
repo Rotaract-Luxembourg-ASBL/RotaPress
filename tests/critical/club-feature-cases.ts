@@ -171,7 +171,10 @@ export function clubFeatureChecks(get: () => Context) {
     await s.features.configure(s.owner, change("forms", true, 1));
     expect(await s.forms.detail(s.owner, draft.id)).toEqual(before);
     expect(await s.db.select().from(formSubmission)).toEqual(rows);
-    const mailer = { sendSubmissionNotification: vi.fn(async () => {}) };
+    const mailer = {
+      sendSubmissionNotification: vi.fn(async () => {}),
+      sendSubmissionThankYou: vi.fn(async () => {}),
+    };
     const runner = new FormNotificationRunner(
       s.db,
       mailer,

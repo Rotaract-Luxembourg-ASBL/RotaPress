@@ -22,7 +22,7 @@ import { SubmissionRepository } from "./SubmissionRepository";
 import { csvCell } from "./form_answers";
 import {
   formDefinitionSchema,
-  formSettingsSchema,
+  savedFormSettings,
   formSubmitSchema,
   retentionDeleteSchema,
   submissionDeleteSchema,
@@ -295,32 +295,40 @@ export class SubmissionService {
         scope.organizationId,
         tx,
       );
-      const { recipients } = formSettingsSchema.parse({
-        recipients: current.recipients,
-        retentionDays: current.retentionDays,
-      });
+      const { recipients, thankYou } = savedFormSettings(current);
+      const requeue = {
+        status: "pending" as const,
+        attempts: 0,
+        reviewedAt: sqlClock(),
+        availableAt: new Date(),
+        leaseToken: null,
+        leaseExpiresAt: null,
+        lastErrorCode: null,
+        sentAt: null,
+      };
+      const failed = and(
+        eq(formNotification.submissionId, id),
+        eq(formNotification.organizationId, scope.organizationId),
+        eq(formNotification.status, "failed"),
+      );
       if (recipients.length) {
         await tx
           .update(formNotification)
-          .set({
-            status: "pending",
-            attempts: 0,
-            reviewedAt: sqlClock(),
-            availableAt: new Date(),
-            leaseToken: null,
-            leaseExpiresAt: null,
-            lastErrorCode: null,
-            sentAt: null,
-          })
+          .set(requeue)
           .where(
             and(
-              eq(formNotification.submissionId, id),
-              eq(formNotification.organizationId, scope.organizationId),
-              eq(formNotification.status, "failed"),
+              failed,
+              eq(formNotification.kind, "alert"),
               inArray(formNotification.recipient, recipients),
             ),
           );
       }
+      // The thank-you is sent again only while the form still sends them.
+      if (thankYou)
+        await tx
+          .update(formNotification)
+          .set(requeue)
+          .where(and(failed, eq(formNotification.kind, "thank_you")));
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,

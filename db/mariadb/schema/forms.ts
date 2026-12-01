@@ -43,6 +43,8 @@ export const form = mysqlTable(
     publishedVersionId: uuid("published_version_id"),
     recipients: json("recipients").notNull().default(emptyJsonArray),
     retentionDays: int("retention_days"),
+    // Emails the confirmation message to the address the visitor entered.
+    thankYou: boolean("thank_you").notNull().default(false),
     createdAt: recordedAt("created_at"),
     updatedAt: recordedAt("updated_at"),
   },
@@ -178,6 +180,10 @@ export const formNotification = mysqlTable(
     formId: uuid("form_id").notNull(),
     submissionId: uuid("submission_id").notNull(),
     recipient: varchar("recipient", { length: 320 }).notNull(),
+    // 'alert' goes to the team's saved recipients; 'thank_you' to the visitor.
+    kind: varchar("kind", { length: 32, enum: ["alert", "thank_you"] })
+      .notNull()
+      .default("alert"),
     status: varchar("status", {
       length: 32,
       enum: ["pending", "processing", "sent", "failed"],
@@ -194,9 +200,10 @@ export const formNotification = mysqlTable(
     createdAt: recordedAt("created_at"),
   },
   (table) => [
-    unique("form_notification_submission_recipient").on(
+    unique("form_notification_submission_recipient_kind").on(
       table.submissionId,
       table.recipient,
+      table.kind,
     ),
     foreignKey({
       name: "form_notification_submission_scope",
@@ -211,6 +218,10 @@ export const formNotification = mysqlTable(
     check(
       "form_notification_status",
       sql`${table.status} in ('pending','processing','sent','failed')`,
+    ),
+    check(
+      "form_notification_kind",
+      sql`${table.kind} in ('alert','thank_you')`,
     ),
     check("form_notification_attempts", sql`${table.attempts} >= 0`),
     check(

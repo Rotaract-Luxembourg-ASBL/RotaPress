@@ -13,6 +13,7 @@ import {
 } from "@/integrations/email/email_templates";
 import { setupLinkMessage } from "@/integrations/email/setup_link_email";
 import { ownerRecoveryMessage } from "@/integrations/email/owner_recovery_email";
+import { formThankYouMessage } from "@/integrations/email/form_thank_you_email";
 import type {
   EmailTemplateKey,
   EmailTemplateTarget,
@@ -123,6 +124,33 @@ export class ApplicationMailer {
         actionUrl: administrationUrl,
       },
       { kind: "form", id: formId },
+    );
+  }
+  /**
+   * The confirmation a form sends to the address its visitor entered. The
+   * content is the club's own confirmation message; answers never leave.
+   */
+  async sendSubmissionThankYou(
+    email: string,
+    content: { formTitle: string; message: string },
+    messageId: string,
+  ) {
+    const [club] = await this.db
+      .select({ id: organization.id, name: organization.name })
+      .from(installation)
+      .innerJoin(organization, eq(organization.id, installation.organizationId))
+      .where(eq(installation.id, 1));
+    await this.delivery.send(
+      {
+        to: email,
+        messageId,
+        autoSubmitted: "auto-replied",
+        ...formThankYouMessage({
+          clubName: club?.name ?? "RotaPress",
+          ...content,
+        }),
+      },
+      club?.id ?? null,
     );
   }
   sendCalendarNotification(

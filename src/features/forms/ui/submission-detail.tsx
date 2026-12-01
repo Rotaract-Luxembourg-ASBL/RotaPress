@@ -100,8 +100,8 @@ function Detail({
       ).length;
       setMessage(
         queued > 0
-          ? `${queued} email ${queued === 1 ? "alert is" : "alerts are"} waiting to be sent again.`
-          : "None of the failed alerts is for someone still on this form's list. Check who is alerted in the form's Settings.",
+          ? `${queued} ${queued === 1 ? "email is" : "emails are"} waiting to be sent again.`
+          : "None of the failed emails can be sent again with the form's current Settings. Check who is alerted and whether the thank-you email is on.",
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -219,7 +219,7 @@ function Detail({
           </section>
           <section className="panel form-stack">
             <div className="forms-actions forms-between">
-              <h2>Email alerts to your team</h2>
+              <h2>Emails about this response</h2>
               <button
                 type="button"
                 className="inline-button"
@@ -230,15 +230,22 @@ function Detail({
               </button>
             </div>
             <p className="field-help">
-              The response is saved even when an alert cannot be sent. Sent
+              The response is saved even when an email cannot be sent. Sent
               means your mail server accepted it.
             </p>
             {submission.delivery.length === 0 ? (
-              <p>Nobody was set to be alerted when this response arrived.</p>
+              <p>
+                No email was set up for this form when the response arrived.
+              </p>
             ) : (
               <ul className="forms-delivery-list">
                 {submission.delivery.map((delivery) => (
                   <li key={delivery.id}>
+                    <span className="field-help">
+                      {delivery.kind === "thank_you"
+                        ? "Thank-you to the visitor"
+                        : "Alert to your team"}
+                    </span>
                     <strong>{delivery.recipient}</strong>
                     <span>
                       {alertStatusNames[delivery.status]} · {delivery.attempts}{" "}
@@ -268,7 +275,7 @@ function Detail({
                   disabled={busy}
                   onClick={retry}
                 >
-                  Send failed alerts again
+                  Send failed emails again
                 </button>
               )}
           </section>

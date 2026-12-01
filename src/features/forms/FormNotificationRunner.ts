@@ -2,7 +2,12 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, lt, lte, or, sql } from "drizzle-orm";
 import { jsonArrayHasText, sqlNow, sqlNowPlusSeconds } from "@engine";
-import { form, formNotification } from "@schema/forms";
+import {
+  form,
+  formNotification,
+  formSubmission,
+  formVersion,
+} from "@schema/forms";
 import type { Database } from "@/infrastructure/database/client";
 import type { ApplicationMailer } from "@/infrastructure/email/ApplicationMailer";
 
@@ -10,6 +15,7 @@ import {
   eventDeliveryAllowed,
   featureDeliveryAllowed,
 } from "./form_delivery_policy";
+import { formDefinitionSchema } from "./form_schemas";
 
 const notifications = formNotification;
 
@@ -17,7 +23,10 @@ const notifications = formNotification;
 export class FormNotificationRunner {
   constructor(
     private readonly db: Database,
-    private readonly mailer: Pick<ApplicationMailer, "sendSubmissionNotification">,
+    private readonly mailer: Pick<
+      ApplicationMailer,
+      "sendSubmissionNotification" | "sendSubmissionThankYou"
+    >,
     private readonly appUrl: string,
   ) {}
 
@@ -39,10 +48,22 @@ export class FormNotificationRunner {
       status = 'failed', lease_token = NULL, lease_expires_at = NULL,
       last_error_code = 'RECIPIENT_REMOVED'
       WHERE (status = 'pending' OR (status = 'processing' AND lease_expires_at <= ${sqlNow()}))
+      AND notification.kind = 'alert'
       AND NOT EXISTS (
         SELECT 1 FROM ${form} AS configured WHERE configured.id = notification.form_id
           AND configured.organization_id = notification.organization_id
           AND ${jsonArrayHasText(sql`configured.recipients`, sql`notification.recipient`)}
+      )`);
+    // Turning the thank-you email off also stops the ones still waiting.
+    await this.db.execute(sql`UPDATE ${notifications} AS notification SET
+      status = 'failed', lease_token = NULL, lease_expires_at = NULL,
+      last_error_code = 'THANK_YOU_TURNED_OFF'
+      WHERE (status = 'pending' OR (status = 'processing' AND lease_expires_at <= ${sqlNow()}))
+      AND notification.kind = 'thank_you'
+      AND NOT EXISTS (
+        SELECT 1 FROM ${form} AS configured WHERE configured.id = notification.form_id
+          AND configured.organization_id = notification.organization_id
+          AND configured.thank_you
       )`);
     // A worker may have stopped after its final SMTP attempt. Expired leases are
     // visible failures, never permanent 'processing' records or silent success.
@@ -53,7 +74,9 @@ export class FormNotificationRunner {
     const deliverable = sql`exists (
       select 1 from ${form} configured where configured.id = ${notifications.formId}
         and configured.organization_id = ${notifications.organizationId}
-        and ${jsonArrayHasText(sql`configured.recipients`, notifications.recipient)}
+        and ((${notifications.kind} = 'alert'
+            and ${jsonArrayHasText(sql`configured.recipients`, notifications.recipient)})
+          or (${notifications.kind} = 'thank_you' and configured.thank_you))
         and ${eventDeliveryAllowed(sql`${notifications.reviewedAt}`)}
         and ${featureDeliveryAllowed(sql`${notifications.reviewedAt}`)}
     )`;
@@ -64,6 +87,7 @@ export class FormNotificationRunner {
         const [candidate] = await tx
           .select({
             id: notifications.id,
+            kind: notifications.kind,
             recipient: notifications.recipient,
             submissionId: notifications.submissionId,
             formId: notifications.formId,
@@ -133,12 +157,15 @@ export class FormNotificationRunner {
       try {
         // Stable Message-ID assists mail clients; SMTP acknowledgements cannot
         // guarantee exactly-once delivery after a process or network failure.
-        await this.mailer.sendSubmissionNotification(
-          notification.recipient,
-          link,
-          `<form-${notification.id}@rotapress.local>`,
-          notification.formId,
-        );
+        if (notification.kind === "thank_you")
+          await this.sendThankYou(notification);
+        else
+          await this.mailer.sendSubmissionNotification(
+            notification.recipient,
+            link,
+            `<form-${notification.id}@rotapress.local>`,
+            notification.formId,
+          );
         delivered = true;
       } catch {
         // Never persist raw SMTP exceptions, credentials, addresses or answers.
@@ -172,5 +199,30 @@ export class FormNotificationRunner {
       }
     }
     return result;
+  }
+
+  /** Sends the confirmation message of the version the visitor filled in. */
+  private async sendThankYou(notification: {
+    id: string;
+    recipient: string;
+    submissionId: string;
+  }) {
+    const [version] = await this.db
+      .select({ definition: formVersion.definition })
+      .from(formSubmission)
+      .innerJoin(
+        formVersion,
+        and(
+          eq(formVersion.id, formSubmission.versionId),
+          eq(formVersion.organizationId, formSubmission.organizationId),
+        ),
+      )
+      .where(eq(formSubmission.id, notification.submissionId));
+    const definition = formDefinitionSchema.parse(version?.definition);
+    await this.mailer.sendSubmissionThankYou(
+      notification.recipient,
+      { formTitle: definition.title, message: definition.successMessage },
+      `<form-${notification.id}@rotapress.local>`,
+    );
   }
 }

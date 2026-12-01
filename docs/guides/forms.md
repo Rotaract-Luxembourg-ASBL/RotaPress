@@ -173,6 +173,22 @@ Owners and administrators can configure up to ten notification recipients per
 form. Leave the list empty to save responses without sending notifications.
 Recipient addresses are private settings and never come from public answers.
 
+A form can also **email a thank-you to the visitor**. Turn it on under the form's
+**Settings**. Each new response then sends the form's confirmation message, with
+the form's title, to the first email address the visitor entered in an Email
+question. The email never contains their answers, because the address is not
+verified and could belong to someone else. A response without an email address
+sends nothing.
+
+Because that address is not verified, thank-you emails are limited: one mailbox
+receives at most three an hour and six a day (`name+anything@…` and, for Gmail,
+dots count as the same mailbox), one form sends at most 40 an hour and the whole
+club at most 80 an hour, which leaves room for sign-in codes on a host with a
+sending quota. A response over a limit is saved as usual; only its email is
+skipped. Turning the switch off also stops thank-you emails that are still
+waiting. The full response page lists the thank-you beside the alerts to your
+team, and **Send failed emails again** covers both.
+
 The submission and its notification records are committed together before
 email delivery runs. An SMTP failure therefore leaves the response available
 for review. Notification messages contain a private administration link rather
@@ -181,8 +197,9 @@ than copying submitted answers into email.
 The full response page lists each alert as **Waiting to send**, **Sent** or
 **Could not be sent**, with the number of tries and a safe reason code. Sent means
 the configured SMTP server accepted the message; it is not a guarantee that an
-external inbox received it. **Send failed alerts again** queues them again for
-recipients still present in the form's settings. Removing a recipient stops its pending delivery.
+external inbox received it. **Send failed emails again** queues them again for
+recipients still present in the form's settings, and the thank-you while the form
+still sends it. Removing a recipient stops its pending delivery.
 
 The small PostgreSQL outbox uses bounded batches, leases and delayed retries.
 After five unsuccessful attempts, the notification remains visibly failed.
