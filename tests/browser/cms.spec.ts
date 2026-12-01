@@ -13,6 +13,7 @@ import { projectsJourney } from "./projects-journey";
 import { editorWorkflowJourney } from "./editor-workflow-journey";
 import { cmsWorkspaceJourney } from "./cms-workspace-journey";
 import { pagePublishingJourney } from "./page-publishing-journey";
+import { editorComfortJourney } from "./editor-comfort-journey";
 import sharp from "sharp";
 import type { CmsDetail, CmsSummary } from "../../src/features/cms/cms_schemas";
 import { formsJourney } from "./forms-journey";
@@ -124,9 +125,9 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   await newPage
     .getByRole("textbox", { name: "Title", exact: true })
     .fill("Home");
-  await expect(newPage.getByRole("textbox", { name: /^URL slug/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    newPage.getByRole("textbox", { name: /^Page address/ }),
+  ).toHaveCount(0);
   await newPage
     .getByRole("combobox", { name: /^Page layout/ })
     .selectOption("home");
@@ -707,6 +708,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   await expireRateLimit(database, cmsWriteKey);
   await cmsWorkspaceJourney(page, publicPage, origin);
   await pagePublishingJourney(page, publicPage, origin);
+  await editorComfortJourney(page, origin);
   await mediaFilesJourney(page, publicPage);
   await captureKitPreviews(page);
   await anonymousContext.close();

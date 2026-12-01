@@ -231,7 +231,7 @@ export function EditorWorkspace({
                 <button
                   key={device}
                   className="editor-icon-button"
-                  title={`${device} canvas width`}
+                  title={`See the page as on a ${device === "mobile" ? "phone" : device}`}
                   aria-label={`${device[0].toUpperCase()}${device.slice(1)} canvas width`}
                   aria-pressed={width === device}
                   onClick={() => {
@@ -262,6 +262,11 @@ export function EditorWorkspace({
                   }}
                 >
                   <EditorIcon name={device} />
+                  <span className="editor-device-label">
+                    {device === "mobile"
+                      ? "Phone"
+                      : `${device[0].toUpperCase()}${device.slice(1)}`}
+                  </span>
                 </button>
               ))}
             </div>

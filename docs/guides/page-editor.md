@@ -60,6 +60,22 @@ next save while retaining the latest saved blocks and other page metadata.
 Another concurrent edit requires a fresh comparison. Duplicating a page also
 keeps the filtered list as the editor's return destination.
 
+## Find your way around the editor
+
+- **Add block** opens the block library. It starts with what pages use most:
+  headings, text, buttons, then images and sections. Blocks that show content
+  managed elsewhere (events, calendar, forms, the directory) are grouped under
+  **From your club**. Search by name, or press the **+** between two blocks to
+  add one exactly there.
+- Under the page name, the status answers two questions: whether your work is
+  saved (**Saved**, **Unsaved changes**, **Saving…**, **Publishing…**) and what visitors see
+  (**Draft**, **Published**, **Changes not published**).
+- **Undo** and **Redo** (Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z) step through block
+  changes.
+- **Desktop**, **Tablet** and **Phone** show the page at that width.
+- **Page settings** holds the page title, its address and how it appears in
+  search results and when shared. Selecting the page name opens it on the title.
+
 ## Save and recover work
 
 The editor keeps a private recovery copy for your account after a short pause in
