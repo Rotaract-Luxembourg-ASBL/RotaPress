@@ -5,9 +5,10 @@ import { answerText } from "../form_elements";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import type { InboxMessage } from "../inbox_schemas";
+import { alertSummary } from "./response-status";
 import type { SubmissionDto } from "../form_types";
 import { submissionStatuses, type SubmissionStatus } from "../form_schemas";
-const statusNames = { new: "New", reviewing: "In progress", closed: "Closed" };
+import { responseStatusNames as statusNames } from "./response-status";
 
 export function InboxMessagePanel({
   message,
@@ -151,11 +152,7 @@ export function InboxMessagePanel({
               {busy ? "Saving…" : "Save status"}
             </button>
           </div>
-          <p className="field-help">
-            Email delivery: {data.notifications.sent} sent ·{" "}
-            {data.notifications.pending + data.notifications.processing} queued
-            · {data.notifications.failed} failed.
-          </p>
+          <p className="field-help">{alertSummary(data.notifications)}.</p>
           <div className="forms-actions">
             <Link
               href={`/admin/forms/${message.formId}/submissions/${message.id}?returnTo=${encodeURIComponent(returnTo)}`}

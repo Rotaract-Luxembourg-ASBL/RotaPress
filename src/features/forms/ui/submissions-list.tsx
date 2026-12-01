@@ -2,24 +2,20 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { FormDto, SubmissionList, SubmissionSummary } from "../form_types";
+import type { FormDto, SubmissionList } from "../form_types";
 import { submissionStatuses, type SubmissionFilter } from "../form_schemas";
 import { useCurrentUser } from "@/ui/admin-shell";
-import { errorMessage, useResource } from "@/ui/api";
+import { useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
 import { useCollectionLocation } from "@/ui/collection-location";
 import { CollectionPagination } from "@/ui/collection-pagination";
-
-export function notificationSummary(value: SubmissionSummary["notifications"]) {
-  const parts = [
-    value.pending + value.processing > 0
-      ? `${value.pending + value.processing} queued`
-      : "",
-    value.sent > 0 ? `${value.sent} sent` : "",
-    value.failed > 0 ? `${value.failed} failed` : "",
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "No notifications requested";
-}
+import { StatusBadge } from "@/ui/collection";
+import { ExportResponsesButton } from "./export-responses";
+import {
+  alertSummary,
+  responseStatusNames,
+  responseStatusTone,
+} from "./response-status";
 
 function SubmissionResults({
   formId,
@@ -44,18 +40,19 @@ function SubmissionResults({
               href={`/admin/forms/${formId}/submissions/${submission.id}?returnTo=${encodeURIComponent(`/admin/forms/${formId}/submissions${query}`)}`}
             >
               <strong>
-                {new Date(submission.receivedAt).toLocaleString()}
+                Received {new Date(submission.receivedAt).toLocaleString()}
               </strong>
               <span className="muted">
-                Version {submission.versionNumber} ·{" "}
-                {notificationSummary(submission.notifications)}
+                {alertSummary(submission.notifications)}
               </span>
             </Link>
-            <span className="forms-badge">{submission.status}</span>
+            <StatusBadge tone={responseStatusTone(submission.status)}>
+              {responseStatusNames[submission.status]}
+            </StatusBadge>
           </li>
         ))}
         {data.submissions.length === 0 && (
-          <li>No submissions match these filters.</li>
+          <li>No responses match these filters.</li>
         )}
       </ul>
       <CollectionPagination
@@ -94,7 +91,6 @@ export function SubmissionsList({ formId }: { formId: string }) {
   queryParams.set("page", String(location.page));
   const query = `?${queryParams}`;
   const [error, setError] = useState<string>();
-  const [exporting, setExporting] = useState(false);
 
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,60 +106,26 @@ export function SubmissionsList({ formId }: { formId: string }) {
     });
   }
 
-  async function download() {
-    setExporting(true);
-    setError(undefined);
-    try {
-      // History updates immediately; React may still be rendering the previous
-      // collection when someone exports directly after applying filters.
-      const current = new URLSearchParams(window.location.search);
-      const exportQuery = new URLSearchParams();
-      for (const key of ["status", "after", "before"]) {
-        const value = current.get(key);
-        if (value) exportQuery.set(key, value);
-      }
-      const response = await fetch(
-        `/api/admin/forms/${formId}/submissions/export?${exportQuery}`,
-        { cache: "no-store" },
-      );
-      if (!response.ok) {
-        const body: unknown = await response.json();
-        throw new Error(
-          body &&
-            typeof body === "object" &&
-            "error" in body &&
-            typeof body.error === "string"
-            ? body.error
-            : "The export could not be prepared.",
-        );
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `form-${formId}-submissions.csv`;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setExporting(false);
-    }
-  }
-
   if (
     form &&
     !(form.event
       ? form.event.canReadSubmissions
       : user.capabilities.includes("submissions.read"))
   )
-    return <Notice>You do not have permission to read submissions.</Notice>;
+    return <Notice>You do not have permission to read responses.</Notice>;
   return (
     <>
       <PageHeading
-        eyebrow="Private submissions"
-        title={form?.draft.title ?? "Submissions"}
-        description="Only authorized club reviewers can access these answers."
+        eyebrow="Responses"
+        title={form?.draft.title ?? "Responses"}
+        description="Only people allowed to review responses can see these answers."
       >
+        <Link
+          href={`/admin/inbox?formId=${formId}`}
+          className="button button-outline"
+        >
+          Read in Response center
+        </Link>
         <Link href={`/admin/forms/${formId}`} className="button button-outline">
           Back to form
         </Link>
@@ -183,7 +145,7 @@ export function SubmissionsList({ formId }: { formId: string }) {
               <option value="">All statuses</option>
               {submissionStatuses.map((value) => (
                 <option value={value} key={value}>
-                  {value}
+                  {responseStatusNames[value]}
                 </option>
               ))}
             </select>
@@ -208,14 +170,20 @@ export function SubmissionsList({ formId }: { formId: string }) {
           {(form?.event
             ? form.event.canReadSubmissions
             : user.capabilities.includes("submissions.export")) && (
-            <button
-              type="button"
-              className="button button-outline"
-              disabled={exporting}
-              onClick={download}
-            >
-              {exporting ? "Preparing…" : "Export filtered CSV"}
-            </button>
+            <ExportResponsesButton
+              formId={formId}
+              // History updates at once; React may still show the previous
+              // list when someone downloads straight after applying filters.
+              filters={() => {
+                const current = new URLSearchParams(window.location.search);
+                return {
+                  status: current.get("status") ?? undefined,
+                  after: current.get("after") ?? undefined,
+                  before: current.get("before") ?? undefined,
+                };
+              }}
+              onError={setError}
+            />
           )}
         </form>
         <SubmissionResults

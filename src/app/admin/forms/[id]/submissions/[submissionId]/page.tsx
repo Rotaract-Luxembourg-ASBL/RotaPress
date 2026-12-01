@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SubmissionDetail } from "@/features/forms/ui/submission-detail";
 
-export const metadata: Metadata = { title: "Submission review" };
+export const metadata: Metadata = { title: "Response" };
 
 export default async function SubmissionPage({
   params,
