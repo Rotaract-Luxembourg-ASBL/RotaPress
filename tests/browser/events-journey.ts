@@ -5,6 +5,7 @@ import { eventRegistrationJourney } from "./event-registration-journey";
 import { eventTemplateJourney } from "./event-template-journey";
 import { eventLumaJourney } from "./event-luma-journey";
 import { guestAccessJourney, type SignInGuest } from "./guest-access-journey";
+import { futureEventTime } from "./future-date";
 
 /** Extends B01 with the same real OTP identities, never a fabricated session. */
 export async function eventDraftJourney(
@@ -47,7 +48,7 @@ export async function eventDraftJourney(
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await creation
     .getByLabel("Start time", { exact: true })
-    .fill("2026-12-01T18:00");
+    .fill(futureEventTime(30));
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
@@ -63,7 +64,7 @@ export async function eventDraftJourney(
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await creation
     .getByLabel("Start time", { exact: true })
-    .fill("2026-12-02T18:00");
+    .fill(futureEventTime(31));
   await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
