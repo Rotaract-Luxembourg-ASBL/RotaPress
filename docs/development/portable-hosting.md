@@ -205,7 +205,7 @@ The maintainer accepted these on 28 November 2026.
   - migration runner and privilege model.
 - **One engine per build.** Shared code imports the schema tree as `@schema/*` and
   the engine module as `@engine`. `tsconfig.json` maps both to PostgreSQL and
-  `tsconfig.mariadb.json` to MariaDB; `next.config.ts`, Vitest, Playwright and the
+  `db/mariadb/tsconfig.json` to MariaDB; `next.config.ts`, Vitest, Playwright and the
   jobs command choose from `DATABASE_ENGINE`. The database facade refuses a build
   whose engine differs from the configured one, so release artifacts are per engine.
   (Refined during S2–S7 from per-service stores, which would have duplicated about

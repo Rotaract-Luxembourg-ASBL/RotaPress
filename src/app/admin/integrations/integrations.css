@@ -115,3 +115,64 @@
 .automation-settings li {
   margin-bottom: 0.75rem;
 }
+
+/* Apps catalogue: one card per built-in app, filled across the page width. */
+.admin-layout .app-catalogue-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.admin-layout .app-catalogue-tools .admin-collection-search {
+  flex: 0 1 20rem;
+  min-width: min(100%, 14rem);
+}
+.admin-layout .app-catalogue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-layout .app-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 1px 3px #14213d05;
+}
+.admin-layout .app-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.admin-layout .app-card-title {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.admin-layout .app-card-title h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.admin-layout .app-card-title span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.admin-layout .app-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.admin-layout .app-card .button {
+  justify-self: start;
+}

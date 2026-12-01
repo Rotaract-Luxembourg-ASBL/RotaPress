@@ -7,10 +7,10 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 // compiled against the MariaDB engine. Run `node scripts/pnpm.mjs mariadb:prepare` first.
 export default defineConfig({
   resolve: { alias: {
-    "@schema": local("./db/mariadb/schema"),
-    "@engine": local("./src/infrastructure/database/mariadb/engine.ts"),
-    "@": local("./src"),
-    "server-only": local("./tests/server-only.ts"),
+    "@schema": local("../../db/mariadb/schema"),
+    "@engine": local("../../src/infrastructure/database/mariadb/engine.ts"),
+    "@": local("../../src"),
+    "server-only": local("../server-only.ts"),
   } },
   test: {
     include: ["tests/critical/**/*.test.ts"],
