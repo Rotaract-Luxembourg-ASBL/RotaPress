@@ -3,6 +3,7 @@ import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import { lumaConnectionJourney } from "./luma-connection-journey";
 import { eventPackagesJourney } from "./event-packages-journey";
 import type { SignInGuest } from "./guest-access-journey";
+import { futureEventTime } from "./future-date";
 
 /** B01 continuation. Synthetic destination links are never followed. */
 export async function eventLumaJourney(
@@ -41,7 +42,7 @@ export async function eventLumaJourney(
   await create.getByRole("button", { name: "Next", exact: true }).click();
   await create
     .getByLabel("Start time", { exact: true })
-    .fill("2026-12-20T18:00");
+    .fill(futureEventTime(40));
   await create.getByRole("button", { name: "Next", exact: true }).click();
   await create
     .getByRole("combobox", { name: "Starting setup", exact: true })

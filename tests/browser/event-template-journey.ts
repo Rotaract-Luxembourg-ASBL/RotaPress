@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, type Browser } from "@playwright/test";
 import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import { eventLayoutJourney } from "./event-layout-journey";
+import { futureEventTime } from "./future-date";
 
 /** B01 continuation using its existing real OTP sessions and synthetic records. */
 export async function eventTemplateJourney(
@@ -54,11 +55,11 @@ export async function eventTemplateJourney(
     }
     await dialog
       .getByLabel("Start time", { exact: true })
-      .fill("2026-12-15T18:00");
+      .fill(futureEventTime(35));
     if (screenshots) {
       await dialog
         .getByLabel("End time (optional)", { exact: true })
-        .fill("2026-12-15T17:00");
+        .fill(futureEventTime(35, "17:00"));
       await dialog.getByRole("button", { name: "Next", exact: true }).click();
       await expect(
         dialog.getByText("The end must be after the start.", { exact: true }),
@@ -82,7 +83,7 @@ export async function eventTemplateJourney(
       await dialog.getByRole("button", { name: "Back", exact: true }).click();
       await expect(
         dialog.getByLabel("Start time", { exact: true }),
-      ).toHaveValue("2026-12-15T18:00");
+      ).toHaveValue(futureEventTime(35));
       await dialog.getByRole("button", { name: "Back", exact: true }).click();
       await expect(
         dialog.getByLabel("Event name", { exact: true }),
