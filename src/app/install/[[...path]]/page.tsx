@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { services } from "@/composition/services";
+import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
+import { installStatusAudience } from "./install_status_audience";
 import { pingDatabase } from "@/infrastructure/database/client";
 import {
   ScheduledRunLog,
@@ -40,6 +43,22 @@ export default async function InstallationStatusPage() {
   const club = database
     ? await services.organization.publicIdentity().catch(() => null)
     : null;
+  const audience = await installStatusAudience(
+    Boolean(club),
+    await getActor(await headers()),
+    services.authorization,
+  );
+  if (audience === "minimal") {
+    return (
+      <main id="main-content" className="install-status">
+        <h1>This website is installed.</h1>
+        <p className="install-status-links">
+          <Link href="/">Open the website</Link>
+          <Link href="/sign-in">Sign in</Link>
+        </p>
+      </main>
+    );
+  }
   const runs = new ScheduledRunLog(config.ROTAPRESS_DATA_DIR);
   const task = scheduledTaskStatus(await runs.read(), new Date(), runs.addedAt());
   const rows: Row[] = [
