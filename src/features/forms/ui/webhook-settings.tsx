@@ -9,6 +9,14 @@ import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 import type { SubmissionStatus } from "../form_schemas";
 import { responseStatusNames } from "./response-status";
 
+const noticeStatusNames: Record<string, string> = {
+  pending: "Waiting to send",
+  processing: "Waiting to send",
+  sent: "Sent",
+  failed: "Could not be sent",
+  cancelled: "Cancelled",
+};
+
 /** The address of one form's webhook, or without a form the club's. */
 const base = (formId?: string) =>
   formId ? `/api/admin/forms/${formId}` : "/api/admin/forms";
@@ -225,7 +233,9 @@ function WebhookForm({
                     ? `Status changed to ${responseStatusNames[delivery.responseStatus as SubmissionStatus] ?? delivery.responseStatus}`
                     : "New response"}{" "}
                   · {new Date(delivery.createdAt).toLocaleString()} ·{" "}
-                  {delivery.status} · {delivery.attempts} attempts
+                  {noticeStatusNames[delivery.status] ?? delivery.status} ·{" "}
+                  {delivery.attempts}{" "}
+                  {delivery.attempts === 1 ? "try" : "tries"}
                 </p>
                 {delivery.errorCode && (
                   <p className="field-help">
