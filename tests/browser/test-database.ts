@@ -11,8 +11,8 @@ import {
 import { openTestDatabases, truncateCascade } from "../support/database";
 
 /*
- * Migrator access for the browser journeys, on the build's engine: playwright.config.ts
- * resolves `@engine` and `@schema` from tsconfig.mariadb.json when
+ * Migrator access for the browser journeys, on the build's engine: tests/config/playwright.config.ts
+ * resolves `@engine` and `@schema` from db/mariadb/tsconfig.json when
  * DATABASE_ENGINE=mariadb. Only the disposable local rotapress_test database is
  * accepted (see tests/support/database.ts).
  */

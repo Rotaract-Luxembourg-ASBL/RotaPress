@@ -40,7 +40,7 @@ export function mariaDbCompose(args) {
     "compose",
     "--project-name", "rotapress-local",
     "--file", resolve(root, "compose.yaml"),
-    "--file", resolve(root, "compose.mariadb.yaml"),
+    "--file", resolve(root, "deploy", "compose.mariadb.yaml"),
     "--env-file", resolve(local, "services.env"),
     "--env-file", mariaDbServicesPath,
     "--profile", "mariadb",

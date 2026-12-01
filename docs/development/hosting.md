@@ -105,7 +105,7 @@ claim retains its expiry; completed installations are never reopened.
 ## Proxy and platform differences
 
 Caddy obtains/renews certificates and overwrites `X-Real-IP` with its peer address.
-The app and PostgreSQL have no host ports in `compose.production.yaml`.
+The app and PostgreSQL have no host ports in `deploy/compose.production.yaml`.
 
 `ROTAPRESS_PROXY=trusted` enables per-client authentication rate limits using one
 valid `X-Real-IP`. Enable it only when the app is reachable solely through an
