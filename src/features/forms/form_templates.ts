@@ -13,6 +13,8 @@ export const formTemplates: Record<
     title: string;
     description: string;
     kind: "contact" | "membership";
+    /** A consequence worth knowing before choosing this template. */
+    note?: string;
   }
 > = {
   contact: {
@@ -20,10 +22,24 @@ export const formTemplates: Record<
     description: "A name, reply email and message for general enquiries.",
     kind: "contact",
   },
+  membership_interest: {
+    title: "Membership interest",
+    description:
+      "Hear from people who would like to join. They do not need an account.",
+    kind: "contact",
+    note: "This form collects interest only. Use Membership application when applicants should sign in and be reviewed as members.",
+  },
+  event_signup: {
+    title: "Event sign-up",
+    description: "Names, number of guests and dietary needs for a club event.",
+    kind: "contact",
+    note: "This form does not limit places. For limited places, turn on registration in the event itself.",
+  },
   membership: {
     title: "Membership application",
     description: "A verified applicant's introduction for the club to review.",
     kind: "membership",
+    note: "Applicants verify their email before applying. Your team reviews and approves membership.",
   },
   volunteer: {
     title: "Volunteer interest",
@@ -115,7 +131,71 @@ export function templateDefinition(
   if (id === "contact" || id === "membership")
     return starterDefinition(id, title);
   let fields: FormField[];
+  let copy: Partial<
+    Pick<FormDefinition, "description" | "submitLabel" | "successMessage">
+  > = {};
   switch (id) {
+    case "membership_interest":
+      fields = [
+        ...identity(),
+        field("phone", "phone", "Phone number", { required: false }),
+        field("interest", "textarea", "What interests you about the club?", {
+          description: "A few words are enough.",
+        }),
+        field("source", "choice", "How did you hear about us?", {
+          required: false,
+          options: [
+            "From a member",
+            "At an event",
+            "Social media",
+            "Our website",
+            "Somewhere else",
+          ],
+        }),
+        field(
+          "permission",
+          "consent",
+          "I agree that the club may contact me about membership.",
+        ),
+      ];
+      copy = {
+        description:
+          "Tell us a little about yourself and a member will get in touch.",
+        submitLabel: "Send",
+        successMessage:
+          "Thank you for your interest. A member of the club will contact you soon.",
+      };
+      break;
+    case "event_signup":
+      fields = [
+        ...identity(),
+        field("phone", "phone", "Phone number", {
+          required: false,
+          description: "Only used if plans change on the day.",
+        }),
+        field(
+          "guests",
+          "number",
+          "How many people are coming, including you?",
+          {
+            validation: { minimum: 1, maximum: 20 },
+            placeholder: "1",
+          },
+        ),
+        field("dietary", "textarea", "Dietary needs or allergies", {
+          required: false,
+        }),
+        field("notes", "textarea", "Anything else we should know?", {
+          required: false,
+        }),
+      ];
+      copy = {
+        description: "Let us know you are coming.",
+        submitLabel: "Sign up",
+        successMessage:
+          "Thank you for signing up. The organizers will send you the details.",
+      };
+      break;
     case "volunteer":
       fields = [
         ...identity(),
@@ -289,6 +369,7 @@ export function templateDefinition(
         ? "Your interest has been received. The organizers will confirm any arrangements separately."
         : "Thank you. Your response has been received.",
     layout: "stacked",
+    ...copy,
     fields,
   });
 }

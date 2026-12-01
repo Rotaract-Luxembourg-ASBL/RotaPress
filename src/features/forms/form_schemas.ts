@@ -31,19 +31,22 @@ export const formKinds = [
   "registration",
 ] as const;
 export const submissionStatuses = ["new", "reviewing", "closed"] as const;
+/** In the order the template gallery shows them: everyday starters first. */
 export const formTemplateIds = [
   "contact",
+  "membership_interest",
+  "event_signup",
   "membership",
   "volunteer",
   "feedback",
-  "rsvp",
-  "partnership",
-  "blank",
   "event_feedback",
-  "speaker",
-  "newsletter",
+  "rsvp",
   "waitlist",
+  "newsletter",
+  "partnership",
+  "speaker",
   "project_proposal",
+  "blank",
 ] as const;
 
 const cleanText = (max: number) =>

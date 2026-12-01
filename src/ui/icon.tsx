@@ -25,6 +25,7 @@ const paths = {
   duplicate: "M8 8h13v13H8zM16 8V3H3v13h5",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   image: "M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M8 7h.01",
   overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   website: "M3 4h18v16H3zM3 9h18M7 6.5h.01M10 6.5h.01",
