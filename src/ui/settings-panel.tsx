@@ -9,6 +9,12 @@ import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
 import { useEffect, useState, type FormEvent } from "react";
 import { type AdminSettings, errorMessage, request, useResource } from "./api";
+import {
+  recentSignInHourChoices,
+  recentSignInLabels,
+  recentSignInPeriod,
+  type RecentSignInHours,
+} from "@/core/auth/recent_authentication";
 import { useCurrentUser } from "./admin-shell";
 import { ClubFields } from "./club-fields";
 import { Icon } from "./icon";
@@ -74,8 +80,9 @@ function SettingsForm({
       {error && <Notice>{error} Your entered settings are preserved.</Notice>}
       {saved && (
         <Notice kind="success">
-          Saved. Your website and emails use the new details; the text on
-          published pages is not changed.
+          {panel === "security"
+            ? "Saved. The new sign-in options apply right away."
+            : "Saved. Your website and emails use the new details; the text on published pages is not changed."}
         </Notice>
       )}
       <fieldset className="form-stack" disabled={busy}>
@@ -143,6 +150,14 @@ function SettingsForm({
                 }}
               />
             )}
+            <RecentSignInChoice
+              value={settings.recentSignInHours}
+              owner={me.membership?.role === "owner"}
+              onChange={(recentSignInHours) => {
+                setSettings({ ...settings, recentSignInHours });
+                setSaved(false);
+              }}
+            />
           </>
         )}
       </fieldset>
@@ -192,14 +207,57 @@ const sections = {
 } as const;
 type Section = keyof typeof sections;
 
-function AccountProtection() {
+const recentSignInNotes: Record<RecentSignInHours, string> = {
+  12: "Recommended. About once a working day.",
+  24: "Fewer interruptions on your own devices.",
+  168: "About once per sign-in.",
+  0: "Only when signing in. Less safe if a device is lost or stolen.",
+};
+
+function RecentSignInChoice({
+  value,
+  owner,
+  onChange,
+}: {
+  value: RecentSignInHours;
+  owner: boolean;
+  onChange: (value: RecentSignInHours) => void;
+}) {
+  return (
+    <div className="form-stack settings-subsection">
+      <h2>Sign in again before sensitive changes</h2>
+      <p className="field-help">
+        {owner
+          ? "Applies to every sensitive change, such as roles, backups and connected apps."
+          : "Only the club owner can change this."}
+      </p>
+      <ChoiceCards
+        legend="Ask to sign in again"
+        name="recentSignInHours"
+        value={String(value)}
+        disabled={!owner}
+        compact
+        onChange={(choice) => onChange(Number(choice) as RecentSignInHours)}
+        options={recentSignInHourChoices.map((hours) => ({
+          value: String(hours),
+          label: recentSignInLabels[hours],
+          description: recentSignInNotes[hours],
+        }))}
+      />
+    </div>
+  );
+}
+
+function AccountProtection({ hours }: { hours: RecentSignInHours }) {
   return (
     <section className="panel form-stack">
       <h2>Account protection</h2>
       <CheckList
         items={[
           "Every private action is checked against your current sign-in, role and permissions.",
-          "Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last 12 hours.",
+          hours === 0
+            ? "Sensitive changes, such as passwords for connected apps or people's roles, use your current sign-in."
+            : `Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last ${recentSignInPeriod(hours)}.`,
           "Other websites cannot use your signed-in session to read or change club data.",
         ]}
       />
@@ -216,9 +274,10 @@ function AccountProtection() {
       </div>
       <Disclosure summary="Technical details">
         <p>
-          Requests from other origins are refused (same-origin CORS). A changed
-          browser or network asks for confirmation sooner than 12 hours. Routine
-          edits use your current session.
+          Requests from other origins are refused (same-origin CORS). Using the
+          sign-in from a different browser, or a different network behind a
+          trusted proxy, asks again sooner, even with Never; browser updates do
+          not. Routine edits use your current session.
         </p>
       </Disclosure>
     </section>
@@ -304,7 +363,9 @@ export function SettingsPanel() {
         ) : (
           <Loading />
         ))}
-      {panel === "security" && <AccountProtection />}
+      {panel === "security" && (
+        <AccountProtection hours={settings?.recentSignInHours ?? 12} />
+      )}
     </div>
   );
 }

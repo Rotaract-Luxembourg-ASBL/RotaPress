@@ -5,6 +5,9 @@ import {
   defaultStaffLogin,
   staffLoginSchema,
 } from "./club_profile";
+import { recentSignInHourChoices } from "../auth/recent_authentication";
+
+export const recentSignInHoursSchema = z.literal(recentSignInHourChoices);
 
 export const organizationIdentitySchema = z
   .object({
@@ -35,7 +38,14 @@ export const organizationIdentitySchema = z
 export const organizationSettingsSchema = organizationIdentitySchema.extend({
   staffAuthPolicy: z.enum(["email-or-google", "google"]),
   staffLogin: staffLoginSchema.default(defaultStaffLogin),
+  recentSignInHours: recentSignInHoursSchema,
 });
+
+/** Older clients may omit the window; omission keeps the saved choice. */
+export const organizationSettingsUpdateSchema =
+  organizationSettingsSchema.extend({
+    recentSignInHours: recentSignInHoursSchema.optional(),
+  });
 
 export type PublicOrganization = z.output<typeof organizationIdentitySchema>;
 export type OrganizationSettings = z.output<typeof organizationSettingsSchema>;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { en } from "@/locales/en";
 import type { FeatureFlags } from "@/core/features/feature_catalogue";
 import type { ClubProfile, StaffLogin } from "@/core/organization/club_profile";
+import type { RecentSignInHours } from "@/core/auth/recent_authentication";
 import {
   contentGenerationHeader,
   isContentMutationPath,
@@ -22,6 +23,7 @@ export type ClubSettings = {
 export type AdminSettings = ClubSettings & {
   staffAuthPolicy: "email-or-google" | "google";
   staffLogin: StaffLogin;
+  recentSignInHours: RecentSignInHours;
 };
 
 export type MembershipStatus =

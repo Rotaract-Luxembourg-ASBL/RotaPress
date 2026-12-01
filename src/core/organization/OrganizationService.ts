@@ -10,8 +10,10 @@ import {
 import { OrganizationRepository } from "./OrganizationRepository";
 import {
   organizationSettingsSchema,
+  organizationSettingsUpdateSchema,
   type OrganizationSettings,
 } from "./organization_schemas";
+import { recentSignInHours } from "../auth/recent_authentication";
 
 export class OrganizationService {
   private readonly repository: OrganizationRepository;
@@ -46,7 +48,7 @@ export class OrganizationService {
     actor: TrustedActor,
     input: unknown,
   ): Promise<OrganizationSettings> {
-    const settings = organizationSettingsSchema.parse(input);
+    const requested = organizationSettingsUpdateSchema.parse(input);
     return this.db.transaction(async (tx) => {
       const scope = await this.authorization.lock(actor, "settings.manage", tx);
       const current = await this.repository.settings(scope.organizationId, tx);
@@ -56,7 +58,17 @@ export class OrganizationService {
           "Club settings are unavailable.",
           409,
         );
-      if (settings.staffAuthPolicy !== current.staffAuthPolicy) {
+      const savedWindow = recentSignInHours(current.recentSignInHours);
+      const settings: OrganizationSettings = {
+        ...requested,
+        recentSignInHours: requested.recentSignInHours ?? savedWindow,
+      };
+      const windowChanged = settings.recentSignInHours !== savedWindow;
+      // How people sign in and how often they confirm it are owner security choices.
+      if (
+        settings.staffAuthPolicy !== current.staffAuthPolicy ||
+        windowChanged
+      ) {
         this.authorization.requireRecent(actor);
         await this.authorization.require(actor, "ownership.manage", tx);
       }
@@ -85,6 +97,16 @@ export class OrganizationService {
         action: "organization.settings_updated",
         targetId: scope.organizationId,
       });
+      if (windowChanged)
+        await this.audit.record(tx, {
+          organizationId: scope.organizationId,
+          actorUserId: actor.userId,
+          action:
+            settings.recentSignInHours === 0
+              ? "organization.recent_sign_in_window_never"
+              : `organization.recent_sign_in_window_${settings.recentSignInHours}h`,
+          targetId: scope.organizationId,
+        });
       return settings;
     });
   }

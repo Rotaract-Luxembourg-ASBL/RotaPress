@@ -115,7 +115,13 @@ session. The saved login choice applies to staff, members and guests; email-code
 endpoints and existing email sessions are rejected while Google only is selected.
 Initial protected owner setup precedes this policy. The existing `staffAuthPolicy`
 storage/API name is retained for compatibility; its choice is platform-wide.
-Sensitive owner and integration changes require recent authentication.
+Sensitive owner and integration changes require recent authentication. The owner
+chooses one club-wide option in Settings → Sign-in options: every 12 hours (the
+default), once a day, once a week or never. `getActor` and `scheduledActor` read
+that saved choice with the sign-in policy on the server and carry it on the trusted
+actor; `requireRecentActor` enforces it. A different browser, or a changed address
+behind the trusted proxy, asks sooner, even with never; a change of version numbers
+only (a browser or system update) does not.
 
 The content automation layer exposes versioned REST and MCP through one operation
 catalogue. Each transport defaults to disabled. Better Auth owns session-bound

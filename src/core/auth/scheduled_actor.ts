@@ -28,11 +28,9 @@ export async function scheduledActor(
   )
     return null;
   const method: unknown = current.session.authMethod;
-  if (
-    typeof method !== "string" ||
-    !(await signInPolicy.acceptsSession(method))
-  )
-    return null;
+  if (typeof method !== "string") return null;
+  const rules = await signInPolicy.sessionRules(method);
+  if (!rules.accepted) return null;
   const providerVersion =
     method === "google" ? await currentGoogleSessionVersion(sessionId) : null;
   if (method === "google" && !providerVersion) return null;
@@ -46,6 +44,7 @@ export async function scheduledActor(
       authenticatedAt: current.session.createdAt,
       authMethod:
         method === "google" || method === "email-otp" ? method : "unknown",
+      recentSignInHours: rules.recentSignInHours,
       ...(providerVersion ? { authProviderVersion: providerVersion } : {}),
     },
   };

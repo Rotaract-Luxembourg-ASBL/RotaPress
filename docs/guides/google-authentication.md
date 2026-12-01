@@ -81,8 +81,8 @@ Membership and staff approval are always separate.
 
 - Staff with `integrations.manage` can read connection status and setup details.
   Credential/lifecycle changes require `ownership.manage`, a verified identity and
-  identity confirmation within the last 12 hours, sooner if the browser or trusted
-  network address changes. The server reloads current membership
+  identity confirmation within the club's re-confirmation window (12 hours unless
+  the owner changes it), sooner if the browser or trusted network address changes. The server reloads current membership
   after acquiring the same organization lock used by sensitive changes.
 - Secrets are AES-256-GCM encrypted with `INTEGRATION_ENCRYPTION_KEY`, bound to the
   organization/provider. APIs return only the client ID, status and `hasSecret`.
@@ -107,18 +107,25 @@ Membership and staff approval are always separate.
 
 The same policy applies platform-wide to sensitive credential, account and
 permission changes, for both email-code and Google sign-in. One sign-in allows
-these changes for **12 hours**. Ordinary session refresh does not extend that
-window. Routine editing continues under the normal active-session policy.
+these changes for **12 hours** by default. The owner can choose every 12 hours,
+once a day, once a week or never under **Settings → Sign-in options → Sign in again
+before sensitive changes**; the choice applies to every sensitive change. Never is
+less safe if a device is lost or stolen. Changing the option needs a recent sign-in
+and is recorded in the audit log. Ordinary session refresh does not
+extend the window. Routine editing continues under the normal active-session policy.
 
-A change from the browser information recorded at sign-in requires identity
-confirmation sooner. When `ROTAPRESS_PROXY=trusted`, a changed or missing valid
+Using a different browser or device than at sign-in requires identity confirmation
+sooner, whatever the option. RotaPress compares the browser text recorded at sign-in
+with version numbers left out, so an automatic browser or system update is not a
+change; any other difference is. When `ROTAPRESS_PROXY=trusted`, a changed or missing valid
 `X-Real-IP` is also a reason to confirm identity. Configure this only behind a
 private upstream whose edge overwrites that header; arbitrary browser forwarding
 headers are not trusted. Without that proxy, network continuity cannot be verified:
 the time and browser checks still apply. Older sessions without a recorded browser
-or address use the available evidence and the same 12-hour maximum.
+or address use the available evidence and the same window.
 
-Use **Sign in again** or the screen's sign-in link to confirm with the same account;
+Use
+**Sign in again** or the screen's sign-in link to confirm with the same account;
 signing out first is unnecessary. The new Better Auth session records the current
 browser and network. This does not change Google-only policy, membership approval,
 session expiry or revocation. Delegated AI calls use the originating session and
