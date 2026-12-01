@@ -1,0 +1,579 @@
+/* The forms builder: the form itself, edited in place, with a slim panel beside it. */
+.form-editor {
+  --builder-accent: var(--club-accent);
+  --builder-soft: #eef2fb;
+}
+
+/* Top bar: name, save state, then Preview, Save and Publish. */
+.form-editor-bar {
+  position: sticky;
+  top: var(--admin-header-height);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin: -0.5rem -0.5rem 0.75rem;
+  padding: 0.75rem 0.5rem;
+  background: var(--paper);
+  border-bottom: 1px solid transparent;
+}
+.form-editor-name {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.form-editor-name h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-editor-name p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.form-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.form-save-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #3a8a55;
+}
+.form-save-state[data-state="dirty"] {
+  color: #8a4b12;
+  font-weight: 600;
+}
+.form-save-state[data-state="dirty"] .form-save-dot {
+  background: #d9892b;
+}
+.form-save-state:is([data-state="working"], [data-state="locked"])
+  .form-save-dot {
+  background: #9aa3ab;
+}
+.form-editor-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.form-editor-history {
+  display: flex;
+  gap: 0.1rem;
+  margin-right: 0.25rem;
+}
+.form-editor-history .forms-icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.form-editor-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+.form-editor-actions .button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.form-editor-actions .button[aria-pressed="true"] {
+  background: var(--builder-soft);
+  border-color: var(--builder-accent);
+}
+.form-editor-note {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* Canvas and side panel. */
+.form-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.form-builder-canvas {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+  max-width: 50rem;
+  margin-inline: auto;
+}
+.form-builder-side {
+  position: sticky;
+  top: calc(var(--admin-header-height) + 5.5rem);
+  max-height: calc(100dvh - var(--admin-header-height) - 6.5rem);
+  overflow-y: auto;
+  min-width: 0;
+  padding: 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+@media (min-width: 65rem) {
+  .form-builder {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* The sheet looks like the published form. */
+.form-sheet {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 2rem 2rem 1.75rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  box-shadow: 0 1px 2px #14213d0a;
+}
+.form-sheet fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Text edited in place looks like the text it becomes. */
+.form-editor
+  :is(.form-sheet-title, .form-sheet-text, .form-card-label, .form-card-help) {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0.3rem 0.5rem;
+  margin-inline: -0.5rem;
+  width: calc(100% + 1rem);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+  box-shadow: none;
+}
+.form-editor
+  :is(
+    .form-sheet-title,
+    .form-sheet-text,
+    .form-card-label,
+    .form-card-help
+  ):hover {
+  border-color: var(--line);
+}
+.form-editor
+  :is(
+    .form-sheet-title,
+    .form-sheet-text,
+    .form-card-label,
+    .form-card-help
+  ):focus {
+  background: #fff;
+  border-color: var(--builder-accent);
+  outline: 2px solid color-mix(in srgb, var(--builder-accent) 25%, transparent);
+  outline-offset: 0;
+}
+.form-sheet-intro {
+  display: grid;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+.form-editor .form-sheet-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.form-editor .form-sheet-text {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* Question cards. */
+.form-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin: 0 -0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.form-card {
+  position: relative;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0.9rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+.form-cards[data-layout="two-column"] .form-card,
+.form-card[data-half="true"] {
+  grid-column: span 1;
+}
+.form-cards .form-card[data-wide="true"],
+.form-cards .form-card-picker {
+  grid-column: 1 / -1;
+}
+.form-card:hover,
+.form-card:focus-within {
+  border-color: var(--line);
+}
+.form-card[data-selected="true"] {
+  margin-block: 0.4rem;
+  padding: 1.1rem 1.1rem 0.6rem;
+  border-color: var(--line);
+  border-left: 4px solid var(--builder-accent);
+  box-shadow: 0 6px 22px #14213d14;
+}
+.form-card[data-drop-position="before"] {
+  box-shadow: 0 -3px 0 var(--builder-accent);
+}
+.form-card[data-drop-position="after"] {
+  box-shadow: 0 3px 0 var(--builder-accent);
+}
+.form-card-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.form-card-open:focus-visible {
+  outline: 2px solid var(--builder-accent);
+  outline-offset: 1px;
+}
+.form-card-grip {
+  position: absolute;
+  z-index: 2;
+  top: -0.1rem;
+  left: calc(50% - 1rem);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+.form-card-grip svg {
+  transform: rotate(90deg);
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.form-card:hover .form-card-grip,
+.form-card[data-selected="true"] .form-card-grip,
+.form-card-grip:focus-visible {
+  opacity: 1;
+}
+.form-card-grip:focus-visible {
+  outline: 2px solid var(--builder-accent);
+}
+.form-card-preview {
+  overflow-wrap: anywhere;
+}
+.form-card-preview .forms-fields {
+  display: block;
+}
+.form-card-preview :disabled {
+  opacity: 1;
+}
+/* The selected card shows its wording as boxes to type in, not twice. */
+.form-card-preview[data-bare]
+  :is(label > span:empty, legend:empty, .forms-check > span:empty) {
+  display: none;
+}
+.form-card[data-selected="true"]:is(
+    [data-type="checkbox"],
+    [data-type="consent"]
+  )
+  .form-card-preview {
+  display: none;
+}
+.form-card-words {
+  display: grid;
+  gap: 0.1rem;
+  margin-bottom: 0.5rem;
+}
+/* A tick box keeps its box beside the wording while it is edited. */
+.form-card:is([data-type="checkbox"], [data-type="consent"]) .form-card-words {
+  position: relative;
+  padding-left: 1.9rem;
+}
+.form-card:is([data-type="checkbox"], [data-type="consent"])
+  .form-card-words::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1.5px solid #839086;
+  border-radius: 0.2rem;
+  background: #fff;
+}
+.form-editor .form-card-label {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.form-card[data-type="heading"] .form-card-label {
+  font-size: 1.3rem;
+}
+.form-editor .form-card-help {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.form-card-break {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-block: 0.35rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.form-card-break::after {
+  content: "";
+  flex: 1 1 3rem;
+  order: 1;
+  border-top: 1px dashed #9aa3ab;
+}
+.form-card-break strong {
+  color: var(--ink);
+}
+.form-card-break span {
+  order: 2;
+  font-size: 0.75rem;
+}
+
+/* What you can do with the selected question. */
+.form-card-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+.form-card-tools {
+  display: flex;
+  gap: 0.1rem;
+  margin-right: auto;
+}
+.form-card-foot .forms-icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.form-card-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--builder-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.form-card-rule:hover:not(:disabled) {
+  background: var(--builder-soft);
+}
+.form-card-rule svg {
+  width: 1rem;
+  height: 1rem;
+}
+.form-editor .form-card-required {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.form-card-insert {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% - 0.8rem);
+  bottom: -0.95rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted);
+  opacity: 0;
+}
+.form-card-insert svg {
+  width: 1rem;
+  height: 1rem;
+}
+.form-card:hover .form-card-insert,
+.form-card[data-selected="true"] .form-card-insert,
+.form-card-insert:focus-visible {
+  opacity: 1;
+}
+.form-card-insert:hover:not(:disabled) {
+  border-color: var(--builder-accent);
+  color: var(--builder-accent);
+}
+
+/* The end of the form: its button and the thank-you message. */
+.form-sheet-end {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  margin-top: 1rem;
+}
+.form-editor .form-sheet-submit {
+  width: auto;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--club-accent);
+  color: var(--accent-foreground, #fff);
+  font-weight: 650;
+  text-align: center;
+  field-sizing: content;
+}
+.forms-public[data-form-corners="square"] .form-sheet-submit {
+  border-radius: 0;
+}
+.form-editor .form-sheet-submit:focus {
+  outline: 3px solid color-mix(in srgb, var(--club-accent) 35%, transparent);
+  outline-offset: 2px;
+}
+.form-editor .form-sheet-thanks {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.form-sheet-thanks > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.form-sheet-thanks svg {
+  width: 1rem;
+  height: 1rem;
+  color: #3a8a55;
+}
+.form-editor .form-sheet-thanks textarea {
+  min-height: 0;
+  padding: 0.25rem 0.4rem;
+  margin-inline: -0.4rem;
+  width: calc(100% + 0.8rem);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  resize: none;
+  overflow: hidden;
+  box-shadow: none;
+}
+.form-editor .form-sheet-thanks textarea:hover {
+  border-color: var(--line);
+}
+.form-editor .form-sheet-thanks textarea:focus {
+  border-color: var(--builder-accent);
+  background: #fff;
+}
+.form-builder-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.form-builder-add .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@media (max-width: 40rem) {
+  .form-editor-bar {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .form-editor-name h1 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .form-editor-actions {
+    width: 100%;
+  }
+  .form-editor-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .form-sheet {
+    padding: 1.25rem 1rem 1.25rem;
+  }
+  .form-cards {
+    grid-template-columns: 1fr;
+    margin-inline: -0.5rem;
+  }
+  .form-card {
+    grid-column: 1 / -1 !important;
+    padding-inline: 0.5rem;
+  }
+  .form-card[data-selected="true"] {
+    padding: 1rem 0.75rem 0.5rem;
+  }
+  .form-card-rule {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-left: 0.25rem;
+  }
+  .form-editor .form-card-required {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+/* Fingers cannot hover: keep the handle and the add button of each card in reach. */
+@media (hover: none) {
+  .form-card[data-selected="true"] :is(.form-card-grip, .form-card-insert) {
+    opacity: 1;
+  }
+}

@@ -93,7 +93,7 @@ export async function formDeletionJourney(
     .getByRole("button", { name: "Archive form", exact: true })
     .click();
   await expect(
-    page.getByText("Archived · read only", { exact: true }),
+    page.getByText("Archived · Read-only", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "All forms", exact: true }).click();
   await page

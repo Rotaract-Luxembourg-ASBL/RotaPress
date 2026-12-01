@@ -26,17 +26,27 @@ export async function formStudioJourney(page: Page, visitor: Page) {
       level: 1,
     }),
   ).toBeVisible();
-  const build = page.getByRole("tabpanel", { name: "Build", exact: true });
-  await build
-    .getByRole("button", { name: "Add question", exact: true })
-    .first()
-    .click();
-  await page
-    .getByRole("dialog", { name: "Add a question" })
-    .getByRole("button", { name: "Time Pick a time of day", exact: true })
-    .click();
+  const build = page.getByRole("tabpanel", { name: "Questions", exact: true });
+  const cards = build.locator(".form-card");
+  const before = await cards.count();
+  // The picker opens where the question will go, and Escape closes it again.
+  const addQuestion = build.getByRole("button", {
+    name: "Add question",
+    exact: true,
+  });
+  await addQuestion.click();
+  const picker = build.locator(".form-card-picker");
+  await expect(
+    picker.getByRole("button", { name: "Short text", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(addQuestion).toBeFocused();
+  await addQuestion.click();
+  await picker.getByRole("button", { name: "Time", exact: true }).click();
+  await expect(cards).toHaveCount(before + 1);
   // A new question opens with its wording selected, ready to be replaced.
-  const wording = page.getByRole("textbox", { name: "Question", exact: true });
+  const wording = build.getByRole("textbox", { name: "Question", exact: true });
   await expect(wording).toBeFocused();
   await wording.fill("Preferred time");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -47,7 +57,7 @@ export async function formStudioJourney(page: Page, visitor: Page) {
     name: "Reorder Preferred time",
     exact: true,
   });
-  const target = build.locator(".form-canvas-element").first();
+  const target = cards.first();
   // Start the native drag before scrolling to a distant target. dragTo scrolls
   // both locators first, leaving a long form's source outside the viewport.
   await handle.scrollIntoViewIfNeeded();
@@ -65,24 +75,37 @@ export async function formStudioJourney(page: Page, visitor: Page) {
   if (!to) throw new Error("The drop target is not visible.");
   await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 10 });
   await page.mouse.up();
-  const cards = build.locator(".form-canvas-element");
-  await expect(cards.first()).toContainText("Preferred time");
+  const moved = "Preferred time";
+  const wordingOf = (position: number) =>
+    cards.nth(position).getByRole("textbox", { name: "Question", exact: true });
+  await expect(wordingOf(0)).toHaveValue(moved);
   // The same handle reorders from the keyboard and keeps focus on the question.
   await handle.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(cards.nth(1)).toContainText("Preferred time");
+  await expect(wordingOf(1)).toHaveValue(moved);
   await expect(handle).toBeFocused();
   await build
     .getByRole("button", { name: "Move Preferred time up", exact: true })
     .click();
-  await expect(cards.first()).toContainText("Preferred time");
+  await expect(wordingOf(0)).toHaveValue(moved);
+  // Required is a switch on the question itself.
+  const required = cards.first().getByRole("switch", { name: "Required" });
+  await required.check();
+  await page.keyboard.press("Escape");
+  await expect(cards.first()).toContainText("Preferred time (required)");
+  await expect(
+    build.getByRole("button", { name: /^Edit question 1: Preferred time$/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await required.uncheck();
   // Deleting is undone with Undo, so it needs no confirmation.
   await build
     .getByRole("button", { name: "Delete Preferred time", exact: true })
     .click();
-  await expect(cards.first()).not.toContainText("Preferred time");
+  await expect(cards).toHaveCount(before);
+  await expect(cards.first()).not.toContainText(moved);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(cards.first()).toContainText("Preferred time");
+  await expect(cards.first()).toContainText(moved);
   await page.getByRole("tab", { name: "Design", exact: true }).click();
   await page.getByRole("button", { name: "Ocean", exact: true }).click();
   const design = page.getByRole("tabpanel", { name: "Design", exact: true });
@@ -90,8 +113,8 @@ export async function formStudioJourney(page: Page, visitor: Page) {
     "data-form-theme",
     "ocean",
   );
-  await page.getByRole("tab", { name: "Preview", exact: true }).click();
-  const preview = page.getByRole("tabpanel", { name: "Preview", exact: true });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = page.getByRole("region", { name: "Preview", exact: true });
   await preview.getByRole("radio", { name: "4", exact: true }).check();
   await preview.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(preview.getByText("Step 2 of 2", { exact: true })).toBeVisible();
@@ -143,6 +166,9 @@ export async function formStudioJourney(page: Page, visitor: Page) {
     .getByRole("button", { name: "Send response", exact: true })
     .click();
   expect((await submitted).status()).toBe(201);
+  await page
+    .getByRole("button", { name: "Back to editing", exact: true })
+    .click();
   await page.getByRole("link", { name: "View responses", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`formId=${form.id}`));
   await expect(

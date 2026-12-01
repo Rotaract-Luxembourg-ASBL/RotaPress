@@ -20,31 +20,30 @@ export function FollowUps({
 }) {
   const followUps = dependentQuestions(field.id, fields);
   return (
-    <section className="forms-advanced forms-follow-ups">
-      <h3>Follow-up questions</h3>
-      {followUps.length ? (
-        <ul>
-          {followUps.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="inline-button"
-                onClick={() => onSelect(item.id)}
-              >
-                {item.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="field-help">
-          Ask something more only when a visitor gives a certain answer here.
-        </p>
+    <section className="forms-follow-ups">
+      {followUps.length > 0 && (
+        <>
+          <h3>Follow-up questions</h3>
+          <ul>
+            {followUps.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="inline-button"
+                  onClick={() => onSelect(item.id)}
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <button
         type="button"
         className="button button-outline"
         disabled={full}
+        title="Ask something more only for a certain answer to this question"
         onClick={onFollowUp}
       >
         <Icon name="plus" />
