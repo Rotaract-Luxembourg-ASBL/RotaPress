@@ -19,7 +19,8 @@ export function homeRecipe(context: RecipeContext) {
       ? "Find your people. Build something good."
       : "Local roots. A shared outlook.",
     body: "We bring different experiences to a common table. There is room for practical ideas, new friendships and small acts that make our community a better place.",
-    assetId: photo(context, 1),
+    // The hero above already shows the first photo.
+    assetId: photo(context, 1, true),
     alt: "Young plants growing in soil",
     imagePosition: "left",
     items: [
