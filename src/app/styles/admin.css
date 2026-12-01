@@ -83,7 +83,7 @@
 }
 .admin-layout .page-heading .muted {
   margin-top: 0.375rem;
-  max-width: 45rem;
+  max-width: 70ch;
   font-size: 0.9375rem;
 }
 .admin-content {
@@ -140,6 +140,22 @@
 }
 .admin-layout .empty-state p {
   margin: 0.75rem auto 1.25rem;
+}
+/*
+ * Pages use the full width of the content area: cards, tables and forms
+ * stretch. Only running text keeps a readable line length (about 70 characters);
+ * boxed paragraphs (notices, notes) have a class of their own and stretch.
+ */
+.admin-content
+  :is(p:not([class]), p.muted, p.small, .field-help, .settings-status-detail) {
+  max-width: 70ch;
+}
+.admin-content .admin-collection-empty p {
+  margin-inline: auto;
+}
+/* Fields that belong together sit side by side when there is room. */
+.admin-layout .form-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 @media (max-width: 55rem) {
   .admin-content {
