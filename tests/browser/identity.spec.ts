@@ -218,7 +218,12 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   await page.getByLabel("City", { exact: true }).fill("Example city");
   await page.getByLabel("Country", { exact: true }).fill("Example country");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("radio", { name: /Rotaract Action/ }).check();
+  await expect(
+    page.getByText("Your choice goes live when you create the club.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: /Rotaract Template/ }).check();
   await expect(page.getByLabel("Website accent color")).toHaveValue("#d41367");
   expect(
     await page.evaluate(
@@ -253,11 +258,24 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   );
   const installedWebsite = await setupWebsite.json();
   expect(installedWebsite.site.draft.themeId).toBe("rotaract-action");
+  // The chosen template is live straight away: no draft-only first website.
+  expect(installedWebsite.site.published.themeId).toBe("rotaract-action");
+  expect(installedWebsite.contents.length).toBeGreaterThan(8);
   expect(
     installedWebsite.contents.every(
-      (item: CmsSummary) => !item.publishedRevisionId,
+      (item: CmsSummary) => item.publishedRevisionId === item.draftRevisionId,
     ),
   ).toBe(true);
+  const visitor = await browser.newContext();
+  const liveHome = await visitor.newPage();
+  await liveHome.goto("/");
+  await expect(
+    liveHome.getByRole("heading", { name: "Meet people. Make a difference." }),
+  ).toBeVisible();
+  await expect(
+    liveHome.getByRole("link", { name: "Contact", exact: true }).first(),
+  ).toBeVisible();
+  await visitor.close();
   expect(
     (await page.context().cookies()).some(
       (item) => item.name === "rotapress_setup",

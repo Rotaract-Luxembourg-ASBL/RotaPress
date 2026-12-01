@@ -378,7 +378,7 @@ export const services = {
   kits,
   websiteSetup,
   installation: new InstallationService(
-    new DatabaseInstallationStore(db),
+    new DatabaseInstallationStore(db, emailDelivery.cipher),
     websiteSetup,
   ),
   // "Email a new setup link" on the status page of shared Node hosting.

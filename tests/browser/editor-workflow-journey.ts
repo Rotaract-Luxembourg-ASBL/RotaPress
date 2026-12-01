@@ -42,7 +42,7 @@ export async function editorWorkflowJourney(
   await expect(page.locator(".editor-toolbar")).toBeVisible();
   if (!(await library.isVisible()))
     await page.getByRole("button", { name: "Add blocks", exact: true }).click();
-  await categories.getByRole("button", { name: /^Connected / }).click();
+  await categories.getByRole("button", { name: /^From your club / }).click();
   await search.fill("no-such-block-synthetic");
   await expect(
     library.getByRole("heading", { name: "No blocks found" }),
@@ -134,7 +134,7 @@ export async function editorWorkflowJourney(
   await expect(
     library.getByRole("combobox", { name: "Insert into", exact: true }),
   ).toHaveValue("root:default-zone");
-  await categories.getByRole("button", { name: /^Connected / }).click();
+  await categories.getByRole("button", { name: /^From your club / }).click();
   await search.fill("form");
   await expect(
     library.getByRole("button", { name: "Add Form block", exact: true }),
@@ -267,7 +267,7 @@ export async function editorWorkflowJourney(
   await reopen.click();
   await expect(source).toHaveValue(form.id);
   await page.getByRole("button", { name: "Add blocks", exact: true }).click();
-  await categories.getByRole("button", { name: /^Connected / }).click();
+  await categories.getByRole("button", { name: /^From your club / }).click();
   await search.fill("calendar");
   await expect(
     library.getByRole("button", { name: "Add Calendar block", exact: true }),

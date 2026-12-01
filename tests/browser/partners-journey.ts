@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import type { PartnerDto } from "../../src/features/partners/partner_schemas";
@@ -239,14 +240,7 @@ export async function partnersJourney(
     ),
   ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await publicPage.setViewportSize({ width: 1440, height: 1000 });
   await publicPage.goto("/pages/en/community-connections");
   await expect(

@@ -24,6 +24,7 @@ import {
 } from "drizzle-orm";
 import { cmsContent, cmsRevision, cmsSite, cmsVariant } from "@schema/cms";
 import { cmsPagePlacement } from "@schema/cms-workspace";
+import { user } from "@schema/auth";
 import type { Database } from "@/infrastructure/database/client";
 import {
   DomainError,
@@ -73,14 +74,29 @@ export class CmsWorkspaceService {
     this.repository = new CmsRepository(db);
   }
 
-  async list(actor: TrustedActor, input: unknown): Promise<PageCollection> {
+  /**
+   * `editors` adds who saved each row's latest draft: "you" for the person
+   * asking, otherwise the colleague's display name. Only the administration
+   * list asks for it; connected apps never receive staff names.
+   */
+  async list(
+    actor: TrustedActor,
+    input: unknown,
+    options: { editors?: boolean } = {},
+  ): Promise<PageCollection> {
     const query = pageQuerySchema.parse(input);
     const { organizationId } = await this.authorization.require(
       actor,
       "cms.edit",
     );
     return this.db.transaction(
-      (tx) => this.readCollection(organizationId, query, tx),
+      (tx) =>
+        this.readCollection(
+          organizationId,
+          query,
+          tx,
+          options.editors ? actor.userId : undefined,
+        ),
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
   }
@@ -89,6 +105,7 @@ export class CmsWorkspaceService {
     organizationId: string,
     query: PageQuery,
     tx: Transaction,
+    editorViewer?: string,
   ): Promise<PageCollection> {
     const [site] = await tx
       .select({ draft: cmsSite.draft })
@@ -168,6 +185,8 @@ export class CmsWorkspaceService {
           publishedRevisionId: cmsVariant.publishedRevisionId,
           archivedAt: cmsContent.archivedAt,
           updatedAt: cmsRevision.createdAt,
+          updatedBy: user.name,
+          updatedById: cmsRevision.createdBy,
           kit,
           demonstration: example,
           parentId: cmsPagePlacement.parentId,
@@ -185,6 +204,7 @@ export class CmsWorkspaceService {
         .from(cmsContent)
         .innerJoin(cmsVariant, eq(cmsVariant.contentId, cmsContent.id))
         .innerJoin(cmsRevision, eq(cmsRevision.id, cmsVariant.draftRevisionId))
+        .leftJoin(user, eq(user.id, cmsRevision.createdBy))
         .leftJoin(
           cmsPagePlacement,
           eq(cmsPagePlacement.contentId, cmsContent.id),
@@ -255,15 +275,30 @@ export class CmsWorkspaceService {
       .limit(query.pageSize)
       .offset((page - 1) * query.pageSize);
     return {
-      items: rows.map(({ archivedAt, updatedAt, kit: rawKit, ...row }) => ({
-        ...row,
-        kitId: kitIdSchema.safeParse(rawKit).data,
-        archived: archivedAt !== null,
-        updatedAt: updatedAt.toISOString(),
-        isHomepage: row.id === settings?.homePageId,
-        position: row.position ?? 0,
-        placementVersion: row.placementVersion ?? 0,
-      })),
+      items: rows.map(
+        ({
+          archivedAt,
+          updatedAt,
+          updatedBy,
+          updatedById,
+          kit: rawKit,
+          ...row
+        }) => ({
+          ...row,
+          ...(editorViewer
+            ? {
+                updatedBy:
+                  updatedById === editorViewer ? "you" : updatedBy || null,
+              }
+            : {}),
+          kitId: kitIdSchema.safeParse(rawKit).data,
+          archived: archivedAt !== null,
+          updatedAt: updatedAt.toISOString(),
+          isHomepage: row.id === settings?.homePageId,
+          position: row.position ?? 0,
+          placementVersion: row.placementVersion ?? 0,
+        }),
+      ),
       page,
       pageSize: query.pageSize,
       total,

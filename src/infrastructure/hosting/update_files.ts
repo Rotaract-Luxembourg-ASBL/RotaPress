@@ -51,6 +51,17 @@ const statusSchema = z.object({
       to: text(40),
       message: text(800),
       notified: z.enum(["sent", "failed", "skipped"]),
+      // Why the owners were not emailed (no account in use, database unreadable).
+      notifyNote: text(300).optional(),
+    })
+    .nullable()
+    .optional(),
+  // Email settings found in rotapress.env and moved into the database (email_import.mjs).
+  emailSettings: z
+    .object({
+      at: z.iso.datetime(),
+      outcome: z.enum(["imported", "kept", "replaced", "removed", "failed"]),
+      message: text(600),
     })
     .nullable()
     .optional(),

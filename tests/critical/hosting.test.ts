@@ -75,9 +75,10 @@ describe("Portable hosted configuration", () => {
       "ROTAPRESS_SETUP_CLAIM",
       "RAILWAY_TOKEN",
       "NODE_OPTIONS",
+      // The email account is saved in the database on start, never passed on.
+      "RESEND_API_KEY",
     ])
       expect(env).not.toHaveProperty(key);
-    expect(env).toHaveProperty("RESEND_API_KEY", "sender");
     expect(() =>
       databaseConnection(
         "postgresql://admin:secret@postgres/another_app",

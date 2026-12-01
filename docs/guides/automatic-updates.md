@@ -118,8 +118,13 @@ Only the owner can change anything:
 
 ## Emails to the owner
 
-The updater emails every approved owner with a verified address, through the
-email service chosen in the installer:
+The updater emails every approved owner with a verified address, with the email
+account in use in **Settings → Email sending** (at first, the one set up during
+installation). It reads that account from the database with the website's
+account and decrypts its password or key with the installation's key; no file
+holds a copy. When the database cannot be read (for example after an update
+stopped), no email can be sent, and **Last update** in Settings says that the
+owner was not emailed and why. When no email account is in use, it says so too.
 
 | Email | When |
 | --- | --- |
@@ -129,6 +134,38 @@ email service chosen in the installer:
 | Your website works again | After such a problem, once the website answers |
 
 Emails never contain passwords, keys or links that sign you in.
+
+## Email settings move into the database
+
+Installations made before RotaPress kept the email account in the database have
+its sender, password or API key in `rotapress-data/rotapress.env`. The first
+update to a release that keeps it in the database moves it, once:
+
+1. Before anything changes, the update checks that those settings are complete.
+   If not, it stops with a plain reason and changes nothing: correct them in File
+   Manager, then choose **Update now** again.
+2. After the backup and the database update, the new release saves the account
+   in the database with the installer account, encrypted with the installation's
+   key and labelled **Set up during installation**, and reads it back. It is in use
+   unless the owner had already chosen another account. The website then reads it
+   only from the database.
+3. The next run of the update task (within five minutes) finds it saved, adds
+   nothing, and rewrites `rotapress.env` without the email lines (a new private
+   file, mode 0600, replacing the old one in one step). Until then the running
+   update task can still email the owners about this update.
+
+Running it again changes nothing, and email settings added to the file later never
+override the database unless `EMAIL_REPLACE="yes"` is added with them
+([when nobody can sign in](email-setup.md#when-nobody-can-sign-in-because-email-stopped-working)).
+The file is changed only by the update task while it holds the update lock, so an
+update still running (and about to email the owners) keeps its settings.
+**Settings → Updates** shows what the last move did. **Going back:** the release that moves the
+settings also changes the database, so older releases refuse it and going back
+means restoring the backup taken before the update together with the previous
+release ([advanced operation](shared-hosting.md#advanced-operation)). That backup
+still holds the email settings in its `rotapress.env`, so the restored older
+release sends email as before. A backup from before the move restored on a newer
+release brings the settings back; the next update task run moves them again.
 
 ## When an update fails
 
@@ -264,6 +301,7 @@ Installations that updated to it trust both; then replace the secret
   uploaded by hand ([Move to automatic updates](#move-to-automatic-updates)).
 - Going back is automatic only when the database was not changed. Recovery after
   a database change is a restore, which needs Terminal, SSH or hosting support.
+- Update emails need the database: the email account is kept only there.
 - The updater checks the website through its public address. Hosts that block a
   server from opening its own address cannot use automatic updates; the
   installer's HTTPS check shows this as Unavailable.

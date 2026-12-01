@@ -24,34 +24,9 @@ export async function emailJourney(page: Page, anonymous: Page) {
   await expect(
     page.getByText("Test mode: emails are not delivered", { exact: true }),
   ).toBeVisible();
-  const server = page.getByRole("article", {
-    name: "Server email connection",
-    exact: true,
-  });
-  await expect(server).toContainText("Managed by server environment");
-  await expect(server).toContainText((await workspace()).server.senderEmail!);
-  await expect(server).toContainText("In use");
-  await expect(server.getByRole("textbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Send a test email", exact: true }).click();
-  const me = (await page.request.get("/api/me").then((r) => r.json())) as {
-    actor: { email: string };
-  };
-  // The confirmation names the address the test went to.
-  await expect(
-    page.getByRole("status").filter({ hasText: /^Test email sent to / }),
-  ).toContainText(me.actor.email);
-  const mailbox = (await fetch("http://127.0.0.1:18025/api/v1/messages").then(
-    (r) => r.json(),
-  )) as {
-    messages: { ID: string; Subject: string; To: { Address: string }[] }[];
-  };
-  expect(
-    mailbox.messages.some(
-      (m) =>
-        m.Subject === "RotaPress email connection test" &&
-        m.To.some((to) => to.Address === me.actor.email),
-    ),
-  ).toBe(true);
+  // One list of accounts, all kept in the database: nothing is "managed" elsewhere.
+  await expect(page.getByText(/server environment/i)).toHaveCount(0);
+  expect((await workspace()).connections).toHaveLength(0);
 
   await page
     .getByRole("button", { name: "Add email account", exact: true })
@@ -93,9 +68,12 @@ export async function emailJourney(page: Page, anonymous: Page) {
     .click();
   await resend.getByRole("button", { name: "Edit", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Edit email account" });
-  await expect(edit.getByLabel("Resend API key", { exact: true })).toHaveValue(
-    "",
-  );
+  // The saved key is never shown: the field is empty and says how to keep it.
+  await expect(edit.getByLabel(/Resend API key/)).toHaveValue("");
+  await expect(edit.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(
+    edit.getByText(/Leave empty to keep the saved key\./),
+  ).toBeVisible();
   await edit
     .getByLabel("Name for this account", { exact: true })
     .fill("Synthetic Resend saved");
@@ -211,7 +189,10 @@ export async function emailJourney(page: Page, anonymous: Page) {
   page.off("pageerror", collect);
 }
 
-/** UI fixture for the disabled remote sender; server redaction has PostgreSQL coverage. */
+/**
+ * UI fixture: the account set up during installation is in use while sending is
+ * turned off on the server. Server redaction has database coverage (C13).
+ */
 async function disabledEnvironmentJourney(page: Page) {
   const endpoint = "**/api/admin/integrations/email";
   await page.route(endpoint, async (route) => {
@@ -221,17 +202,24 @@ async function disabledEnvironmentJourney(page: Page) {
       response,
       json: {
         ...data,
-        server: {
-          provider: "smtp",
-          ready: false,
-          isDefault: true,
-          hasSecret: true,
-          senderName: "Community sender",
-          senderEmail: "community@example.test",
-          replyTo: "reply@example.test",
-          smtp: { host: "smtp.example.org", port: 587, username: "community" },
-        },
-      },
+        remoteEnabled: false,
+        connections: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            name: "Club email",
+            provider: "smtp",
+            senderName: "Community sender",
+            senderEmail: "community@example.test",
+            replyTo: "reply@example.test",
+            smtp: { host: "smtp.example.org", port: 587, username: "community" },
+            version: 1,
+            isDefault: true,
+            fromInstallation: true,
+            hasSecret: true,
+            verifiedAt: null,
+          },
+        ],
+      } satisfies EmailWorkspace,
     });
   });
   try {
@@ -240,18 +228,20 @@ async function disabledEnvironmentJourney(page: Page) {
     await expect(overview).toContainText("Sending is off");
     await expect(overview).toContainText("community@example.test");
     await overview.click();
-    const server = page.getByRole("article", {
-      name: "Server email connection",
+    await expect(
+      page.getByText("Email sending is turned off", { exact: true }),
+    ).toBeVisible();
+    const installed = page.getByRole("article", {
+      name: "Club email",
       exact: true,
     });
-    await expect(server).toContainText("Managed by server environment");
-    await expect(server).toContainText("Sending is off");
-    await expect(server).toContainText("smtp.example.org");
-    await expect(server).toContainText("587 · STARTTLS required");
+    await expect(installed).toContainText("Set up during installation");
+    await expect(installed).toContainText("In use");
+    await expect(installed).toContainText("community@example.test");
     await expect(
-      server.getByRole("button", { name: "Send a test email", exact: true }),
+      installed.getByRole("button", { name: "Send a test email", exact: true }),
     ).toBeDisabled();
-    await expect(server.getByRole("textbox")).toHaveCount(0);
+    await expect(installed.getByRole("textbox")).toHaveCount(0);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       expect(

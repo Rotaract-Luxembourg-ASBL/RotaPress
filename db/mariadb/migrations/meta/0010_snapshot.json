@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "d313a91c-b3f2-4933-bbaf-d459826b59d7",
+  "id": "53d00b79-dc33-4f72-a4f8-d5470843eaa5",
   "prevId": "d01b0b61-5b4f-43bd-a3b5-76c7eb48e439",
   "tables": {
     "account": {
@@ -3920,8 +3920,16 @@
           "name": "organization_id",
           "type": "varchar(36)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4050,9 +4058,13 @@
           "name": "email_connection_version",
           "value": "`email_connection`.`version` > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "`email_connection`.`source` in ('settings','installation') and (`email_connection`.`organization_id` is not null or `email_connection`.`source` = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null"
+          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null or `email_connection`.`source` = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6874,14 +6886,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "thank_you": {
-          "name": "thank_you",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "datetime(3)",
@@ -7038,14 +7042,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'alert'"
-        },
         "status": {
           "name": "status",
           "type": "varchar(32)",
@@ -7153,12 +7149,11 @@
         }
       },
       "uniqueConstraints": {
-        "form_notification_submission_recipient_kind": {
-          "name": "form_notification_submission_recipient_kind",
+        "form_notification_submission_recipient": {
+          "name": "form_notification_submission_recipient",
           "columns": [
             "submission_id",
-            "recipient",
-            "kind"
+            "recipient"
           ]
         }
       },
@@ -7166,10 +7161,6 @@
         "form_notification_status": {
           "name": "form_notification_status",
           "value": "`form_notification`.`status` in ('pending','processing','sent','failed')"
-        },
-        "form_notification_kind": {
-          "name": "form_notification_kind",
-          "value": "`form_notification`.`kind` in ('alert','thank_you')"
         },
         "form_notification_attempts": {
           "name": "form_notification_attempts",

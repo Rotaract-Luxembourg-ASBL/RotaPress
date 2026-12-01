@@ -8,6 +8,7 @@ import {
 } from "../../db/mariadb/connection.mjs";
 import { probeDatabase } from "../hosting/probe_database.mjs";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
+import { mariaDbAccess, saveInstallationSender, savedSenderMatches, senderProblems, singleLine, validSenderEmail } from "./email_accounts.mjs";
 import {
   cronCommand,
   cronConfig,
@@ -21,18 +22,11 @@ import {
 /*
  * The installer's work after the install key: validate the entered settings, run
  * the host probe's database checks on both accounts, apply the reviewed migrations
- * with the installer account, nominate the owner through the normal setup claim
- * and save private settings. The website receives only the restricted account.
+ * with the installer account, nominate the owner through the normal setup claim,
+ * save the email account in the database (encrypted, like accounts added in
+ * Settings → Email) and save private settings. The website receives only the
+ * restricted account and never an email password or key.
  */
-
-const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-const singleLine = (value, max) =>
-  typeof value === "string" && value.trim().length > 0 && value.length <= max &&
-  [...value].every((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127);
-const publicHost = (host) =>
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/u.test(host) && host.includes(".") &&
-  !/^\d+(\.\d+){3}$/u.test(host) &&
-  !/(^|\.)(local|localhost|internal|test|invalid|example)$/u.test(host);
 
 /** Field names of the installer forms. Passwords and keys are never echoed back. */
 export const secretFields = new Set(["migratorPassword", "runtimePassword", "smtpPassword", "resendKey"]);
@@ -40,7 +34,7 @@ export const secretFields = new Set(["migratorPassword", "runtimePassword", "smt
 /**
  * The website, club and email details of the installer's first form.
  * @param {Record<string, string>} input
- * @returns {{ errors: string[], site?: { appUrl: string, ownerEmail: string, emailSettings: object } }}
+ * @returns {{ errors: string[], site?: { appUrl: string, ownerEmail: string, sender: import("./email_accounts.mjs").Sender } }}
  */
 export function validateSite(input) {
   const errors = [];
@@ -57,33 +51,23 @@ export function validateSite(input) {
   }
   const clubName = value("clubName");
   const provider = value("emailProvider");
-  const senderEmail = value("senderEmail").toLowerCase();
   const ownerEmail = value("ownerEmail").toLowerCase();
   if (!singleLine(clubName, 100)) errors.push("Enter the club's name (up to 100 characters).");
-  if (!email.test(ownerEmail) || ownerEmail.length > 254 || ownerEmail.endsWith(".test"))
+  if (!validSenderEmail(ownerEmail) || ownerEmail.endsWith(".test"))
     errors.push("Enter the owner's email address.");
-  if (!email.test(senderEmail) || senderEmail.length > 254)
-    errors.push("Enter the verified sender email address of your email service.");
-  const emailSettings = { EMAIL_PROVIDER: provider, EMAIL_FROM_NAME: clubName, EMAIL_FROM_ADDRESS: senderEmail };
-  if (provider === "smtp") {
-    const smtpHost = value("smtpHost").toLowerCase();
-    const smtpPort = Number(value("smtpPort"));
-    if (!publicHost(smtpHost) || ![465, 587].includes(smtpPort) || !singleLine(value("smtpUsername"), 200) ||
-        !singleLine(String(input.smtpPassword ?? ""), 200))
-      errors.push("Enter your SMTP provider's public host name, port 465 or 587, username and password.");
-    Object.assign(emailSettings, {
-      SMTP_HOST: smtpHost,
-      SMTP_PORT: String(smtpPort),
-      SMTP_USERNAME: value("smtpUsername"),
-      SMTP_PASSWORD: String(input.smtpPassword ?? ""),
-    });
-  } else if (provider === "resend") {
-    if (!/^re_[a-zA-Z0-9_-]{12,197}$/u.test(String(input.resendKey ?? "")))
-      errors.push("Enter a Resend API key.");
-    emailSettings.RESEND_API_KEY = String(input.resendKey ?? "");
-  } else errors.push("Choose SMTP or Resend for email.");
+  const sender = {
+    provider,
+    senderName: singleLine(clubName, 100) ? clubName : "RotaPress",
+    senderEmail: value("senderEmail").toLowerCase(),
+    replyTo: "",
+    smtp: provider === "smtp"
+      ? { host: value("smtpHost").toLowerCase(), port: Number(value("smtpPort")), username: value("smtpUsername") }
+      : null,
+    secret: String((provider === "smtp" ? input.smtpPassword : input.resendKey) ?? ""),
+  };
+  errors.push(...senderProblems(sender));
   if (errors.length) return { errors: [...new Set(errors)] };
-  return { errors, site: { appUrl, ownerEmail, emailSettings } };
+  return { errors, site: { appUrl, ownerEmail, sender } };
 }
 
 /**
@@ -208,8 +192,11 @@ export async function assertFreshDatabase(settings) {
 }
 
 /**
- * Applies migrations and nominates the owner with a one-hour setup claim, exactly
- * as Docker hosting does. The owner still verifies their email before setup.
+ * Applies migrations, nominates the owner with a one-hour setup claim, exactly as
+ * Docker hosting does, and saves the email account in use, sealed with this
+ * installation's new encryption key and read back before the key is kept. The
+ * owner still verifies their email before setup. A retry replaces the account
+ * an earlier attempt saved with an older key.
  */
 export async function prepareDatabase(settings, migrate = applyMariaDbMigrations) {
   await migrate(settings.migratorUrl);
@@ -226,6 +213,10 @@ export async function prepareDatabase(settings, migrate = applyMariaDbMigrations
     const [rows] = await connection.query("SELECT claim_hash AS claimHash FROM installation WHERE id = 1");
     if (rows[0]?.claimHash !== sha256(claim))
       throw new Error("This database already holds a RotaPress club.");
+    const db = mariaDbAccess(connection);
+    const saved = await saveInstallationSender(db, settings.encryptionKey, settings.sender, { replacePending: true });
+    if (!(await savedSenderMatches(db, settings.encryptionKey, saved.id, settings.sender)))
+      throw new Error("The email account could not be saved in the database.");
   });
   return claim;
 }
@@ -248,11 +239,11 @@ export function saveSettings(files, settings, claim) {
     DATABASE_URL: settings.runtimeUrl,
     APP_URL: settings.appUrl,
     BETTER_AUTH_SECRET: secret(48),
-    INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+    INTEGRATION_ENCRYPTION_KEY: settings.encryptionKey,
     ROTAPRESS_DATA_DIR: settingsPath(files.directory),
     ROTAPRESS_CRON_KEY_SHA256: sha256(cronKey),
+    // The email account itself is in the database (prepareDatabase), never in a file.
     EMAIL_REMOTE_DELIVERY_ENABLED: "true",
-    ...settings.emailSettings,
   }));
   return { setupLink, cron: cronCommand(files) };
 }
@@ -264,7 +255,8 @@ export function saveSettings(files, settings, claim) {
  * `step` reports progress: "check", "migrate", then "save".
  */
 export async function completeInstallation(files, site, access, step = (_id, work) => work()) {
-  const settings = { ...site, ...access };
+  // The key that seals the email account; saved with the website settings last.
+  const settings = { ...site, ...access, encryptionKey: randomBytes(32).toString("hex") };
   let health;
   try {
     health = await step("check", async () => {

@@ -1,7 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { installation, membership } from "@schema/club";
+import { emailConnection } from "@schema/email";
+import { sealEmailSecret } from "../../scripts/release/credential_envelope.mjs";
 import type { Database } from "../../src/infrastructure/database/client";
 import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
@@ -249,22 +251,36 @@ export function installationLinkChecks(
     }
   });
 
-  it("C01 setup link: the email comes from the installer's sender to the recorded owner only", async () => {
+  it("C01 setup link: the email comes from the account saved during installation to the recorded owner only", async () => {
     const { db, actor } = get();
     const owner = await actor("link-mail");
     await claimIssued(owner, 75);
     const send = vi.fn(async () => {});
+    const key = randomBytes(32).toString("hex");
     const connection = {
       provider: "resend" as const,
       secret: `re_${randomBytes(24).toString("hex")}`,
       from: { name: "Fictional Community Club", address: "club@rotapress-example.org" },
     };
-    const cipher = new CredentialCipher(randomBytes(32).toString("hex"));
+    // As the installer saves it: in the database, before the club exists.
+    const id = randomUUID();
+    await db.insert(emailConnection).values({
+      id,
+      organizationId: null,
+      source: "installation",
+      name: "Club email",
+      provider: "resend",
+      senderName: connection.from.name,
+      senderEmail: connection.from.address,
+      secret: sealEmailSecret(key, connection.secret, null, id),
+      isDefault: true,
+    });
+    const cipher = new CredentialCipher(key);
     const preferences = new CalendarEmailPreferences(db, randomBytes(32).toString("hex"), appUrl);
     const mailer = (remoteEnabled: boolean) =>
       new ApplicationMailer(
         db,
-        new EmailDelivery(db, cipher, { remoteEnabled, send }, connection),
+        new EmailDelivery(db, cipher, { remoteEnabled, send }, null),
         preferences,
       );
     const { service, installer, advance } = harness();
@@ -274,7 +290,7 @@ export function installationLinkChecks(
       unknown,
       { to: string; subject: string; text: string; html: string },
     ];
-    expect(usedConnection).toBe(connection);
+    expect(usedConnection).toEqual(connection);
     expect(message.to).toBe(owner.email);
     expect(message.subject).toBe("Set up Fictional Community Club on RotaPress");
     const claim = /#setup=([A-Za-z0-9_-]{43})/u.exec(message.text)?.[1] ?? "";
@@ -283,7 +299,7 @@ export function installationLinkChecks(
     expect(message.text).toContain(`${appUrl}/install`);
     expect(message.text).not.toContain(connection.secret);
 
-    // Without a ready server sender nothing is sent and the link is unchanged.
+    // With sending turned off nothing is sent and the link is unchanged.
     advance(minutes(11));
     expect(await service(mailer(false)).request(owner.email)).toBe("undelivered");
     expect(send).toHaveBeenCalledOnce();

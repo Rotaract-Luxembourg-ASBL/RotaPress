@@ -8,6 +8,9 @@ import {
   membership,
   organization,
 } from "@schema/club";
+import { emailConnection } from "@schema/email";
+import type { CredentialCipher } from "@/infrastructure/security/CredentialCipher";
+import { emailSecretScope } from "../../../scripts/release/credential_envelope.mjs";
 import type {
   InstallationSession,
   InstallationState,
@@ -30,7 +33,11 @@ const stateColumns = {
 export class DatabaseInstallationStore
   implements InstallationStore<DatabaseTransaction>
 {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    /** Seals the installation's email account again for the new club. */
+    private readonly cipher?: CredentialCipher,
+  ) {}
 
   async readState(): Promise<InstallationState | null> {
     const [state] = await this.db
@@ -82,6 +89,24 @@ export class DatabaseInstallationStore
             claimExpiresAt: null,
           })
           .where(eq(installation.id, 1));
+        // The email account saved during installation joins the new club, still in
+        // use; its password or key is sealed again for the club's scope.
+        const pending = await tx
+          .select()
+          .from(emailConnection)
+          .where(isNull(emailConnection.organizationId))
+          .for("update");
+        for (const row of pending) {
+          if (!this.cipher) throw new Error("EMAIL_ACCOUNT_KEY_REQUIRED");
+          const secret = this.cipher.seal(
+            this.cipher.open(row.secret, emailSecretScope(null, row.id)),
+            emailSecretScope(organizationId, row.id),
+          );
+          await tx
+            .update(emailConnection)
+            .set({ organizationId, secret, version: row.version + 1 })
+            .where(eq(emailConnection.id, row.id));
+        }
       },
       replaceClaim: async (claimHash, expiresAt) => {
         // UPDATE only: the restricted account can neither create nor remove the row.

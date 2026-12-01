@@ -39,6 +39,8 @@ export type UpdateWorkspace =
       running: NonNullable<UpdateStatus["running"]> | null;
       pending: UpdateRequest | null;
       lastResult: NonNullable<UpdateStatus["lastResult"]> | null;
+      /** The last move of email settings from rotapress.env into the database. */
+      emailSettings: NonNullable<UpdateStatus["emailSettings"]> | null;
     };
 
 const requestInput = z.object({ action: z.enum(["update", "check"]) }).strict();
@@ -79,6 +81,7 @@ export class UpdateService {
       running: status?.running ?? null,
       pending,
       lastResult: status?.lastResult ?? null,
+      emailSettings: status?.emailSettings ?? null,
     };
   }
 

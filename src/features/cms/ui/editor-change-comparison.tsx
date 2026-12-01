@@ -40,6 +40,42 @@ function description(block: Content<PuckBlocks>[number] | undefined) {
   return copy.join(" · ").slice(0, 500) || "Layout, design or image settings";
 }
 
+/** Blocks that differ between two versions, with what happened to each. */
+export function blockChanges(
+  mine: Content<PuckBlocks>,
+  latest: Content<PuckBlocks>,
+) {
+  const own = flatten(mine),
+    saved = flatten(latest);
+  const ids = [...new Set([...saved, ...own].map((block) => block.props.id))];
+  return ids.flatMap((id) => {
+    const a = own.find((block) => block.props.id === id),
+      b = saved.find((block) => block.props.id === id);
+    if (
+      JSON.stringify(a) === JSON.stringify(b) &&
+      own.indexOf(a!) === saved.indexOf(b!)
+    )
+      return [];
+    const block = a ?? b!;
+    const kind: "added" | "removed" | "moved" | "changed" = !b
+      ? "added"
+      : !a
+        ? "removed"
+        : JSON.stringify(a) === JSON.stringify(b)
+          ? "moved"
+          : "changed";
+    return [
+      {
+        id,
+        title: getBlockMetadata(block.type).label,
+        kind,
+        mine: description(a),
+        latest: description(b),
+      },
+    ];
+  });
+}
+
 export function EditorChangeComparison({
   mine,
   latest,
@@ -51,34 +87,17 @@ export function EditorChangeComparison({
   mineLabel?: string;
   latestLabel?: string;
 }) {
-  const own = flatten(mine),
-    saved = flatten(latest);
-  const ids = [...new Set([...saved, ...own].map((block) => block.props.id))];
-  const changes = ids.flatMap((id) => {
-    const a = own.find((block) => block.props.id === id),
-      b = saved.find((block) => block.props.id === id);
-    if (
-      JSON.stringify(a) === JSON.stringify(b) &&
-      own.indexOf(a!) === saved.indexOf(b!)
-    )
-      return [];
-    const block = a ?? b!;
-    return [
-      {
-        id,
-        title: getBlockMetadata(block.type).label,
-        change: !b
-          ? `Only in ${mineLabel.toLowerCase()}`
-          : !a
-            ? `Only in ${latestLabel.toLowerCase()}`
-            : JSON.stringify(a) === JSON.stringify(b)
-              ? "Moved"
-              : "Changed",
-        mine: description(a),
-        latest: description(b),
-      },
-    ];
-  });
+  const changes = blockChanges(mine, latest).map((item) => ({
+    ...item,
+    change:
+      item.kind === "added"
+        ? `Only in ${mineLabel.toLowerCase()}`
+        : item.kind === "removed"
+          ? `Only in ${latestLabel.toLowerCase()}`
+          : item.kind === "moved"
+            ? "Moved"
+            : "Changed",
+  }));
   return (
     <section>
       <h3>Block differences</h3>

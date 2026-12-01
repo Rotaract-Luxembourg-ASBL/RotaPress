@@ -15,6 +15,8 @@ import {
   planProvisioning,
 } from "../../scripts/release/provisioning.mjs";
 import { dataFiles, ensurePrivateDirectory } from "../../scripts/release/settings.mjs";
+import { emailSettingKeys } from "../../scripts/release/email_accounts.mjs";
+import { emailSenderInUse } from "../../scripts/release/update_steps.mjs";
 
 /* M06: the installer's cPanel provisioning, through a local uapi stand-in on real MariaDB 11.4. */
 
@@ -160,14 +162,15 @@ describe("M06 automatic database setup through cPanel UAPI", () => {
     expect(calls().filter((call) => call.func === "create_database")).toHaveLength(1);
   });
 
-  it("completes the installation after an interrupted migration; the website account can replace the setup claim only", async () => {
+  it("completes the installation after an interrupted migration, saves the email account encrypted in the database; the website account can replace the setup claim only", async () => {
     const urls = await applyProvisioning(cpanel, files, await planProvisioning(cpanel, files), { address });
     const site = {
       appUrl: "https://club.rotapress-example.org",
       ownerEmail: "owner@rotapress-example.org",
-      emailSettings: { EMAIL_PROVIDER: "smtp", EMAIL_FROM_NAME: "Fictional Club", EMAIL_FROM_ADDRESS: "club@rotapress-example.org" },
+      sender: { provider: "smtp" as const, senderName: "Fictional Club", senderEmail: "club@rotapress-example.org", replyTo: "",
+        smtp: { host: "smtp.rotapress-example.org", port: 587 as const, username: "club" }, secret: "synthetic-smtp-password-0001" },
     };
-    await expect(prepareDatabase({ ...site, ...urls }, async () => {
+    await expect(prepareDatabase({ ...site, ...urls, encryptionKey: "c".repeat(64) }, async () => {
       throw new Error("Synthetic interruption");
     })).rejects.toThrow("Synthetic interruption");
     const { failed, result } = await completeInstallation(files, site, urls);
@@ -177,6 +180,18 @@ describe("M06 automatic database setup through cPanel UAPI", () => {
     expect(rows).toEqual([{ email: "owner@rotapress-example.org" }]);
     expect(readFileSync(files.runtime, "utf8")).toContain(names.runtime);
     expect(readFileSync(files.runtime, "utf8")).not.toContain(names.migrator);
+    // The email account is in the database, sealed with the installation's key, and in no file.
+    const settings = parseEnv(readFileSync(files.runtime, "utf8"));
+    expect(emailSettingKeys.filter((key) => key in settings)).toEqual([]);
+    expect(readFileSync(files.runtime, "utf8")).not.toContain(site.sender.secret);
+    const [accounts] = await root.query(
+      `SELECT organization_id AS organizationId, source, is_default AS isDefault, secret, smtp FROM \`${names.database}\`.email_connection`);
+    expect(accounts).toEqual([expect.objectContaining({ organizationId: null, source: "installation", isDefault: 1 })]);
+    expect(JSON.stringify(accounts)).not.toContain(site.sender.secret);
+    // Read back as the update task does, with the website's account and the key.
+    expect(await emailSenderInUse(urls.runtimeUrl, settings.INTEGRATION_ENCRYPTION_KEY)).toMatchObject({
+      provider: "smtp", senderEmail: "club@rotapress-example.org", smtp: site.sender.smtp, secret: site.sender.secret });
+    await expect(emailSenderInUse(urls.runtimeUrl, "d".repeat(64))).rejects.toThrow();
 
     // "Email a new setup link" runs as the website with the installer's grants:
     // its store may replace the open claim, but the account can never create or

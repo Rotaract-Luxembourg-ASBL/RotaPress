@@ -27,7 +27,9 @@ export async function cmsWorkspaceJourney(
   await creation
     .getByLabel("Title", { exact: true })
     .fill("Workspace controls alpha");
-  await expect(creation.getByLabel("URL slug", { exact: true })).toHaveCount(0);
+  await expect(
+    creation.getByLabel("Page address", { exact: true }),
+  ).toHaveCount(0);
   const layout = creation.getByRole("combobox", {
     name: "Page layout",
     exact: true,
@@ -89,7 +91,10 @@ export async function cmsWorkspaceJourney(
   await page
     .getByRole("textbox", { name: "Heading text", exact: true })
     .fill("Recovered heading");
-  await expect(page.getByText(/Recovery saved /)).toBeVisible();
+  // The toolbar status says so beside "Unsaved changes" (the footer repeats it).
+  await expect(
+    page.locator(".editor-toolbar").getByRole("status"),
+  ).toContainText(/Unsaved changes · Recovery saved /);
   await page.reload();
   await page
     .getByRole("button", { name: "Recover my changes", exact: true })

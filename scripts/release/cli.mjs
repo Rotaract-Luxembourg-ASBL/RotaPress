@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup, restoreBackup } from "./backup.mjs";
 import { runBackupRequest } from "./backup_task.mjs";
+import { importEmailSettings } from "./email_import.mjs";
 import { schemaState } from "./gate.mjs";
 import { recoverOwner } from "./owner_recovery.mjs";
 import { runOwnerRecoveryRequest } from "./owner_recovery_task.mjs";
@@ -91,6 +92,7 @@ async function main() {
     const { migratorUrl } = installed(files);
     const backup = values["no-backup"] ? null : await createBackup({ files, migratorUrl, release: release() });
     const applied = await applyMariaDbMigrations(migratorUrl);
+    await importEmailSettings({ files, migratorUrl });
     return print({
       backup: backup?.folder ?? "skipped",
       applied,
@@ -109,6 +111,8 @@ async function main() {
       runtimeUrl,
       appUrl: process.env.ROTAPRESS_RESTORE_SITE_URL,
     });
+    // A backup from before email accounts moved into the database brings its email settings back.
+    await importEmailSettings({ files, migratorUrl });
     return print({ ...result, next: "Restart the Node.js application, then add the cron command if it is missing." });
   }
   if (command === "recover-owner" && argument) {

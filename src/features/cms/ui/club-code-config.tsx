@@ -99,7 +99,7 @@ export const clubCodeConfig: Pick<
     ),
   },
   CustomCode: {
-    label: "Custom HTML / JS",
+    label: "Custom code",
     fields: {
       version,
       title: { type: "text", label: "Accessible frame title" },

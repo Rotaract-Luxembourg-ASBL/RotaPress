@@ -33,8 +33,17 @@ export function document(context: RecipeContext, content: Block[]): CmsData {
     content,
   };
 }
-export const photo = (context: RecipeContext, index = 0) =>
-  context.assets?.[index % (context.assets.length || 1)] ?? "";
+/**
+ * A page's own photo: the index wraps round the photos the club has. A further
+ * photo on the same page passes `once`, and is left out when the club has too
+ * few photos, so one page never shows the same picture twice.
+ */
+export const photo = (context: RecipeContext, index = 0, once = false) => {
+  const count = context.assets?.length ?? 0;
+  return count && !(once && index >= count)
+    ? context.assets![index % count]
+    : "";
+};
 export const intro = (
   title: string,
   introduction: string,

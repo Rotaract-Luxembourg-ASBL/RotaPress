@@ -205,7 +205,7 @@ The maintainer accepted these on 28 November 2026.
   - migration runner and privilege model.
 - **One engine per build.** Shared code imports the schema tree as `@schema/*` and
   the engine module as `@engine`. `tsconfig.json` maps both to PostgreSQL and
-  `tsconfig.mariadb.json` to MariaDB; `next.config.ts`, Vitest, Playwright and the
+  `db/mariadb/tsconfig.json` to MariaDB; `next.config.ts`, Vitest, Playwright and the
   jobs command choose from `DATABASE_ENGINE`. The database facade refuses a build
   whose engine differs from the configured one, so release artifacts are per engine.
   (Refined during S2–S7 from per-service stores, which would have duplicated about
@@ -371,7 +371,7 @@ account-specific receipts in `.local/STATUS.md`.
 | S7 Automation and recovery | API keys, OAuth provider, receipts, jobs, owner recovery | Done (0007–0009); owner recovery through the release CLI or by email from `/recovery`, finished by the update task. Content reset remains PostgreSQL-only |
 | S8 Enablement | Lift the web-runtime guard; B01/B02 and a CI matrix on both engines | Done: guard lifted after both suites passed locally; `.github/workflows/ci.yml` runs the matrix |
 
-The MariaDB stream has 12 migrations (91 tables, 45 reviewed triggers). The critical
+The MariaDB stream has 13 migrations (91 tables, 45 reviewed triggers). The critical
 suite, `tests/mariadb` and both browser journeys pass on MariaDB 11.4.14; the
 invariants are recorded below.
 

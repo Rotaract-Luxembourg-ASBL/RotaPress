@@ -47,6 +47,10 @@ export default async function HomePage() {
     <PublicHome
       club={club}
       site={await services.cms.publicSite(club?.locale ?? "en")}
+      events={
+        Boolean(club) &&
+        (await services.authorization.features.installed()).events
+      }
     />
   );
 }

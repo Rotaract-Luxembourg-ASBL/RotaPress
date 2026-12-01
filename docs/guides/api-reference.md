@@ -1,6 +1,6 @@
 # REST API reference and live tester
 
-Open **Settings → Other apps (API)**. This page
+Open **Settings → Apps → Other apps (API)**. This page
 has two sections: **Access keys** and **Reference and tester**. The direct path
 is `/admin/integrations/rest`; append `?tab=docs` to open the reference.
 

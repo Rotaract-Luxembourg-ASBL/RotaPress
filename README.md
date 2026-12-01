@@ -90,10 +90,11 @@ shown above: plain `pnpm setup` is pnpm's own command, not this project's setup.
 3. Open [owner setup](http://127.0.0.1:3000/setup), request a verification code and
    read it in your inbox. Verify the code, enter your club details and paste the
    private one-hour claim from `.local/setup-claim.txt`.
-4. Complete your club identity, choose a Rotary, Rotaract or blank website, and
-   review your choices. The selected template and theme are installed as private
-   drafts. In [administration](http://127.0.0.1:3000/admin), review your content
-   before publishing; **Website → Templates** can change the selection later.
+4. Complete your club identity, choose a Rotary or Rotaract website template or
+   start without one, and review your choices. The selected template is published
+   with the club, so the website is live at once. In
+   [administration](http://127.0.0.1:3000/admin), edit your pages under **Website**;
+   **Website → Templates** can change the selection later.
 
 Setup guides you through email readiness, owner verification and club details.
 No demo members or events are created. Admin Email settings can replace the
@@ -106,6 +107,26 @@ owner setup. It preserves existing data and cannot claim an installed club again
 The website defaults to `http://127.0.0.1:3000`; all local services bind to loopback.
 See [local development](docs/development/local-development.md) for configuration,
 alternative ports, stopping services and owner recovery.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/` | The application: routes (`app/`), domain features, integrations, infrastructure adapters and shared UI |
+| `db/` | Drizzle schema and forward-only migrations for PostgreSQL, the `mariadb/` stream for shared hosting, and the `drizzle.config.ts` files |
+| `tests/` | `critical/` data and security checks, `browser/` Playwright journeys, `installer/` shared-hosting journey and `config/` (Vitest and Playwright configuration) |
+| `scripts/` | Project commands behind `node scripts/pnpm.mjs <command>`: setup, services, migrations, checks and the shared-hosting `release/` |
+| `deploy/` | Container hosting: production and MariaDB Compose files and the HTTPS proxy configuration |
+| `docs/` | Guides for people running a club (`guides/`) and for contributors (`development/`, `contributing/`) |
+| `public/` | Static assets: brand artwork and website template images |
+| `skills/` | Repository guidance for coding agents |
+| `compose.yaml` | Local development services: PostgreSQL and the optional Mailpit |
+
+The top level otherwise holds only tool configuration (`package.json`,
+`tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `postcss.config.mjs`,
+`Dockerfile`) and the community files. Local secrets, data and build output stay in
+the ignored `.env.local`, `.local/`, `.data/` and `.next/`. See
+[architecture](docs/development/architecture.md) for the full layout.
 
 ## Verify a change
 

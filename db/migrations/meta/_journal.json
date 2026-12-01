@@ -341,15 +341,22 @@
     {
       "idx": 48,
       "version": "7",
-      "when": 1796080308164,
-      "tag": "0048_form_thank_you",
+      "when": 1796079687913,
+      "tag": "0048_installation_email_sender",
       "breakpoints": true
     },
     {
       "idx": 49,
       "version": "7",
-      "when": 1796081020932,
-      "tag": "0049_form_webhook_status_events",
+      "when": 1796162614828,
+      "tag": "0049_form_thank_you",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796163279319,
+      "tag": "0050_form_webhook_status_events",
       "breakpoints": true
     }
   ]

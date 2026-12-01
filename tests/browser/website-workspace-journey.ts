@@ -196,7 +196,7 @@ export async function websiteWorkspaceJourney(page: Page, visitor: Page) {
     exact: true,
   });
   await expect(
-    pages.getByRole("combobox", { name: "Collection", exact: true }),
+    pages.getByRole("combobox", { name: "Show", exact: true }),
   ).toHaveValue("website");
   await pages.getByRole("button", { name: "New page", exact: true }).click();
   const newPage = page.getByRole("dialog", { name: "New page", exact: true });

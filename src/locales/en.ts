@@ -1,12 +1,9 @@
 export const en = {
   product: "RotaPress",
   public: {
-    eyebrow: "A place to belong",
-    introduction: "Good things start with people.",
     join: "Become a member",
     signIn: "Sign in",
     administration: "Administration",
-    footer: "A home for your community.",
     emptyTitle: "Your community starts here.",
     emptyDescription:
       "Set up your club’s identity, welcome members, and make a space of your own.",

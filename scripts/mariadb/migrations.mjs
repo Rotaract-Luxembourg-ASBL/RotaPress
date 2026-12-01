@@ -150,7 +150,10 @@ async function alreadyPresent(client, statement, error) {
   return (errno === 1050 && /^create\s+table\b/iu.test(statement)) ||
     (errno === 1060 && /^alter\s+table\s+`?\w+`?\s+add\s+(?:column\s+)?`?\w+`?/iu.test(statement) && !foreignKey) ||
     (errno === 1061 && /^create\s+(?:unique\s+)?index\b/iu.test(statement)) ||
-    (errno === 1359 && /^create\s+trigger\b/iu.test(statement));
+    (errno === 1359 && /^create\s+trigger\b/iu.test(statement)) ||
+    // A check constraint that was already added, or already dropped.
+    (errno === 1826 && /^alter\s+table\s+`?\w+`?\s+add\s+constraint\s+`?\w+`?\s+check\b/iu.test(statement)) ||
+    (errno === 1091 && /^alter\s+table\s+`?\w+`?\s+drop\s+constraint\s+`?\w+`?;?$/iu.test(statement));
 }
 
 async function applyMigration(client, migration, interrupt) {

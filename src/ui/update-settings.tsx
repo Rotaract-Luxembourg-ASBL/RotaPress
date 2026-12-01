@@ -332,13 +332,28 @@ export function UpdateSettings({
                 {
                   label: "Last update",
                   value: results[data.lastResult.kind] ?? "Update",
-                  hint: `${ago(data.lastResult.at, now)}. ${data.lastResult.message}${emailed[data.lastResult.notified]}`,
+                  hint: `${ago(data.lastResult.at, now)}. ${data.lastResult.message}${
+                    data.lastResult.notifyNote
+                      ? ` ${data.lastResult.notifyNote}`
+                      : emailed[data.lastResult.notified]
+                  }`,
                   icon: "refresh" as const,
                 },
               ]
             : []),
         ]}
       />
+      {data.emailSettings &&
+        (data.emailSettings.outcome === "failed" ||
+          now - Date.parse(data.emailSettings.at) <
+            14 * 24 * 60 * 60_000) && (
+          <Notice
+            kind={data.emailSettings.outcome === "failed" ? "error" : "info"}
+          >
+            Email settings in rotapress.env ({ago(data.emailSettings.at, now)}):{" "}
+            {data.emailSettings.message}
+          </Notice>
+        )}
       {data.signing === false && (
         <Notice kind="info">
           This version of RotaPress cannot update itself yet. Automatic updates

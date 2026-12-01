@@ -273,6 +273,9 @@ function WebsiteLocale({ locale, tab }: { locale: CmsLocale; tab: string }) {
                   kind={tab === "sections" ? "section" : "page"}
                   locale={locale}
                   canLeave={canLeave}
+                  menuPageIds={data.site.draft.navigation.flatMap((item) =>
+                    "pageId" in item ? [item.pageId] : [],
+                  )}
                 />
               )}
               <div hidden={!settingsPanel}>

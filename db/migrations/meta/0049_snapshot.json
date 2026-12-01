@@ -1,6 +1,6 @@
 {
-  "id": "ff701483-1978-40e2-89e7-009eb4fd81b2",
-  "prevId": "a04bcf16-959a-4fb2-a22f-6e242ae7fc55",
+  "id": "d7ef6d59-97d3-456f-8129-fa2970473c0c",
+  "prevId": "37570a1c-d4a7-4078-9e99-fdf8c0154d2c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3942,7 +3942,14 @@
           "name": "organization_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4054,9 +4061,13 @@
           "name": "email_connection_version",
           "value": "\"club\".\"email_connection\".\"version\" > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "\"club\".\"email_connection\".\"source\" in ('settings','installation') and (\"club\".\"email_connection\".\"organization_id\" is not null or \"club\".\"email_connection\".\"source\" = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null"
+          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null or \"club\".\"email_connection\".\"source\" = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6621,13 +6632,6 @@
           "notNull": true,
           "default": false
         },
-        "status_events": {
-          "name": "status_events",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "revision": {
           "name": "revision",
           "type": "integer",
@@ -6724,19 +6728,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "sequence": {
-          "name": "sequence",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "response_status": {
-          "name": "response_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "revision": {
           "name": "revision",
@@ -6903,13 +6894,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "form_webhook_submission_event": {
-          "name": "form_webhook_submission_event",
+        "form_webhook_submission": {
+          "name": "form_webhook_submission",
           "nullsNotDistinct": false,
           "columns": [
             "webhook_id",
-            "submission_id",
-            "sequence"
+            "submission_id"
           ]
         }
       },
@@ -6922,10 +6912,6 @@
         "form_webhook_delivery_attempts": {
           "name": "form_webhook_delivery_attempts",
           "value": "\"club\".\"form_webhook_delivery\".\"attempts\" >= 0 and \"club\".\"form_webhook_delivery\".\"revision\" > 0"
-        },
-        "form_webhook_delivery_event": {
-          "name": "form_webhook_delivery_event",
-          "value": "\"club\".\"form_webhook_delivery\".\"sequence\" >= 0 and (\"club\".\"form_webhook_delivery\".\"sequence\" = 0) = (\"club\".\"form_webhook_delivery\".\"response_status\" is null) and (\"club\".\"form_webhook_delivery\".\"response_status\" is null or \"club\".\"form_webhook_delivery\".\"response_status\" in ('new', 'reviewing', 'closed'))"
         },
         "form_webhook_delivery_lease": {
           "name": "form_webhook_delivery_lease",

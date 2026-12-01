@@ -49,6 +49,15 @@
   margin: 0;
   min-width: 0;
 }
+.setup-template-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.setup-template-choice > .field-help {
+  margin-top: 0;
+}
 .setup-template-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
