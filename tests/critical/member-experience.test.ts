@@ -275,14 +275,14 @@ it("C02 lets only the owner change the re-confirmation window, with a recent sig
       { ...current, recentSignInHours: 24 },
     ),
   ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
-  for (const invalid of [0, 2, 48, 720, "24", null])
+  for (const invalid of [1, 2, 48, 720, -1, "0", "24", null])
     await expect(
       organization.update(owner, { ...current, recentSignInHours: invalid }),
     ).rejects.toThrow();
   expect(await windowAudits()).toEqual([]);
   expect((await organization.settings(owner)).recentSignInHours).toBe(12);
 
-  for (const hours of [24, 1, 168, 12] as const) {
+  for (const hours of [24, 0, 168, 12] as const) {
     expect(
       (
         await organization.update(owner, {
@@ -299,6 +299,19 @@ it("C02 lets only the owner change the re-confirmation window, with a recent sig
       recentSignInHours: rules.recentSignInHours,
       authenticatedAt: new Date(Date.now() - age),
     });
+    if (hours === 0) {
+      // Never: an old sign-in is accepted, a different browser still asks.
+      expect(() =>
+        authorization.requireRecent(signedIn(30 * 24 * 3600000)),
+      ).not.toThrow();
+      expect(() =>
+        authorization.requireRecent({
+          ...signedIn(0),
+          sessionContextChanged: true,
+        }),
+      ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
+      continue;
+    }
     expect(() =>
       authorization.requireRecent(signedIn(hours * 3600000 - 60000)),
     ).not.toThrow();
@@ -310,7 +323,7 @@ it("C02 lets only the owner change the re-confirmation window, with a recent sig
   expect(await windowAudits()).toEqual(
     expect.arrayContaining([
       "organization.recent_sign_in_window_24h",
-      "organization.recent_sign_in_window_1h",
+      "organization.recent_sign_in_window_never",
       "organization.recent_sign_in_window_168h",
       "organization.recent_sign_in_window_12h",
     ]),

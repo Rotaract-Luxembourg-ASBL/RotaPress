@@ -8,13 +8,7 @@ import { BackupSettings } from "./backup-settings";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  type AdminSettings,
-  errorMessage,
-  recentSignInConfirmedEvent,
-  request,
-  useResource,
-} from "./api";
+import { type AdminSettings, errorMessage, request, useResource } from "./api";
 import {
   recentSignInHourChoices,
   recentSignInLabels,
@@ -51,16 +45,7 @@ function SettingsForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const dirty = JSON.stringify(settings) !== JSON.stringify(baseline);
-  useEffect(() => {
-    const clear = () => {
-      setError(undefined);
-      setConfirmed(true);
-    };
-    window.addEventListener(recentSignInConfirmedEvent, clear);
-    return () => window.removeEventListener(recentSignInConfirmedEvent, clear);
-  }, []);
   useEffect(() => {
     onDirty(dirty || busy);
     // A form that has closed has nothing left to save.
@@ -70,7 +55,6 @@ function SettingsForm({
     event.preventDefault();
     setBusy(true);
     setError(undefined);
-    setConfirmed(false);
     setSaved(false);
     try {
       await request("/api/admin/settings", {
@@ -94,9 +78,6 @@ function SettingsForm({
       aria-busy={busy}
     >
       {error && <Notice>{error} Your entered settings are preserved.</Notice>}
-      {confirmed && dirty && (
-        <Notice kind="info">Confirmed. Choose Save changes again.</Notice>
-      )}
       {saved && (
         <Notice kind="success">
           {panel === "security"
@@ -227,10 +208,10 @@ const sections = {
 type Section = keyof typeof sections;
 
 const recentSignInNotes: Record<RecentSignInHours, string> = {
-  1: "Strictest. Good for shared computers.",
   12: "Recommended. About once a working day.",
   24: "Fewer interruptions on your own devices.",
-  168: "Only when you sign in. Sign-ins last a week.",
+  168: "About once per sign-in.",
+  0: "Only when signing in. Less safe if a device is lost or stolen.",
 };
 
 function RecentSignInChoice({
@@ -247,11 +228,11 @@ function RecentSignInChoice({
       <h2>Sign in again before sensitive changes</h2>
       <p className="field-help">
         {owner
-          ? "Changing roles, backups, connected apps or security settings asks people to confirm it's them this often."
-          : "Only the club owner can change how often people confirm it's them."}
+          ? "Applies to every sensitive change, such as roles, backups and connected apps."
+          : "Only the club owner can change this."}
       </p>
       <ChoiceCards
-        legend="How often to ask"
+        legend="Ask to sign in again"
         name="recentSignInHours"
         value={String(value)}
         disabled={!owner}
@@ -274,7 +255,9 @@ function AccountProtection({ hours }: { hours: RecentSignInHours }) {
       <CheckList
         items={[
           "Every private action is checked against your current sign-in, role and permissions.",
-          `Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last ${recentSignInPeriod(hours)}.`,
+          hours === 0
+            ? "Sensitive changes, such as passwords for connected apps or people's roles, use your current sign-in."
+            : `Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last ${recentSignInPeriod(hours)}.`,
           "Other websites cannot use your signed-in session to read or change club data.",
         ]}
       />
@@ -291,10 +274,10 @@ function AccountProtection({ hours }: { hours: RecentSignInHours }) {
       </div>
       <Disclosure summary="Technical details">
         <p>
-          Requests from other origins are refused (same-origin CORS). Switching
-          to a different browser or device, or a different network behind a
-          trusted proxy, asks again sooner; browser updates do not. Routine
-          edits use your current session.
+          Requests from other origins are refused (same-origin CORS). Using the
+          sign-in from a different browser, or a different network behind a
+          trusted proxy, asks again sooner, even with Never; browser updates do
+          not. Routine edits use your current session.
         </p>
       </Disclosure>
     </section>

@@ -101,7 +101,10 @@ export class OrganizationService {
         await this.audit.record(tx, {
           organizationId: scope.organizationId,
           actorUserId: actor.userId,
-          action: `organization.recent_sign_in_window_${settings.recentSignInHours}h`,
+          action:
+            settings.recentSignInHours === 0
+              ? "organization.recent_sign_in_window_never"
+              : `organization.recent_sign_in_window_${settings.recentSignInHours}h`,
           targetId: scope.organizationId,
         });
       return settings;

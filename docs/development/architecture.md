@@ -116,13 +116,12 @@ endpoints and existing email sessions are rejected while Google only is selected
 Initial protected owner setup precedes this policy. The existing `staffAuthPolicy`
 storage/API name is retained for compatibility; its choice is platform-wide.
 Sensitive owner and integration changes require recent authentication. The owner
-chooses how recent in Settings → Sign-in options (1 hour, 12 hours by default,
-1 day or 7 days, the session length; there is no "never"). `getActor` and
-`scheduledActor` read that saved choice with the sign-in policy on the server and
-carry it on the trusted actor; `requireRecentActor` enforces it. A different browser
-family or platform, or a changed address behind the trusted proxy, asks sooner; a
-browser or system update does not. Admin pages answer `RECENT_AUTH_REQUIRED` with a
-"Confirm it's you" dialog that signs in again in place.
+chooses one club-wide option in Settings → Sign-in options: every 12 hours (the
+default), once a day, once a week or never. `getActor` and `scheduledActor` read
+that saved choice with the sign-in policy on the server and carry it on the trusted
+actor; `requireRecentActor` enforces it. A different browser, or a changed address
+behind the trusted proxy, asks sooner, even with never; a change of version numbers
+only (a browser or system update) does not.
 
 The content automation layer exposes versioned REST and MCP through one operation
 catalogue. Each transport defaults to disabled. Better Auth owns session-bound

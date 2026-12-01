@@ -4,7 +4,7 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import {
-  browserSignature,
+  browserWithoutVersions,
   sessionContextChanged,
 } from "../../src/core/auth/request_address";
 import {
@@ -65,8 +65,8 @@ describe("sensitive changes in an established session", () => {
     try {
       expect(defaultRecentSignInHours).toBe(12);
       expect(sensitiveSessionWindowMs).toBe(12 * 3600_000);
-      expect([...recentSignInHourChoices]).toEqual([1, 12, 24, 168]);
-      for (const hours of recentSignInHourChoices) {
+      expect([...recentSignInHourChoices]).toEqual([12, 24, 168, 0]);
+      for (const hours of [12, 24, 168] as const) {
         const limit = hours * 3600_000;
         const at = (age: number) => ({
           ...actor,
@@ -82,6 +82,23 @@ describe("sensitive changes in an established session", () => {
           requireRecentActor({ ...at(0), sessionContextChanged: true }),
         ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
       }
+      // Never: an old sign-in may make sensitive changes, but a different
+      // browser and an invalid or future sign-in time are still refused.
+      const never = { ...actor, recentSignInHours: 0 as const };
+      expect(() =>
+        requireRecentActor({
+          ...never,
+          authenticatedAt: new Date(now - 30 * 24 * 3600_000),
+        }),
+      ).not.toThrow();
+      for (const changed of [
+        { ...never, sessionContextChanged: true },
+        { ...never, authenticatedAt: new Date(now + 1) },
+        { ...never, authenticatedAt: new Date(NaN) },
+      ])
+        expect(() => requireRecentActor(changed)).toThrow(
+          expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }),
+        );
       // An actor built without a stored choice uses the default, never longer.
       expect(() =>
         requireRecentActor({
@@ -89,16 +106,18 @@ describe("sensitive changes in an established session", () => {
           authenticatedAt: new Date(now - 12 * 3600_000 - 1),
         }),
       ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
-      // Nothing outside the choices can stretch the window past seven days.
+      // Nothing outside the choices can become Never or a longer window.
       for (const value of [
-        0,
+        1,
         2,
         169,
         720,
         -1,
         Number.POSITIVE_INFINITY,
+        "0",
         "168",
         null,
+        undefined,
       ])
         expect(recentSignInHours(value)).toBe(12);
     } finally {
@@ -108,10 +127,9 @@ describe("sensitive changes in an established session", () => {
   it("names the configured window in plain words", () => {
     const old = new Date(Date.now() - 8 * 24 * 3600_000);
     for (const [hours, words] of [
-      [1, "for another hour."],
       [12, "for another 12 hours."],
       [24, "for another day."],
-      [168, "for another 7 days."],
+      [168, "for another week."],
     ] as const)
       expect(() =>
         requireRecentActor({
@@ -151,29 +169,23 @@ describe("sensitive changes in an established session", () => {
     ).toBe(true);
     const safari = (version: string, os: string) =>
       `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
-    expect(browserSignature(safari("17.5", "17_5"))).toBe(
-      browserSignature(safari("18.1", "18_1")),
+    expect(browserWithoutVersions(safari("17.5", "17_5"))).toBe(
+      browserWithoutVersions(safari("18.1", "18_1")),
     );
-    expect(browserSignature(safari("18.1", "18_1"))).not.toBe(
-      browserSignature(
+    expect(browserWithoutVersions(safari("18.1", "18_1"))).not.toBe(
+      browserWithoutVersions(
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
       ),
     );
-    // An unrecognised client is never generalised: it must match exactly.
+    // Only version numbers are ignored; any other change still counts.
+    expect(changed("curl/8.4.0")).toBe(true);
     expect(
       sessionContextChanged(
-        { userAgent: "curl/8.4.0" },
-        new Headers({ "user-agent": "curl/8.5.0" }),
+        { userAgent: "Synthetic client" },
+        new Headers({ "user-agent": "Synthetic Client" }),
         "none",
       ),
     ).toBe(true);
-    expect(
-      sessionContextChanged(
-        { userAgent: "curl/8.4.0" },
-        new Headers({ "user-agent": "curl/8.4.0" }),
-        "none",
-      ),
-    ).toBe(false);
   });
   it("uses only the configured proxy address and the original browser snapshot", () => {
     const session = {

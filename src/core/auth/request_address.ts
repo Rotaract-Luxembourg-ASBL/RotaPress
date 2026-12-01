@@ -20,33 +20,10 @@ function canonicalAddress(value: string | null | undefined) {
   return family === 6 ? new URL(`http://[${address}]`).hostname : address;
 }
 
-// Order matters: Chromium-based browsers also name Chrome and Safari.
-const browserFamilies: [RegExp, string][] = [
-  [/\b(?:Edg|EdgA|EdgiOS)\//, "edge"],
-  [/\b(?:OPR|OPiOS)\//, "opera"],
-  [/\bSamsungBrowser\//, "samsung"],
-  [/\b(?:Firefox|FxiOS)\//, "firefox"],
-  [/\b(?:Chrome|CriOS|Chromium)\//, "chrome"],
-  [/\bVersion\/[\d.]+.*\bSafari\//, "safari"],
-];
-const platforms: [RegExp, string][] = [
-  [/\b(?:iPhone|iPad|iPod)\b/, "ios"],
-  [/\bAndroid\b/, "android"],
-  [/\bCrOS\b/, "chromeos"],
-  [/\bWindows\b/, "windows"],
-  [/\bMacintosh\b/, "macos"],
-  [/\bLinux\b/, "linux"],
-];
-
-/** Browser family and platform without version numbers, so an automatic
- * browser or system update is the same browser. Anything unrecognised keeps
- * the exact string: an unknown client must match exactly. */
-export function browserSignature(userAgent: string): string {
-  const family = browserFamilies.find(([pattern]) => pattern.test(userAgent));
-  const platform = platforms.find(([pattern]) => pattern.test(userAgent));
-  return family && platform
-    ? `${family[1]}/${platform[1]}`
-    : `exact:${userAgent}`;
+/** The browser text without version numbers, so an automatic browser or
+ * system update is the same browser; any other difference still counts. */
+export function browserWithoutVersions(userAgent: string): string {
+  return userAgent.replace(/\d+(?:[._]\d+)*/g, "#");
 }
 
 /** Compare with the library's sign-in snapshot, not sliding session updatedAt.
@@ -62,7 +39,8 @@ export function sessionContextChanged(
     const current = headers.get("user-agent");
     if (
       !current ||
-      browserSignature(session.userAgent) !== browserSignature(current)
+      browserWithoutVersions(session.userAgent) !==
+        browserWithoutVersions(current)
     )
       return true;
   }

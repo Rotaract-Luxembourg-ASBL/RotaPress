@@ -52,15 +52,14 @@ scope or accept a different resource. Refresh may omit only the fixed MCP resour
 initial authorization/code exchange must still name it explicitly.
 
 For the recent sign-in that sensitive changes need, prove on the server that each
-owner choice (1 hour, 12 hours by default, 1 day, 7 days) is enforced at its limit
-and one millisecond past it, that nothing else (0, 2, 720, strings, missing) can
-stretch the window beyond the default, and that only a recent owner can change it,
-with an audit entry and no change on refusal. A browser or system update must not
-count as a different browser; a different family, platform or unrecognised client
-text must, and the `X-Real-IP` comparison stays limited to `ROTAPRESS_PROXY=trusted`.
-The "Confirm it's you" dialog only starts an ordinary sign-in; the server still
-decides. Regressions: `recent-authentication.test.ts`, C02 in
-`member-experience.test.ts`, return paths in `auth_boundary.test.ts`.
+owner choice (every 12 hours by default, once a day, once a week) is enforced at its
+limit and one millisecond past it, that never still refuses a different browser and
+invalid or future sign-in times, that nothing else (1, 720, strings, missing) can
+become never or a longer window, and that only a recent owner can change it, with an
+audit entry and no change on refusal. A change of version numbers only must not count
+as a different browser; any other user-agent difference must, and the `X-Real-IP`
+comparison stays limited to `ROTAPRESS_PROXY=trusted`. Regressions:
+`recent-authentication.test.ts` and C02 in `member-experience.test.ts`.
 
 For identity-protected sensitive actions, authenticate and verify the actor before
 charging their attempt quota. Key that quota with trusted identity, never a

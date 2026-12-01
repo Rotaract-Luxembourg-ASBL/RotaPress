@@ -39,8 +39,6 @@ export type CurrentUser = {
   setupEmailReady: boolean;
   setupClaimReady: boolean;
   googleConfigured: boolean;
-  /** How the club signs in; drives the "Confirm it's you" choices. */
-  signIn: { googleOnly: boolean; recentSignInHours: RecentSignInHours };
 };
 
 export type Member = {
@@ -52,18 +50,11 @@ export type Member = {
   role: MembershipRole;
 };
 
-export const recentSignInRequiredCode = "RECENT_AUTH_REQUIRED";
-/** Fired when the server asks for a recent sign-in; the admin shell offers it. */
-export const recentSignInRequiredEvent = "rotapress:recent-sign-in-required";
-/** Fired after the person confirmed it's them, so forms can clear the refusal. */
-export const recentSignInConfirmedEvent = "rotapress:recent-sign-in-confirmed";
-
 /** An HTTP rejection is distinct from an uncertain network/response failure. */
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
-    public readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -109,16 +100,7 @@ export async function request<T>(
       typeof body.error === "string"
         ? body.error
         : en.common.error;
-    const code =
-      body &&
-      typeof body === "object" &&
-      "code" in body &&
-      typeof body.code === "string"
-        ? body.code
-        : undefined;
-    if (code === recentSignInRequiredCode && typeof window !== "undefined")
-      window.dispatchEvent(new Event(recentSignInRequiredEvent));
-    throw new ApiError(message, response.status, code);
+    throw new ApiError(message, response.status);
   }
   return body as T;
 }

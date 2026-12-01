@@ -41,7 +41,7 @@ export const organization = club.table(
     })
       .notNull()
       .default("email-or-google"),
-    // Hours a sign-in may make sensitive changes; see recent_authentication.ts.
+    // Hours a sign-in may make sensitive changes, 0 for never; see recent_authentication.ts.
     recentSignInHours: smallint("recent_sign_in_hours").notNull().default(12),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -58,7 +58,7 @@ export const organization = club.table(
     ),
     check(
       "organization_recent_sign_in_hours",
-      sql`${table.recentSignInHours} in (1, 12, 24, 168)`,
+      sql`${table.recentSignInHours} in (0, 12, 24, 168)`,
     ),
   ],
 );

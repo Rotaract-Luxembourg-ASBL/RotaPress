@@ -97,9 +97,6 @@ export async function handle(
         },
         503,
       );
-    // Lets the administration offer "Confirm it's you" instead of a dead end.
-    if (error instanceof DomainError && error.code === "RECENT_AUTH_REQUIRED")
-      return json({ error: error.message, code: error.code }, error.status);
     if (
       error instanceof Error &&
       "status" in error &&

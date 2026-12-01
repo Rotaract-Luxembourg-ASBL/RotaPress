@@ -107,25 +107,24 @@ Membership and staff approval are always separate.
 
 The same policy applies platform-wide to sensitive credential, account and
 permission changes, for both email-code and Google sign-in. One sign-in allows
-these changes for **12 hours** by default. The owner can choose every hour, every
-12 hours, once a day or once a week (the length of a sign-in) under **Settings →
-Sign-in options → Sign in again before sensitive changes**; changing it needs a
-recent sign-in and is recorded in the audit log. Ordinary session refresh does not
+these changes for **12 hours** by default. The owner can choose every 12 hours,
+once a day, once a week or never under **Settings → Sign-in options → Sign in again
+before sensitive changes**; the choice applies to every sensitive change. Never is
+less safe if a device is lost or stolen. Changing the option needs a recent sign-in
+and is recorded in the audit log. Ordinary session refresh does not
 extend the window. Routine editing continues under the normal active-session policy.
 
 Using a different browser or device than at sign-in requires identity confirmation
-sooner. RotaPress compares the browser family (Chrome, Edge, Firefox, Safari and so
-on) and the platform (Windows, macOS, iOS, Android and so on), so an automatic
-browser or system update is not a change; an unrecognised client must match the
-recorded browser text exactly. When `ROTAPRESS_PROXY=trusted`, a changed or missing valid
+sooner, whatever the option. RotaPress compares the browser text recorded at sign-in
+with version numbers left out, so an automatic browser or system update is not a
+change; any other difference is. When `ROTAPRESS_PROXY=trusted`, a changed or missing valid
 `X-Real-IP` is also a reason to confirm identity. Configure this only behind a
 private upstream whose edge overwrites that header; arbitrary browser forwarding
 headers are not trusted. Without that proxy, network continuity cannot be verified:
 the time and browser checks still apply. Older sessions without a recorded browser
 or address use the available evidence and the same window.
 
-In administration, a refused change opens **Confirm it's you**: get an email code
-(or continue with Google) without leaving the page, then try the change again. Use
+Use
 **Sign in again** or the screen's sign-in link to confirm with the same account;
 signing out first is unnecessary. The new Better Auth session records the current
 browser and network. This does not change Google-only policy, membership approval,

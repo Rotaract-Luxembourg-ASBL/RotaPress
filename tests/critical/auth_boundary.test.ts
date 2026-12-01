@@ -168,10 +168,6 @@ describe("Authentication transport and provider policy", () => {
       "/calendar",
       "/calendar?tab=subscriptions",
       "/admin/settings?tab=backups",
-      // "Confirm it's you" returns staff to the administration page they were on.
-      "/admin/settings?tab=security",
-      `/admin/forms/${id}`,
-      "/admin/integrations/email",
       `/forms/${id}`,
       `/events/${id}/en/registration`,
       `/events/${id}/fr/website`,
@@ -197,18 +193,6 @@ describe("Authentication transport and provider policy", () => {
       "/guest\\untrusted.example",
       `/events/${id}/fr/website?next=//untrusted.example`,
       `/events/${id}/zz/website`,
-      "/admin/",
-      "/admin//untrusted.example",
-      "/admin/../guest",
-      "/admin/%2e%2e/guest",
-      "/admin/Settings",
-      "/admin/settings?tab=security&next=//untrusted.example",
-      "/admin/settings?next=//untrusted.example",
-      "/admin/settings?tab=//untrusted.example",
-      "/admin/settings#tab",
-      "/admin\\untrusted.example",
-      "/administrator",
-      "/admin/a/b/c/d/e/f/g",
     ]) {
       expect(signInDestination(path)).toBe("/membership");
       if (path?.startsWith("/calendar"))

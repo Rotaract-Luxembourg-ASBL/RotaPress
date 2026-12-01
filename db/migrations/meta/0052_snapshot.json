@@ -1,5 +1,5 @@
 {
-  "id": "94e17191-9694-4b2c-b536-afd3b545630d",
+  "id": "95da1e78-3a7b-47a1-964d-b04a575c8ab7",
   "prevId": "ffbe00e6-7674-48e9-a6b7-4a4b19ed724a",
   "version": "7",
   "dialect": "postgresql",
@@ -2607,7 +2607,7 @@
         },
         "organization_recent_sign_in_hours": {
           "name": "organization_recent_sign_in_hours",
-          "value": "\"club\".\"organization\".\"recent_sign_in_hours\" in (1, 12, 24, 168)"
+          "value": "\"club\".\"organization\".\"recent_sign_in_hours\" in (0, 12, 24, 168)"
         }
       },
       "isRLSEnabled": false

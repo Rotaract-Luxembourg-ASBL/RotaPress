@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "0a29fea6-24c9-42dd-bf8e-350b1ffa36d1",
+  "id": "577d410a-2e49-46ee-b63c-3eeb75c08597",
   "prevId": "350f54d9-209a-471c-828b-d6a6b505de3f",
   "tables": {
     "account": {
@@ -2586,7 +2586,7 @@
         },
         "organization_recent_sign_in_hours": {
           "name": "organization_recent_sign_in_hours",
-          "value": "`organization`.`recent_sign_in_hours` in (1, 12, 24, 168)"
+          "value": "`organization`.`recent_sign_in_hours` in (0, 12, 24, 168)"
         }
       }
     },
