@@ -24,7 +24,7 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
       ),
     );
   const before = await snapshot();
-  await page.goto("/admin/integrations");
+  await page.goto("/admin/settings/features");
   await expect(
     page.getByRole("article", { name: "Forms", exact: true }),
   ).toBeVisible();
@@ -93,7 +93,7 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   await expect(
     page.getByRole("region", { name: "Forms overview", exact: true }),
   ).toHaveCount(0);
-  await page.goto("/admin/integrations");
+  await page.goto("/admin/settings/features");
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
