@@ -224,6 +224,46 @@ and templates in [Email settings](email.md). Authoring forms and saving submissi
 do not need an email provider; queued email needs a working sender. A development
 capture inbox never sends messages to real recipients.
 
+## Tell another app
+
+Under the form's **Settings**, **Tell another app about new responses** sends a
+short notice to an address another app gives you (its webhook URL), for example
+a spreadsheet or chat tool. The notice holds the response's reference and a
+private link to it. It never holds answers, names or email addresses, so the
+other app reads the details through a signed-in link or the API.
+
+- **Send a notification for each new response** turns it on.
+- **Also when a response is marked In progress or Closed** adds a notice for each
+  status change, with the new status. It is off unless you choose it, and a
+  status saved again without changing sends nothing.
+- A notice is tried up to five times. Changing the address, the secret or either
+  choice cancels notices that were still waiting.
+
+The address and its signing secret can only be set here, in administration. The
+API and AI assistants can read whether a form notifies another app and how
+recent notices went (`forms_webhook_get`), but cannot change where they go.
+
+| Notice `type` | Sent when |
+| --- | --- |
+| `form.response.created`, `event.registration.created` | A response or registration arrives |
+| `form.response.status_changed`, `event.registration.status_changed` | Its status changes; `data.status` is `new`, `reviewing` or `closed`, and `data.sequence` is the response's version |
+
+**For whoever builds the receiving side.** Every notice is a JSON `POST` with
+three headers. Check all three before acting on it:
+
+1. `X-RotaPress-Signature` is `v1=` followed by the HMAC-SHA256, in hex, of
+   `{X-RotaPress-Timestamp}.{raw body}` using the signing secret. Compute it over
+   the bytes received, compare in constant time, and reject a mismatch.
+2. `X-RotaPress-Timestamp` is seconds since 1970. Reject a notice more than a
+   few minutes old, so a captured one cannot be replayed later.
+3. `X-RotaPress-Id` identifies the notice. A retry repeats it, so ignore an id
+   you have already handled. For status notices, also ignore one whose
+   `data.sequence` is lower than the last you handled for that response.
+
+Answer with any 2xx status within five seconds. Services that accept any `POST`
+to a secret address (many chat and automation tools) do not check the signature;
+treat that address like a password.
+
 ## Retention
 
 Recipients and retention settings are saved separately from published form

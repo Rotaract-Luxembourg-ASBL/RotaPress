@@ -49,6 +49,8 @@ export class FormWebhookService {
       .select({
         id: formWebhookDelivery.id,
         submissionId: formWebhookDelivery.submissionId,
+        sequence: formWebhookDelivery.sequence,
+        responseStatus: formWebhookDelivery.responseStatus,
         status: formWebhookDelivery.status,
         attempts: formWebhookDelivery.attempts,
         errorCode: formWebhookDelivery.lastErrorCode,
@@ -67,11 +69,14 @@ export class FormWebhookService {
       configured: Boolean(current),
       endpoint: current?.endpoint ?? "",
       enabled: current?.enabled ?? false,
+      statusEvents: current?.statusEvents ?? false,
       revision: current?.revision ?? 0,
       secretConfigured: Boolean(current?.secret),
       deliveryEnabled: this.deliveryEnabled,
-      deliveries: deliveries.map((job) => ({
+      deliveries: deliveries.map(({ sequence, ...job }) => ({
         ...job,
+        event:
+          sequence === 0 ? ("received" as const) : ("status_changed" as const),
         createdAt: job.createdAt.toISOString(),
       })),
     };
@@ -123,6 +128,7 @@ export class FormWebhookService {
       const next = {
         endpoint: values.endpoint,
         enabled: values.enabled,
+        statusEvents: values.statusEvents ?? current?.statusEvents ?? false,
         secret,
         revision: values.expectedRevision + 1,
         updatedAt: new Date(),

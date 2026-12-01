@@ -22,6 +22,8 @@ export const formWebhook = club.table(
     endpoint: text("endpoint").notNull(),
     secret: text("secret").notNull(),
     enabled: boolean("enabled").notNull().default(false),
+    // Also notify when a response's review status changes.
+    statusEvents: boolean("status_events").notNull().default(false),
     revision: integer("revision").notNull().default(1),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -50,6 +52,11 @@ export const formWebhookDelivery = club.table(
     formId: uuid("form_id").notNull(),
     submissionId: uuid("submission_id").notNull(),
     webhookId: uuid("webhook_id").notNull(),
+    // 0 is the response arriving; a status change uses the response's version.
+    sequence: integer("sequence").notNull().default(0),
+    responseStatus: text("response_status", {
+      enum: ["new", "reviewing", "closed"],
+    }),
     revision: integer("revision").notNull(),
     status: text("status", {
       enum: ["pending", "processing", "sent", "failed", "cancelled"],
@@ -72,7 +79,11 @@ export const formWebhookDelivery = club.table(
     sentAt: timestamp("sent_at", { withTimezone: true }),
   },
   (table) => [
-    unique("form_webhook_submission").on(table.webhookId, table.submissionId),
+    unique("form_webhook_submission_event").on(
+      table.webhookId,
+      table.submissionId,
+      table.sequence,
+    ),
     foreignKey({
       columns: [table.webhookId, table.formId, table.organizationId],
       foreignColumns: [
@@ -99,6 +110,10 @@ export const formWebhookDelivery = club.table(
     check(
       "form_webhook_delivery_attempts",
       sql`${table.attempts} >= 0 and ${table.revision} > 0`,
+    ),
+    check(
+      "form_webhook_delivery_event",
+      sql`${table.sequence} >= 0 and (${table.sequence} = 0) = (${table.responseStatus} is null) and (${table.responseStatus} is null or ${table.responseStatus} in ('new', 'reviewing', 'closed'))`,
     ),
     check(
       "form_webhook_delivery_lease",

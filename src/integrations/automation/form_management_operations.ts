@@ -7,6 +7,7 @@ import {
   formSettingsSchema,
   savedFormSettings,
 } from "@/features/forms/form_schemas";
+import { maskedDestination } from "@/features/forms/webhook_schemas";
 import { operation, type AutomationContext } from "./operation";
 import {
   canonicalJson,
@@ -22,6 +23,27 @@ const settings = z.strictObject({
     thankYou: z.boolean(),
   }),
   fingerprint: z.string().length(64),
+});
+const webhook = z.strictObject({
+  configured: z.boolean(),
+  destination: z.string(),
+  enabled: z.boolean(),
+  statusEvents: z.boolean(),
+  deliveryEnabled: z.boolean(),
+  deliveries: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        submissionId: z.uuid(),
+        event: z.enum(["received", "status_changed"]),
+        responseStatus: z.string().nullable(),
+        status: z.string(),
+        attempts: z.int().nonnegative(),
+        errorCode: z.string().nullable(),
+        createdAt: z.iso.datetime(),
+      }),
+    )
+    .max(20),
 });
 const archive = z.strictObject({
   id: z.uuid(),
@@ -54,6 +76,31 @@ export const formManagementOperations = [
     async ({ services, principal }, { id }) => {
       const value = await services.forms.settings(principal.actor, id);
       return { settings: value, fingerprint: fingerprint(value) };
+    },
+  ),
+  operation(
+    {
+      name: "forms_webhook_get",
+      method: "GET",
+      path: "/forms/{id}/webhook",
+      scope: "forms:settings",
+      effect: "read",
+      description:
+        "Read whether the authorized form notifies another app (its webhook): the destination's site with its path masked, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: the address and signing secret are set in administration only; neither the full address, which can carry a token, nor the secret is ever returned.",
+      input: z.strictObject({ id: z.uuid() }),
+      output: webhook,
+      example: { id: exampleId },
+    },
+    async ({ services, principal }, { id }) => {
+      const value = await services.formWebhooks.settings(principal.actor, id);
+      return {
+        configured: value.configured,
+        destination: maskedDestination(value.endpoint),
+        enabled: value.enabled,
+        statusEvents: value.statusEvents,
+        deliveryEnabled: value.deliveryEnabled,
+        deliveries: value.deliveries,
+      };
     },
   ),
   operation(

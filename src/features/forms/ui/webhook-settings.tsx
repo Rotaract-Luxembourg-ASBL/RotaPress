@@ -6,6 +6,8 @@ import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
+import type { SubmissionStatus } from "../form_schemas";
+import { responseStatusNames } from "./response-status";
 
 export function WebhookSettingsPanel({
   formId,
@@ -34,6 +36,7 @@ function WebhookForm({
   const [saved, setSaved] = useState(initial);
   const [endpoint, setEndpoint] = useState(initial.endpoint);
   const [enabled, setEnabled] = useState(initial.enabled);
+  const [statusEvents, setStatusEvents] = useState(initial.statusEvents);
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,6 +48,7 @@ function WebhookForm({
     const parsed = webhookSaveSchema.safeParse({
       endpoint,
       enabled,
+      statusEvents,
       expectedRevision: saved.revision,
       ...(secret ? { secret } : {}),
     });
@@ -98,6 +102,7 @@ function WebhookForm({
         <CheckList
           items={[
             "A notice that a response arrived, with its reference and a private link to it.",
+            "If you choose it below, a notice each time a response is marked New, In progress or Closed, with that status.",
             "Answers, names and email addresses are never included.",
             "Event registration forms send a registration notice.",
           ]}
@@ -105,8 +110,8 @@ function WebhookForm({
       </Disclosure>
       {!saved.deliveryEnabled && (
         <Notice>
-          Sending to other apps is turned off on this installation. You can
-          fill this in now; notifications wait until it is turned on.
+          Sending to other apps is turned off on this installation. You can fill
+          this in now; notifications wait until it is turned on.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
@@ -145,8 +150,8 @@ function WebhookForm({
             />
           </label>
           <p className="field-help">
-            A password both sides know, at least 32 characters. Enter the
-            same one in the other app. It is stored encrypted and never shown.
+            A password both sides know, at least 32 characters. Enter the same
+            one in the other app. It is stored encrypted and never shown.
           </p>
           <label className="forms-check">
             <input
@@ -155,6 +160,14 @@ function WebhookForm({
               onChange={(event) => setEnabled(event.target.checked)}
             />
             <span>Send a notification for each new response</span>
+          </label>
+          <label className="forms-check">
+            <input
+              type="checkbox"
+              checked={statusEvents}
+              onChange={(event) => setStatusEvents(event.target.checked)}
+            />
+            <span>Also when a response is marked In progress or Closed</span>
           </label>
           <div>
             <button className="button button-accent" disabled={busy}>
@@ -184,8 +197,8 @@ function WebhookForm({
       <h3>Recent notifications</h3>
       {!saved.deliveries.length ? (
         <p className="muted">
-          Nothing sent yet. New responses appear here once sending is
-          switched on.
+          Nothing sent yet. New responses appear here once sending is switched
+          on.
         </p>
       ) : (
         <ul className="forms-list">
@@ -198,7 +211,10 @@ function WebhookForm({
                   View response
                 </Link>
                 <p className="field-help">
-                  {new Date(delivery.createdAt).toLocaleString()} ·{" "}
+                  {delivery.event === "status_changed"
+                    ? `Status changed to ${responseStatusNames[delivery.responseStatus as SubmissionStatus] ?? delivery.responseStatus}`
+                    : "New response"}{" "}
+                  · {new Date(delivery.createdAt).toLocaleString()} ·{" "}
                   {delivery.status} · {delivery.attempts} attempts
                 </p>
                 {delivery.errorCode && (

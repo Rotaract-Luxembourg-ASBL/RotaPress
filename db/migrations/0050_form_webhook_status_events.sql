@@ -1,0 +1,6 @@
+ALTER TABLE "club"."form_webhook_delivery" DROP CONSTRAINT "form_webhook_submission";--> statement-breakpoint
+ALTER TABLE "club"."form_webhook" ADD COLUMN "status_events" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "club"."form_webhook_delivery" ADD COLUMN "sequence" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "club"."form_webhook_delivery" ADD COLUMN "response_status" text;--> statement-breakpoint
+ALTER TABLE "club"."form_webhook_delivery" ADD CONSTRAINT "form_webhook_submission_event" UNIQUE("webhook_id","submission_id","sequence");--> statement-breakpoint
+ALTER TABLE "club"."form_webhook_delivery" ADD CONSTRAINT "form_webhook_delivery_event" CHECK ("club"."form_webhook_delivery"."sequence" >= 0 and ("club"."form_webhook_delivery"."sequence" = 0) = ("club"."form_webhook_delivery"."response_status" is null) and ("club"."form_webhook_delivery"."response_status" is null or "club"."form_webhook_delivery"."response_status" in ('new', 'reviewing', 'closed')));

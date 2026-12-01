@@ -1,4 +1,5 @@
 import "server-only";
+import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
 import { isContentElement } from "./form_elements";
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
@@ -130,6 +131,33 @@ export class SubmissionService {
             eq(formSubmission.organizationId, scope.organizationId),
           ),
         );
+      // A webhook that asked for status changes hears about this one once,
+      // keyed by the response's new version, in the same transaction.
+      const [hook] =
+        values.status === current.status
+          ? []
+          : await tx
+              .select()
+              .from(formWebhook)
+              .where(
+                and(
+                  eq(formWebhook.formId, current.formId),
+                  eq(formWebhook.organizationId, scope.organizationId),
+                  eq(formWebhook.enabled, true),
+                  eq(formWebhook.statusEvents, true),
+                ),
+              );
+      if (hook)
+        await tx.insert(formWebhookDelivery).values({
+          organizationId: scope.organizationId,
+          formId: current.formId,
+          submissionId: id,
+          webhookId: hook.id,
+          revision: hook.revision,
+          sequence: current.version + 1,
+          responseStatus: values.status,
+          reviewedAt: sqlClock(),
+        });
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,

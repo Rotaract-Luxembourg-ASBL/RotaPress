@@ -21,6 +21,7 @@ async function readSettings(page: Page, formId: string) {
     "endpoint",
     "revision",
     "secretConfigured",
+    "statusEvents",
   ]);
   expect(result.deliveryEnabled).toBe(false);
   return result;
@@ -52,6 +53,12 @@ export async function configureFormWebhook(page: Page, formId: string) {
     })
     .check();
   await settings
+    .getByRole("checkbox", {
+      name: "Also when a response is marked In progress or Closed",
+      exact: true,
+    })
+    .check();
+  await settings
     .getByRole("button", { name: "Save notification settings", exact: true })
     .click();
   await expect(settings.getByText(/^Saved\. Notifications that were waiting/)).toBeVisible();
@@ -61,6 +68,7 @@ export async function configureFormWebhook(page: Page, formId: string) {
   const saved = await readSettings(page, formId);
   expect(saved.secretConfigured).toBe(true);
   expect(saved.enabled).toBe(true);
+  expect(saved.statusEvents).toBe(true);
   expect(saved.endpoint).toBe("https://hooks.example.org/responses");
   expect(saved.deliveries).toHaveLength(0);
 }
@@ -92,4 +100,21 @@ export async function reviewFormWebhook(
     settings.getByText(/Sending to other apps is turned off on this installation/),
   ).toBeVisible();
   await settings.screenshot({ path: ".local/forms-webhook-settings.png" });
+}
+
+/** Marking the response In progress queues one status notice for the other app. */
+export async function reviewStatusNotice(
+  page: Page,
+  formId: string,
+  submissionId: string,
+) {
+  const saved = await readSettings(page, formId);
+  expect(
+    saved.deliveries
+      .map((job) => [job.event, job.responseStatus, job.submissionId])
+      .sort(),
+  ).toEqual([
+    ["received", null, submissionId],
+    ["status_changed", "reviewing", submissionId],
+  ]);
 }
