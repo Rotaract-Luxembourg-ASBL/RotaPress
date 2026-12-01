@@ -9,6 +9,7 @@ import {
   type Transaction,
   type TrustedActor,
 } from "../../core/authorization/AuthorizationService";
+import { RequestLimiter } from "../../core/RequestLimiter";
 import type { Database } from "../../infrastructure/database/client";
 import { MembershipService } from "../members/MembershipService";
 import { FormRepository } from "./FormRepository";
@@ -22,16 +23,40 @@ import {
 import { thankYouRecipient } from "./form_thank_you";
 import type { SubmissionReceipt } from "./form_types";
 
+/**
+ * The address in a response is unverified, so one address receives only a few
+ * thank-you emails an hour however often it is typed into the club's forms.
+ * Responses over the limit are still saved; only the email is skipped.
+ */
+export const thankYouLimit = { max: 3, windowSeconds: 60 * 60 };
+
 /** Reused by normal submissions and capacity-bound registration in the caller's transaction. */
 export class SubmissionIntake {
   private readonly forms: FormRepository;
   private readonly repository: SubmissionRepository;
+  private readonly limiter: RequestLimiter;
   constructor(
     db: Database,
     private readonly memberships: MembershipService,
   ) {
     this.forms = new FormRepository(db);
     this.repository = new SubmissionRepository(db);
+    this.limiter = new RequestLimiter(db);
+  }
+  private async mayThank(recipient: string): Promise<boolean> {
+    try {
+      await this.limiter.consume(
+        "form-thank-you",
+        recipient,
+        thankYouLimit.max,
+        thankYouLimit.windowSeconds,
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "RATE_LIMITED")
+        return false;
+      throw error;
+    }
   }
   async accept(
     actor: TrustedActor | null,
@@ -116,7 +141,7 @@ export class SubmissionIntake {
     const visitor = settings.thankYou
       ? thankYouRecipient(definition, answers)
       : null;
-    if (visitor)
+    if (visitor && (await this.mayThank(visitor)))
       await tx.insert(formNotification).values({
         organizationId,
         formId,
