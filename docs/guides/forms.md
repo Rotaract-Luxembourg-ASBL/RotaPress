@@ -178,7 +178,8 @@ A form can also **email a thank-you to the visitor**. Turn it on under the form'
 the form's title, to the first email address the visitor entered in an Email
 question. The email never contains their answers, because the address is not
 verified and could belong to someone else. A response without an email address
-sends nothing. Turning the switch off also stops thank-you emails that are still
+sends nothing, and one address receives at most three thank-you emails an hour,
+however often it is entered; the responses themselves are always saved. Turning the switch off also stops thank-you emails that are still
 waiting. The full response page lists the thank-you beside the alerts to your
 team, and **Send failed emails again** covers both.
 
