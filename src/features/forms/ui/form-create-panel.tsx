@@ -14,7 +14,7 @@ import { errorMessage, request } from "@/ui/api";
 import { Notice } from "@/ui/primitives";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
-import { isContentElement } from "../form_elements";
+import { formSizeSummary, questionCount } from "../form_elements";
 import { DraftPreview } from "./form-edit-panels";
 
 export function FormCreatePanel({ onClose }: { onClose: () => void }) {
@@ -93,11 +93,17 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
                     <span className="form-template-top">
                       <Icon
                         name={
-                          id === "membership" || id === "volunteer"
+                          [
+                            "membership",
+                            "membership_interest",
+                            "volunteer",
+                          ].includes(id)
                             ? "members"
-                            : id === "blank"
-                              ? "plus"
-                              : "forms"
+                            : id === "event_signup"
+                              ? "calendar"
+                              : id === "blank"
+                                ? "plus"
+                                : "forms"
                         }
                       />
                       {id === templateId && <Icon name="check" />}
@@ -105,12 +111,7 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
                     <strong>{formTemplates[id].title}</strong>
                     <span>{formTemplates[id].description}</span>
                     <small>
-                      {
-                        templateDefinition(id).fields.filter(
-                          (field) => !isContentElement(field.type),
-                        ).length
-                      }{" "}
-                      questions
+                      {questionCount(templateDefinition(id).fields)}
                     </small>
                   </button>
                 ))}
@@ -157,19 +158,7 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
               <strong>{template.title} template</strong>
               <p>{template.description}</p>
               <span className="field-help">
-                {
-                  definition.fields.filter(
-                    (field) => !isContentElement(field.type),
-                  ).length
-                }{" "}
-                questions ·{" "}
-                {1 +
-                  definition.fields.filter(
-                    (field) => field.type === "page_break",
-                  ).length}{" "}
-                {definition.fields.some((field) => field.type === "page_break")
-                  ? "pages"
-                  : "page"}
+                {formSizeSummary(definition.fields)}
                 {definition.fields.some(
                   (field) => field.condition || field.visibility,
                 )
@@ -182,12 +171,7 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
                 ))}
               </ol>
             </div>
-            {template.kind === "membership" && (
-              <Notice kind="info">
-                Applicants verify their email before submitting. Your team
-                reviews and approves membership.
-              </Notice>
-            )}
+            {template.note && <Notice kind="info">{template.note}</Notice>}
             <p className="field-help">
               Your form starts as a private draft. Next, edit the questions and
               try it before publishing.
