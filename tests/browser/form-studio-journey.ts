@@ -28,24 +28,23 @@ export async function formStudioJourney(page: Page, visitor: Page) {
   ).toBeVisible();
   const build = page.getByRole("tabpanel", { name: "Build", exact: true });
   await build
-    .getByRole("button", { name: "Add element", exact: true })
+    .getByRole("button", { name: "Add question", exact: true })
     .first()
     .click();
   await page
-    .getByRole("dialog", { name: "Add an element" })
-    .getByRole("button", { name: "Time Choose a time of day", exact: true })
+    .getByRole("dialog", { name: "Add a question" })
+    .getByRole("button", { name: "Time Pick a time of day", exact: true })
     .click();
-  await page.getByLabel("Field label", { exact: true }).fill("Preferred time");
+  // A new question opens with its wording selected, ready to be replaced.
+  const wording = page.getByRole("textbox", { name: "Question", exact: true });
+  await expect(wording).toBeFocused();
+  await wording.fill("Preferred time");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(page.getByLabel("Field label", { exact: true })).toHaveValue(
-    "Time",
-  );
+  await expect(wording).toHaveValue("Time");
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(page.getByLabel("Field label", { exact: true })).toHaveValue(
-    "Preferred time",
-  );
+  await expect(wording).toHaveValue("Preferred time");
   const handle = build.getByRole("button", {
-    name: "Drag Preferred time to reorder",
+    name: "Reorder Preferred time",
     exact: true,
   });
   const target = build.locator(".form-canvas-element").first();
@@ -66,9 +65,24 @@ export async function formStudioJourney(page: Page, visitor: Page) {
   if (!to) throw new Error("The drop target is not visible.");
   await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 10 });
   await page.mouse.up();
-  await expect(build.locator(".form-canvas-element").first()).toContainText(
-    "Preferred time",
-  );
+  const cards = build.locator(".form-canvas-element");
+  await expect(cards.first()).toContainText("Preferred time");
+  // The same handle reorders from the keyboard and keeps focus on the question.
+  await handle.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(cards.nth(1)).toContainText("Preferred time");
+  await expect(handle).toBeFocused();
+  await build
+    .getByRole("button", { name: "Move Preferred time up", exact: true })
+    .click();
+  await expect(cards.first()).toContainText("Preferred time");
+  // Deleting is undone with Undo, so it needs no confirmation.
+  await build
+    .getByRole("button", { name: "Delete Preferred time", exact: true })
+    .click();
+  await expect(cards.first()).not.toContainText("Preferred time");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(cards.first()).toContainText("Preferred time");
   await page.getByRole("tab", { name: "Design", exact: true }).click();
   await page.getByRole("button", { name: "Ocean", exact: true }).click();
   const design = page.getByRole("tabpanel", { name: "Design", exact: true });
@@ -161,7 +175,9 @@ export async function formStudioJourney(page: Page, visitor: Page) {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: /^Edit question 2:/ }).click();
-  await expect(page.getByLabel("Field label", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Question", exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
