@@ -25,9 +25,8 @@ export class FormNotificationRunner {
     private readonly db: Database,
     private readonly mailer: Pick<
       ApplicationMailer,
-      "sendSubmissionNotification"
-    > &
-      Partial<Pick<ApplicationMailer, "sendSubmissionThankYou">>,
+      "sendSubmissionNotification" | "sendSubmissionThankYou"
+    >,
     private readonly appUrl: string,
   ) {}
 
@@ -220,8 +219,6 @@ export class FormNotificationRunner {
       )
       .where(eq(formSubmission.id, notification.submissionId));
     const definition = formDefinitionSchema.parse(version?.definition);
-    if (!this.mailer.sendSubmissionThankYou)
-      throw new Error("THANK_YOU_SENDER_UNAVAILABLE");
     await this.mailer.sendSubmissionThankYou(
       notification.recipient,
       { formTitle: definition.title, message: definition.successMessage },

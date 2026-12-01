@@ -178,8 +178,14 @@ A form can also **email a thank-you to the visitor**. Turn it on under the form'
 the form's title, to the first email address the visitor entered in an Email
 question. The email never contains their answers, because the address is not
 verified and could belong to someone else. A response without an email address
-sends nothing, and one address receives at most three thank-you emails an hour,
-however often it is entered; the responses themselves are always saved. Turning the switch off also stops thank-you emails that are still
+sends nothing.
+
+Because that address is not verified, thank-you emails are limited: one mailbox
+receives at most three an hour and six a day (`name+anything@…` and, for Gmail,
+dots count as the same mailbox), one form sends at most 40 an hour and the whole
+club at most 80 an hour, which leaves room for sign-in codes on a host with a
+sending quota. A response over a limit is saved as usual; only its email is
+skipped. Turning the switch off also stops thank-you emails that are still
 waiting. The full response page lists the thank-you beside the alerts to your
 team, and **Send failed emails again** covers both.
 

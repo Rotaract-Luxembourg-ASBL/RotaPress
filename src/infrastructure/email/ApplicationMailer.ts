@@ -144,6 +144,7 @@ export class ApplicationMailer {
       {
         to: email,
         messageId,
+        autoSubmitted: "auto-replied",
         ...formThankYouMessage({
           clubName: club?.name ?? "RotaPress",
           ...content,

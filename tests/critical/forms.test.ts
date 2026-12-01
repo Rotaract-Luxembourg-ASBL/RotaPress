@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { thankYouLimit } from "../../src/features/forms/SubmissionIntake";
 import { eq, sql } from "drizzle-orm";
+import { registerThankYouLimitCases } from "./form-thank-you-limit-cases";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { user } from "@schema/auth";
 import { installation, membership } from "@schema/club";
@@ -559,6 +559,7 @@ describe("C05 forms versions, private responses and durable notifications", () =
         async sendSubmissionNotification() {
           throw new Error("Synthetic SMTP failure");
         },
+        async sendSubmissionThankYou() {},
       },
       "http://127.0.0.1:3000",
     );
@@ -586,6 +587,7 @@ describe("C05 forms versions, private responses and durable notifications", () =
         async sendSubmissionNotification(to, link, messageId) {
           delivered.push({ to, link, messageId });
         },
+        async sendSubmissionThankYou() {},
       },
       "http://127.0.0.1:3000",
     );
@@ -743,18 +745,9 @@ describe("C05 forms versions, private responses and durable notifications", () =
       answers: { name: "Synthetic visitor", message: "No address given" },
     });
     expect((await submissions.detail(owner, silent.id)).delivery).toEqual([]);
-
-    // One address gets a few thank-yous an hour; later responses are still saved.
-    const flooded = `flooded-${randomUUID()}@example.test`;
-    const kinds: number[] = [];
-    for (let attempt = 0; attempt < thankYouLimit.max + 1; attempt++) {
-      const saved = await submissions.submit(null, published.id, {
-        versionId: published.versionId,
-        requestId: randomUUID(),
-        answers: { ...contactAnswers, email: flooded },
-      });
-      kinds.push((await submissions.detail(owner, saved.id)).delivery.length);
-    }
-    expect(kinds).toEqual([1, 1, 1, 0]);
   });
+
+  registerThankYouLimitCases(() => ({
+    ...{ db, forms, submissions, installedClub, contact, contactAnswers },
+  }));
 });
