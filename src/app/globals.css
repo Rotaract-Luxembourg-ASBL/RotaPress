@@ -24,6 +24,7 @@
 @import "./styles/cms-sections.css";
 @import "./styles/editor.css";
 @import "./styles/editor-page-settings.css";
+@import "./styles/editor-publish.css";
 @import "./styles/editor-insertion.css";
 @import "./styles/editor-context-menu.css";
 @import "./styles/editor-image.css";

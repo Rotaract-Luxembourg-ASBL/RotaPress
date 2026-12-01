@@ -26,6 +26,7 @@ export async function GET(request: Request, context: Context) {
         await services.cms.workspace.list(
           actor,
           Object.fromEntries(new URL(request.url).searchParams),
+          { editors: true },
         ),
       );
     if (path.length === 3 && path[0] === "content" && path[2] === "checkpoint")

@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import type { CmsData, CmsDetail } from "../../src/features/cms/cms_schemas";
 import { featureBackgroundProps } from "../fixtures/feature-background";
@@ -332,14 +333,7 @@ export async function nativeCarouselJourney(
     });
   }
   await preview.close();
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.setViewportSize({ width: 1440, height: 1000 });
   await visitor.goto(`/pages/en/${saved.draft.slug}`);
   await expect(visitor.locator(".cms-feature-background")).toBeVisible();

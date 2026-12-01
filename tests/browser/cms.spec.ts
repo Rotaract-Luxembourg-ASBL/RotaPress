@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import type { Database } from "@engine";
@@ -11,6 +12,7 @@ import { formStudioJourney } from "./form-studio-journey";
 import { projectsJourney } from "./projects-journey";
 import { editorWorkflowJourney } from "./editor-workflow-journey";
 import { cmsWorkspaceJourney } from "./cms-workspace-journey";
+import { pagePublishingJourney } from "./page-publishing-journey";
 import sharp from "sharp";
 import type { CmsDetail, CmsSummary } from "../../src/features/cms/cms_schemas";
 import { formsJourney } from "./forms-journey";
@@ -196,12 +198,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
     page.frameLocator(".editor-canvas iframe").locator(".cms-hero h1"),
   ).toHaveText("Our published welcome");
   expect((await publicPage.request.get("/pages/en/home")).status()).toBe(404);
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await publicPage.goto("/pages/en/home");
   await expect(
     publicPage.getByRole("heading", {
@@ -496,12 +493,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
     alignment: "right",
     flipHorizontal: true,
   });
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("button", { name: "Page settings", exact: true })
@@ -639,12 +631,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
     assetId,
     assetId,
   ]);
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await publicPage.goto("/pages/en/home");
   await expect(
     publicPage.getByRole("heading", {
@@ -719,6 +706,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   // in one real minute. Keep production rate limits intact.
   await expireRateLimit(database, cmsWriteKey);
   await cmsWorkspaceJourney(page, publicPage, origin);
+  await pagePublishingJourney(page, publicPage, origin);
   await mediaFilesJourney(page, publicPage);
   await captureKitPreviews(page);
   await anonymousContext.close();

@@ -1,27 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CmsLocale } from "../cms_schemas";
 import type { PageQuery, PageRow } from "../cms_workspace_schemas";
 import { request, errorMessage } from "@/ui/api";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { Notice, Loading } from "@/ui/primitives";
-import { FilterTabs, CollectionToolbar, UpdatedDate } from "@/ui/collection";
-import { ContentStatus } from "@/ui/content-status";
-import { Dialog } from "@/ui/dialog";
-import { ActionsMenu } from "@/ui/actions-menu";
+import { FilterTabs, CollectionToolbar } from "@/ui/collection";
 import { PageQuickEdit } from "./page-quick-edit";
+import { PageCollectionRow, type PageAction } from "./page-collection-row";
+import { PageActionReview, pageActionLabels } from "./page-action-review";
 import { PageTreeWorkspace } from "./page-tree-workspace";
 import { usePageCollection } from "./use-page-collection";
 
-type Action = "publish" | "unpublish" | "archive" | "restore-archived";
-const labels: Record<Action, string> = {
-  publish: "Publish",
-  unpublish: "Unpublish",
-  archive: "Archive",
-  "restore-archived": "Restore from archive",
+type Action = PageAction;
+const labels = pageActionLabels;
+const done: Record<Action, (count: number, noun: string) => string> = {
+  publish: (count, noun) =>
+    `Published ${count} ${noun}. Visitors now see the latest saved version.`,
+  unpublish: (count, noun) =>
+    `Unpublished ${count} ${noun}. Visitors can no longer open ${count === 1 ? "it" : "them"}.`,
+  archive: (count, noun) =>
+    `Archived ${count} ${noun}. Find ${count === 1 ? "it" : "them"} under Archived.`,
+  "restore-archived": (count, noun) =>
+    `Restored ${count} ${noun} as private ${count === 1 ? "draft" : "drafts"}.`,
 };
 
 export function PageCollectionWorkspace({
@@ -29,11 +33,14 @@ export function PageCollectionWorkspace({
   locale,
   create,
   canLeave,
+  menuPageIds = [],
 }: {
   kind: "page" | "section";
   locale: CmsLocale;
   create: () => void;
   canLeave: () => boolean;
+  /** Pages linked from the saved menu, to mark them in the list. */
+  menuPageIds?: string[];
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -74,6 +81,11 @@ export function PageCollectionWorkspace({
   const [problem, setProblem] = useState("");
   const [message, setMessage] = useState("");
   const noun = kind === "page" ? "pages" : "sections";
+  // Publishing the whole website changes every row's status.
+  useEffect(() => {
+    window.addEventListener("website-published", refresh);
+    return () => window.removeEventListener("website-published", refresh);
+  }, [refresh]);
   const editorHref = (id: string) =>
     `/admin/website/${id}?locale=${locale}&returnTo=${encodeURIComponent(`/admin/website?${params}`)}`;
   const update = (values: Record<string, string>) => {
@@ -126,7 +138,10 @@ export function PageCollectionWorkspace({
         }),
       });
       setMessage(
-        `${labels[review.action]} completed for ${review.items.length} ${noun}.`,
+        done[review.action](
+          review.items.length,
+          review.items.length === 1 ? noun.slice(0, -1) : noun,
+        ),
       );
       setSelection(new Map());
       setReview(undefined);
@@ -169,13 +184,27 @@ export function PageCollectionWorkspace({
         <div>
           <h2>{kind === "page" ? "Pages" : "Reusable sections"}</h2>
           <p>
-            Organize, edit and publish your {noun}. Moving a page keeps its
-            address.
+            {kind === "page"
+              ? "Edit a page, see what visitors see, and publish when it is ready."
+              : "Blocks you build once and reuse on several pages."}
           </p>
         </div>
-        <button className="button button-accent" onClick={create}>
-          New {kind === "page" ? "page" : "reusable section"}
-        </button>
+        <div className="cms-actions">
+          {kind === "page" && (
+            <Link
+              className="button button-outline"
+              href={`/admin/website?tab=menus&locale=${locale}`}
+              onNavigate={(event) => {
+                if (!canLeave()) event.preventDefault();
+              }}
+            >
+              Menu and homepage
+            </Link>
+          )}
+          <button className="button button-accent" onClick={create}>
+            New {kind === "page" ? "page" : "reusable section"}
+          </button>
+        </div>
       </div>
       {kind === "page" && (
         <div
@@ -227,7 +256,7 @@ export function PageCollectionWorkspace({
                 options={[
                   {
                     value: "all",
-                    label: "All active",
+                    label: kind === "page" ? "All pages" : "All sections",
                     count: data?.counts.all,
                   },
                   {
@@ -242,7 +271,7 @@ export function PageCollectionWorkspace({
                   },
                   {
                     value: "changes",
-                    label: "Unpublished changes",
+                    label: "Changes not published",
                     count: data?.counts.changes,
                   },
                   {
@@ -258,16 +287,16 @@ export function PageCollectionWorkspace({
                 onQuery={(search) => update({ search })}
               >
                 <label>
-                  Collection
+                  Show
                   <select
                     value={query.collection}
                     onChange={(event) =>
                       update({ collection: event.target.value })
                     }
                   >
-                    <option value="website">This website</option>
-                    <option value="all">All saved pages</option>
-                    <option value="examples">Previous examples</option>
+                    <option value="website">On this website</option>
+                    <option value="all">Everything saved</option>
+                    <option value="examples">Earlier template examples</option>
                   </select>
                 </label>
                 <label>
@@ -297,7 +326,9 @@ export function PageCollectionWorkspace({
                 />{" "}
                 Select all shown
               </label>
-              <span role="status">{selection.size} selected</span>
+              <span role="status">
+                {selection.size > 0 ? `${selection.size} selected` : ""}
+              </span>
               {selection.size > 0 && (
                 <>
                   <button
@@ -331,92 +362,23 @@ export function PageCollectionWorkspace({
             {data && (
               <ul className="page-workspace-rows">
                 {data.items.map((row) => (
-                  <li
+                  <PageCollectionRow
                     key={row.id}
-                    className={
-                      selection.has(row.id)
-                        ? "page-workspace-row is-selected"
-                        : "page-workspace-row"
-                    }
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.title}`}
-                      checked={selection.has(row.id)}
-                      onChange={() => select(row)}
-                      disabled={busy}
-                    />
-                    <div className="page-workspace-identity">
-                      <Link
-                        href={editorHref(row.id)}
-                        onNavigate={(event) => {
-                          if (!canLeave()) event.preventDefault();
-                        }}
-                      >
-                        {row.title}
-                      </Link>
-                      <span className="small muted">
-                        {row.parentId
-                          ? `Under ${row.parentTitle || "a page in another language"} · `
-                          : ""}
-                        {row.isHomepage ? "Homepage · " : ""}/pages/{locale}/
-                        {row.slug}
-                      </span>
-                    </div>
-                    <ContentStatus item={row} />
-                    <span className="small muted">
-                      <UpdatedDate value={row.updatedAt} />
-                    </span>
-                    <div className="cms-actions">
-                      {!row.archived && (
-                        <button
-                          className="text-link"
-                          disabled={busy}
-                          onClick={() => setQuickEdit(row)}
-                        >
-                          Quick edit
-                        </button>
-                      )}
-                      <Link
-                        className="button button-outline button-small"
-                        href={editorHref(row.id)}
-                        onNavigate={(event) => {
-                          if (!canLeave()) event.preventDefault();
-                        }}
-                      >
-                        Edit
-                      </Link>
-                      <ActionsMenu
-                        label={`Actions for ${row.title}`}
-                        disabled={busy}
-                      >
-                        <Link
-                          href={`/admin/website/${row.id}/preview?locale=${locale}`}
-                          target="_blank"
-                        >
-                          Preview saved draft
-                        </Link>
-                        <button onClick={() => void duplicate(row)}>
-                          Duplicate
-                        </button>
-                        {canPublish &&
-                          (row.archived
-                            ? (["restore-archived"] as const)
-                            : (["publish", "unpublish", "archive"] as const)
-                          ).map((action) => (
-                            <button
-                              key={action}
-                              onClick={() => {
-                                setProblem("");
-                                setReview({ action, items: [row] });
-                              }}
-                            >
-                              {labels[action]}
-                            </button>
-                          ))}
-                      </ActionsMenu>
-                    </div>
-                  </li>
+                    row={row}
+                    selected={selection.has(row.id)}
+                    busy={busy}
+                    canPublish={canPublish}
+                    inMenu={menuPageIds.includes(row.id)}
+                    editorHref={editorHref(row.id)}
+                    canLeave={canLeave}
+                    onSelect={() => select(row)}
+                    onQuickEdit={() => setQuickEdit(row)}
+                    onDuplicate={() => void duplicate(row)}
+                    onReview={(action) => {
+                      setProblem("");
+                      setReview({ action, items: [row] });
+                    }}
+                  />
                 ))}
               </ul>
             )}
@@ -471,60 +433,21 @@ export function PageCollectionWorkspace({
             />
           )}
           {review && (
-            <Dialog
-              title={`${labels[review.action]} ${review.items.length} ${noun}`}
-              onClose={() => setReview(undefined)}
-              canClose={() => !busy}
-            >
-              {problem && (
-                <Notice>
-                  {problem}{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReview(undefined);
-                      setSelection(new Map());
-                      setProblem("");
-                      refresh();
-                    }}
-                  >
-                    Clear selection and refresh
-                  </button>
-                </Notice>
-              )}
-              <p>
-                {review.action === "publish"
-                  ? "Visitors will see these exact saved drafts. Unsaved editor changes are not included."
-                  : review.action === "archive"
-                    ? "These items will leave the website in every language. Their history is kept, and they can be restored as private drafts. Child pages move to the top level."
-                    : review.action === "restore-archived"
-                      ? "Restore these items in every language as private drafts. Their previous addresses are kept; nothing is published."
-                      : "These language versions will no longer be public. Saved drafts and history are kept."}
-              </p>
-              <ul>
-                {review.items.map((row) => (
-                  <li key={row.id}>
-                    {row.title} · {row.locale.toUpperCase()}
-                  </li>
-                ))}
-              </ul>
-              <div className="form-actions">
-                <button
-                  className="button button-outline"
-                  disabled={busy}
-                  onClick={() => setReview(undefined)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="button button-accent"
-                  disabled={busy}
-                  onClick={() => void apply()}
-                >
-                  {busy ? "Working…" : labels[review.action]}
-                </button>
-              </div>
-            </Dialog>
+            <PageActionReview
+              action={review.action}
+              items={review.items}
+              noun={noun}
+              busy={busy}
+              problem={problem}
+              onCancel={() => setReview(undefined)}
+              onConfirm={() => void apply()}
+              onReset={() => {
+                setReview(undefined);
+                setSelection(new Map());
+                setProblem("");
+                refresh();
+              }}
+            />
           )}
         </>
       )}
