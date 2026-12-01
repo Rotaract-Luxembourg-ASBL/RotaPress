@@ -154,7 +154,12 @@ update to a release that keeps it in the database moves it, once:
    file, mode 0600, replacing the old one in one step). Until then the running
    update task can still email the owners about this update.
 
-Running it again changes nothing. **Going back:** the release that moves the
+Running it again changes nothing, and email settings added to the file later never
+override the database unless `EMAIL_REPLACE="yes"` is added with them
+([when nobody can sign in](email-setup.md#when-nobody-can-sign-in-because-email-stopped-working)).
+The file is changed only by the update task while it holds the update lock, so an
+update still running (and about to email the owners) keeps its settings.
+**Settings → Updates** shows what the last move did. **Going back:** the release that moves the
 settings also changes the database, so older releases refuse it and going back
 means restoring the backup taken before the update together with the previous
 release ([advanced operation](shared-hosting.md#advanced-operation)). That backup

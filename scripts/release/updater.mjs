@@ -7,7 +7,7 @@ import { layoutOf, pointTo, readCurrent, releaseManifest, requestRestart } from 
 import { readSettings } from "./settings.mjs";
 import { downloadVerified, fetchText, FeedUnavailable, updateFeed } from "./update_feed.mjs";
 import { decideUpdate, readTrustedKeys, UpdateRefused, verifyManifest } from "./update_manifest.mjs";
-import { importEmailSettings } from "./email_import.mjs";
+import { importEmailSettings, moveEmailSettings } from "./email_import.mjs";
 import { notifyOwners } from "./update_notify.mjs";
 import { acquireUpdateLock, readUpdateSettings, takeRequest, writeStatus } from "./update_state.mjs";
 import * as steps from "./update_steps.mjs";
@@ -84,6 +84,7 @@ function dependencies(deps = {}) {
       return { backup, applied };
     },
     send: undefined,
+    moveEmailSettings,
     ...deps,
   };
 }
@@ -128,7 +129,12 @@ export async function runUpdater({ files, releaseRoot, request, deps }) {
   }, 30_000);
   timer.unref();
   try {
-    return await check({ o, lock, files, releaseRoot, forced: request });
+    const result = await check({ o, lock, files, releaseRoot, forced: request });
+    // Email settings still in rotapress.env move into the database only under this
+    // lock: an update run by the previous release may still be waiting for its
+    // health check and needs the file to email the owners about it.
+    await o.moveEmailSettings(files);
+    return result;
   } finally {
     clearInterval(timer);
     lock.release();

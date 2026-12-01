@@ -140,11 +140,13 @@ async function withDatabase(
 }
 
 /**
- * Migrations, the owner's setup claim and, once, the email account from the
- * hosting settings (`sender`): it is saved in the database, encrypted with the
+ * Migrations, the owner's setup claim and the email account from the hosting
+ * settings (`sender`): it is saved in the database, encrypted with the
  * installation's key, and the web process never receives its password or key.
- * Later changes are made in Settings → Email; a saved account from installation
- * is never replaced on restart.
+ * Until owner setup, each start replaces it with the hosting settings; afterwards
+ * the saved account is kept and changed in Settings → Email sending, unless
+ * `replaceSender` (EMAIL_REPLACE=yes, for when nobody can sign in) replaces it
+ * and makes it the account in use.
  */
 export async function prepareHostedDatabase({
   bootstrapUrl,
@@ -152,6 +154,7 @@ export async function prepareHostedDatabase({
   ownerEmail,
   claim,
   sender = null,
+  replaceSender = false,
 }) {
   if (
     !/^[A-Za-z0-9_-]{43}$/u.test(claim ?? "") ||
@@ -178,6 +181,7 @@ export async function prepareHostedDatabase({
         postgresAccess(client),
         hostingKeys(secret).encryption,
         sender,
+        { replacePending: true, replace: replaceSender },
       );
   });
 }

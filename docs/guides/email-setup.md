@@ -156,10 +156,29 @@ Changing email accounts requires the owner's recent sign-in.
 
 Keep a working owner session while changing the sender. If the account in use
 stops working, repair it or switch to another tested account through an existing
-session. If all sessions have expired, repair the account in use (on shared
-hosting, the [owner recovery](shared-hosting.md#recover-owner-access) link goes through the same
-account). The local `recover:owner` command is restricted to development
+session. The local `recover:owner` command is restricted to development
 identities. Never reopen ownership setup as a recovery shortcut.
+
+### When nobody can sign in because email stopped working
+
+Sign-in codes and the [owner recovery](shared-hosting.md#recover-owner-access)
+link go through the account in use, so a changed mailbox password can lock
+everyone out. Whoever can open the hosting account's files can replace the account
+from installation without signing in:
+
+- **Shared hosting:** in File Manager, add the new settings to
+  `rotapress-data/rotapress.env` with the names shown in step 1 (for example
+  `EMAIL_PROVIDER="smtp"`, `EMAIL_FROM_ADDRESS`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USERNAME`, `SMTP_PASSWORD`) and the line `EMAIL_REPLACE="yes"`. Within
+  five minutes the update task saves them over the account set up during
+  installation, makes it the account in use, reads it back and removes all these
+  lines from the file. **Settings → Updates** then says what happened.
+- **Docker hosting:** put the new values in the hosting settings, add
+  `EMAIL_REPLACE=yes`, restart once, then remove `EMAIL_REPLACE`.
+
+Without `EMAIL_REPLACE`, email settings in the file never override the database:
+the update task removes them and keeps the saved account. Before the owner has
+set up the club, the file's settings always replace the saved account.
 
 Update notices from the scheduled task (shared hosting) use the account in use,
 read from the database with the website's account and the encryption key. When

@@ -4,11 +4,10 @@ import { parseArgs } from "node:util";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup, restoreBackup } from "./backup.mjs";
 import { runBackupRequest } from "./backup_task.mjs";
-import { hasEmailSettings, importEmailSettings } from "./email_import.mjs";
+import { importEmailSettings } from "./email_import.mjs";
 import { schemaState } from "./gate.mjs";
 import { recoverOwner } from "./owner_recovery.mjs";
 import { runOwnerRecoveryRequest } from "./owner_recovery_task.mjs";
-import { writeStatus } from "./update_state.mjs";
 import { cronCommand, dataDirectory, dataFiles, readSettings, releaseRoot, updateCommand } from "./settings.mjs";
 import { runUpdater } from "./updater.mjs";
 
@@ -46,25 +45,6 @@ function installed(files) {
   };
 }
 
-/**
- * The scheduled task moves email settings that are still in rotapress.env (an
- * update's activation, a restored older backup) into the database once the
- * database is current, then removes them from the file. Never fails the run;
- * the outcome is kept in update-status.json without values.
- */
-async function moveEmailSettings(files) {
-  if (!existsSync(files.runtime) || !existsSync(files.migrator) || !hasEmailSettings(readSettings(files.runtime))) return;
-  if ((await schemaState(readSettings(files.runtime).DATABASE_URL)) !== "current") return;
-  let result;
-  try {
-    result = await importEmailSettings({ files, migratorUrl: readSettings(files.migrator).MIGRATION_DATABASE_URL });
-  } catch (error) {
-    const own = error instanceof Error && !("code" in error) && !("errno" in error);
-    result = { outcome: "failed", message: own ? error.message : `The email settings could not be moved (${String(error?.code ?? "UNKNOWN")}).` };
-  }
-  writeStatus(files, { emailSettings: { at: new Date().toISOString(), ...result } });
-}
-
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -97,7 +77,6 @@ async function main() {
     if (values.scheduled) await runOwnerRecoveryRequest({ files });
     try {
       result = await runUpdater({ files, releaseRoot, request: values.scheduled ? undefined : { action: "update" } });
-      if (values.scheduled) await moveEmailSettings(files);
     } finally {
       // Then a backup asked for in Settings → Backups, under the same lock.
       if (values.scheduled) await runBackupRequest({ files, release: release() });

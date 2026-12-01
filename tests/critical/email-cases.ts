@@ -202,6 +202,70 @@ export function emailChecks(get: () => Context) {
     ).rejects.toMatchObject({ code: "EMAIL_CONNECTION_ACTIVE" });
   });
 
+  it("C13 email: changing the SMTP server or username of the account in use needs its password again and sends nothing", async () => {
+    const c = get();
+    const { owner, scope } = await c.club();
+    const cipher = new CredentialCipher(randomBytes(32).toString("hex"));
+    const send = vi
+      .fn<
+        (
+          connection: EmailTransportConnection,
+          message: OutgoingEmail,
+        ) => Promise<void>
+      >()
+      .mockResolvedValue(undefined);
+    const settings = new EmailSettingsService(
+      c.db,
+      c.authorization,
+      new EmailDelivery(c.db, cipher, { remoteEnabled: true, send }, null),
+      origin,
+    );
+    const id = randomUUID();
+    const smtp = { host: "smtp.provider.org", port: 587 as const, username: "club" };
+    await c.db.insert(emailConnection).values({
+      id,
+      organizationId: scope.organizationId,
+      source: "installation",
+      name: "Club email",
+      provider: "smtp",
+      senderName: "Club",
+      senderEmail: "hello@example.test",
+      replyTo: "",
+      smtp,
+      secret: cipher.seal(
+        JSON.stringify({ value: "synthetic-password", purpose: "email" }),
+        emailSecretScope(scope.organizationId, id),
+      ),
+      isDefault: true,
+    });
+    const edit = {
+      id,
+      expectedVersion: 1,
+      name: "Club email",
+      provider: "smtp",
+      senderName: "Club",
+      senderEmail: "hello@example.test",
+      replyTo: "",
+    };
+    // The saved password must never be tried against another server or account.
+    for (const changed of [
+      { ...smtp, host: "smtp.elsewhere.org" },
+      { ...smtp, username: "someone-else" },
+    ])
+      await expect(
+        settings.saveConnection(owner, { ...edit, smtp: changed }),
+      ).rejects.toMatchObject({ code: "EMAIL_SECRET_REQUIRED" });
+    await expect(
+      settings.saveConnection(owner, { ...edit, provider: "resend", smtp: null }),
+    ).rejects.toMatchObject({ code: "EMAIL_SECRET_REQUIRED" });
+    expect(send).not.toHaveBeenCalled();
+    const [unchanged] = await c.db
+      .select()
+      .from(emailConnection)
+      .where(eq(emailConnection.id, id));
+    expect(unchanged).toMatchObject({ smtp, version: 1, isDefault: true });
+  });
+
   it("C13 email: keeps protected content, escapes templates and rejects injected headers or unknown variables", () => {
     const template = {
       ...emailTemplateCatalogue.calendar_update.defaults,

@@ -343,6 +343,17 @@ export function UpdateSettings({
             : []),
         ]}
       />
+      {data.emailSettings &&
+        (data.emailSettings.outcome === "failed" ||
+          now - Date.parse(data.emailSettings.at) <
+            14 * 24 * 60 * 60_000) && (
+          <Notice
+            kind={data.emailSettings.outcome === "failed" ? "error" : "info"}
+          >
+            Email settings in rotapress.env ({ago(data.emailSettings.at, now)}):{" "}
+            {data.emailSettings.message}
+          </Notice>
+        )}
       {data.signing === false && (
         <Notice kind="info">
           This version of RotaPress cannot update itself yet. Automatic updates

@@ -64,9 +64,12 @@ preview work. See [visual-preview isolation](../guides/automation-preview.md#run
 
 The supervisor saves this email account in the database on start, encrypted with
 the derived encryption key, and passes neither its password nor its key to the
-web and jobs processes. It does so once: when an account from installation is
-already saved, later starts keep it, so changes are made in **Settings → Email
-sending**, not here.
+web and jobs processes. Until the owner has set up the club, each start replaces
+it with these settings, so correct them here and restart. Afterwards the saved
+account is kept and changed in **Settings → Email sending**. If nobody can sign
+in because that account stopped working, put the new details here, add
+`EMAIL_REPLACE=yes`, restart once (the account from installation is replaced and
+used again), then remove `EMAIL_REPLACE`.
 
 The assistant generates settings for Compose. For another container platform,
 run `node scripts/host.mjs configure` to generate private settings without

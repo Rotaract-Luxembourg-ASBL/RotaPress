@@ -16,7 +16,7 @@ import { openEmailSecret, sealEmailSecret } from "./credential_envelope.mjs";
 
 /** Settings-file keys that held the sender before it moved into the database. */
 export const emailSettingKeys = ["EMAIL_PROVIDER", "EMAIL_FROM_NAME", "EMAIL_FROM_ADDRESS", "EMAIL_REPLY_TO",
-  "RESEND_API_KEY", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_SECURITY"];
+  "RESEND_API_KEY", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_SECURITY", "EMAIL_REPLACE"];
 
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 export const singleLine = (value, max) =>
@@ -41,6 +41,9 @@ export const validSenderEmail = (value) => email.test(value) && value.length <= 
 export function senderProblems(sender) {
   const problems = [];
   if (!singleLine(sender.senderName, 100)) problems.push("Enter the sender name (up to 100 characters).");
+  // The website's limit for a saved password or key (email_schemas.ts): 200 characters and 256 bytes.
+  if (typeof sender.secret === "string" && Buffer.byteLength(sender.secret, "utf8") > 256)
+    problems.push("Use a password or API key of at most 256 bytes.");
   if (!validSenderEmail(sender.senderEmail)) problems.push("Enter the verified sender email address of your email service.");
   if (sender.replyTo && !validSenderEmail(sender.replyTo)) problems.push("Enter a valid reply-to address.");
   if (sender.provider === "smtp") {
@@ -139,16 +142,19 @@ function rowSender(key, row) {
 
 /**
  * Saves the installation's sender as an email account. Before owner setup it has
- * no organization and is the one in use; `replacePending` (the installer's own
- * retry, which seals with a new key) replaces such a row. Once the club exists it
- * joins the club's accounts, in use only when no other account is. A sender from
- * installation that is already saved is kept: the import runs once.
+ * no organization and is the one in use; `replacePending` (an installer retry,
+ * which seals with a new key, or an import before setup) replaces such a row.
+ * Once the club exists it joins the club's accounts, in use only when no other
+ * account is, and an account from installation that is already saved is kept:
+ * the import runs once. `replace` (the owner's explicit EMAIL_REPLACE="yes" in
+ * rotapress.env, for when nobody can sign in) overwrites the account from
+ * installation with these details and makes it the account in use.
  * @param {ReturnType<typeof mariaDbAccess>} db
  * @param {string} key the installation's INTEGRATION_ENCRYPTION_KEY
  * @param {Sender} sender
- * @returns {Promise<{ id: string, created: boolean, inUse: boolean }>}
+ * @returns {Promise<{ id: string, action: "created" | "kept" | "replaced", inUse: boolean }>}
  */
-export async function saveInstallationSender(db, key, sender, { replacePending = false } = {}) {
+export async function saveInstallationSender(db, key, sender, { replacePending = false, replace = false } = {}) {
   if (senderProblems(sender).length) throw new Error("The email account is incomplete.");
   return db.transaction(async () => {
     const [installation] = await db.query(`SELECT organization_id FROM ${db.installation} WHERE id = 1 FOR UPDATE`);
@@ -157,9 +163,23 @@ export async function saveInstallationSender(db, key, sender, { replacePending =
     const scope = organizationId ? "organization_id = ?" : "organization_id IS NULL";
     const scopeParams = organizationId ? [organizationId] : [];
     const existing = await db.query(`SELECT id, is_default FROM ${db.table} WHERE ${scope} AND source = 'installation'`, scopeParams);
-    if (existing.length && !(replacePending && !organizationId))
-      return { id: String(existing[0].id), created: false, inUse: truthy(existing[0].is_default) };
+    const smtp = sender.smtp ? JSON.stringify(sender.smtp) : null;
+    if (organizationId && existing.length && replace) {
+      const id = String(existing[0].id);
+      await db.query(`UPDATE ${db.table} SET is_default = FALSE, version = version + 1 WHERE organization_id = ? AND is_default AND id <> ?`,
+        [organizationId, id]);
+      await db.query(
+        `UPDATE ${db.table} SET provider = ?, sender_name = ?, sender_email = ?, reply_to = ?, smtp = ?, secret = ?, is_default = TRUE,
+           verified_at = NULL, version = version + 1 WHERE id = ?`,
+        [sender.provider, sender.senderName, sender.senderEmail, sender.replyTo ?? "", smtp,
+          sealEmailSecret(key, sender.secret, organizationId, id), id]);
+      return { id, action: "replaced", inUse: true };
+    }
+    if (existing.length && !(organizationId === null && (replacePending || replace)))
+      return { id: String(existing[0].id), action: "kept", inUse: truthy(existing[0].is_default) };
     if (existing.length) await db.query(`DELETE FROM ${db.table} WHERE organization_id IS NULL`);
+    if (organizationId && replace)
+      await db.query(`UPDATE ${db.table} SET is_default = FALSE, version = version + 1 WHERE organization_id = ? AND is_default`, [organizationId]);
     const inUse = organizationId
       ? !(await db.query(`SELECT id FROM ${db.table} WHERE organization_id = ? AND is_default`, [organizationId])).length
       : true;
@@ -168,10 +188,20 @@ export async function saveInstallationSender(db, key, sender, { replacePending =
       `INSERT INTO ${db.table} (id, organization_id, source, name, provider, sender_name, sender_email, reply_to, smtp, secret, is_default, version)
        VALUES (?, ?, 'installation', ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [id, organizationId, "Club email", sender.provider, sender.senderName, sender.senderEmail, sender.replyTo ?? "",
-        sender.smtp ? JSON.stringify(sender.smtp) : null, sealEmailSecret(key, sender.secret, organizationId, id), inUse],
+        smtp, sealEmailSecret(key, sender.secret, organizationId, id), inUse],
     );
-    return { id, created: true, inUse };
+    return { id, action: existing.length || replace ? "replaced" : "created", inUse };
   });
+}
+
+/** Whether a saved account's password or key opens with this installation's key. */
+export async function savedSenderReadable(db, key, id) {
+  const [row] = await db.query(`SELECT ${columns} FROM ${db.table} WHERE id = ?`, [id]);
+  try {
+    return Boolean(row && rowSender(key, row));
+  } catch {
+    return false;
+  }
 }
 
 /**

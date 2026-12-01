@@ -56,6 +56,15 @@ const statusSchema = z.object({
     })
     .nullable()
     .optional(),
+  // Email settings found in rotapress.env and moved into the database (email_import.mjs).
+  emailSettings: z
+    .object({
+      at: z.iso.datetime(),
+      outcome: z.enum(["imported", "kept", "replaced", "removed", "failed"]),
+      message: text(600),
+    })
+    .nullable()
+    .optional(),
 });
 export type UpdateStatus = z.infer<typeof statusSchema>;
 

@@ -21,8 +21,9 @@ async function saveLocalSender(migrationUrl, runtimeConfig) {
   await client.connect();
   try {
     if (!(await client.query("SELECT 1 FROM club.installation WHERE id = 1")).rowCount) return;
-    const saved = await saveInstallationSender(postgresAccess(client), runtimeConfig.INTEGRATION_ENCRYPTION_KEY, sender);
-    if (saved.created) console.log("The email account from .env.local is saved in the database; change it later in Settings, Email sending.");
+    const saved = await saveInstallationSender(postgresAccess(client), runtimeConfig.INTEGRATION_ENCRYPTION_KEY, sender,
+      { replacePending: true, replace: runtimeConfig.EMAIL_REPLACE === "yes" });
+    if (saved.action !== "kept") console.log("The email account from .env.local is saved in the database; change it later in Settings, Email sending.");
   } finally {
     await client.end();
   }

@@ -70,6 +70,7 @@ async function main() {
     ownerEmail: process.env.ROTAPRESS_OWNER_EMAIL,
     claim: process.env.ROTAPRESS_SETUP_CLAIM,
     sender: email.sender,
+    replaceSender: process.env.EMAIL_REPLACE === "yes",
   });
   if (stopping) return;
   for (const directory of [

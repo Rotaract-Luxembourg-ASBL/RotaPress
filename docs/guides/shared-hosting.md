@@ -202,7 +202,8 @@ page can email a new one, without Terminal and without installing again:
 
 The page shows the same confirmation for any address, so it never reveals the
 owner email. The link goes only to the owner email recorded by the installer,
-through the email account saved during installation; it is never shown on the
+through the email account saved during installation (if that account stopped
+working, see [when nobody can sign in](email-setup.md#when-nobody-can-sign-in-because-email-stopped-working)); it is never shown on the
 page or written to logs. A new link stops every earlier one from working, and
 `rotapress-data/setup-link.txt` then holds a note instead of the old link. Setup
 still needs the owner to verify that email address.
@@ -304,8 +305,8 @@ passwords (`INTEGRATION_ENCRYPTION_KEY`). The email accounts, including the one
 set up during installation, are in the database copy with their passwords and API
 keys encrypted; the download includes that key because a restored website must
 read them to send sign-in codes. Backups taken before email accounts moved into
-the database hold the email password in their settings instead; a restore moves it
-into the database on the next run of the update task. It also holds the scheduled-jobs key, which a
+the database hold the email password in their settings instead; `restore` moves it
+into the database right away and removes it from the restored settings. It also holds the scheduled-jobs key, which a
 [restore](#advanced-operation) reuses. It leaves out everyone's sign-in sessions,
 sign-in codes and connection tokens and Google's tokens for linked accounts, so
 members sign in again after a restore; it also leaves out the database passwords

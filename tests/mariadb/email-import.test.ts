@@ -7,7 +7,7 @@ import type { Connection } from "mysql2/promise";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openEmailSecret, sealEmailSecret } from "../../scripts/release/credential_envelope.mjs";
 import { emailSettingKeys } from "../../scripts/release/email_accounts.mjs";
-import { checkEmailSettings, importEmailSettings, withoutEmailSettings } from "../../scripts/release/email_import.mjs";
+import { checkEmailSettings, importEmailSettings, moveEmailSettings, withoutEmailSettings } from "../../scripts/release/email_import.mjs";
 import { notifyOwners } from "../../scripts/release/update_notify.mjs";
 import { emailSenderInUse } from "../../scripts/release/update_steps.mjs";
 import { dataFiles, envText } from "../../scripts/release/settings.mjs";
@@ -137,6 +137,78 @@ describe("M08 email settings move from rotapress.env into the database", () => {
     runtime({ APP_URL: legacy.APP_URL, EMAIL_PROVIDER: "disabled", EMAIL_REMOTE_DELIVERY_ENABLED: "false" });
     expect(await importEmailSettings({ files, migratorUrl: targets.migrator })).toEqual({ outcome: "removed" });
     expect(settings()).not.toHaveProperty("EMAIL_PROVIDER");
+  });
+
+  it("EMAIL_REPLACE=\"yes\" replaces the account from installation, makes it the one in use, and leaves the file clean", async () => {
+    const organizationId = await club();
+    runtime(legacy);
+    expect(await importEmailSettings({ files, migratorUrl: targets.migrator })).toEqual({ outcome: "imported" });
+    const [installed] = await accounts();
+    // The owner then chose another account, which later stopped working.
+    const chosen = randomUUID();
+    await migrator.query(
+      `INSERT INTO email_connection (id, organization_id, name, provider, sender_name, sender_email, secret, is_default, verified_at)
+       VALUES (?, ?, 'Chosen', 'resend', 'Club', 'news@club.example.org', ?, FALSE, UTC_TIMESTAMP(3))`,
+      [chosen, organizationId, sealEmailSecret(key, `re_${randomBytes(16).toString("hex")}`, organizationId, chosen)]);
+    await migrator.query("UPDATE email_connection SET is_default = (id = ?)", [chosen]);
+    // Without the marker, settings in the file never override the database.
+    const rotated = `rotated-${randomBytes(8).toString("hex")}`;
+    runtime({ ...legacy, SMTP_PASSWORD: rotated });
+    expect(await importEmailSettings({ files, migratorUrl: targets.migrator })).toEqual({ outcome: "kept" });
+    expect(openEmailSecret(key, (await accounts()).find((row) => row.id === installed!.id)!.secret, organizationId, installed!.id)).toBe(password);
+    // With it, the owner gets back in without signing in first.
+    runtime({ ...legacy, SMTP_PASSWORD: rotated, EMAIL_REPLACE: "yes" });
+    expect(await importEmailSettings({ files, migratorUrl: targets.migrator, keepSettings: true })).toEqual({ outcome: "kept" });
+    expect(settings().EMAIL_REPLACE).toBe("yes");
+    expect(await importEmailSettings({ files, migratorUrl: targets.migrator })).toEqual({ outcome: "replaced" });
+    const after = await accounts();
+    expect(after).toHaveLength(2);
+    const replaced = after.find((row) => row.id === installed!.id)!;
+    expect(replaced).toMatchObject({ source: "installation", isDefault: 1 });
+    expect(after.find((row) => row.id === chosen)).toMatchObject({ isDefault: 0 });
+    expect(openEmailSecret(key, replaced.secret, organizationId, replaced.id)).toBe(rotated);
+    expect(emailSettingKeys.filter((name) => name in settings())).toEqual([]);
+    expect(await emailSenderInUse(targets.runtime, key)).toMatchObject({ id: installed!.id, secret: rotated });
+  });
+
+  it("before owner setup the file's settings replace the saved account; a saved account the key cannot open is never stripped", async () => {
+    await migrator.query("INSERT INTO installation (id, nominated_email, claim_hash, claim_expires_at) VALUES (1, 'owner@club.example.org', ?, DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR))",
+      ["c".repeat(64)]);
+    runtime(legacy);
+    await importEmailSettings({ files, migratorUrl: targets.migrator });
+    const changed = `changed-${randomBytes(8).toString("hex")}`;
+    runtime({ ...legacy, SMTP_PASSWORD: changed });
+    expect(await importEmailSettings({ files, migratorUrl: targets.migrator })).toEqual({ outcome: "replaced" });
+    expect(await accounts()).toHaveLength(1);
+    expect(await emailSenderInUse(targets.runtime, key)).toMatchObject({ secret: changed });
+
+    // After setup, with a key that cannot open the saved account, the file is the only copy: keep it.
+    const organizationId = randomUUID();
+    await migrator.query("INSERT INTO organization (id, name) VALUES (?, 'Synthetic Club')", [organizationId]);
+    await migrator.query("UPDATE installation SET organization_id = ?, completed_at = UTC_TIMESTAMP(3), claim_hash = NULL, claim_expires_at = NULL", [organizationId]);
+    await migrator.query("UPDATE email_connection SET organization_id = ?", [organizationId]);
+    runtime({ ...legacy, INTEGRATION_ENCRYPTION_KEY: "d".repeat(64) });
+    const before = readFileSync(files.runtime, "utf8");
+    await expect(importEmailSettings({ files, migratorUrl: targets.migrator })).rejects.toThrow("EMAIL_REPLACE");
+    expect(readFileSync(files.runtime, "utf8")).toBe(before);
+  });
+
+  it("refuses a password or key the website could not save (over 256 bytes) before anything changes", async () => {
+    await club();
+    runtime({ ...legacy, SMTP_PASSWORD: "é".repeat(150) });
+    expect(() => checkEmailSettings(files)).toThrow("256 bytes");
+    expect(await accounts()).toHaveLength(0);
+  });
+
+  it("records each move for Settings → Updates without any value from the file", async () => {
+    await club();
+    writeFileSync(files.migrator, envText({ MIGRATION_DATABASE_URL: targets.migrator }));
+    runtime(legacy);
+    expect(await moveEmailSettings(files)).toMatchObject({ outcome: "imported" });
+    const status = JSON.parse(readFileSync(files.updateStatus, "utf8"));
+    expect(status.emailSettings).toMatchObject({ outcome: "imported", message: expect.stringContaining("now saved in the database") });
+    expect(JSON.stringify(status)).not.toContain(password);
+    expect(await moveEmailSettings(files)).toBeNull();
   });
 
   it("keeps the operator's other lines exactly", () => {

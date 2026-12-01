@@ -286,8 +286,15 @@ describe("M08 automatic updates", () => {
     expect(finishDatabase).toHaveBeenCalledOnce();
     const held = acquireUpdateLock(files);
     expect(held).not.toBeNull();
-    expect((await run()).outcome).toBe("busy");
+    // Email settings still in rotapress.env move only under the lock: a busy run
+    // (the previous release still waiting for its update's health check) leaves
+    // the file, which that run needs to email the owners.
+    const moveEmailSettings = vi.fn(async () => null);
+    expect((await run({ moveEmailSettings })).outcome).toBe("busy");
+    expect(moveEmailSettings).not.toHaveBeenCalled();
     held?.release();
+    await run({ moveEmailSettings });
+    expect(moveEmailSettings).toHaveBeenCalledOnce();
   });
 
   it("refuses to update without a trusted key or the application folder, then checks at once when both are there", async () => {
