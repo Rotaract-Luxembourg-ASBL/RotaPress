@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { thankYouLimit } from "../../src/features/forms/SubmissionIntake";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { user } from "@schema/auth";
@@ -624,10 +625,12 @@ describe("C05 forms versions, private responses and durable notifications", () =
   it("C05 emails the visitor the confirmation message, never the answers, while the form asks for it", async () => {
     const { owner } = await installedClub();
     const published = await contact(owner);
+    // A fresh address: the hourly limit per address outlives a test run.
+    const address = `visitor-${randomUUID()}@example.test`;
     // The visitor may also be on the team's list: both emails are kept apart.
     expect(
       await forms.updateSettings(owner, published.id, {
-        recipients: ["visitor@example.test"],
+        recipients: [address],
         retentionDays: null,
         thankYou: true,
       }),
@@ -635,21 +638,21 @@ describe("C05 forms versions, private responses and durable notifications", () =
     // A client that predates the setting changes nothing by leaving it out.
     expect(
       await forms.updateSettings(owner, published.id, {
-        recipients: ["visitor@example.test"],
+        recipients: [address],
         retentionDays: null,
       }),
     ).toMatchObject({ thankYou: true });
     const receipt = await submissions.submit(null, published.id, {
       versionId: published.versionId,
       requestId: randomUUID(),
-      answers: { ...contactAnswers, email: "Visitor@Example.test" },
+      answers: { ...contactAnswers, email: address.toUpperCase() },
     });
     const detail = await submissions.detail(owner, receipt.id);
     expect(
       detail.delivery.map((job) => [job.kind, job.recipient]).sort(),
     ).toEqual([
-      ["alert", "visitor@example.test"],
-      ["thank_you", "visitor@example.test"],
+      ["alert", address],
+      ["thank_you", address],
     ]);
     // The summary counts alerts to the team only.
     expect(detail.notifications).toMatchObject({ pending: 1 });
@@ -672,10 +675,10 @@ describe("C05 forms versions, private responses and durable notifications", () =
       "http://127.0.0.1:3000",
     );
     expect(await runner.runBatch()).toMatchObject({ processed: 2, sent: 2 });
-    expect(alerts).toEqual(["visitor@example.test"]);
+    expect(alerts).toEqual([address]);
     expect(thanks).toEqual([
       {
-        to: "visitor@example.test",
+        to: address,
         subject: published.definition.title,
         body: published.definition.successMessage,
       },
@@ -686,10 +689,10 @@ describe("C05 forms versions, private responses and durable notifications", () =
     const next = await submissions.submit(null, published.id, {
       versionId: published.versionId,
       requestId: randomUUID(),
-      answers: contactAnswers,
+      answers: { ...contactAnswers, email: address },
     });
     await forms.updateSettings(owner, published.id, {
-      recipients: ["visitor@example.test"],
+      recipients: [address],
       retentionDays: null,
       thankYou: false,
     });
@@ -740,5 +743,18 @@ describe("C05 forms versions, private responses and durable notifications", () =
       answers: { name: "Synthetic visitor", message: "No address given" },
     });
     expect((await submissions.detail(owner, silent.id)).delivery).toEqual([]);
+
+    // One address gets a few thank-yous an hour; later responses are still saved.
+    const flooded = `flooded-${randomUUID()}@example.test`;
+    const kinds: number[] = [];
+    for (let attempt = 0; attempt < thankYouLimit.max + 1; attempt++) {
+      const saved = await submissions.submit(null, published.id, {
+        versionId: published.versionId,
+        requestId: randomUUID(),
+        answers: { ...contactAnswers, email: flooded },
+      });
+      kinds.push((await submissions.detail(owner, saved.id)).delivery.length);
+    }
+    expect(kinds).toEqual([1, 1, 1, 0]);
   });
 });
