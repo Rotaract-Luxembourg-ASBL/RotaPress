@@ -325,7 +325,7 @@
   cursor: pointer;
 }
 .forms-rating input:checked + span {
-  color: #fff;
+  color: var(--accent-foreground, #fff);
   background: var(--club-accent);
   border-color: var(--club-accent);
 }

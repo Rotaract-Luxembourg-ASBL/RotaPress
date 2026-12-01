@@ -166,6 +166,12 @@ export function applyQuestionChange(
   if (previous.options.length === next.options.length && changed.length === 1) {
     const from = previous.options[changed[0]];
     const to = next.options[changed[0]];
+    // An emptied choice would leave its condition pointing at nothing, and the
+    // next text typed would silently take the condition over.
+    if (!to.trim() && choicesInUse(previous, fields).has(from))
+      return {
+        problem: `The choice ${quoted(from)} decides whether ${names} is shown or required. Type its new wording over it, or change that condition first.`,
+      };
     updated = updated.map((field) => ({
       ...field,
       condition:

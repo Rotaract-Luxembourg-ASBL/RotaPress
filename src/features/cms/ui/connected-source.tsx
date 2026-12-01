@@ -33,7 +33,7 @@ export function ConnectedSource({
   const destination = enabled
     ? href
     : capabilities.includes("integrations.manage")
-      ? "/admin/integrations"
+      ? "/admin/settings/features"
       : undefined;
   return (
     <section

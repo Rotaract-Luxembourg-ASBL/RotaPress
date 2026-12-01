@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import type { GoogleAuthSettings } from "@/core/auth/google_auth_schemas";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
-import type { AutomationAvailabilityState } from "@/integrations/automation/availability_schemas";
-import type { EmailWorkspace } from "@/integrations/email/email_schemas";
-import type { LumaAvailabilityDto } from "@/integrations/luma/luma_schemas";
+import {
+  appStatusTones,
+  appStatusWords,
+  appsInUse,
+  emailStatus,
+  googleStatus,
+  type AppStatus,
+} from "@/integrations/ui/app-registry";
+import { useAppSignals } from "@/integrations/ui/use-app-signals";
 import { useCurrentUser } from "./admin-shell";
 import { useResource } from "./api";
 import { StatusBadge } from "./collection";
@@ -24,28 +29,14 @@ type Row = {
   state?: State;
 };
 
-const on: State = { text: "On", tone: "success" };
-const off: State = { text: "Off", tone: "neutral" };
-
-/** How email is being sent, in the words the Email sending page uses. */
-export function emailState(data: EmailWorkspace | undefined): State {
-  if (!data) return undefined;
-  const selected = data.connections.find((item) => item.isDefault);
-  if (selected)
-    return data.remoteEnabled
-      ? { text: "Ready", tone: "success" }
-      : { text: "Sending is off", tone: "warning" };
-  return data.developmentCapture
-    ? { text: "Test mode", tone: "neutral" }
-    : { text: "Needs setup", tone: "warning" };
-}
-
-export function googleState(data: GoogleAuthSettings | undefined): State {
-  if (!data) return undefined;
-  if (data.enabled) return on;
-  return data.configured
-    ? { text: "Saved, off", tone: "neutral" }
-    : { text: "Not set up", tone: "neutral" };
+/** An app's state in the words and colour the Settings home uses. */
+function appState(status: AppStatus | undefined): State {
+  return status
+    ? {
+        text: status.text ?? appStatusWords[status.kind],
+        tone: appStatusTones[status.kind],
+      }
+    : undefined;
 }
 
 function SettingsGroup({ title, rows }: { title: string; rows: Row[] }) {
@@ -85,18 +76,7 @@ export function SettingsHome() {
   const me = useCurrentUser();
   const settings = me.capabilities.includes("settings.manage");
   const apps = me.capabilities.includes("integrations.manage");
-  const email = useResource<EmailWorkspace>(
-    apps ? "/api/admin/integrations/email" : null,
-  );
-  const google = useResource<GoogleAuthSettings>(
-    apps ? "/api/admin/integrations/google" : null,
-  );
-  const luma = useResource<LumaAvailabilityDto>(
-    apps ? "/api/admin/integrations/luma" : null,
-  );
-  const automation = useResource<{ items: AutomationAvailabilityState[] }>(
-    apps ? "/api/admin/integrations/automation/availability" : null,
-  );
+  const signals = useAppSignals();
   // Updates and backups exist only for prebuilt releases on shared Node hosting.
   const updates = useResource<UpdateWorkspace>(
     settings ? "/api/admin/settings/updates" : null,
@@ -104,12 +84,8 @@ export function SettingsHome() {
   const backups = useResource<BackupWorkspace>(
     settings ? "/api/admin/settings/backup" : null,
   );
-  const transport = (kind: "mcp" | "rest"): State => {
-    const item = automation.data?.items.find((entry) => entry.kind === kind);
-    return item ? (item.enabled ? on : off) : undefined;
-  };
   const features = Object.values(me.features);
-  const sender = email.data?.connections.find(
+  const sender = signals.email?.connections.find(
     (item) => item.isDefault,
   )?.senderEmail;
   const update = updates.data?.supported ? updates.data : undefined;
@@ -121,8 +97,8 @@ export function SettingsHome() {
       />
       {!settings && !apps && (
         <Notice kind="info">
-          Only an owner or administrator can change settings. Ask one of them
-          if something here needs to change.
+          Only an owner or administrator can change settings. Ask one of them if
+          something here needs to change.
         </Notice>
       )}
       <div className="settings-home">
@@ -142,7 +118,7 @@ export function SettingsHome() {
             ...(apps
               ? [
                   {
-                    href: "/admin/integrations",
+                    href: "/admin/settings/features",
                     label: "Features",
                     description:
                       "Turn Events, Forms, Calendar and Projects on or off",
@@ -194,7 +170,7 @@ export function SettingsHome() {
                       ? `Emails are sent from ${sender}`
                       : "Who your emails come from and how they look",
                     icon: "mail",
-                    state: emailState(email.data),
+                    state: appState(emailStatus(signals.email)),
                   },
                 ]
               : []
@@ -220,42 +196,30 @@ export function SettingsHome() {
                     label: "Google sign-in",
                     description: "Let people sign in with their Google account",
                     icon: "user" as const,
-                    state: googleState(google.data),
+                    state: appState(googleStatus(signals.google)),
                   },
                 ]
               : []),
           ]}
         />
         <SettingsGroup
-          title="Connect other apps"
+          title="Apps"
           rows={
             apps
               ? [
                   {
-                    href: "/admin/integrations/luma",
-                    label: "Luma",
-                    description: "Registration links and guests from Luma",
-                    icon: "ticket",
-                    state: luma.data
-                      ? luma.data.enabled
-                        ? on
-                        : off
-                      : undefined,
-                  },
-                  {
-                    href: "/admin/integrations/mcp",
-                    label: "AI assistants",
+                    href: "/admin/integrations",
+                    label: "Apps",
                     description:
-                      "Let ChatGPT, Claude or another assistant help with your content",
-                    icon: "spark",
-                    state: transport("mcp"),
-                  },
-                  {
-                    href: "/admin/integrations/rest",
-                    label: "Other apps (API)",
-                    description: "Access keys for scripts and other software",
+                      "Luma, AI assistants (MCP), calendar sync and more",
                     icon: "plug",
-                    state: transport("rest"),
+                    // Counted once every app's state has loaded, so it never jumps.
+                    state: signals.loaded
+                      ? {
+                          text: `${appsInUse(signals)} in use`,
+                          tone: "neutral",
+                        }
+                      : undefined,
                   },
                 ]
               : []

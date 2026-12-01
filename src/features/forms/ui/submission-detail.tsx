@@ -9,6 +9,7 @@ import { submissionStatuses, type SubmissionStatus } from "../form_schemas";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
+import { alertStatusNames, responseStatusNames } from "./response-status";
 
 function Detail({
   initial,
@@ -64,7 +65,7 @@ function Detail({
   async function remove() {
     if (
       !window.confirm(
-        "Permanently delete this submission and its notification records? This cannot be undone.",
+        "Permanently delete this response and its email alert records? This cannot be undone.",
       )
     )
       return;
@@ -99,8 +100,8 @@ function Detail({
       ).length;
       setMessage(
         queued > 0
-          ? `${queued} notifications are queued for delivery.`
-          : "No failed notification matches the current recipients. Review the form's notification settings.",
+          ? `${queued} email ${queued === 1 ? "alert is" : "alerts are"} waiting to be sent again.`
+          : "None of the failed alerts is for someone still on this form's list. Check who is alerted in the form's Settings.",
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -112,7 +113,7 @@ function Detail({
   return (
     <>
       <PageHeading
-        eyebrow={`Submission · version ${submission.versionNumber}`}
+        eyebrow="Response"
         title={submission.formTitle}
         description={`Received ${new Date(submission.receivedAt).toLocaleString()}`}
       >
@@ -136,10 +137,10 @@ function Detail({
       {message && <Notice kind="success">{message}</Notice>}
       <div className="forms-workspace">
         <section className="panel">
-          <h2>Submitted answers</h2>
+          <h2>Answers</h2>
           <p className="field-help">
-            Field labels and consent wording are preserved from the published
-            version used for this submission.
+            Questions and consent wording are shown as they were when this was
+            sent (version {submission.versionNumber} of the form).
           </p>
           {submission.applicant && (
             <div className="forms-notification-state">
@@ -149,8 +150,8 @@ function Detail({
               </p>
               <p>
                 Membership at submission:{" "}
-                {submission.membershipStatus ?? "pending"}. Changing this
-                submission’s review status does not approve membership.
+                {submission.membershipStatus ?? "pending"}. Changing the status
+                of this response does not approve membership.
               </p>
               <Link href="/admin/members" className="text-link">
                 Review membership separately
@@ -188,7 +189,7 @@ function Detail({
                   >
                     {submissionStatuses.map((value) => (
                       <option key={value} value={value}>
-                        {value}
+                        {responseStatusNames[value]}
                       </option>
                     ))}
                   </select>
@@ -203,7 +204,7 @@ function Detail({
                 </button>
               </>
             ) : (
-              <p>Status: {submission.status}</p>
+              <p>Status: {responseStatusNames[submission.status]}</p>
             )}
             {canManage && form?.kind !== "registration" && (
               <button
@@ -212,13 +213,13 @@ function Detail({
                 disabled={busy}
                 onClick={remove}
               >
-                Delete submission permanently
+                Delete response permanently
               </button>
             )}
           </section>
           <section className="panel form-stack">
             <div className="forms-actions forms-between">
-              <h2>Notifications</h2>
+              <h2>Email alerts to your team</h2>
               <button
                 type="button"
                 className="inline-button"
@@ -229,33 +230,29 @@ function Detail({
               </button>
             </div>
             <p className="field-help">
-              The submission is saved independently of email delivery. Sent
-              means accepted by the configured mail server.
+              The response is saved even when an alert cannot be sent. Sent
+              means your mail server accepted it.
             </p>
             {submission.delivery.length === 0 ? (
-              <p>No email notification was requested for this submission.</p>
+              <p>Nobody was set to be alerted when this response arrived.</p>
             ) : (
               <ul className="forms-delivery-list">
                 {submission.delivery.map((delivery) => (
                   <li key={delivery.id}>
                     <strong>{delivery.recipient}</strong>
                     <span>
-                      {delivery.status} · {delivery.attempts}{" "}
-                      {delivery.attempts === 1 ? "attempt" : "attempts"}
+                      {alertStatusNames[delivery.status]} · {delivery.attempts}{" "}
+                      {delivery.attempts === 1 ? "try" : "tries"}
                     </span>
                     {delivery.lastErrorCode && (
                       <span className="field-help">
-                        Delivery error: {delivery.lastErrorCode}
+                        Reason code: {delivery.lastErrorCode}
                       </span>
                     )}
                     {delivery.sentAt && (
                       <span className="field-help">
                         Sent {new Date(delivery.sentAt).toLocaleString()}
                       </span>
-                    )}
-                    {(delivery.status === "pending" ||
-                      delivery.status === "processing") && (
-                      <span className="field-help">Queued for delivery</span>
                     )}
                   </li>
                 ))}
@@ -271,7 +268,7 @@ function Detail({
                   disabled={busy}
                   onClick={retry}
                 >
-                  Retry failed notifications
+                  Send failed alerts again
                 </button>
               )}
           </section>
@@ -296,9 +293,7 @@ function LoadedDetail({
   if (error) return <Notice>{error}</Notice>;
   if (!data) return <Loading />;
   if (data.formId !== formId)
-    return (
-      <Notice>This submission does not belong to the selected form.</Notice>
-    );
+    return <Notice>This response does not belong to the selected form.</Notice>;
   return <Detail initial={data} formId={formId} reload={reload} />;
 }
 

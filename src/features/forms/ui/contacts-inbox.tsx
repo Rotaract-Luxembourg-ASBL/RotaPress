@@ -10,8 +10,12 @@ import { submissionStatuses } from "../form_schemas";
 import { useInboxPage } from "./use-inbox-page";
 import { InboxMessagePanel } from "./inbox-message-panel";
 import { InboxSourcePicker } from "./inbox-source-picker";
+import { ExportResponsesButton } from "./export-responses";
+import {
+  responseStatusNames as statusNames,
+  responseStatusTone,
+} from "./response-status";
 
-const statusNames = { new: "New", reviewing: "In progress", closed: "Closed" };
 const purposeNames: Record<string, string> = {
   contact: "Website enquiries",
   membership: "Membership applications",
@@ -42,6 +46,7 @@ export function ContactsInbox() {
   );
   const [selectionRequest, setSelectionRequest] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
+  const [exportError, setExportError] = useState<string>();
   const responseButtons = useRef(new Map<string, HTMLButtonElement>());
   const focusOnReturn = useRef<string | null>(null);
   const filters = new URLSearchParams({ q: query, page: String(page) });
@@ -265,6 +270,18 @@ export function ContactsInbox() {
                 View all forms
               </button>
             )}
+            {formId && user.capabilities.includes("submissions.export") && (
+              <ExportResponsesButton
+                formId={formId}
+                // The spreadsheet follows the status and dates chosen here.
+                filters={() => ({
+                  status: status || undefined,
+                  after: after ? `${after}T00:00:00.000Z` : undefined,
+                  before: before ? `${before}T23:59:59.999Z` : undefined,
+                })}
+                onError={setExportError}
+              />
+            )}
             {query && <span>Search: {query}</span>}
             {kind && <span>Purpose: {purposeNames[kind] ?? kind}</span>}
             {after && <span>From {after}</span>}
@@ -272,6 +289,7 @@ export function ContactsInbox() {
           </div>
         )}
       </section>
+      {exportError && <Notice>{exportError}</Notice>}
       {error && (
         <Notice>
           {error}{" "}
@@ -368,15 +386,7 @@ export function ContactsInbox() {
                   >
                     <span className="inbox-message-heading">
                       <strong>{message.name}</strong>
-                      <StatusBadge
-                        tone={
-                          message.status === "new"
-                            ? "warning"
-                            : message.status === "closed"
-                              ? "success"
-                              : "neutral"
-                        }
-                      >
+                      <StatusBadge tone={responseStatusTone(message.status)}>
                         {statusNames[message.status]}
                       </StatusBadge>
                     </span>

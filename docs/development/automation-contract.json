@@ -8,19 +8,19 @@
     "composition": "721f23a6d52ae8ccc21397ed0d272308785651fdfdbfe38f34b61e7df25789b4",
     "core": "f6b812032de202305ecd76fc3f29e2c0c53daab5e7d2f37a714d5e4ce6d927e6",
     "features/calendar": "5f5b159f49caab465b1017e71b5634f45624cbdf4782159f59373b14f764cf65",
-    "features/cms": "24489c4ab887705b548954f34d8e6fca4de2aa8526c916b3bc2b582c4c90cf31",
+    "features/cms": "69d40025475e10656b594e79b8817ead30b1b1420c8ec5cc756c204fd348674e",
     "features/events": "39594c2222a217d99e8e10c81ccb5ca7183ec704c2c5e38003502a82eee57f58",
-    "features/forms": "901d0ae14af7f50eacb9e1112fce31a1b263fd8901dd6c601a502300a836165a",
+    "features/forms": "9239a933dc356c88e4f54207e38f4b278bff1d000bf08d81001d2c6182c1858f",
     "features/guests": "46d7808225be13818c8091790e496a7b74482920ebb772eab725cdda3c79888d",
     "features/media": "f49bc2f3d7d8d9a08279e012b9cb0d0e6a64980db933b7cd3c65fc9bc9948f63",
     "features/members": "648c9f9d1cc641c657af5c89eb2a04de380d7b8dfca7012e433b16517f7d17d8",
     "features/partners": "872d13fa75c10f4037a43585a8ac1d15ae940f7e8bc95f741f533cfda271f9bc",
     "features/projects": "daa394704097167ef79fac00e262044738684b5922dc9568f5d21fd8bf8d552c",
     "infrastructure": "838fc19e682d2808ce123f0542df7b90d1d45487b861879e5d9cecef308e46de",
-    "integrations/automation": "aab86a01ed0ac9792aae5020ff50dc01c98985db28636aea1f94c31f496506ad",
+    "integrations/automation": "e5afbb67804fb34c67a9ab413ce606d9fd2de52b891c6067e01ae152b054ee84",
     "integrations/email": "7817d5a502d15b848b06128737fe96af33fbfad79cd154896b6953fa23b12cac",
     "integrations/google": "fd05de6ff4c9653c8cb9d82a366349d213207877c0f624f328fdc32f7a084ca5",
     "integrations/luma": "f7200fdabe694f86ee5e90040f3206e1ba915c5cb4a9abc0d55da9897438b84c",
-    "integrations/ui": "d4f8e18bebc9ee51b19cd2ccf0c13e099ea78ee2e73c9619b4f499363d218323"
+    "integrations/ui": "49b3eaabbe7adeed596999b21610d81d96341f6fd2806fb1d413f3dfe44da3f5"
   }
 }

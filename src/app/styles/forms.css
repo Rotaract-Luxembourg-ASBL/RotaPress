@@ -219,7 +219,7 @@
 }
 
 .forms-required {
-  font-size: 11px;
+  font-size: 0.8em;
   color: var(--muted);
   font-weight: 400;
 }
@@ -339,4 +339,93 @@
   .forms-filters label {
     flex: 1 1 140px;
   }
+}
+
+/* Answers that need attention, and the confirmation after sending. The two
+   status hues are tokens a theme may override; text, surface and lines come
+   from the site theme, so the boxes read on light and dark templates alike. */
+.forms-public {
+  --forms-danger: #b3402f;
+  --forms-success: #2f7d4f;
+}
+.forms-error {
+  display: block;
+  align-self: flex-start;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--forms-danger);
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--forms-danger) 12%, var(--panel));
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.forms-choice-group > .forms-error {
+  display: inline-block;
+  margin-top: 0.6rem;
+}
+.forms-public :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--forms-danger);
+  box-shadow: 0 0 0 1px var(--forms-danger);
+}
+.forms-error-summary {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--forms-danger) 45%, var(--line));
+  border-left: 4px solid var(--forms-danger);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--forms-danger) 10%, var(--panel));
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+.forms-error-summary:focus {
+  outline: 2px solid var(--forms-danger);
+  outline-offset: 2px;
+}
+.forms-error-summary ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.forms-error-summary button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.forms-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--forms-success) 45%, var(--line));
+  border-left: 4px solid var(--forms-success);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--forms-success) 10%, var(--panel));
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.forms-success:focus {
+  outline: 2px solid var(--forms-success);
+  outline-offset: 2px;
+}
+.forms-success svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  color: var(--forms-success);
+}
+.forms-success p {
+  margin: 0;
+  white-space: pre-line;
+}
+.forms-account-note {
+  margin: 0;
 }
