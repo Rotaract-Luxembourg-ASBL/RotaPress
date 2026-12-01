@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 
@@ -34,12 +35,11 @@ export async function pageSettingsJourney(
   await page.getByLabel("More page actions", { exact: true }).click();
   await page.locator(".editor-canvas-toolbar > span").click();
   await expect(page.locator(".editor-more")).not.toHaveAttribute("open");
-  await page.getByLabel("More page actions", { exact: true }).click();
+  // The page name in the toolbar opens Page settings on its title.
   await page
-    .getByRole("button", { name: "Page settings & SEO", exact: true })
+    .getByRole("button", { name: "Edit page name and title", exact: true })
     .click();
   await expect(page.getByLabel("Page title", { exact: true })).toBeFocused();
-  await expect(page.locator(".editor-more")).not.toHaveAttribute("open");
   await page
     .getByRole("button", { name: "Close settings", exact: true })
     .click();
@@ -54,9 +54,12 @@ export async function pageSettingsJourney(
     .click();
   await expect(page.getByLabel("Page title", { exact: true })).toBeFocused();
   await page.getByLabel("Page title", { exact: true }).fill(title);
-  await page.getByLabel("URL slug", { exact: true }).fill(newSlug);
+  await page.getByLabel("Page address", { exact: true }).fill(newSlug);
   await page
-    .getByRole("textbox", { name: "SEO description", exact: true })
+    .getByRole("textbox", {
+      name: "Description for search results",
+      exact: true,
+    })
     .fill(description);
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
@@ -66,11 +69,14 @@ export async function pageSettingsJourney(
   await expect(page.getByLabel("Page title", { exact: true })).toHaveValue(
     title,
   );
-  await expect(page.getByLabel("URL slug", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Page address", { exact: true })).toHaveValue(
     newSlug,
   );
   await expect(
-    page.getByRole("textbox", { name: "SEO description", exact: true }),
+    page.getByRole("textbox", {
+      name: "Description for search results",
+      exact: true,
+    }),
   ).toHaveValue(description);
   await visitor.goto(oldPath);
   await expect(visitor).toHaveTitle(new RegExp(draft.title));
@@ -86,7 +92,10 @@ export async function pageSettingsJourney(
       .click();
     await expect(page.getByLabel("Page title", { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("textbox", { name: "SEO description", exact: true }),
+      page.getByRole("textbox", {
+        name: "Description for search results",
+        exact: true,
+      }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -95,12 +104,7 @@ export async function pageSettingsJourney(
     ).toBe(true);
     await page.screenshot({ path: `.local/page-settings-${device}.png` });
   }
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.goto(newPath);
   await expect(visitor).toHaveTitle(`${title} | Synthetic CMS Club`);
   await expect(visitor.locator('meta[name="description"]')).toHaveAttribute(
@@ -137,16 +141,14 @@ export async function pageSettingsJourney(
     draft.title,
   );
   await expect(
-    page.getByRole("textbox", { name: "SEO description", exact: true }),
+    page.getByRole("textbox", {
+      name: "Description for search results",
+      exact: true,
+    }),
   ).toHaveValue(draft.description);
   await visitor.reload();
   await expect(visitor).toHaveTitle(new RegExp(title));
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision."),
-  ).toBeVisible();
+  await publishFromEditor(page);
   await visitor.goto(oldPath);
   await expect(visitor).toHaveTitle(new RegExp(draft.title));
   await expect.poll(publicDescription).toBe(draft.description);

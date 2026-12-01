@@ -1,0 +1,121 @@
+/* The short confirmation shown before a page is published or updated. */
+.editor-publish-review {
+  display: grid;
+  gap: 14px;
+}
+.editor-publish-review p {
+  margin: 0;
+}
+.editor-publish-subject,
+.page-review-subject {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.editor-publish-subject strong,
+.page-review-subject strong {
+  font-size: 1rem;
+}
+.editor-publish-subject span,
+.page-review-subject span,
+.editor-publish-line {
+  color: #656e78;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.editor-publish-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.editor-publish-changes li {
+  padding: 2px 10px;
+  border-radius: 20px;
+  background: #faf0d8;
+  color: #76541c;
+  font-size: 12px;
+}
+.editor-publish-changes li[data-kind="added"] {
+  background: #eaf3e9;
+  color: #306040;
+}
+.editor-publish-changes li[data-kind="removed"] {
+  background: #fbece8;
+  color: #963d2e;
+}
+.editor-publish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* Toolbar comfort: a labelled Add block button and a save status people can see. */
+.editor-toolbar .editor-add-button {
+  width: auto;
+  gap: 6px;
+  padding-inline: 10px 14px;
+  font: 600 13px var(--sans);
+}
+.editor-save-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.editor-save-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a8a55;
+}
+.editor-save-state[data-state="dirty"] {
+  color: #8a4b12;
+  font-weight: 600;
+}
+.editor-save-state[data-state="dirty"] .editor-save-dot {
+  background: #d9892b;
+}
+.editor-save-state[data-state="working"] .editor-save-dot,
+.editor-save-state[data-state="locked"] .editor-save-dot {
+  background: #9aa3ab;
+}
+.editor-save-context {
+  color: var(--muted);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editor-canvas-toolbar .editor-icon-button {
+  width: auto;
+  gap: 6px;
+  padding-inline: 8px;
+}
+.editor-device-label {
+  font-size: 12px;
+}
+@media (max-width: 1180px) {
+  .editor-device-label {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .editor-add-label,
+  .editor-save-context {
+    display: none;
+  }
+  .editor-toolbar .editor-add-button {
+    width: 36px;
+    padding: 6px;
+  }
+}

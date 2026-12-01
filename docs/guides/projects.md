@@ -17,6 +17,7 @@ Search, status and page stay in the URL, including when returning from an editor
    image, outcomes and a link for visitors are optional.
 4. **Save draft**, then **Preview project** to review the story.
 5. **Publish saved draft** when the saved content is ready for everyone to see.
+   A short confirmation names the project; choose **Confirm publication**.
 
 New projects are private. A summary is required before publication. Use the
 optional outcomes field for results you can substantiate; RotaPress does not

@@ -5,6 +5,7 @@ import { cmsRevision } from "@schema/cms";
 import sharp from "sharp";
 import { AlbumService } from "../../src/features/media/AlbumService";
 import { membership } from "@schema/club";
+import { user } from "@schema/auth";
 import type { Database } from "../../src/infrastructure/database/client";
 import type {
   AuthorizationService,
@@ -57,6 +58,39 @@ export function workspaceChecks(
   },
 ) {
   pageTreeChecks(get);
+  it("names who last edited a page only in the administration list", async () => {
+    const { db, cms, actor, installedClub } = get();
+    const { owner, scope } = await installedClub();
+    await db
+      .update(user)
+      .set({ name: "Synthetic Owner" })
+      .where(eq(user.id, owner.userId));
+    const colleague = await actor("edited-by-colleague");
+    await db.insert(membership).values({
+      organizationId: scope.organizationId,
+      userId: colleague.userId,
+      role: "editor",
+      status: "approved",
+    });
+    const page = await cms.create(owner, {
+      kind: "page",
+      locale: "en",
+      title: "Edited by",
+    });
+    const query = { collection: "all", id: page.id };
+    // The person asking reads "you"; a colleague reads the editor's name.
+    const [mine] = (await cms.workspace.list(owner, query, { editors: true }))
+      .items;
+    expect(mine.updatedBy).toBe("you");
+    const [theirs] = (
+      await cms.workspace.list(colleague, query, { editors: true })
+    ).items;
+    expect(theirs.updatedBy).toBe("Synthetic Owner");
+    // Connected apps use the default: no staff name leaves the administration.
+    const [shared] = (await cms.workspace.list(owner, query)).items;
+    expect(shared.id).toBe(page.id);
+    expect("updatedBy" in shared).toBe(false);
+  });
   it("revision history discovers every retained version beyond 100 without exposing authors or other pages", async () => {
     const { cms, db, installedClub, actor } = get();
     const { owner } = await installedClub();
