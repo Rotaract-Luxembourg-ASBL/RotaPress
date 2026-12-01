@@ -9,7 +9,8 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".local/browsers");
  * (node scripts/pnpm.mjs mariadb:prepare). Each test starts its own installer.
  */
 export default defineConfig({
-  testDir: "./tests/installer",
+  testDir: "../installer",
+  outputDir: "../../test-results",
   fullyParallel: false,
   workers: 1,
   retries: 0,
