@@ -2,7 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Connection } from "mysql2/promise";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyMariaDbMigrations,
   declaredTriggers,
@@ -18,6 +18,11 @@ import {
   rows,
   type MariaDbTargets,
 } from "./harness";
+
+// Most tests here apply the whole stream, with a schema check after every
+// migration, so their time grows with each migration added. Fourteen take
+// about 24 s on a developer machine; the suite default of 30 s left no room.
+vi.setConfig({ testTimeout: 90_000 });
 
 let targets: MariaDbTargets;
 let migrator: Connection;
