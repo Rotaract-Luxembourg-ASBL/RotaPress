@@ -17,9 +17,11 @@ const saved = {
   revision: 4,
   secretConfigured: true,
   deliveryEnabled: true,
+  paused: false,
   deliveries: [
     {
       id: "0d6b7a52-3f1e-4c8a-b5d9-7e2a9c4f1b63",
+      formId,
       submissionId: "9a4c1e7b-2d5f-4b8a-8c3e-6f1d0b7a5e92",
       event: "status_changed" as const,
       responseStatus: "closed",
@@ -95,5 +97,31 @@ describe("C05 form webhooks through the API and MCP", () => {
       ).rejects.toMatchObject({ code: "AUTOMATION_SCOPE_REQUIRED" });
       expect(settings).not.toHaveBeenCalled();
     }
+  });
+
+  it("needs the connected-apps permission as well to read the club's webhook, and masks it the same way", async () => {
+    const operation = operations.find(
+      (item) => item.name === "forms_club_webhook_get",
+    )!;
+    expect(operation.readOnly).toBe(true);
+    for (const scopes of [[], ["forms:settings"], ["integrations:read"]]) {
+      const { context, settings } = fixture(scopes);
+      await expect(operation.run(context, {})).rejects.toMatchObject({
+        code: "AUTOMATION_SCOPE_REQUIRED",
+      });
+      expect(settings).not.toHaveBeenCalled();
+    }
+    const { context, settings } = fixture([
+      "forms:settings",
+      "integrations:read",
+    ]);
+    const result = await operation.run(context, {});
+    expect(settings).toHaveBeenCalledWith(context.principal.actor, null);
+    expect(result).toMatchObject({
+      destination: "https://hooks.slack.com/…",
+      paused: false,
+    });
+    expect(JSON.stringify(result)).not.toContain(token);
+    expect(operation.output.safeParse(result).success).toBe(true);
   });
 });

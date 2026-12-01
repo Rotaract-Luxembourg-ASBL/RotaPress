@@ -7,7 +7,10 @@ import {
   formSettingsSchema,
   savedFormSettings,
 } from "@/features/forms/form_schemas";
-import { maskedDestination } from "@/features/forms/webhook_schemas";
+import {
+  maskedDestination,
+  type WebhookSettings,
+} from "@/features/forms/webhook_schemas";
 import { operation, type AutomationContext } from "./operation";
 import {
   canonicalJson,
@@ -30,10 +33,12 @@ const webhook = z.strictObject({
   enabled: z.boolean(),
   statusEvents: z.boolean(),
   deliveryEnabled: z.boolean(),
+  paused: z.boolean(),
   deliveries: z
     .array(
       z.strictObject({
         id: z.uuid(),
+        formId: z.uuid(),
         submissionId: z.uuid(),
         event: z.enum(["received", "status_changed"]),
         responseStatus: z.string().nullable(),
@@ -44,6 +49,16 @@ const webhook = z.strictObject({
       }),
     )
     .max(20),
+});
+/** The projection automation may read: never the address path, the revision or the secret state. */
+const webhookStatus = (value: WebhookSettings) => ({
+  configured: value.configured,
+  destination: maskedDestination(value.endpoint),
+  enabled: value.enabled,
+  statusEvents: value.statusEvents,
+  deliveryEnabled: value.deliveryEnabled,
+  paused: value.paused,
+  deliveries: value.deliveries,
 });
 const archive = z.strictObject({
   id: z.uuid(),
@@ -91,17 +106,28 @@ export const formManagementOperations = [
       output: webhook,
       example: { id: exampleId },
     },
-    async ({ services, principal }, { id }) => {
-      const value = await services.formWebhooks.settings(principal.actor, id);
-      return {
-        configured: value.configured,
-        destination: maskedDestination(value.endpoint),
-        enabled: value.enabled,
-        statusEvents: value.statusEvents,
-        deliveryEnabled: value.deliveryEnabled,
-        deliveries: value.deliveries,
-      };
+    async ({ services, principal }, { id }) =>
+      webhookStatus(await services.formWebhooks.settings(principal.actor, id)),
+  ),
+  operation(
+    {
+      name: "forms_club_webhook_get",
+      method: "GET",
+      path: "/forms-webhook",
+      scope: "forms:settings",
+      // The club's webhook is a connected app: the connection needs that grant too.
+      requiredScopes: ["integrations:read"],
+      effect: "read",
+      description:
+        "Read the club's webhook that hears about responses to every form: the destination's site with its path masked, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: it is set up in administration only; neither the full address, which can carry a token, nor the secret is ever returned. Needs both the form-settings and the connected-apps permission.",
+      input: z.strictObject({}),
+      output: webhook,
+      example: {},
     },
+    async ({ services, principal }) =>
+      webhookStatus(
+        await services.formWebhooks.settings(principal.actor, null),
+      ),
   ),
   operation(
     {

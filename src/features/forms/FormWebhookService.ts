@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { sqlClock, updateReturning } from "@engine";
 import { z } from "zod";
 import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
@@ -8,63 +8,92 @@ import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
   DomainError,
+  type DatabaseExecutor,
   type TrustedActor,
 } from "../../core/authorization/AuthorizationService";
 import type { Database } from "../../infrastructure/database/client";
 import type { CredentialCipher } from "../../infrastructure/security/CredentialCipher";
+import { FormRepository } from "./FormRepository";
 import { FormScopePolicy } from "./FormScopePolicy";
+import { pausedWebhooks } from "./webhook_pause";
 import { webhookSaveSchema, type WebhookSettings } from "./webhook_schemas";
+
+/** One form's webhook, or with `null` the club's webhook for every form. */
+type Target = string | null;
 
 export class FormWebhookService {
   private readonly scope: FormScopePolicy;
+  private readonly forms: FormRepository;
   private readonly audit = new AuditRepository();
   constructor(
     private readonly db: Database,
-    authorization: AuthorizationService,
+    private readonly authorization: AuthorizationService,
     private readonly cipher: CredentialCipher,
     private readonly deliveryEnabled: boolean,
   ) {
     this.scope = new FormScopePolicy(db, authorization);
+    this.forms = new FormRepository(db);
   }
+
+  /**
+   * The club the caller may configure this webhook for. The club's webhook
+   * hears about every form, event forms included, so it takes the permissions
+   * for both connected apps and form settings.
+   */
+  private async permitted(
+    actor: TrustedActor,
+    formId: Target,
+    executor: DatabaseExecutor = this.db,
+  ): Promise<string> {
+    if (formId) {
+      z.uuid().parse(formId);
+      return (await this.scope.require(actor, formId, "settings", executor))
+        .organizationId;
+    }
+    await this.authorization.require(actor, "integrations.manage", executor);
+    return (await this.authorization.require(actor, "forms.settings", executor))
+      .organizationId;
+  }
+
+  private target(formId: Target, organizationId: string) {
+    return and(
+      eq(formWebhook.organizationId, organizationId),
+      formId ? eq(formWebhook.formId, formId) : isNull(formWebhook.formId),
+    );
+  }
+
   async settings(
     actor: TrustedActor,
-    formId: string,
+    formId: Target,
   ): Promise<WebhookSettings> {
-    z.uuid().parse(formId);
-    const { organizationId } = await this.scope.require(
-      actor,
-      formId,
-      "settings",
-    );
+    const organizationId = await this.permitted(actor, formId);
     const [current] = await this.db
       .select()
       .from(formWebhook)
-      .where(
-        and(
-          eq(formWebhook.formId, formId),
-          eq(formWebhook.organizationId, organizationId),
-        ),
-      );
-    const deliveries = await this.db
-      .select({
-        id: formWebhookDelivery.id,
-        submissionId: formWebhookDelivery.submissionId,
-        sequence: formWebhookDelivery.sequence,
-        responseStatus: formWebhookDelivery.responseStatus,
-        status: formWebhookDelivery.status,
-        attempts: formWebhookDelivery.attempts,
-        errorCode: formWebhookDelivery.lastErrorCode,
-        createdAt: formWebhookDelivery.createdAt,
-      })
-      .from(formWebhookDelivery)
-      .where(
-        and(
-          eq(formWebhookDelivery.formId, formId),
-          eq(formWebhookDelivery.organizationId, organizationId),
-        ),
-      )
-      .orderBy(desc(formWebhookDelivery.createdAt))
-      .limit(20);
+      .where(this.target(formId, organizationId));
+    const deliveries = current
+      ? await this.db
+          .select({
+            id: formWebhookDelivery.id,
+            formId: formWebhookDelivery.formId,
+            submissionId: formWebhookDelivery.submissionId,
+            sequence: formWebhookDelivery.sequence,
+            responseStatus: formWebhookDelivery.responseStatus,
+            status: formWebhookDelivery.status,
+            attempts: formWebhookDelivery.attempts,
+            errorCode: formWebhookDelivery.lastErrorCode,
+            createdAt: formWebhookDelivery.createdAt,
+          })
+          .from(formWebhookDelivery)
+          .where(
+            and(
+              eq(formWebhookDelivery.webhookId, current.id),
+              eq(formWebhookDelivery.organizationId, organizationId),
+            ),
+          )
+          .orderBy(desc(formWebhookDelivery.createdAt))
+          .limit(20)
+      : [];
     return {
       configured: Boolean(current),
       endpoint: current?.endpoint ?? "",
@@ -73,6 +102,9 @@ export class FormWebhookService {
       revision: current?.revision ?? 0,
       secretConfigured: Boolean(current?.secret),
       deliveryEnabled: this.deliveryEnabled,
+      paused: current
+        ? (await pausedWebhooks(this.db, current.id)).has(current.id)
+        : false,
       deliveries: deliveries.map(({ sequence, ...job }) => ({
         ...job,
         event:
@@ -81,31 +113,32 @@ export class FormWebhookService {
       })),
     };
   }
-  async save(actor: TrustedActor, formId: string, input: unknown) {
-    z.uuid().parse(formId);
+
+  async save(actor: TrustedActor, formId: Target, input: unknown) {
     const values = webhookSaveSchema.parse(input);
     await this.db.transaction(async (tx) => {
-      const { organizationId, current: configured } = await this.scope.lock(
-        actor,
-        formId,
-        "settings",
-        tx,
-      );
-      if (configured.archived)
-        throw new DomainError(
-          "FORM_ARCHIVED",
-          "Restore this form before changing delivery.",
-          409,
-        );
+      let organizationId: string;
+      if (formId) {
+        z.uuid().parse(formId);
+        const locked = await this.scope.lock(actor, formId, "settings", tx);
+        if (locked.current.archived)
+          throw new DomainError(
+            "FORM_ARCHIVED",
+            "Restore this form before changing delivery.",
+            409,
+          );
+        organizationId = locked.organizationId;
+      } else {
+        // Where every form's notices go is a sensitive change, like an API
+        // connection: it needs a recent sign-in. One club row serializes saves.
+        this.authorization.requireRecent(actor);
+        organizationId = await this.permitted(actor, null, tx);
+        await this.forms.lockInstalled(tx);
+      }
       const [current] = await tx
         .select()
         .from(formWebhook)
-        .where(
-          and(
-            eq(formWebhook.formId, formId),
-            eq(formWebhook.organizationId, organizationId),
-          ),
-        );
+        .where(this.target(formId, organizationId));
       if ((current?.revision ?? 0) !== values.expectedRevision)
         throw new DomainError(
           "WEBHOOK_CHANGED",
@@ -161,33 +194,34 @@ export class FormWebhookService {
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
-        action: "form.webhook.configured",
-        targetId: formId,
+        action: formId ? "form.webhook.configured" : "club.webhook.configured",
+        targetId: formId ?? id,
       });
     });
     return this.settings(actor, formId);
   }
 
-  async retry(actor: TrustedActor, formId: string, input: unknown) {
-    z.uuid().parse(formId);
+  async retry(actor: TrustedActor, formId: Target, input: unknown) {
     const { deliveryId } = z
       .object({ deliveryId: z.uuid() })
       .strict()
       .parse(input);
     await this.db.transaction(async (tx) => {
-      const { organizationId } = await this.scope.lock(
-        actor,
-        formId,
-        "settings",
-        tx,
-      );
+      let organizationId: string;
+      if (formId) {
+        z.uuid().parse(formId);
+        organizationId = (await this.scope.lock(actor, formId, "settings", tx))
+          .organizationId;
+      } else {
+        organizationId = await this.permitted(actor, null, tx);
+        await this.forms.lockInstalled(tx);
+      }
       const [hook] = await tx
         .select()
         .from(formWebhook)
         .where(
           and(
-            eq(formWebhook.formId, formId),
-            eq(formWebhook.organizationId, organizationId),
+            this.target(formId, organizationId),
             eq(formWebhook.enabled, true),
           ),
         );
@@ -211,7 +245,6 @@ export class FormWebhookService {
         },
         and(
           eq(formWebhookDelivery.id, deliveryId),
-          eq(formWebhookDelivery.formId, formId),
           eq(formWebhookDelivery.organizationId, organizationId),
           eq(formWebhookDelivery.webhookId, hook.id),
           eq(formWebhookDelivery.revision, hook.revision),
@@ -228,7 +261,7 @@ export class FormWebhookService {
       await this.audit.record(tx, {
         organizationId,
         actorUserId: actor.userId,
-        action: "form.webhook.retried",
+        action: formId ? "form.webhook.retried" : "club.webhook.retried",
         targetId: deliveryId,
       });
     });

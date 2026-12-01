@@ -7,8 +7,10 @@ import {
   int,
   mysqlTable,
   unique,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
+import { organization } from "./club";
 import { form, formSubmission } from "./forms";
 import { freeText, instant, recordedAt, uuid, uuidKey } from "./columns";
 
@@ -17,8 +19,11 @@ export const formWebhook = mysqlTable(
   "form_webhook",
   {
     id: uuidKey(),
-    organizationId: uuid("organization_id").notNull(),
-    formId: uuid("form_id").notNull(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id),
+    // One form's webhook, or with no form the club's webhook for every form.
+    formId: uuid("form_id"),
     endpoint: freeText("endpoint").notNull(),
     secret: freeText("secret").notNull(),
     enabled: boolean("enabled").notNull().default(false),
@@ -26,14 +31,16 @@ export const formWebhook = mysqlTable(
     statusEvents: boolean("status_events").notNull().default(false),
     revision: int("revision").notNull().default(1),
     updatedAt: recordedAt("updated_at"),
+    // PostgreSQL uses a partial unique index: one club-wide webhook per club.
+    clubOrganizationId: uuid("club_organization_id").generatedAlwaysAs(
+      sql`case when \`form_id\` is null then \`organization_id\` end`,
+      { mode: "stored" },
+    ),
   },
   (table) => [
     unique("form_webhook_form").on(table.formId),
-    unique("form_webhook_scope").on(
-      table.id,
-      table.formId,
-      table.organizationId,
-    ),
+    unique("form_webhook_org").on(table.id, table.organizationId),
+    uniqueIndex("form_webhook_club").on(table.clubOrganizationId),
     foreignKey({
       name: "form_webhook_form_scope",
       columns: [table.formId, table.organizationId],
@@ -79,14 +86,12 @@ export const formWebhookDelivery = mysqlTable(
       table.submissionId,
       table.sequence,
     ),
+    // The club's webhook serves every form, so the form is tied to the
+    // response below and checked against the webhook when a notice is sent.
     foreignKey({
-      name: "form_webhook_delivery_webhook_scope",
-      columns: [table.webhookId, table.formId, table.organizationId],
-      foreignColumns: [
-        formWebhook.id,
-        formWebhook.formId,
-        formWebhook.organizationId,
-      ],
+      name: "form_webhook_delivery_webhook_org",
+      columns: [table.webhookId, table.organizationId],
+      foreignColumns: [formWebhook.id, formWebhook.organizationId],
     }).onDelete("cascade"),
     foreignKey({
       name: "form_webhook_delivery_submission_scope",
@@ -99,6 +104,8 @@ export const formWebhookDelivery = mysqlTable(
     }).onDelete("cascade"),
     index("form_webhook_queue").on(table.status, table.availableAt),
     index("form_webhook_history").on(table.formId, table.createdAt),
+    // The settings panel lists one webhook's latest notices.
+    index("form_webhook_recent").on(table.webhookId, table.createdAt),
     index("form_webhook_response").on(table.submissionId),
     check(
       "form_webhook_delivery_status",

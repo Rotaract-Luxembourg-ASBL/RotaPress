@@ -40,6 +40,7 @@ import {
 import { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";
 import { registerInboxCollectionCases } from "./inbox-collection-cases";
 import { registerWebhookEventCases } from "./form-webhook-event-cases";
+import { registerClubWebhookCases } from "./club-webhook-cases";
 
 let databases: TestDatabases;
 let migrator: Database;
@@ -238,11 +239,14 @@ afterAll(async () => {
 
 describe("C05 inbox and outbound webhook boundaries", () => {
   registerInboxCollectionCases(() => ({ db, inbox, club, contact }));
-  registerWebhookEventCases(() => ({
-    ...{ db, hooks, submissions, club, contact, answers, endpoint },
+  const hookCases = () => ({
+    ...{ db, hooks, submissions, club, actor, contact, answers, endpoint },
+    ...{ authorization, cipher },
     runner: () => new FormWebhookRunner(db, cipher, sender, appUrl),
     received: () => received,
-  }));
+  });
+  registerWebhookEventCases(hookCases);
+  registerClubWebhookCases(hookCases);
   it("enforces global or assigned-event response scope and keeps claimed contact details distinct from verified identity", async () => {
     const { owner, scope } = await club();
     const editor = await actor("inbox-editor");

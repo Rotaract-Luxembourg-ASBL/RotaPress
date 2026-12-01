@@ -122,6 +122,11 @@ export const scopeDefinitions = {
     label: "Permanently delete requested archived forms",
     capability: "forms.settings",
   },
+  "integrations:read": {
+    label:
+      "See which other app the club's forms notify, without its address path",
+    capability: "integrations.manage",
+  },
   "communications:templates": {
     label: "Prepare shared notification email drafts",
     capability: "integrations.manage",

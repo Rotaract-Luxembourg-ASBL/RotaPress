@@ -56,8 +56,11 @@ export type WebhookSettings = {
   revision: number;
   secretConfigured: boolean;
   deliveryEnabled: boolean;
+  /** Stopped trying after repeated failures; saving the settings starts again. */
+  paused: boolean;
   deliveries: {
     id: string;
+    formId: string;
     submissionId: string;
     /** The response arriving, or its review status changing to `responseStatus`. */
     event: "received" | "status_changed";

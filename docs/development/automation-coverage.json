@@ -95,12 +95,13 @@
       "responses_export_read",
       "forms_settings_get",
    "forms_webhook_get",
+   "forms_club_webhook_get",
       "forms_settings_set",
       "forms_archive",
       "forms_deletion_preview",
       "forms_delete"
     ],
-    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Form settings also carry the thank-you email choice, which sends only the confirmation message to the address a visitor entered. Direct requests require current form/event authority and exact versions or selection fingerprints. Registration history cannot be deleted. A form's webhook can be read (destination, on or off, recent outcomes) but its address and signing secret are set in administration only."
+    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Form settings also carry the thank-you email choice, which sends only the confirmation message to the address a visitor entered. Direct requests require current form/event authority and exact versions or selection fingerprints. Registration history cannot be deleted. A form's webhook and the club's webhook for every form can be read (destination, on or off, recent outcomes) but its address and signing secret are set in administration only."
   },
   "features/projects": {
     "operations": [

@@ -9,15 +9,30 @@ import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 import type { SubmissionStatus } from "../form_schemas";
 import { responseStatusNames } from "./response-status";
 
+/** Mirrors webhook_pause.ts, which is server-only. */
+const pauseAfterFailedNotices = 3;
+const noticeStatusNames: Record<string, string> = {
+  pending: "Waiting to send",
+  processing: "Waiting to send",
+  sent: "Sent",
+  failed: "Could not be sent",
+  cancelled: "Cancelled",
+};
+
+/** The address of one form's webhook, or without a form the club's. */
+const base = (formId?: string) =>
+  formId ? `/api/admin/forms/${formId}` : "/api/admin/forms";
+
 export function WebhookSettingsPanel({
   formId,
-  archived,
+  archived = false,
 }: {
-  formId: string;
-  archived: boolean;
+  /** Leave out for the club's webhook that hears about every form. */
+  formId?: string;
+  archived?: boolean;
 }) {
   const { data, error } = useResource<WebhookSettings>(
-    `/api/admin/forms/${formId}/webhook`,
+    `${base(formId)}/webhook`,
   );
   if (error) return <Notice>{error}</Notice>;
   if (!data) return <Loading />;
@@ -30,7 +45,7 @@ function WebhookForm({
   archived,
 }: {
   initial: WebhookSettings;
-  formId: string;
+  formId?: string;
   archived: boolean;
 }) {
   const [saved, setSaved] = useState(initial);
@@ -58,10 +73,10 @@ function WebhookForm({
     }
     setBusy(true);
     try {
-      const next = await request<WebhookSettings>(
-        `/api/admin/forms/${formId}/webhook`,
-        { method: "POST", body: JSON.stringify(parsed.data) },
-      );
+      const next = await request<WebhookSettings>(`${base(formId)}/webhook`, {
+        method: "POST",
+        body: JSON.stringify(parsed.data),
+      });
       setSaved(next);
       setSecret("");
       setMessage(
@@ -79,10 +94,10 @@ function WebhookForm({
     setMessage(undefined);
     try {
       setSaved(
-        await request<WebhookSettings>(
-          `/api/admin/forms/${formId}/webhook-retry`,
-          { method: "POST", body: JSON.stringify({ deliveryId }) },
-        ),
+        await request<WebhookSettings>(`${base(formId)}/webhook-retry`, {
+          method: "POST",
+          body: JSON.stringify({ deliveryId }),
+        }),
       );
       setMessage("The notification will be sent again.");
     } catch (cause) {
@@ -93,10 +108,15 @@ function WebhookForm({
   }
   return (
     <section className="panel forms-settings">
-      <h2>Tell another app about new responses</h2>
+      <h2>
+        {formId
+          ? "Tell another app about new responses"
+          : "Tell another app about every form's responses"}
+      </h2>
       <p>
-        When this form gets a response, RotaPress can notify another app, such
-        as a spreadsheet or a chat tool.
+        {formId
+          ? "When this form gets a response, RotaPress can notify another app, such as a spreadsheet or a chat tool."
+          : "Set one address once and it hears about new responses to every form, including event forms. A form's own address keeps working beside it."}
       </p>
       <Disclosure summary="What is sent">
         <CheckList
@@ -112,6 +132,13 @@ function WebhookForm({
         <Notice>
           Sending to other apps is turned off on this installation. You can fill
           this in now; notifications wait until it is turned on.
+        </Notice>
+      )}
+      {saved.paused && (
+        <Notice>
+          Paused. The other app did not accept the last{" "}
+          {pauseAfterFailedNotices} notices, so RotaPress stopped trying. Check
+          the address, then save to start again.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
@@ -206,7 +233,7 @@ function WebhookForm({
             <li key={delivery.id}>
               <div>
                 <Link
-                  href={`/admin/forms/${formId}/submissions/${delivery.submissionId}`}
+                  href={`/admin/forms/${delivery.formId}/submissions/${delivery.submissionId}`}
                 >
                   View response
                 </Link>
@@ -215,7 +242,9 @@ function WebhookForm({
                     ? `Status changed to ${responseStatusNames[delivery.responseStatus as SubmissionStatus] ?? delivery.responseStatus}`
                     : "New response"}{" "}
                   · {new Date(delivery.createdAt).toLocaleString()} ·{" "}
-                  {delivery.status} · {delivery.attempts} attempts
+                  {noticeStatusNames[delivery.status] ?? delivery.status} ·{" "}
+                  {delivery.attempts}{" "}
+                  {delivery.attempts === 1 ? "try" : "tries"}
                 </p>
                 {delivery.errorCode && (
                   <p className="field-help">

@@ -2,7 +2,7 @@ import "server-only";
 import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
 import { isContentElement } from "./form_elements";
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import { sqlClock } from "@engine";
 import { z } from "zod";
 import { formNotification, formSubmission } from "@schema/forms";
@@ -133,7 +133,7 @@ export class SubmissionService {
         );
       // A webhook that asked for status changes hears about this one once,
       // keyed by the response's new version, in the same transaction.
-      const [hook] =
+      const hooks =
         values.status === current.status
           ? []
           : await tx
@@ -141,23 +141,28 @@ export class SubmissionService {
               .from(formWebhook)
               .where(
                 and(
-                  eq(formWebhook.formId, current.formId),
                   eq(formWebhook.organizationId, scope.organizationId),
+                  or(
+                    eq(formWebhook.formId, current.formId),
+                    isNull(formWebhook.formId),
+                  ),
                   eq(formWebhook.enabled, true),
                   eq(formWebhook.statusEvents, true),
                 ),
               );
-      if (hook)
-        await tx.insert(formWebhookDelivery).values({
-          organizationId: scope.organizationId,
-          formId: current.formId,
-          submissionId: id,
-          webhookId: hook.id,
-          revision: hook.revision,
-          sequence: current.version + 1,
-          responseStatus: values.status,
-          reviewedAt: sqlClock(),
-        });
+      if (hooks.length)
+        await tx.insert(formWebhookDelivery).values(
+          hooks.map((hook) => ({
+            organizationId: scope.organizationId,
+            formId: current.formId,
+            submissionId: id,
+            webhookId: hook.id,
+            revision: hook.revision,
+            sequence: current.version + 1,
+            responseStatus: values.status,
+            reviewedAt: sqlClock(),
+          })),
+        );
       await this.audit.record(tx, {
         organizationId: scope.organizationId,
         actorUserId: actor.userId,

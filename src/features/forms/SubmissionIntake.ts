@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { insertReturning, sqlClock } from "@engine";
 import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
 import { form, formNotification, formSubmission } from "@schema/forms";
@@ -147,25 +147,28 @@ export class SubmissionIntake {
         })),
       );
     }
-    const [webhook] = await tx
+    // The form's own webhook and the club's webhook for every form each hear once.
+    const webhooks = await tx
       .select()
       .from(formWebhook)
       .where(
         and(
-          eq(formWebhook.formId, formId),
           eq(formWebhook.organizationId, organizationId),
+          or(eq(formWebhook.formId, formId), isNull(formWebhook.formId)),
           eq(formWebhook.enabled, true),
         ),
       );
-    if (webhook)
-      await tx.insert(formWebhookDelivery).values({
-        organizationId,
-        formId,
-        submissionId: submission.id,
-        webhookId: webhook.id,
-        revision: webhook.revision,
-        reviewedAt: sqlClock(),
-      });
+    if (webhooks.length)
+      await tx.insert(formWebhookDelivery).values(
+        webhooks.map((webhook) => ({
+          organizationId,
+          formId,
+          submissionId: submission.id,
+          webhookId: webhook.id,
+          revision: webhook.revision,
+          reviewedAt: sqlClock(),
+        })),
+      );
     return receipt(submission, false, definition.successMessage);
   }
 }
