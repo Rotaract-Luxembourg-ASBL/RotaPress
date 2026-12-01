@@ -14,6 +14,7 @@ import type {
 } from "../../src/features/forms/form_types";
 import { formSubmitSchema } from "../../src/features/forms/form_schemas";
 import { runLocalTestJobs } from "./local-jobs";
+import { withoutCheck, withSubmissionCheck } from "./submission-check";
 import { formDeletionJourney } from "./form-deletion-journey";
 import { inboxJourney } from "./inbox-journey";
 import { formTemplateJourney } from "./form-template-journey";
@@ -66,13 +67,38 @@ async function submissionAbuseBoundary(
   input: ReturnType<typeof formSubmitSchema.parse>,
 ) {
   const endpoint = `/api/forms/${formId}/submit`;
-  const invalidAnswer = await publicPage.request.post(endpoint, {
+  // A response without the spam check, or with the hidden field filled, gets
+  // one plain answer that does not say which check failed.
+  const unchecked = await publicPage.request.post(endpoint, {
     headers: { origin },
-    data: {
+    data: { ...input, requestId: randomUUID() },
+  });
+  expect(unchecked.status()).toBe(400);
+  expect(await unchecked.json()).toEqual({ error: "Please try again." });
+  const target = { form: formId };
+  const [invalidInput, filledInput] = await Promise.all([
+    withSubmissionCheck(publicPage.request, target, {
       ...input,
       requestId: randomUUID(),
       answers: { ...input.answers, email: "not-an-email" },
+    }),
+    withSubmissionCheck(publicPage.request, target, {
+      ...input,
+      requestId: randomUUID(),
+    }),
+  ]);
+  const filled = await publicPage.request.post(endpoint, {
+    headers: { origin },
+    data: {
+      ...filledInput,
+      check: { ...filledInput.check, extra: "https://spam.example" },
     },
+  });
+  expect(filled.status()).toBe(400);
+  expect(await filled.json()).toEqual({ error: "Please try again." });
+  const invalidAnswer = await publicPage.request.post(endpoint, {
+    headers: { origin },
+    data: invalidInput,
   });
   expect(invalidAnswer.status()).toBe(422);
   // Legal field lengths can exceed the old 32 KiB transport boundary in UTF-8.
@@ -90,7 +116,7 @@ async function submissionAbuseBoundary(
   );
   const accepted = await publicPage.request.post(endpoint, {
     headers: { origin },
-    data: multilingual,
+    data: await withSubmissionCheck(publicPage.request, target, multilingual),
   });
   expect(accepted.status()).toBe(201);
   expect(await accepted.json()).toMatchObject({ duplicate: false });
@@ -442,7 +468,9 @@ export async function formsJourney({
       const committed = await route.fetch();
       expect(committed.status()).toBe(201);
       committedReceipt = (await committed.json()) as SubmissionReceipt;
-      originalInput = formSubmitSchema.parse(route.request().postDataJSON());
+      originalInput = formSubmitSchema.parse(
+        withoutCheck(route.request().postDataJSON()),
+      );
       // The database transaction completed, but its response never reaches the UI.
       await route.abort("failed");
     },
@@ -473,7 +501,9 @@ export async function formsJourney({
   const response = await retried;
   expect(response.status()).toBe(200);
   const receipt = (await response.json()) as SubmissionReceipt;
-  const input = formSubmitSchema.parse(response.request().postDataJSON());
+  const input = formSubmitSchema.parse(
+    withoutCheck(response.request().postDataJSON()),
+  );
   expect(input).toEqual(originalInput);
   expect(receipt).toMatchObject({ id: committedReceipt?.id, duplicate: true });
   await expect(
@@ -485,14 +515,20 @@ export async function formsJourney({
     .get(`/api/admin/forms/${form.id}/submissions`)
     .then((result) => result.json())) as SubmissionList;
   expect(savedResponses.submissions).toHaveLength(1);
+  // Replay is unchanged: a checked response reusing the key with different
+  // answers is still a conflict, not a second response.
   const mismatch = await publicPage.request.post(
     `/api/forms/${form.id}/submit`,
     {
       headers: { origin },
-      data: {
-        ...input,
-        answers: { ...input.answers, message: "A different entry" },
-      },
+      data: await withSubmissionCheck(
+        publicPage.request,
+        { form: form.id },
+        {
+          ...input,
+          answers: { ...input.answers, message: "A different entry" },
+        },
+      ),
     },
   );
   expect(mismatch.status()).toBe(409);

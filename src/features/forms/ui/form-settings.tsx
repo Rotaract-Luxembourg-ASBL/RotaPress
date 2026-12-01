@@ -189,6 +189,7 @@ function SettingsForm({
       <div>
         <h2>Notifications & retention</h2>
         <p className="muted">These settings are private to the club team.</p>
+        <p className="muted">Spam protection: on</p>
       </div>
       {error && <Notice>{error}</Notice>}
       {message && <Notice kind="success">{message}</Notice>}

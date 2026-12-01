@@ -16,7 +16,9 @@ export async function POST(
     const actor = await getActor(request.headers);
     if (actor)
       await services.limiter.consume("form-submit-actor", actor.userId, 30);
-    const receipt = await services.submissions.submit(actor, id, input);
+    // Invisible spam checks; a retried response sends a check for the same key.
+    const response = services.submissionCheck.take("form", id, input);
+    const receipt = await services.submissions.submit(actor, id, response);
     return json(receipt, receipt.duplicate ? 200 : 201);
   });
 }

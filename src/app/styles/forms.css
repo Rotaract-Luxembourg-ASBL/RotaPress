@@ -429,3 +429,20 @@
 .forms-account-note {
   margin: 0;
 }
+
+/* The spam-check field stays off screen; people never meet it. */
+.forms-check-field {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  left: -10000px;
+  top: auto;
+}
+
+.forms-script-note {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
