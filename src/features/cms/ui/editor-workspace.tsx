@@ -17,6 +17,7 @@ import { editorRootZone, editorBlockCount } from "./editor-selection";
 import { EditorRecovery } from "./editor-recovery";
 import { EditorOutline } from "./editor-outline";
 import { editorEventTarget } from "./editor-documents";
+import { EditorPublishReview } from "./editor-publish-review";
 
 export function EditorWorkspace({
   document: doc,
@@ -230,7 +231,7 @@ export function EditorWorkspace({
                 <button
                   key={device}
                   className="editor-icon-button"
-                  title={`${device} canvas width`}
+                  title={`See the page as on a ${device === "mobile" ? "phone" : device}`}
                   aria-label={`${device[0].toUpperCase()}${device.slice(1)} canvas width`}
                   aria-pressed={width === device}
                   onClick={() => {
@@ -261,6 +262,11 @@ export function EditorWorkspace({
                   }}
                 >
                   <EditorIcon name={device} />
+                  <span className="editor-device-label">
+                    {device === "mobile"
+                      ? "Phone"
+                      : `${device[0].toUpperCase()}${device.slice(1)}`}
+                  </span>
                 </button>
               ))}
             </div>
@@ -353,7 +359,9 @@ export function EditorWorkspace({
         </span>
         <button onClick={() => setDialog("help")}>Editing help</button>
       </footer>
-      {dialog === "schedule" ? (
+      {dialog === "publish" ? (
+        <EditorPublishReview document={doc} close={() => setDialog(null)} />
+      ) : dialog === "schedule" ? (
         <PublicationDialog
           document={doc}
           canPublish={canPublish}

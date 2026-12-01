@@ -94,6 +94,10 @@ export async function pageCollectionRecoveryJourney(
   await expect(rows.first().getByRole("checkbox")).toBeChecked();
   await rows
     .first()
+    .getByLabel(`Actions for ${alpha.draft.title}`, { exact: true })
+    .click();
+  await rows
+    .first()
     .getByRole("button", { name: "Quick edit", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {

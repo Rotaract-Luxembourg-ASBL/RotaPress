@@ -1,3 +1,4 @@
+import { editorPublishButton } from "./editor-publish";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { affectedRows, type Database } from "@engine";
@@ -181,7 +182,5 @@ export async function publicationJourney(
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
-  await expect(
-    page.getByRole("button", { name: "Publish saved draft", exact: true }),
-  ).toBeDisabled();
+  await expect(editorPublishButton(page)).toBeDisabled();
 }

@@ -6,7 +6,7 @@ export function contentStatus(item: CmsSummary) {
   if (!item.publishedRevisionId) return { key: "draft", label: "Draft" };
   return item.draftRevisionId === item.publishedRevisionId
     ? { key: "published", label: "Published" }
-    : { key: "changes", label: "Unpublished changes" };
+    : { key: "changes", label: "Changes not published" };
 }
 
 export function ContentStatus({ item }: { item: CmsSummary }) {
