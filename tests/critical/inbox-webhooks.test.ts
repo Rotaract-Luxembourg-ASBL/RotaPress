@@ -241,6 +241,7 @@ describe("C05 inbox and outbound webhook boundaries", () => {
   registerInboxCollectionCases(() => ({ db, inbox, club, contact }));
   const hookCases = () => ({
     ...{ db, hooks, submissions, club, actor, contact, answers, endpoint },
+    ...{ authorization, cipher },
     runner: () => new FormWebhookRunner(db, cipher, sender, appUrl),
     received: () => received,
   });
@@ -683,6 +684,7 @@ describe("C05 inbox and outbound webhook boundaries", () => {
     const emailRunner = new FormNotificationRunner(
       db,
       {
+        async sendSubmissionThankYou() {},
         async sendSubmissionNotification(_to, link) {
           emails.push(link);
         },

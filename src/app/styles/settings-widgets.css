@@ -2,7 +2,6 @@
 :is(.admin-layout, .admin-dialog) .settings-section {
   display: grid;
   gap: 1.25rem;
-  max-width: 62rem;
   min-width: 0;
 }
 :is(.admin-layout, .admin-dialog) .settings-section > * {
@@ -26,9 +25,9 @@
 
 /* Settings home: groups of rows, each row one place to go. */
 :is(.admin-layout, .admin-dialog) .settings-home {
-  columns: 2;
+  /* Two columns on a laptop, three on a wide screen, one on a phone. */
+  columns: 3 24rem;
   column-gap: 1.5rem;
-  max-width: 76rem;
 }
 :is(.admin-layout, .admin-dialog) .settings-group {
   break-inside: avoid;

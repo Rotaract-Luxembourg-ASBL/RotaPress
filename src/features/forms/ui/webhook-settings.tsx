@@ -9,6 +9,8 @@ import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 import type { SubmissionStatus } from "../form_schemas";
 import { responseStatusNames } from "./response-status";
 
+/** Mirrors webhook_pause.ts, which is server-only. */
+const pauseAfterFailedNotices = 3;
 const noticeStatusNames: Record<string, string> = {
   pending: "Waiting to send",
   processing: "Waiting to send",
@@ -130,6 +132,13 @@ function WebhookForm({
         <Notice>
           Sending to other apps is turned off on this installation. You can fill
           this in now; notifications wait until it is turned on.
+        </Notice>
+      )}
+      {saved.paused && (
+        <Notice>
+          Paused. The other app did not accept the last{" "}
+          {pauseAfterFailedNotices} notices, so RotaPress stopped trying. Check
+          the address, then save to start again.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}

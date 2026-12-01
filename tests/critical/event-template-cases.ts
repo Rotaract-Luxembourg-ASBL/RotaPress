@@ -752,7 +752,7 @@ export function eventTemplateChecks(get: () => Context) {
       (
         await new FormNotificationRunner(
           s.db,
-          { sendSubmissionNotification },
+          { sendSubmissionNotification, sendSubmissionThankYou: vi.fn() },
           "http://127.0.0.1:4100",
         ).runBatch()
       ).processed,

@@ -1,10 +1,22 @@
 import type { Capability } from "./AuthorizationService";
 
 export const scopeDefinitions = {
-  "projects:manage": { label: "Archive, restore or unpublish requested projects", capability: "cms.publish" },
-  "directory:manage": { label: "Restore or unpublish requested directory profiles", capability: "cms.publish" },
-  "media:manage": { label: "Edit, hide or delete requested images", capability: "media.manage" },
-  "files:manage": { label: "Edit, hide or delete requested PDF, audio and video files", capability: "media.manage" },
+  "projects:manage": {
+    label: "Archive, restore or unpublish requested projects",
+    capability: "cms.publish",
+  },
+  "directory:manage": {
+    label: "Restore or unpublish requested directory profiles",
+    capability: "cms.publish",
+  },
+  "media:manage": {
+    label: "Edit, hide or delete requested images",
+    capability: "media.manage",
+  },
+  "files:manage": {
+    label: "Edit, hide or delete requested PDF, audio and video files",
+    capability: "media.manage",
+  },
   "website:organize": {
     label: "Organize page drafts and create reusable sections",
     capability: "cms.edit",
@@ -98,7 +110,8 @@ export const scopeDefinitions = {
     capability: "events.manage",
   },
   "forms:settings": {
-    label: "Edit requested form recipients and retention settings",
+    label:
+      "Edit form recipients, retention and thank-you email settings; see which app a form notifies",
     capability: "forms.settings",
   },
   "forms:manage": {
@@ -108,6 +121,11 @@ export const scopeDefinitions = {
   "forms:delete": {
     label: "Permanently delete requested archived forms",
     capability: "forms.settings",
+  },
+  "integrations:read": {
+    label:
+      "See which other app the club's forms notify, without its address path",
+    capability: "integrations.manage",
   },
   "communications:templates": {
     label: "Prepare shared notification email drafts",

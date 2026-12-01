@@ -178,8 +178,14 @@ A form can also **email a thank-you to the visitor**. Turn it on under the form'
 the form's title, to the first email address the visitor entered in an Email
 question. The email never contains their answers, because the address is not
 verified and could belong to someone else. A response without an email address
-sends nothing, and one address receives at most three thank-you emails an hour,
-however often it is entered; the responses themselves are always saved. Turning the switch off also stops thank-you emails that are still
+sends nothing.
+
+Because that address is not verified, thank-you emails are limited: one mailbox
+receives at most three an hour and six a day (`name+anything@…` and, for Gmail,
+dots count as the same mailbox), one form sends at most 40 an hour and the whole
+club at most 80 an hour, which leaves room for sign-in codes on a host with a
+sending quota. A response over a limit is saved as usual; only its email is
+skipped. Turning the switch off also stops thank-you emails that are still
 waiting. The full response page lists the thank-you beside the alerts to your
 team, and **Send failed emails again** covers both.
 
@@ -232,10 +238,14 @@ other app reads the details through a signed-in link or the API.
   status saved again without changing sends nothing.
 - A notice is tried up to five times. Changing the address, the secret or either
   choice cancels notices that were still waiting.
+- If three notices in a row fail all their tries, the panel says **Paused** and
+  RotaPress stops trying that address, so one app that has gone away does not
+  slow down the others. Check the address and save to start again.
 
 **One address for every form.** Owners and administrators can open **Forms →
 Connect another app** and set one address that hears about new responses to every
-form, event forms included, with the same two choices. A form's own address keeps
+form, event forms included, with the same two choices. Saving it asks for a
+recent sign-in, like other connections to outside apps. A form's own address keeps
 working beside it, so a response can notify both. Each has its own secret and its
 own list of recent notices.
 
@@ -247,7 +257,23 @@ cannot change where they go.
 | Notice `type` | Sent when |
 | --- | --- |
 | `form.response.created`, `event.registration.created` | A response or registration arrives |
-| `form.response.status_changed`, `event.registration.status_changed` | Its status changes; `data.status` is `new`, `reviewing` or `closed` |
+| `form.response.status_changed`, `event.registration.status_changed` | Its status changes; `data.status` is `new`, `reviewing` or `closed`, and `data.sequence` is the response's version |
+
+**For whoever builds the receiving side.** Every notice is a JSON `POST` with
+three headers. Check all three before acting on it:
+
+1. `X-RotaPress-Signature` is `v1=` followed by the HMAC-SHA256, in hex, of
+   `{X-RotaPress-Timestamp}.{raw body}` using the signing secret. Compute it over
+   the bytes received, compare in constant time, and reject a mismatch.
+2. `X-RotaPress-Timestamp` is seconds since 1970. Reject a notice more than a
+   few minutes old, so a captured one cannot be replayed later.
+3. `X-RotaPress-Id` identifies the notice. A retry repeats it, so ignore an id
+   you have already handled. For status notices, also ignore one whose
+   `data.sequence` is lower than the last you handled for that response.
+
+Answer with any 2xx status within five seconds. Services that accept any `POST`
+to a secret address (many chat and automation tools) do not check the signature;
+treat that address like a password.
 
 ## Retention
 

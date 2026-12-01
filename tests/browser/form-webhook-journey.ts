@@ -22,6 +22,7 @@ async function readSettings(page: Page, formId: string) {
     "deliveryEnabled",
     "enabled",
     "endpoint",
+    "paused",
     "revision",
     "secretConfigured",
     "statusEvents",

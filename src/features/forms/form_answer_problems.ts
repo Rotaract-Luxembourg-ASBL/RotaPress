@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { hasOptions, type AnswerValue } from "./form_elements";
 import type { FormField } from "./form_schemas";
 
@@ -63,7 +64,8 @@ export function answerProblem(
     return `Use ${limits.maxLength} characters or fewer.`;
   switch (field.type) {
     case "email":
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text)
+      // The same rule the server applies, so nothing passes here and fails there.
+      return z.email().safeParse(text).success
         ? null
         : "Enter an email address like name@example.org.";
     case "phone":

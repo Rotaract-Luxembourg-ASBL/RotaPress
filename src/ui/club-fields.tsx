@@ -39,27 +39,29 @@ export function ClubFields({
   return (
     <>
       {grouped && <h2>Club identity</h2>}
-      <label>
-        Club name
-        <input
-          name="clubName"
-          value={value.name}
-          onChange={(event) => update("name", event.target.value)}
-          maxLength={120}
-          required
-          placeholder="Your club’s name"
-        />
-      </label>
-      <label>
-        Tagline
-        <input
-          name="tagline"
-          value={value.tagline}
-          onChange={(event) => update("tagline", event.target.value)}
-          maxLength={180}
-          placeholder="A few words about what brings you together"
-        />
-      </label>
+      <div className="form-pair">
+        <label>
+          Club name
+          <input
+            name="clubName"
+            value={value.name}
+            onChange={(event) => update("name", event.target.value)}
+            maxLength={120}
+            required
+            placeholder="Your club’s name"
+          />
+        </label>
+        <label>
+          Tagline
+          <input
+            name="tagline"
+            value={value.tagline}
+            onChange={(event) => update("tagline", event.target.value)}
+            maxLength={180}
+            placeholder="A few words about what brings you together"
+          />
+        </label>
+      </div>
       <label>
         About your club
         <textarea

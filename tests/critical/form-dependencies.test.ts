@@ -36,6 +36,20 @@ it("C05 builder keeps conditions valid when a question they use changes", () => 
       .success,
   ).toBe(true);
 
+  // Emptying a used choice is refused; an unused one may be cleared and retyped.
+  const emptied = (choice: string) =>
+    applyQuestionChange(fields, source, {
+      ...fields[source],
+      options: fields[source].options.map((option) =>
+        option === choice ? "" : option,
+      ),
+    });
+  expect(emptied("Something else")).toEqual({
+    problem:
+      "The choice “Something else” decides whether “Tell us how you would like to help” is shown or required. Type its new wording over it, or change that condition first.",
+  });
+  expect("fields" in emptied("Event support")).toBe(true);
+
   // Deleting that choice, or changing how the answer is compared, is refused.
   const deleted = applyQuestionChange(fields, source, {
     ...fields[source],

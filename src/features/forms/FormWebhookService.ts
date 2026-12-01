@@ -15,6 +15,7 @@ import type { Database } from "../../infrastructure/database/client";
 import type { CredentialCipher } from "../../infrastructure/security/CredentialCipher";
 import { FormRepository } from "./FormRepository";
 import { FormScopePolicy } from "./FormScopePolicy";
+import { pausedWebhooks } from "./webhook_pause";
 import { webhookSaveSchema, type WebhookSettings } from "./webhook_schemas";
 
 /** One form's webhook, or with `null` the club's webhook for every form. */
@@ -101,6 +102,9 @@ export class FormWebhookService {
       revision: current?.revision ?? 0,
       secretConfigured: Boolean(current?.secret),
       deliveryEnabled: this.deliveryEnabled,
+      paused: current
+        ? (await pausedWebhooks(this.db, current.id)).has(current.id)
+        : false,
       deliveries: deliveries.map(({ sequence, ...job }) => ({
         ...job,
         event:
@@ -125,7 +129,9 @@ export class FormWebhookService {
           );
         organizationId = locked.organizationId;
       } else {
-        // One club row serializes saves of the club's webhook.
+        // Where every form's notices go is a sensitive change, like an API
+        // connection: it needs a recent sign-in. One club row serializes saves.
+        this.authorization.requireRecent(actor);
         organizationId = await this.permitted(actor, null, tx);
         await this.forms.lockInstalled(tx);
       }

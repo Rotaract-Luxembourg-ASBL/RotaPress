@@ -136,7 +136,7 @@
   font-size: 0.875rem;
   color: var(--muted);
   margin-top: 1rem;
-  max-width: 48rem;
+  max-width: 70ch;
 }
 .change-summary {
   background: var(--paper);
@@ -146,9 +146,6 @@
 }
 .change-summary p + p {
   margin-top: 0.5rem;
-}
-.settings-form {
-  max-width: 52rem;
 }
 .settings-form fieldset {
   min-width: 0;
@@ -171,7 +168,7 @@
   padding-top: 1.25rem;
 }
 .settings-context {
-  max-width: 52rem;
+  max-width: 70ch;
   margin-bottom: 1.25rem;
 }
 .settings-context a {

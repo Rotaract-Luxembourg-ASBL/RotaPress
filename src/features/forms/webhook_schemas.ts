@@ -22,6 +22,16 @@ export const webhookEndpointSchema = z
     );
   }, "Use a public HTTPS hostname on port 443, without credentials, query parameters or fragments.");
 
+/**
+ * Where notices go, without the path. Slack, Discord and Zapier addresses carry
+ * their token in the path, so anything outside administration sees only this.
+ */
+export function maskedDestination(endpoint: string): string {
+  if (!URL.canParse(endpoint)) return "";
+  const url = new URL(endpoint);
+  return `${url.origin}${url.pathname === "/" ? "" : "/…"}`;
+}
+
 export const webhookSaveSchema = z
   .object({
     expectedRevision: z.int().nonnegative(),
@@ -46,6 +56,8 @@ export type WebhookSettings = {
   revision: number;
   secretConfigured: boolean;
   deliveryEnabled: boolean;
+  /** Stopped trying after repeated failures; saving the settings starts again. */
+  paused: boolean;
   deliveries: {
     id: string;
     formId: string;

@@ -204,6 +204,8 @@ Paths below are relative to `/api/v1`.
 | `/events/{id}/manager` | POST | `access:roles` |
 | `/forms/{id}/settings` | GET | `forms:settings` |
 | `/forms/{id}/settings` | POST | `forms:settings` |
+| `/forms/{id}/webhook` | GET | `forms:settings` |
+| `/forms-webhook` | GET | `forms:settings` + `integrations:read` |
 | `/forms/{id}/archive` | POST | `forms:manage` |
 | `/forms/{id}/deletion` | GET | `forms:delete` + `responses:delete` |
 | `/forms/{id}/delete` | POST | `forms:delete` + `responses:delete` |

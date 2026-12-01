@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
-import { and, asc, eq, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias, sqlNow, sqlNowPlusSeconds } from "@engine";
 import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
 import { form, formSubmission } from "@schema/forms";
@@ -11,6 +11,14 @@ import {
   eventDeliveryAllowed,
   featureDeliveryAllowed,
 } from "./form_delivery_policy";
+import { pausedWebhooks } from "./webhook_pause";
+
+/**
+ * One webhook takes at most this many of a run's turns. Without it, the oldest
+ * notices of one address that has stopped answering would fill every run and
+ * hold back the notices of the others.
+ */
+const turnsPerWebhook = 2;
 
 // Eligibility refers to the delivery row by the `delivery` alias in every query.
 const delivery = alias(formWebhookDelivery, "delivery");
@@ -49,7 +57,16 @@ export class FormWebhookRunner {
       lease_token = null, lease_expires_at = null, last_error_code = 'DELIVERY_ATTEMPTS_EXHAUSTED'
       where attempts >= 5 and (status = 'pending' or (status = 'processing' and lease_expires_at <= ${sqlNow()}))`);
     if (!this.sender.enabled) return result;
+    // Paused webhooks keep their notices waiting until someone checks them.
+    const paused = await pausedWebhooks(this.db);
+    const turns = new Map<string, number>();
     for (let index = 0; index < limit; index++) {
+      const skipped = [
+        ...paused,
+        ...[...turns]
+          .filter(([, taken]) => taken >= turnsPerWebhook)
+          .map(([id]) => id),
+      ];
       const token = randomUUID();
       // One locked candidate per transaction; concurrent workers skip it.
       const job = await this.db.transaction(async (tx) => {
@@ -79,6 +96,9 @@ export class FormWebhookRunner {
                 ),
               ),
               eligible,
+              skipped.length
+                ? notInArray(delivery.webhookId, skipped)
+                : undefined,
             ),
           )
           .orderBy(asc(delivery.createdAt))
@@ -97,6 +117,7 @@ export class FormWebhookRunner {
         return candidate;
       });
       if (!job) break;
+      turns.set(job.webhookId, (turns.get(job.webhookId) ?? 0) + 1);
       result.processed++;
       const [target] = await this.db
         .select({
@@ -149,7 +170,10 @@ export class FormWebhookRunner {
             submissionId: job.submissionId,
             versionId: target.versionId,
             eventId: target.eventId,
-            ...(changed ? { status: job.responseStatus } : {}),
+            // The response's version: a receiver drops a notice older than one it has.
+            ...(changed
+              ? { status: job.responseStatus, sequence: job.sequence }
+              : {}),
             url: new URL(
               `/admin/forms/${job.formId}/submissions/${job.submissionId}`,
               this.appUrl,

@@ -3,9 +3,14 @@ import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { membership } from "@schema/club";
 import { formWebhook, formWebhookDelivery } from "@schema/form-webhooks";
-import type { TrustedActor } from "../../src/core/authorization/AuthorizationService";
-import type { FormWebhookRunner } from "../../src/features/forms/FormWebhookRunner";
-import type { FormWebhookService } from "../../src/features/forms/FormWebhookService";
+import {
+  DomainError,
+  type AuthorizationService,
+  type TrustedActor,
+} from "../../src/core/authorization/AuthorizationService";
+import { FormWebhookRunner } from "../../src/features/forms/FormWebhookRunner";
+import { FormWebhookService } from "../../src/features/forms/FormWebhookService";
+import type { CredentialCipher } from "../../src/infrastructure/security/CredentialCipher";
 import type { SubmissionService } from "../../src/features/forms/SubmissionService";
 import type { PublicFormDto } from "../../src/features/forms/form_types";
 import type { Database } from "../../src/infrastructure/database/client";
@@ -14,6 +19,8 @@ import { isUniqueViolation } from "../support/database";
 type Context = {
   db: Database;
   hooks: FormWebhookService;
+  authorization: AuthorizationService;
+  cipher: CredentialCipher;
   submissions: SubmissionService;
   club: () => Promise<{
     owner: TrustedActor;
@@ -182,5 +189,139 @@ export function registerClubWebhookCases(context: () => Context) {
         (job) => job.status === "pending",
       ),
     ).toHaveLength(0);
+  });
+
+  it("guards the club webhook by both permissions and a recent sign-in", async () => {
+    const { db, hooks, authorization, cipher, club, endpoint } = context();
+    const { owner } = await club();
+    const settings = {
+      expectedRevision: 0,
+      endpoint,
+      enabled: true,
+      secret: randomBytes(32).toString("hex"),
+    };
+    // Someone who may change form settings but not connected apps is refused:
+    // the club webhook also hears about event forms.
+    const withoutConnectedApps = Object.create(authorization, {
+      require: {
+        value: (actor: TrustedActor, capability: string, executor?: never) => {
+          if (capability === "integrations.manage")
+            throw new DomainError(
+              "ACCESS_DENIED",
+              "Your current membership does not permit this operation.",
+            );
+          return authorization.require(actor, capability as never, executor);
+        },
+      },
+    }) as AuthorizationService;
+    const limited = new FormWebhookService(
+      db,
+      withoutConnectedApps,
+      cipher,
+      true,
+    );
+    await expect(limited.settings(owner, null)).rejects.toMatchObject({
+      code: "ACCESS_DENIED",
+    });
+    await expect(limited.save(owner, null, settings)).rejects.toMatchObject({
+      code: "ACCESS_DENIED",
+    });
+    // An old session must sign in again before pointing every form somewhere.
+    const stale = {
+      ...owner,
+      authenticatedAt: new Date(Date.now() - 13 * 60 * 60_000),
+    };
+    await expect(hooks.save(stale, null, settings)).rejects.toMatchObject({
+      code: "RECENT_AUTH_REQUIRED",
+    });
+    expect(await db.select().from(formWebhook)).toHaveLength(0);
+    expect(await hooks.save(owner, null, settings)).toMatchObject({
+      configured: true,
+      paused: false,
+    });
+  });
+
+  it("keeps a club address that stopped answering from holding back other webhooks, then pauses it", async () => {
+    const { db, hooks, submissions, cipher, club, contact, answers, endpoint } =
+      context();
+    const { owner } = await club();
+    const form = await contact(owner);
+    const dead = "https://gone.example.org/hook";
+    const secret = () => randomBytes(32).toString("hex");
+    await hooks.save(owner, form.id, {
+      expectedRevision: 0,
+      endpoint,
+      enabled: true,
+      secret: secret(),
+    });
+    let clubHook = await hooks.save(owner, null, {
+      expectedRevision: 0,
+      endpoint: dead,
+      enabled: true,
+      secret: secret(),
+    });
+    const calls: string[] = [];
+    const runner = new FormWebhookRunner(
+      db,
+      cipher,
+      {
+        enabled: true,
+        async send(target) {
+          calls.push(target);
+          if (target === dead) throw new Error("SYNTHETIC_ENDPOINT_GONE");
+        },
+      },
+      "http://127.0.0.1:3000",
+    );
+    const respond = () =>
+      submissions.submit(null, form.id, {
+        versionId: form.versionId,
+        requestId: randomUUID(),
+        answers,
+      });
+    for (let index = 0; index < 4; index++) await respond();
+
+    // Each webhook takes at most two turns of a run, so the form's own notices
+    // all go out within two runs whatever the dead address does.
+    expect(await runner.runBatch()).toMatchObject({ processed: 4, sent: 2 });
+    expect(await runner.runBatch()).toMatchObject({ sent: 2 });
+    expect(calls.filter((target) => target === endpoint)).toHaveLength(4);
+    expect(
+      (await hooks.settings(owner, form.id)).deliveries.every(
+        (job) => job.status === "sent",
+      ),
+    ).toBe(true);
+    expect(await hooks.settings(owner, null)).toMatchObject({ paused: false });
+
+    // Three notices that used up their attempts pause the address: it is no
+    // longer tried, the form's own webhook carries on, and the panel says so.
+    const [clubRow] = (await db.select().from(formWebhook)).filter(
+      (row) => row.formId === null,
+    );
+    await db
+      .update(formWebhookDelivery)
+      .set({
+        status: "failed",
+        attempts: 5,
+        leaseToken: null,
+        leaseExpiresAt: null,
+      })
+      .where(eq(formWebhookDelivery.webhookId, clubRow.id));
+    expect(await hooks.settings(owner, null)).toMatchObject({ paused: true });
+    expect(await hooks.settings(owner, form.id)).toMatchObject({
+      paused: false,
+    });
+    calls.length = 0;
+    await respond();
+    expect(await runner.runBatch()).toMatchObject({ processed: 1, sent: 1 });
+    expect(calls).toEqual([endpoint]);
+
+    // Saving the settings cancels what failed and starts again.
+    clubHook = await hooks.save(owner, null, {
+      expectedRevision: clubHook.revision,
+      endpoint: dead,
+      enabled: true,
+    });
+    expect(clubHook.paused).toBe(false);
   });
 }

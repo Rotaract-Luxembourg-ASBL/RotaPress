@@ -95,6 +95,7 @@ export function registerWebhookEventCases(context: () => Context) {
         formId: published.id,
         submissionId: receipt.id,
         status: "closed",
+        sequence: detail.version,
       },
     });
     for (const value of Object.values(answers))
