@@ -680,6 +680,7 @@ describe("C05 inbox and outbound webhook boundaries", () => {
     const emailRunner = new FormNotificationRunner(
       db,
       {
+        async sendSubmissionThankYou() {},
         async sendSubmissionNotification(_to, link) {
           emails.push(link);
         },

@@ -20,15 +20,8 @@ import {
   formSubmitSchema,
   savedFormSettings,
 } from "./form_schemas";
-import { thankYouRecipient } from "./form_thank_you";
+import { thankYouBuckets, thankYouRecipient } from "./form_thank_you";
 import type { SubmissionReceipt } from "./form_types";
-
-/**
- * The address in a response is unverified, so one address receives only a few
- * thank-you emails an hour however often it is typed into the club's forms.
- * Responses over the limit are still saved; only the email is skipped.
- */
-export const thankYouLimit = { max: 3, windowSeconds: 60 * 60 };
 
 /** Reused by normal submissions and capacity-bound registration in the caller's transaction. */
 export class SubmissionIntake {
@@ -42,21 +35,6 @@ export class SubmissionIntake {
     this.forms = new FormRepository(db);
     this.repository = new SubmissionRepository(db);
     this.limiter = new RequestLimiter(db);
-  }
-  private async mayThank(recipient: string): Promise<boolean> {
-    try {
-      await this.limiter.consume(
-        "form-thank-you",
-        recipient,
-        thankYouLimit.max,
-        thankYouLimit.windowSeconds,
-      );
-      return true;
-    } catch (error) {
-      if (error instanceof DomainError && error.code === "RATE_LIMITED")
-        return false;
-      throw error;
-    }
   }
   async accept(
     actor: TrustedActor | null,
@@ -141,7 +119,15 @@ export class SubmissionIntake {
     const visitor = settings.thankYou
       ? thankYouRecipient(definition, answers)
       : null;
-    if (visitor && (await this.mayThank(visitor)))
+    // Counted on this transaction: no second connection while the club row is
+    // locked, and a response that rolls back gives its allowance back.
+    if (
+      visitor &&
+      (await this.limiter.admit(
+        tx,
+        thankYouBuckets(visitor, formId, organizationId),
+      ))
+    )
       await tx.insert(formNotification).values({
         organizationId,
         formId,

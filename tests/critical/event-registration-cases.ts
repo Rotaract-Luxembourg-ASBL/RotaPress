@@ -456,7 +456,7 @@ export function eventRegistrationChecks(get: () => Context) {
     const sendSubmissionNotification = vi.fn().mockResolvedValue(undefined);
     const runner = new FormNotificationRunner(
       s.db,
-      { sendSubmissionNotification },
+      { sendSubmissionNotification, sendSubmissionThankYou: vi.fn() },
       "http://127.0.0.1:4100",
     );
     await expect(s.change("forms", "disable")).rejects.toMatchObject({

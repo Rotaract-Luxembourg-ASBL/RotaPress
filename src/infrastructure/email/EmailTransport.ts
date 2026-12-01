@@ -14,6 +14,8 @@ export type OutgoingEmail = {
   text: string;
   html: string;
   messageId: string;
+  /** Marks an automatic reply so mail systems do not answer it in turn. */
+  autoSubmitted?: "auto-replied";
 };
 export type EmailSender = {
   from: { name: string; address: string };
@@ -84,7 +86,12 @@ export class EmailTransport implements MailTransport {
             html: message.html,
             text: message.text,
             ...(connection.replyTo ? { reply_to: connection.replyTo } : {}),
-            headers: { "Message-ID": message.messageId },
+            headers: {
+              "Message-ID": message.messageId,
+              ...(message.autoSubmitted
+                ? { "Auto-Submitted": message.autoSubmitted }
+                : {}),
+            },
           }),
         });
         // Never forward the provider's response: it may echo credentials or recipients.
@@ -128,10 +135,14 @@ export class EmailTransport implements MailTransport {
         debug: false,
       });
       try {
+        const { autoSubmitted, ...mail } = message;
         await transport.sendMail({
-          ...message,
+          ...mail,
           from: connection.from,
           replyTo: connection.replyTo,
+          ...(autoSubmitted
+            ? { headers: { "Auto-Submitted": autoSubmitted } }
+            : {}),
         });
       } finally {
         transport.close();

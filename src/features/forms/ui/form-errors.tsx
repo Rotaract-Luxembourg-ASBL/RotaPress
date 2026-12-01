@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { answerProblem } from "../form_answer_problems";
 import { isContentElement } from "../form_elements";
 import type { FormField } from "../form_schemas";
@@ -77,18 +77,21 @@ export function ErrorSummary({
   idPrefix: string;
   summaryRef: React.RefObject<HTMLDivElement | null>;
 }) {
+  const titleId = useId();
   const listed = fields.filter(
     (field) => pageIds.includes(field.id) && errors[field.id],
   );
   if (!listed.length) return null;
+  // Focus alone announces it; a live region as well would be read twice.
   return (
     <div
       className="forms-error-summary"
-      role="alert"
+      role="group"
+      aria-labelledby={titleId}
       tabIndex={-1}
       ref={summaryRef}
     >
-      <strong>
+      <strong id={titleId}>
         {listed.length === 1
           ? "One answer needs your attention"
           : `${listed.length} answers need your attention`}
