@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import mysql from "mysql2/promise";
@@ -109,6 +110,10 @@ async function installed(page: Page, current: Installer, scheduled = false) {
   await expect(page.locator("main")).toContainText("The SMTP server name could not be found.");
   // The installer hands over to the website once the result has been shown.
   expect(await current.exited()).toBe(0);
+  // The email account went into the database: the website settings hold no email password.
+  const settings = readFileSync(join(current.data, "rotapress.env"), "utf8");
+  expect(settings).not.toContain(club["SMTP password"]);
+  expect(settings).not.toMatch(/^(EMAIL_PROVIDER|SMTP_[A-Z]+)=/mu);
 }
 
 test("installs with a database created by hand when cPanel's tools are missing", async ({ page }, info) => {

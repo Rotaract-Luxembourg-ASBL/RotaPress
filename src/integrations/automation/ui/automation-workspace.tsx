@@ -86,7 +86,7 @@ export function AutomationWorkspace({
         description={
           rest
             ? "Let scripts and other software work with your club's content using an access key."
-            : "Connect ChatGPT, Claude or another AI assistant and choose what it may do."
+            : "Connect ChatGPT, Claude or another AI assistant and choose what it may do. MCP (Model Context Protocol) is the standard AI apps use to connect."
         }
       />
       {error ? (

@@ -1,4 +1,5 @@
-# Run the guided installer: node scripts/host.mjs
+# Run the guided installer from the repository root: node scripts/host.mjs
+# Paths below are relative to this folder (deploy/).
 services:
   postgres:
     image: postgres:17.11-bookworm
@@ -17,11 +18,11 @@ services:
     networks: [database]
 
   web:
-    build: .
+    build: ..
     image: rotapress:${ROTAPRESS_IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
-    env_file: ${ROTAPRESS_HOST_ENV:-.local/hosting/production.env}
+    env_file: ${ROTAPRESS_HOST_ENV:-../.local/hosting/production.env}
     environment:
       BOOTSTRAP_DATABASE_URL: postgresql://rotapress_bootstrap:${POSTGRES_PASSWORD}@postgres:5432/rotapress
       ROTAPRESS_DEPLOYMENT: hosted
@@ -55,7 +56,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data
       - proxy_config:/config
     depends_on:

@@ -68,11 +68,12 @@ plus explicit local environment/email settings in `.env.local`. Preserve the
 secrets when restarting, upgrading or restoring. Database migration credentials
 remain separate in ignored `.local/` files.
 
-The first SMTP/Resend sender is configured in the **server environment before
-sign-in**, using [these settings](../guides/email-setup.md). Administration can
-select a replacement sender after installation. Google is configured in
-**Settings → Google sign-in**. Neither provider credentials nor server mail
-credentials are exposed in the public setup form.
+A real SMTP/Resend sender for the first sign-in goes in `.env.local`, using
+[these settings](../guides/email-setup.md); `setup` saves it once in the database
+(encrypted), because the website reads email accounts only from there. Change it
+later in **Settings → Email sending**. Google is configured in
+**Settings → Google sign-in**. Provider credentials are never exposed in the
+public setup form.
 
 Choose real server email, or explicitly opt into `setup --development-mail` for
 synthetic local work. Setup preserves existing integration records and installed
@@ -123,10 +124,10 @@ issue descriptions, screenshots and status notes.
 
 The first-run screens show email configuration, owner verification and club
 details. **About owner access** explains the nominated inbox and private claim.
-Setup offers Rotary and Rotaract website templates, or a blank website. A selected
-template and its theme are initialized in the same transaction as owner setup;
-content remains private for review. Continue in **Website → Templates** after
-setup. See the
+Setup offers Rotary and Rotaract website templates, or starting without one. A
+selected template and its theme are created and published in the same transaction
+as owner setup, so the website is live at once. Without a template, visitors see
+a plain welcome page. Continue in **Website** after setup. See the
 [product identity and reusable brand assets](../guides/rotapress-brand.md).
 
 The generic club accepts email verification. Configure Google from

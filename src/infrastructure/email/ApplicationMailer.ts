@@ -59,7 +59,7 @@ export class ApplicationMailer {
       .from(installation)
       .where(eq(installation.id, 1));
     if (!state?.completedAt) {
-      this.delivery.requireServerConnection();
+      await this.delivery.senderInUse(null);
       if (
         !state?.claimHash ||
         !state.claimExpiresAt ||
@@ -79,16 +79,16 @@ export class ApplicationMailer {
       { code },
     );
   }
-  /** A new owner setup link, from the installer's sender (shared hosting, before setup). */
+  /** A new owner setup link, from the account set up during installation (shared hosting, before setup). */
   async sendSetupLink(email: string, link: string) {
-    const server = this.delivery.requireServerConnection();
-    await this.delivery.send(
+    const sender = await this.delivery.senderInUse(null);
+    await this.delivery.sendWith(
       {
         to: email,
         messageId: `<setup-${randomUUID()}@rotapress.local>`,
-        ...setupLinkMessage({ clubName: server.from.name, link }),
+        ...setupLinkMessage({ clubName: sender.from.name, link }),
       },
-      null,
+      sender,
     );
   }
   /**

@@ -15,15 +15,13 @@ link back to that home. The groups follow what a club wants to do:
 | Group                  | Page                       | What it holds                                                       | Address                                |
 | ---------------------- | -------------------------- | ------------------------------------------------------------------- | -------------------------------------- |
 | Your club              | Club details               | Name, short description, about text, language, time zone            | `/admin/settings?tab=general`          |
-|                        | Features                   | Turn Events, Forms, Calendar and Projects on or off                  | `/admin/integrations`                  |
+|                        | Features                   | Turn Events, Forms, Calendar and Projects on or off                  | `/admin/settings/features`             |
 | Your website           | Web address                | Your own domain names and where each one leads                      | `/admin/settings?tab=domains`          |
 |                        | Look, menus and search ↗   | Link only: these live in **Website**, with their preview            | `/admin/website?tab=appearance`        |
 | Email                  | Email sending              | How emails are sent, the sender, email designs                      | `/admin/integrations/email`            |
 | Sign-in                | Sign-in options            | Who signs in how; the look of the Google button                     | `/admin/settings?tab=security`         |
 |                        | Google sign-in             | Connecting the club's Google account for sign-in                    | `/admin/integrations/google`           |
-| Connect other apps     | Luma                       | Registration links and guest import from Luma                       | `/admin/integrations/luma`             |
-|                        | AI assistants              | Let ChatGPT, Claude or another assistant work on the club's content | `/admin/integrations/mcp`              |
-|                        | Other apps (API)           | Access keys and reference for scripts and other software            | `/admin/integrations/rest`             |
+| Apps                   | Apps                       | Catalogue of every built-in app, with its state and main action     | `/admin/integrations`                  |
 | Updates and backups    | Updates                    | Installed version, checks and automatic updates                     | `/admin/settings?tab=updates`          |
 |                        | Backups                    | Back up now and download backups                                    | `/admin/settings?tab=backups`          |
 
@@ -37,6 +35,36 @@ Rules that keep it this way:
 - **No link-only tabs.** A Settings page must hold settings. Where a task lives
   elsewhere (website look, form notifications, responses), the menu links there.
 - Page addresses are kept so bookmarks, guides and API documentation still work.
+
+## Apps catalogue
+
+**Settings → Apps** (`/admin/integrations`) lists every connection RotaPress ships
+with as a card: name, one sentence on what it does for the club, a category, its
+state and the main action. Categories (Email, Sign-in, Events, AI assistants,
+Notifications, For developers) filter the list, and a search box matches names,
+sentences and keywords; a status line says how many are shown. The Settings home shows one **Apps** row with how many are
+in use (connected or turned on), once every state has loaded; Email sending and Google sign-in also keep their rows in their groups.
+
+| App                 | Category       | Opens                        |
+| ------------------- | -------------- | ---------------------------- |
+| Email sending       | Email          | `/admin/integrations/email`  |
+| Google sign-in      | Sign-in        | `/admin/integrations/google` |
+| Luma                | Events         | `/admin/integrations/luma`   |
+| Calendar sync       | Events         | `/admin/calendar` (per calendar) |
+| AI assistants (MCP) | AI assistants  | `/admin/integrations/mcp`    |
+| Form notifications  | Notifications  | `/admin/forms` (per form)    |
+| Other apps (API)    | For developers | `/admin/integrations/rest`   |
+
+States and actions: **Connected** (Open, green) only for a working connection such as
+a verified sender or Google sign-in that is set up; **Turned on** (Open) when only a
+switch is on (Luma, AI assistants, API access); **Turned off** (Turn on); **Not set
+up** (Set up); and **Ready to use** (Open) for tools that live inside a feature. An
+app's own page may give a more exact word (Test mode, Saved, off).
+
+The catalogue is a list of built-in apps, not a plugin store: nothing installs or
+runs third-party code. To add an app, add one entry to
+`src/integrations/ui/app-registry.ts` and build its own page; never add an entry
+for something that does not exist yet.
 
 ## Page pattern
 
@@ -76,8 +104,8 @@ text: at most two short sentences together in the main flow.
 | ------------------------------------- | ------------------------------------------------ |
 | Settings                              | Integrations, configuration                      |
 | Features                              | Built-in features, modules                       |
-| Connected app, connect                | Integration, connected service                   |
-| AI assistant                          | MCP, MCP client, MCP server                      |
+| App, connected app, connect           | Integration, connected service, plugin           |
+| AI assistant; page name AI assistants (MCP) | MCP client, MCP server (keep "MCP" once, in brackets) |
 | Other apps (API)                      | REST API (keep "API" once, in brackets)          |
 | Access key                            | Token, bearer token, API key (for RotaPress keys) |
 | Permissions                           | Scopes, grants                                   |

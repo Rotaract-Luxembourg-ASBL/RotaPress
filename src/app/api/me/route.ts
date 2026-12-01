@@ -28,7 +28,8 @@ export async function GET(request: Request) {
       }),
       features,
       installed,
-      setupEmailReady: emailDelivery.serverStatus().ready,
+      // Only setup asks; afterwards the club's own account is managed in Email settings.
+      setupEmailReady: installed || (await emailDelivery.ready(null)),
       setupClaimReady:
         !installed &&
         (await services.installation.acceptsClaim(

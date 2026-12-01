@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "5",
-      "when": 1796080310483,
-      "tag": "0010_form_thank_you",
+      "when": 1796079689903,
+      "tag": "0010_installation_email_sender",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1796162617314,
+      "tag": "0011_form_thank_you",
       "breakpoints": true
     }
   ]

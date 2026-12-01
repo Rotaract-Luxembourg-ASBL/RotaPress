@@ -51,22 +51,10 @@ export function siteRecipe(
           }),
         ]
       : [
-          ...(action
-            ? [
-                block("Heading", {
-                  text: "Good company. Shared purpose.",
-                  level: "h2",
-                }),
-              ]
-            : []),
           block("SiteRow", {
-            layout: action ? "balanced" : "wide-left",
+            layout: "wide-left",
             flow: "columns",
             spacing: "comfortable",
-            design: {
-              tone: "soft",
-              responsive: { mobile: { spacing: "compact", alignment: "left" } },
-            },
             left: [
               brand(),
               text(

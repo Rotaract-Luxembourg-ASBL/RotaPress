@@ -62,6 +62,15 @@ preview work. See [visual-preview isolation](../guides/automation-preview.md#run
 | `EMAIL_REMOTE_DELIVERY_ENABLED=true`          | Enables the configured sender                                                                               |
 | `EMAIL_FROM_ADDRESS` and provider credentials | As documented in [email setup](../guides/email-setup.md)                                                    |
 
+The supervisor saves this email account in the database on start, encrypted with
+the derived encryption key, and passes neither its password nor its key to the
+web and jobs processes. Until the owner has set up the club, each start replaces
+it with these settings, so correct them here and restart. Afterwards the saved
+account is kept and changed in **Settings → Email sending**. If nobody can sign
+in because that account stopped working, put the new details here, add
+`EMAIL_REPLACE=yes`, restart once (the account from installation is replaced and
+used again), then remove `EMAIL_REPLACE`.
+
 The assistant generates settings for Compose. For another container platform,
 run `node scripts/host.mjs configure` to generate private settings without
 starting services and place them in the platform's protected environment fields.
@@ -96,7 +105,7 @@ claim retains its expiry; completed installations are never reopened.
 ## Proxy and platform differences
 
 Caddy obtains/renews certificates and overwrites `X-Real-IP` with its peer address.
-The app and PostgreSQL have no host ports in `compose.production.yaml`.
+The app and PostgreSQL have no host ports in `deploy/compose.production.yaml`.
 
 `ROTAPRESS_PROXY=trusted` enables per-client authentication rate limits using one
 valid `X-Real-IP`. Enable it only when the app is reachable solely through an

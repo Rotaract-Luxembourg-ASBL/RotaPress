@@ -1,5 +1,5 @@
 {
-  "id": "a04bcf16-959a-4fb2-a22f-6e242ae7fc55",
+  "id": "37570a1c-d4a7-4078-9e99-fdf8c0154d2c",
   "prevId": "3f941ddc-76e5-4914-a801-9b68b94770e4",
   "version": "7",
   "dialect": "postgresql",
@@ -3942,7 +3942,14 @@
           "name": "organization_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4054,9 +4061,13 @@
           "name": "email_connection_version",
           "value": "\"club\".\"email_connection\".\"version\" > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "\"club\".\"email_connection\".\"source\" in ('settings','installation') and (\"club\".\"email_connection\".\"organization_id\" is not null or \"club\".\"email_connection\".\"source\" = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null"
+          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null or \"club\".\"email_connection\".\"source\" = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6977,13 +6988,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "thank_you": {
-          "name": "thank_you",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7130,13 +7134,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'alert'"
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -7242,13 +7239,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "form_notification_submission_recipient_kind": {
-          "name": "form_notification_submission_recipient_kind",
+        "form_notification_submission_recipient": {
+          "name": "form_notification_submission_recipient",
           "nullsNotDistinct": false,
           "columns": [
             "submission_id",
-            "recipient",
-            "kind"
+            "recipient"
           ]
         }
       },
@@ -7257,10 +7253,6 @@
         "form_notification_status": {
           "name": "form_notification_status",
           "value": "\"club\".\"form_notification\".\"status\" in ('pending', 'processing', 'sent', 'failed')"
-        },
-        "form_notification_kind": {
-          "name": "form_notification_kind",
-          "value": "\"club\".\"form_notification\".\"kind\" in ('alert', 'thank_you')"
         },
         "form_notification_attempts": {
           "name": "form_notification_attempts",

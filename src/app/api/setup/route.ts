@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     requireVerifiedActor(actor);
     // An unrelated caller must not consume the nominated owner's attempt budget.
     await services.limiter.consume("setup", actor.userId, 10);
-    emailDelivery.requireServerConnection();
+    await emailDelivery.senderInUse(null);
     const input =
       body && typeof body === "object" && !Array.isArray(body)
         ? {

@@ -48,7 +48,7 @@ export function composeArgs(args) {
     "--env-file",
     envPath,
     "--file",
-    resolve(root, "compose.production.yaml"),
+    resolve(root, "deploy", "compose.production.yaml"),
     ...(process.env.ROTAPRESS_COMPOSE_OVERRIDE
       ? ["--file", resolve(process.env.ROTAPRESS_COMPOSE_OVERRIDE)]
       : []),

@@ -26,6 +26,7 @@ import {
   connectionSaveSchema,
   emailTemplateSchema,
 } from "../../src/integrations/email/email_schemas";
+import { emailSecretScope } from "../../scripts/release/credential_envelope.mjs";
 import type { Context } from "./luma-sync-fixture";
 import { calendarFixture } from "./calendar-cases";
 
@@ -77,63 +78,192 @@ export function emailServices(c: Context, enabled = true) {
 }
 
 export function emailChecks(get: () => Context) {
-  it("C13 email: reflects server settings even when disabled, without copying or exposing credentials", async () => {
+  it("C13 email: lists the account set up during installation like any other, never returns its key, and tests changes before saving the account in use", async () => {
     const c = get();
-    const { owner, manager } = await c.club();
-    const s = emailServices(c, false);
-    const credential = secret();
-    const smtp = {
-      provider: "smtp",
-      from: { name: "Environment sender", address: "hello@example.test" },
-      replyTo: "replies@example.test",
-      settings: { host: "smtp.example.org", port: 587, username: "club" },
-      secret: credential,
-    } as const;
-    const configured = (sender: EmailTransportConnection) =>
+    const { owner, manager, scope } = await c.club();
+    const cipher = new CredentialCipher(randomBytes(32).toString("hex"));
+    const send = vi
+      .fn<
+        (
+          connection: EmailTransportConnection,
+          message: OutgoingEmail,
+        ) => Promise<void>
+      >()
+      .mockResolvedValue(undefined);
+    const services = (enabled: boolean) =>
       new EmailSettingsService(
         c.db,
         c.authorization,
-        new EmailDelivery(
-          c.db,
-          s.delivery.cipher,
-          s.delivery.transport,
-          sender,
-        ),
+        new EmailDelivery(c.db, cipher, { remoteEnabled: enabled, send }, null),
         origin,
       );
-    const settings = configured(smtp);
+    const settings = services(true);
+    const credential = secret();
+    const id = randomUUID();
+    // As the installer saves it and owner setup assigns it to the club.
+    await c.db.insert(emailConnection).values({
+      id,
+      organizationId: scope.organizationId,
+      source: "installation",
+      name: "Club email",
+      provider: "resend",
+      senderName: "Installer sender",
+      senderEmail: "hello@example.test",
+      replyTo: "",
+      smtp: null,
+      secret: cipher.seal(
+        JSON.stringify({ value: credential, purpose: "email" }),
+        emailSecretScope(scope.organizationId, id),
+      ),
+      isDefault: true,
+    });
     await expect(settings.workspace(manager)).rejects.toMatchObject({
       code: "ACCESS_DENIED",
     });
-    const state = await settings.workspace(owner);
-    expect(state.server).toEqual({
-      provider: "smtp",
-      ready: false,
-      isDefault: true,
-      senderName: smtp.from.name,
-      senderEmail: smtp.from.address,
-      replyTo: smtp.replyTo,
-      smtp: smtp.settings,
-      hasSecret: true,
-    });
-    expect(state.connections).toHaveLength(0);
+    let state = await settings.workspace(owner);
+    expect(state).not.toHaveProperty("server");
+    expect(state.connections).toEqual([
+      expect.objectContaining({
+        id,
+        fromInstallation: true,
+        isDefault: true,
+        hasSecret: true,
+        verifiedAt: null,
+      }),
+    ]);
+    expect(Object.keys(state.connections[0])).not.toContain("secret");
     expect(JSON.stringify(state)).not.toContain(credential);
-    const updated = await configured({
+    const installed = state.connections[0];
+    const edit = {
+      id,
+      expectedVersion: installed.version,
+      name: "Club email",
       provider: "resend",
-      secret: credential,
-      from: { name: "Updated server sender", address: "updated@example.test" },
-    }).workspace(owner);
-    expect(updated.server).toMatchObject({
-      provider: "resend",
-      ready: false,
-      senderEmail: "updated@example.test",
+      senderName: "Renamed sender",
+      senderEmail: "hello@example.test",
+      replyTo: "",
       smtp: null,
-      replyTo: null,
-      hasSecret: true,
+    };
+    // Sending is off: the account in use cannot be tested, so it is not changed.
+    await expect(
+      services(false).saveConnection(owner, edit),
+    ).rejects.toMatchObject({ code: "REMOTE_EMAIL_DISABLED" });
+    // A refused test leaves the account in use exactly as it was.
+    send.mockRejectedValueOnce(new Error("synthetic refusal"));
+    await expect(settings.saveConnection(owner, edit)).rejects.toMatchObject({
+      code: "EMAIL_TEST_FAILED",
     });
-    expect(JSON.stringify(updated)).not.toContain(credential);
-    expect(await c.db.select().from(emailConnection)).toHaveLength(0);
-    expect(s.send).not.toHaveBeenCalled();
+    const [unchanged] = await c.db
+      .select()
+      .from(emailConnection)
+      .where(eq(emailConnection.id, id));
+    expect(unchanged).toMatchObject({
+      senderName: "Installer sender",
+      version: installed.version,
+    });
+    // Leaving the key empty keeps the saved one; the test uses it with the new details.
+    state = await settings.saveConnection(owner, edit);
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        secret: credential,
+        from: { name: "Renamed sender", address: "hello@example.test" },
+      }),
+      expect.objectContaining({ to: owner.email }),
+    );
+    expect(state.connections[0]).toMatchObject({
+      senderName: "Renamed sender",
+      isDefault: true,
+      fromInstallation: true,
+    });
+    expect(state.connections[0].verifiedAt).not.toBeNull();
+    // A new key replaces the saved one only after its own test is accepted.
+    const replacement = secret();
+    state = await settings.saveConnection(owner, {
+      ...edit,
+      expectedVersion: state.connections[0].version,
+      secret: replacement,
+    });
+    expect(send.mock.calls.at(-1)?.[0]).toMatchObject({ secret: replacement });
+    expect(JSON.stringify(state)).not.toContain(replacement);
+    const [stored] = await c.db
+      .select()
+      .from(emailConnection)
+      .where(eq(emailConnection.id, id));
+    expect(stored.secret).not.toContain(replacement);
+    expect(
+      new EmailDelivery(c.db, cipher, { remoteEnabled: true, send }, null)
+        .connection(stored),
+    ).toMatchObject({ secret: replacement });
+    await expect(
+      settings.deleteConnection(owner, {
+        id,
+        expectedVersion: state.connections[0].version,
+      }),
+    ).rejects.toMatchObject({ code: "EMAIL_CONNECTION_ACTIVE" });
+  });
+
+  it("C13 email: changing the SMTP server or username of the account in use needs its password again and sends nothing", async () => {
+    const c = get();
+    const { owner, scope } = await c.club();
+    const cipher = new CredentialCipher(randomBytes(32).toString("hex"));
+    const send = vi
+      .fn<
+        (
+          connection: EmailTransportConnection,
+          message: OutgoingEmail,
+        ) => Promise<void>
+      >()
+      .mockResolvedValue(undefined);
+    const settings = new EmailSettingsService(
+      c.db,
+      c.authorization,
+      new EmailDelivery(c.db, cipher, { remoteEnabled: true, send }, null),
+      origin,
+    );
+    const id = randomUUID();
+    const smtp = { host: "smtp.provider.org", port: 587 as const, username: "club" };
+    await c.db.insert(emailConnection).values({
+      id,
+      organizationId: scope.organizationId,
+      source: "installation",
+      name: "Club email",
+      provider: "smtp",
+      senderName: "Club",
+      senderEmail: "hello@example.test",
+      replyTo: "",
+      smtp,
+      secret: cipher.seal(
+        JSON.stringify({ value: "synthetic-password", purpose: "email" }),
+        emailSecretScope(scope.organizationId, id),
+      ),
+      isDefault: true,
+    });
+    const edit = {
+      id,
+      expectedVersion: 1,
+      name: "Club email",
+      provider: "smtp",
+      senderName: "Club",
+      senderEmail: "hello@example.test",
+      replyTo: "",
+    };
+    // The saved password must never be tried against another server or account.
+    for (const changed of [
+      { ...smtp, host: "smtp.elsewhere.org" },
+      { ...smtp, username: "someone-else" },
+    ])
+      await expect(
+        settings.saveConnection(owner, { ...edit, smtp: changed }),
+      ).rejects.toMatchObject({ code: "EMAIL_SECRET_REQUIRED" });
+    await expect(
+      settings.saveConnection(owner, { ...edit, provider: "resend", smtp: null }),
+    ).rejects.toMatchObject({ code: "EMAIL_SECRET_REQUIRED" });
+    expect(send).not.toHaveBeenCalled();
+    const [unchanged] = await c.db
+      .select()
+      .from(emailConnection)
+      .where(eq(emailConnection.id, id));
+    expect(unchanged).toMatchObject({ smtp, version: 1, isDefault: true });
   });
 
   it("C13 email: keeps protected content, escapes templates and rejects injected headers or unknown variables", () => {
@@ -226,15 +356,8 @@ export function emailChecks(get: () => Context) {
       id: first.id,
       expectedVersion: first.version,
     });
-    expect(state.server.isDefault).toBe(false);
     first = state.connections[0];
-    await expect(
-      s.settings.saveConnection(owner, {
-        ...value,
-        id: first.id,
-        expectedVersion: first.version,
-      }),
-    ).rejects.toMatchObject({ code: "EMAIL_CONNECTION_ACTIVE" });
+    expect(first.isDefault).toBe(true);
     await expect(
       s.settings.deleteConnection(owner, {
         id: first.id,
@@ -266,28 +389,21 @@ export function emailChecks(get: () => Context) {
       s.mailer.sendVerificationCode(manager.email, "12345678"),
     ).rejects.toThrow();
     expect(s.send.mock.calls.at(-1)?.[0].provider).toBe("resend");
-    s.send.mockRejectedValueOnce(new Error("synthetic server sender failure"));
+    // There is no sender outside the club's accounts to switch to.
     await expect(
       s.settings.useConnection(owner, { id: null, expectedVersion: 0 }),
-    ).rejects.toMatchObject({ code: "EMAIL_TEST_FAILED" });
-    expect(
-      (await s.settings.workspace(owner)).connections.find(
-        (c) => c.id === first.id,
-      )?.isDefault,
-    ).toBe(true);
-    const missingServer = new EmailSettingsService(
-      c.db,
-      c.authorization,
-      new EmailDelivery(c.db, s.delivery.cipher, s.delivery.transport, null),
-      origin,
-    );
-    await expect(
-      missingServer.useConnection(owner, { id: null, expectedVersion: 0 }),
-    ).rejects.toMatchObject({ code: "EMAIL_SETUP_REQUIRED" });
-    state = await s.settings.useConnection(owner, {
-      id: null,
-      expectedVersion: 0,
+    ).rejects.toThrow();
+    const second = state.connections.find((c) => c.id !== first.id)!;
+    state = await s.settings.testConnection(owner, {
+      id: second.id,
+      expectedVersion: second.version,
     });
+    const tested = state.connections.find((c) => c.id === second.id)!;
+    state = await s.settings.useConnection(owner, {
+      id: tested.id,
+      expectedVersion: tested.version,
+    });
+    expect(state.connections[0].id).toBe(second.id);
     first = state.connections.find((c) => c.id === first.id)!;
     state = await s.settings.deleteConnection(owner, {
       id: first.id,

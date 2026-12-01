@@ -212,7 +212,7 @@ describe("M07 installation progress", () => {
 describe("M07 owner email from the installer", () => {
   const key = "re_synthetic_key_1234567890";
   const resend = { ownerEmail: "owner@rotapress-example.org", appUrl: "https://club.rotapress-example.org",
-    emailSettings: { EMAIL_PROVIDER: "resend", EMAIL_FROM_NAME: "Fictional Club", EMAIL_FROM_ADDRESS: "club@rotapress-example.org", RESEND_API_KEY: key } };
+    sender: { provider: "resend" as const, senderName: "Fictional Club", senderEmail: "club@rotapress-example.org", replyTo: "", smtp: null, secret: key } };
   const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
 
   it("reports Resend's answer in plain words and never the key", async () => {
@@ -244,8 +244,8 @@ describe("M07 owner email from the installer", () => {
 
   it("sends over SMTP only to a public address and explains refusals", async () => {
     const { sendTestEmail } = await import("../../scripts/release/owner_email.mjs");
-    const smtp = { ...resend, emailSettings: { EMAIL_PROVIDER: "smtp", EMAIL_FROM_NAME: "Fictional Club", EMAIL_FROM_ADDRESS: "club@rotapress-example.org",
-      SMTP_HOST: "smtp.rotapress-example.org", SMTP_PORT: "587", SMTP_USERNAME: "club", SMTP_PASSWORD: "synthetic-smtp-password" } };
+    const smtp = { ...resend, sender: { provider: "smtp" as const, senderName: "Fictional Club", senderEmail: "club@rotapress-example.org", replyTo: "",
+      smtp: { host: "smtp.rotapress-example.org", port: 587 as const, username: "club" }, secret: "synthetic-smtp-password" } };
     let options: Record<string, unknown> = {};
     const transport = (behaviour: () => Promise<unknown>) => (given: Record<string, unknown>) => {
       options = given;
