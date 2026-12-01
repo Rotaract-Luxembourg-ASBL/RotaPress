@@ -1,7 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import type { KitId } from "@/features/cms/kits/catalogue";
+import { kits, type KitId } from "@/features/cms/kits/catalogue";
+
+const summaries: Record<KitId, string> = {
+  "rotary-service": "Classic blue, service projects and club life.",
+  "rotaract-action": "Cranberry, community action and young leaders.",
+};
 
 export function SetupWebsiteChoice({
   value,
@@ -12,32 +17,20 @@ export function SetupWebsiteChoice({
 }) {
   return (
     <fieldset className="form-stack setup-template-choice">
-      <legend>What should your website start with?</legend>
+      <legend>Choose your website</legend>
       <p className="field-help">
-        A template includes its theme, homepage, inner pages, menu, header and
-        footer. Everything starts as an editable private draft.
+        Your choice goes live when you create the club. You can change every
+        page, the menu and the colors afterwards.
       </p>
       <div className="setup-template-options">
-        {(
-          [
-            [
-              "rotary-service",
-              "Rotary Service",
-              "Classic blue, service projects and club life.",
-            ],
-            [
-              "rotaract-action",
-              "Rotaract Action",
-              "Cranberry, community action and young leaders.",
-            ],
-          ] as const
-        ).map(([id, name, description]) => (
+        {(Object.keys(kits) as KitId[]).map((id) => (
           <label key={id}>
             <Image
               src={`/kit-previews/${id}.png`}
-              alt={`${name} website preview`}
+              alt={`${kits[id].name} homepage preview`}
               width={480}
               height={300}
+              loading="eager"
             />
             <span>
               <input
@@ -46,9 +39,9 @@ export function SetupWebsiteChoice({
                 checked={value === id}
                 onChange={() => onChange(id)}
               />{" "}
-              {name}
+              {kits[id].name}
             </span>
-            <span className="field-help">{description}</span>
+            <span className="field-help">{summaries[id]}</span>
           </label>
         ))}
         <label>
@@ -59,10 +52,11 @@ export function SetupWebsiteChoice({
               checked={value === null}
               onChange={() => onChange(null)}
             />{" "}
-            Start with a blank website
+            Start without a template
           </span>
           <span className="field-help">
-            Create your own pages or choose a template later.
+            A simple welcome page with your club name and description. Add
+            pages or choose a template later.
           </span>
         </label>
       </div>

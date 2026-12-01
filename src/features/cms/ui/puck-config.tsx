@@ -200,7 +200,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
       render: (props) => <HeroBlock {...props} />,
     },
     RichText: {
-      label: "Rich text",
+      label: "Text",
       fields: {
         version: { type: "custom", visible: false, render: () => <></> },
         text: {

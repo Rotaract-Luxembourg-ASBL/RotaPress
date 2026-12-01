@@ -1,3 +1,4 @@
+import { publishFromEditor } from "./editor-publish";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, type Browser, type Page } from "@playwright/test";
@@ -363,14 +364,7 @@ export async function formsJourney({
       exact: true,
     }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Publish saved draft", exact: true })
-    .click();
-  await expect(
-    page.getByText("Published. The website now shows this saved revision.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await publishFromEditor(page);
 
   await publicPage.goto(`/forms/${form.id}`);
   await expect(

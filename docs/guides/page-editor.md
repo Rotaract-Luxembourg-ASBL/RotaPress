@@ -11,6 +11,27 @@ opens a larger view while preserving the form. A blank page starts with an empty
 canvas. The address is suggested from the title; choose a custom address when
 needed. **Create draft** opens private editable content.
 
+## Find and manage your pages
+
+**Website → Pages** lists every page with what you need at a glance:
+
+- its title, with **Homepage** and **In menu** marks where they apply;
+- its address, which opens the public page once it is published;
+- its status: **Draft** (private), **Published**, or **Changes not published**
+  (visitors still see the earlier version);
+- when it was last edited, and by whom.
+
+**Edit** opens the editor. **View** opens the public page; a draft offers
+**Preview** instead. The three-dot menu holds the actions that fit the page:
+**Publish** or **Publish changes**, **Preview changes**, **Quick edit**,
+**Duplicate**, **Unpublish** and **Archive**. Publishing, unpublishing and
+archiving ask for a short confirmation first. Archive is reversible: find the page
+under the **Archived** filter and restore it as a private draft.
+
+Search by title or address, or filter by status. **Menu and homepage** opens
+**Website → Menus**, where the homepage and menu links are chosen. Tick several
+pages to publish, unpublish or archive them together.
+
 ## Organize the page tree
 
 Choose **Website → Pages → Page tree** to browse all active pages in their saved
@@ -31,13 +52,29 @@ groups and group pagination stay in the URL. Opening an editor and using **Back 
 Website** returns to that tree or filtered list. Archived pages remain available
 from the list's Archived filter.
 
-**Quick edit** changes a page's title, address, parent and order without opening
-the canvas. If another editor changes the page, your input stays in the dialog.
+**Quick edit**, in a page's three-dot menu, changes its title, address, parent and
+order without opening the canvas. If another editor changes the page, your input stays in the dialog.
 Choose **Compare latest details**, review both versions, then **Keep my details**
 or **Use latest details**. Keeping your details replaces those four fields on the
 next save while retaining the latest saved blocks and other page metadata.
 Another concurrent edit requires a fresh comparison. Duplicating a page also
 keeps the filtered list as the editor's return destination.
+
+## Find your way around the editor
+
+- **Add block** opens the block library. It starts with what pages use most:
+  headings, text, buttons, then images and sections. Blocks that show content
+  managed elsewhere (events, calendar, forms, the directory) are grouped under
+  **From your club**. Search by name, or press the **+** between two blocks to
+  add one exactly there.
+- Under the page name, the status answers two questions: whether your work is
+  saved (**Saved**, **Unsaved changes**, **Saving…**, **Publishing…**) and what visitors see
+  (**Draft**, **Published**, **Changes not published**).
+- **Undo** and **Redo** (Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z) step through block
+  changes.
+- **Desktop**, **Tablet** and **Phone** show the page at that width.
+- **Page settings** holds the page title, its address and how it appears in
+  search results and when shared. Selecting the page name opens it on the title.
 
 ## Save and recover work
 
@@ -50,8 +87,17 @@ Reopening the page offers **Recover my changes** or **Discard recovery copy**.
 Recovery belongs to the signed-in author and page language. Another tab cannot
 silently overwrite a newer recovery copy: a conflict asks you to review it.
 
-Use **Save draft**, or Ctrl/⌘ + S, to create the saved revision that your colleagues
-can review. Publication always uses that saved revision. If another editor has
+Use **Save draft**, or Ctrl/⌘ + S, to keep your work as a private draft that your
+colleagues can review. Visitors see nothing new until you publish.
+
+## Publish or update
+
+**Publish** makes a page public for the first time; once it is public the button
+reads **Update**. Either one asks a short question first: the page, its address
+and the blocks that differ from what visitors see now. **Preview** shows the
+result before you decide; **Cancel** changes nothing. Confirming saves any open
+changes as the draft and publishes that saved draft, in one step. The button is
+unavailable when visitors already see this version. If another editor has
 saved in the meantime, **Compare changes** shows page details and added, removed,
 moved or changed blocks. Choose the latest draft or keep your complete open
 document for the next save. This is a whole-document choice; it does not merge

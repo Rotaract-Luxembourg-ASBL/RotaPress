@@ -2,6 +2,7 @@ import pg from "pg";
 import { createHash, createHmac } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { applyDatabaseMigrations } from "../database_migrations.mjs";
+import { postgresAccess, saveInstallationSender } from "../release/email_accounts.mjs";
 
 export function hostingKeys(secret) {
   if (!/^[a-f0-9]{64}$/u.test(secret ?? ""))
@@ -138,11 +139,22 @@ async function withDatabase(
   }
 }
 
+/**
+ * Migrations, the owner's setup claim and the email account from the hosting
+ * settings (`sender`): it is saved in the database, encrypted with the
+ * installation's key, and the web process never receives its password or key.
+ * Until owner setup, each start replaces it with the hosting settings; afterwards
+ * the saved account is kept and changed in Settings → Email sending, unless
+ * `replaceSender` (EMAIL_REPLACE=yes, for when nobody can sign in) replaces it
+ * and makes it the account in use.
+ */
 export async function prepareHostedDatabase({
   bootstrapUrl,
   secret,
   ownerEmail,
   claim,
+  sender = null,
+  replaceSender = false,
 }) {
   if (
     !/^[A-Za-z0-9_-]{43}$/u.test(claim ?? "") ||
@@ -164,6 +176,13 @@ export async function prepareHostedDatabase({
       WHERE club.installation.completed_at IS NULL AND club.installation.claim_hash IS DISTINCT FROM EXCLUDED.claim_hash`,
       [digest, ownerEmail.trim().toLowerCase()],
     );
+    if (sender)
+      await saveInstallationSender(
+        postgresAccess(client),
+        hostingKeys(secret).encryption,
+        sender,
+        { replacePending: true, replace: replaceSender },
+      );
   });
 }
 

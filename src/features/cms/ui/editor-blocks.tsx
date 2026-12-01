@@ -20,8 +20,32 @@ const libraryGroups = [
   { id: "all", label: "All blocks" },
   { id: "content", label: "Content" },
   { id: "layout", label: "Layout" },
-  { id: "connected", label: "Connected" },
+  { id: "connected", label: "From your club" },
 ] as const;
+// The library opens on what people add most: text, then images and sections.
+const categoryOrder = [
+  "site",
+  "basics",
+  "content",
+  "participation",
+  "connected",
+  "directory",
+  "event",
+  "custom",
+];
+const categoryTitles: Record<string, string> = {
+  basics: "Text & basics",
+  custom: "Advanced",
+};
+const everydayBlocks: (keyof PuckBlocks)[] = [
+  "Heading",
+  "RichText",
+  "Button",
+  "Image",
+  "Gallery",
+];
+const rank = (list: readonly string[], value: string) =>
+  list.includes(value) ? list.indexOf(value) : list.length;
 
 export function BlockLibrary({
   onInsert,
@@ -92,25 +116,27 @@ export function BlockLibrary({
       ? `After ${destination}. ${getBlockMetadata(precedingBlock.type).label}`
       : "At the beginning"
   }`;
-  const categories = Object.entries(puckConfig.categories ?? {}).map(
-    ([key, category]) => ({
+  const categories = Object.entries(puckConfig.categories ?? {})
+    .sort(([a], [b]) => rank(categoryOrder, a) - rank(categoryOrder, b))
+    .map(([key, category]) => ({
       key,
-      title: category.title,
-      blocks: (category.components ?? []).filter(
-        (name) =>
-          (name !== "Form" || features.forms) &&
-          !eventOnlyBlockTypes.some((type) => type === name) &&
-          (name !== "EventCollection" || features.events) &&
-          (name !== "ProjectCollection" || features.projects) &&
-          (name !== "Calendar" || features.calendar) &&
-          (zone === rootZone || name !== "Columns") &&
-          (isSitePart(kind)
-            ? sitePartBlockTypes.some((type) => type === name) &&
-              (zone === rootZone || name !== "SiteRow")
-            : !name.startsWith("Site")),
-      ),
-    }),
-  );
+      title: categoryTitles[key] ?? category.title,
+      blocks: [...(category.components ?? [])]
+        .sort((a, b) => rank(everydayBlocks, a) - rank(everydayBlocks, b))
+        .filter(
+          (name) =>
+            (name !== "Form" || features.forms) &&
+            !eventOnlyBlockTypes.some((type) => type === name) &&
+            (name !== "EventCollection" || features.events) &&
+            (name !== "ProjectCollection" || features.projects) &&
+            (name !== "Calendar" || features.calendar) &&
+            (zone === rootZone || name !== "Columns") &&
+            (isSitePart(kind)
+              ? sitePartBlockTypes.some((type) => type === name) &&
+                (zone === rootZone || name !== "SiteRow")
+              : !name.startsWith("Site")),
+        ),
+    }));
   const availableBlocks = categories.flatMap((category) => category.blocks);
   const search = query.trim().toLowerCase();
   const matchesSearch = (name: keyof PuckBlocks) => {
@@ -171,7 +197,7 @@ export function BlockLibrary({
       </div>
       {group === "connected" && (
         <p className="editor-help">
-          Display content managed in your other workspaces.
+          These blocks show what you manage elsewhere, such as events or forms.
         </p>
       )}
       <details className="editor-insertion-context">
@@ -243,8 +269,9 @@ export function BlockLibrary({
         />
       )}
       <p className="editor-library-result-count" role="status">
-        {resultCount} {resultCount === 1 ? "block" : "blocks"}
-        {search ? " matching your search" : " available"}
+        {search || group !== "all"
+          ? `${resultCount} ${resultCount === 1 ? "block" : "blocks"}${search ? " matching your search" : ""}`
+          : ""}
       </p>
       {resultCount === 0 && (
         <div className="editor-library-empty">

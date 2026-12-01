@@ -10,7 +10,7 @@ import { Icon } from "./icon";
 import { SetupFrame, SetupHelp, SetupEmailRequired } from "./setup-frame";
 import { SignOutButton } from "./sign-out-button";
 import { SetupWebsiteChoice } from "./setup-website-choice";
-import type { KitId } from "@/features/cms/kits/catalogue";
+import { kits, type KitId } from "@/features/cms/kits/catalogue";
 
 export function SetupForm() {
   const router = useRouter();
@@ -31,6 +31,8 @@ export function SetupForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [openingLink, setOpeningLink] = useState(true);
+  // Set when the club was created but the chosen website stayed a draft.
+  const [websiteDraft, setWebsiteDraft] = useState(false);
   const linkProcessed = useRef(false);
 
   useEffect(() => {
@@ -67,11 +69,16 @@ export function SetupForm() {
     setBusy(true);
     setError(undefined);
     try {
-      await request("/api/setup", {
+      const created = await request<{ website?: string }>("/api/setup", {
         method: "POST",
         body: JSON.stringify({ ...settings, claim, templateId }),
       });
       setClaim("");
+      if (created.website === "draft") {
+        // The club exists; say plainly that the website still needs publishing.
+        setWebsiteDraft(true);
+        return;
+      }
       router.replace(templateId ? "/admin/website?tab=templates" : "/admin");
       router.refresh();
     } catch (cause: unknown) {
@@ -98,6 +105,26 @@ export function SetupForm() {
         <section className="setup-card">
           <h1>Getting your setup ready.</h1>
           <Loading />
+        </section>
+      ) : websiteDraft ? (
+        <section className="setup-card">
+          <span className="setup-card-icon">
+            <Icon name="check" width={26} height={26} />
+          </span>
+          <p className="setup-eyebrow">One more step</p>
+          <h1>Your club is ready. Publish your website.</h1>
+          <p className="setup-description">
+            Your club is set up and your template is saved, but the website
+            could not be published automatically. Visitors see a simple welcome
+            page until you open Website, review the pages and choose Publish
+            website.
+          </p>
+          <Link
+            href="/admin/website"
+            className="button button-accent"
+          >
+            Open Website <Arrow />
+          </Link>
         </section>
       ) : me.installed ? (
         <section className="setup-card">
@@ -248,17 +275,13 @@ export function SetupForm() {
                       .join(", ")}
                   </p>
                   <p>
-                    {templateId === "rotaract-action"
-                      ? "Rotaract Action"
-                      : templateId === "rotary-service"
-                        ? "Rotary Service"
-                        : "Blank website"}{" "}
-                    · {settings.locale.toUpperCase()} · {settings.timezone}
+                    {templateId ? kits[templateId].name : "No template"} ·{" "}
+                    {settings.locale.toUpperCase()} · {settings.timezone}
                   </p>
                   <p>
-                    Your website stays private until you review and publish it.
-                    Next, in Settings, you can set up Google sign-in and choose
-                    how people sign in.
+                    {templateId
+                      ? "Your website goes live with this template as soon as you create the club. Edit any page later under Website."
+                      : "Your website opens with a simple welcome page as soon as you create the club. Add pages or choose a template later under Website."}
                   </p>
                   {me.setupClaimReady ? (
                     <p className="field-help">

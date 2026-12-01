@@ -42,7 +42,7 @@ export async function runLocalTestJobs(origin: string, lumaFixture = false) {
           // tsx resolves @engine and @schema for the engine under test.
           TSX_TSCONFIG_PATH:
             testEngine === "mariadb"
-              ? "tsconfig.mariadb.json"
+              ? "db/mariadb/tsconfig.json"
               : "tsconfig.json",
           APP_URL: origin,
           LUMA_API_REQUESTS_ENABLED: "false",

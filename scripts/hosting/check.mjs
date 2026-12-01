@@ -228,6 +228,16 @@ try {
   const port = await publishedPort("https", 443);
   const health = await request(port, "/api/health");
   assert.equal(health.status, 200);
+  // The hosting settings' email account is in the database, encrypted, once.
+  const mail = (
+    await admin.query(
+      "SELECT organization_id, source, is_default, secret FROM club.email_connection",
+    )
+  ).rows;
+  assert.equal(mail.length, 1);
+  assert.equal(mail[0].source, "installation");
+  assert.equal(mail[0].is_default, true);
+  assert.ok(!mail[0].secret.includes(values.RESEND_API_KEY));
   assert.match(health.headers["strict-transport-security"], /max-age/u);
   assert.equal(
     (

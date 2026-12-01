@@ -22,11 +22,16 @@ src/
 db/
   schema/                Feature-owned Drizzle definitions (PostgreSQL)
   migrations/            Ordered SQL migrations and generated schema metadata
-  mariadb/               MariaDB schema, connection policy and migration stream
+  drizzle.config.ts      Drizzle Kit configuration (PostgreSQL)
+  mariadb/               MariaDB schema, connection policy, migration stream,
+                         Drizzle Kit configuration and tsconfig.json
 scripts/                 Project bootstrap, services, migrations, jobs and checks
+deploy/                  Container hosting: production and MariaDB Compose files, proxy
 tests/
   critical/              Scoped security and data-integrity checks
   browser/               Two principal browser journeys and their helpers
+  installer/             The shared-hosting installer journey
+  config/                Vitest and Playwright configuration
 public/                  Application assets, template images and asset notices
 docs/
   guides/                User and operator workflows
@@ -90,12 +95,17 @@ the confirming session only, without changing the club's sign-in method. Limits
 and progress on that page are per session, so a session left on a lost device
 cannot hold up the owner's fresh one.
 
-The operator supplies the initial SMTP/Resend sender through protected server
-configuration before owner sign-in. Until installation completes, email codes
-can only be sent to the nominated owner with a valid claim. Admin sender settings
-can override that server sender after installation; a missing or failing provider
-never falls back to development capture. The optional development provider is
-restricted to explicit development/test mode and loopback origins/databases.
+The operator enters the initial SMTP/Resend account before owner sign-in (the
+shared-hosting installer, or Docker hosting settings that the supervisor saves on
+start). It is stored like every other email account: a database row whose password
+or key is sealed with the installation's encryption key (`credential_envelope.mjs`,
+shared by the website and the release scripts), with no club yet until owner setup
+assigns it. The website reads senders only from the database and never returns a
+saved secret. Until installation completes, email codes can only be sent to the
+nominated owner with a valid claim. The owner can change or replace the account
+after installation; a missing or failing account never falls back to development
+capture. The optional development provider is restricted to explicit
+development/test mode and loopback origins/databases.
 
 Identity, approved membership, staff capability, event assignment and guest
 entitlement are separate. Every private operation checks current trusted scope;
@@ -143,7 +153,7 @@ is never switched at runtime. MariaDB keeps its own schema modules in
 
 Each build compiles for one engine. Shared services import the schema tree through
 `@schema/*` and the engine module through `@engine`; `tsconfig.json` points both at
-PostgreSQL and `tsconfig.mariadb.json` at MariaDB, and `next.config.ts`, Vitest,
+PostgreSQL and `db/mariadb/tsconfig.json` at MariaDB, and `next.config.ts`, Vitest,
 Playwright and the jobs command select the matching configuration from
 `DATABASE_ENGINE`. The engine modules
 (`src/infrastructure/database/{postgresql,mariadb}/engine.ts`) export the same

@@ -124,9 +124,8 @@ export function SetupEmailRequired() {
       <p className="setup-eyebrow">Step 01 · Email delivery</p>
       <h1>Connect email before you begin.</h1>
       <p className="setup-description">
-        RotaPress needs a sender to deliver your owner verification code. The
-        server administrator must configure Resend or SMTP before you can sign
-        in.
+        RotaPress needs an email account (Resend or SMTP) to send your sign-in
+        code. Whoever installed RotaPress sets it up before you can sign in.
       </p>
       <a
         className="button button-accent button-full"
@@ -137,10 +136,11 @@ export function SetupEmailRequired() {
         Open email setup guide <Icon name="external" />
       </a>
       <div className="setup-checklist">
-        <h2>For the server administrator</h2>
+        <h2>For whoever installed RotaPress</h2>
         <p>
-          Set the sender and its credentials in the server environment, enable
-          delivery, then restart RotaPress. The credentials stay on the server.
+          On shared hosting, the installer saves the email account. On Docker
+          hosting, RotaPress saves the one from the hosting settings when it
+          starts. Either way it is kept in the database, encrypted.
         </p>
         <p>
           Nominate the owner’s email and give them the private installation

@@ -7,7 +7,8 @@ description: Add or change a complete RotaPress website template, including its 
 
 Read the repository's AGENTS.md and docs/development/roadmap.md, then
 [website templates](../../docs/guides/website-kits.md). The current contract is a complete
-private website installation, not a collection of demo pages added on preview.
+website installation, not a collection of demo pages added on preview. It is a
+private draft when selected in administration and published at once in owner setup.
 
 ## Structure
 
@@ -36,7 +37,9 @@ Use the exact built-in asset catalogue for packaged photographs and the dedicate
 SiteBrand option for official template artwork. Uploaded media remains subject
 to existing visibility checks. Do not add arbitrary asset URLs or relax validation.
 Keep official logos intact and distinguish masterbrands from club signatures.
-Capture the real template preview for `public/kit-previews/<stable-id>.png`.
+Capture the real template preview for `public/kit-previews/<stable-id>.png`: the
+first 1440 × 1000 pixels of the homepage (header and hero), saved as a palette PNG
+so the file stays well under 1 MB. Capture it again when the header or hero changes.
 
 ## Setup and editing
 
@@ -49,6 +52,10 @@ template actually needs it. Keep their common lifecycle:
 3. Repeated selection keeps edited copies. Existing unrelated content remains.
 4. Publication reviews exact saved revision IDs and the site version, then publishes
    the selected website and settings in one transaction. Draft saves stay private.
+5. Owner setup runs steps 2 and 4 in the installation transaction
+   (`WebsiteSetupService.publishSelected`), including the template's new Contact
+   form. A new template must therefore publish cleanly on an empty installation.
+   A refused publication does not fail setup; the template then stays a draft.
 
 Do not add template-specific editors, content tables, permission systems or
 activation paths. Pages stay editable with common blocks; menus remain shared

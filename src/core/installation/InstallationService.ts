@@ -34,6 +34,11 @@ function claimIsOpen(state: InstallationState | null): state is InstallationStat
   );
 }
 
+/** The new club, and whether a chosen website template is live or still a draft. */
+export type InstallationResult = PublicOrganization & {
+  website: "none" | "published" | "draft";
+};
+
 /** Engine-neutral protected owner setup; persistence is supplied by a store. */
 export class InstallationService<Tx> {
   constructor(
@@ -44,6 +49,12 @@ export class InstallationService<Tx> {
         input: unknown,
         tx: Tx,
       ): Promise<void>;
+      /** False when the website stays a draft; that never fails setup. */
+      publishSelected(
+        actor: TrustedActor,
+        locale: unknown,
+        tx: Tx,
+      ): Promise<boolean>;
     },
   ) {}
 
@@ -61,7 +72,7 @@ export class InstallationService<Tx> {
   async complete(
     actor: TrustedActor,
     input: unknown,
-  ): Promise<PublicOrganization> {
+  ): Promise<InstallationResult> {
     requireVerifiedActor(actor);
     requireRecentActor(actor);
     const { claim, templateId, ...identity } = installationInput.parse(input);
@@ -84,6 +95,7 @@ export class InstallationService<Tx> {
       const organizationId = await session.createOrganization(identity);
       await session.addApprovedOwner(organizationId, actor.userId);
       await session.markCompleted(organizationId);
+      let website: InstallationResult["website"] = "none";
       if (templateId) {
         if (!this.website) throw new Error("Website setup is unavailable.");
         await this.website.selectTemplate(
@@ -96,6 +108,16 @@ export class InstallationService<Tx> {
           },
           session.tx,
         );
+        // The owner chose this website to go live: it is published through the
+        // normal reviewed publication, inside this same transaction. A refused
+        // publication leaves the template as a draft and setup still completes.
+        website = (await this.website.publishSelected(
+          actor,
+          identity.locale,
+          session.tx,
+        ))
+          ? "published"
+          : "draft";
       }
       await session.recordAudit({
         organizationId,
@@ -103,7 +125,7 @@ export class InstallationService<Tx> {
         action: "installation.completed",
         targetId: organizationId,
       });
-      return identity;
+      return { ...identity, website };
     });
   }
 }

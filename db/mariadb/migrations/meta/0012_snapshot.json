@@ -1,8 +1,8 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "fc6527d1-1377-4ebc-9544-2ee606bbfb65",
-  "prevId": "cb6163db-34f4-47d7-92fe-393cdc1be08b",
+  "id": "6cfbc455-5052-4f47-8864-6686ed6248f1",
+  "prevId": "d398eb41-17c0-48dd-8d69-b234d4619995",
   "tables": {
     "account": {
       "name": "account",
@@ -3920,8 +3920,16 @@
           "name": "organization_id",
           "type": "varchar(36)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4050,9 +4058,13 @@
           "name": "email_connection_version",
           "value": "`email_connection`.`version` > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "`email_connection`.`source` in ('settings','installation') and (`email_connection`.`organization_id` is not null or `email_connection`.`source` = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null"
+          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null or `email_connection`.`source` = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6500,7 +6512,7 @@
           "name": "form_id",
           "type": "varchar(36)",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "endpoint": {
@@ -6548,42 +6560,10 @@
           "notNull": true,
           "autoincrement": false,
           "default": "CURRENT_TIMESTAMP(3)"
-        },
-        "club_organization_id": {
-          "name": "club_organization_id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false,
-          "generated": {
-            "as": "case when `form_id` is null then `organization_id` end",
-            "type": "stored"
-          }
         }
       },
-      "indexes": {
-        "form_webhook_club": {
-          "name": "form_webhook_club",
-          "columns": [
-            "club_organization_id"
-          ],
-          "isUnique": true
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "form_webhook_organization_id_organization_id_fk": {
-          "name": "form_webhook_organization_id_organization_id_fk",
-          "tableFrom": "form_webhook",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "form_webhook_form_scope": {
           "name": "form_webhook_form_scope",
           "tableFrom": "form_webhook",
@@ -6615,10 +6595,11 @@
             "form_id"
           ]
         },
-        "form_webhook_org": {
-          "name": "form_webhook_org",
+        "form_webhook_scope": {
+          "name": "form_webhook_scope",
           "columns": [
             "id",
+            "form_id",
             "organization_id"
           ]
         }
@@ -6785,16 +6766,18 @@
         }
       },
       "foreignKeys": {
-        "form_webhook_delivery_webhook_org": {
-          "name": "form_webhook_delivery_webhook_org",
+        "form_webhook_delivery_webhook_scope": {
+          "name": "form_webhook_delivery_webhook_scope",
           "tableFrom": "form_webhook_delivery",
           "tableTo": "form_webhook",
           "columnsFrom": [
             "webhook_id",
+            "form_id",
             "organization_id"
           ],
           "columnsTo": [
             "id",
+            "form_id",
             "organization_id"
           ],
           "onDelete": "cascade",

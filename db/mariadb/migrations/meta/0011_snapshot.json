@@ -1,8 +1,8 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "cb6163db-34f4-47d7-92fe-393cdc1be08b",
-  "prevId": "d313a91c-b3f2-4933-bbaf-d459826b59d7",
+  "id": "d398eb41-17c0-48dd-8d69-b234d4619995",
+  "prevId": "53d00b79-dc33-4f72-a4f8-d5470843eaa5",
   "tables": {
     "account": {
       "name": "account",
@@ -3920,8 +3920,16 @@
           "name": "organization_id",
           "type": "varchar(36)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4050,9 +4058,13 @@
           "name": "email_connection_version",
           "value": "`email_connection`.`version` > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "`email_connection`.`source` in ('settings','installation') and (`email_connection`.`organization_id` is not null or `email_connection`.`source` = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null"
+          "value": "`email_connection`.`is_default` = 0 or `email_connection`.`verified_at` is not null or `email_connection`.`source` = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6525,14 +6537,6 @@
           "autoincrement": false,
           "default": false
         },
-        "status_events": {
-          "name": "status_events",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "revision": {
           "name": "revision",
           "type": "int",
@@ -6635,21 +6639,6 @@
           "type": "varchar(36)",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "sequence": {
-          "name": "sequence",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "response_status": {
-          "name": "response_status",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "revision": {
@@ -6798,12 +6787,11 @@
         }
       },
       "uniqueConstraints": {
-        "form_webhook_submission_event": {
-          "name": "form_webhook_submission_event",
+        "form_webhook_submission": {
+          "name": "form_webhook_submission",
           "columns": [
             "webhook_id",
-            "submission_id",
-            "sequence"
+            "submission_id"
           ]
         }
       },
@@ -6815,10 +6803,6 @@
         "form_webhook_delivery_attempts": {
           "name": "form_webhook_delivery_attempts",
           "value": "`form_webhook_delivery`.`attempts` >= 0 and `form_webhook_delivery`.`revision` > 0"
-        },
-        "form_webhook_delivery_event": {
-          "name": "form_webhook_delivery_event",
-          "value": "`form_webhook_delivery`.`sequence` >= 0 and `form_webhook_delivery`.`sequence` = 0 = (`form_webhook_delivery`.`response_status` is null) and (`form_webhook_delivery`.`response_status` is null or `form_webhook_delivery`.`response_status` in ('new','reviewing','closed'))"
         },
         "form_webhook_delivery_lease": {
           "name": "form_webhook_delivery_lease",

@@ -21,13 +21,22 @@ import type {
   SmtpSettings,
 } from "../../src/integrations/email/email_schemas";
 
+/*
+ * An email account the club sends with. The account entered in the installer is
+ * saved before the club exists (no organization yet, source "installation"); owner
+ * setup assigns it to the new club. Passwords and keys are sealed with
+ * credential_envelope.mjs and never returned.
+ */
 export const emailConnection = club.table(
   "email_connection",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
+    organizationId: uuid("organization_id").references(() => organization.id, {
+      onDelete: "cascade",
+    }),
+    source: text("source", { enum: ["settings", "installation"] })
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
+      .default("settings"),
     name: text("name").notNull(),
     provider: text("provider", { enum: ["smtp", "resend"] }).notNull(),
     senderName: text("sender_name").notNull(),
@@ -46,8 +55,12 @@ export const emailConnection = club.table(
     check("email_connection_provider", sql`${t.provider} in ('smtp','resend')`),
     check("email_connection_version", sql`${t.version} > 0`),
     check(
+      "email_connection_source",
+      sql`${t.source} in ('settings','installation') and (${t.organizationId} is not null or ${t.source} = 'installation')`,
+    ),
+    check(
       "email_connection_verified_default",
-      sql`not ${t.isDefault} or ${t.verifiedAt} is not null`,
+      sql`not ${t.isDefault} or ${t.verifiedAt} is not null or ${t.source} = 'installation'`,
     ),
     check(
       "email_connection_settings",

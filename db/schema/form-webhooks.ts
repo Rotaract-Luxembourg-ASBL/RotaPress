@@ -104,6 +104,8 @@ export const formWebhookDelivery = club.table(
     }).onDelete("cascade"),
     index("form_webhook_queue").on(table.status, table.availableAt),
     index("form_webhook_history").on(table.formId, table.createdAt),
+    // The settings panel lists one webhook's latest notices.
+    index("form_webhook_recent").on(table.webhookId, table.createdAt),
     index("form_webhook_response").on(table.submissionId),
     check(
       "form_webhook_delivery_status",

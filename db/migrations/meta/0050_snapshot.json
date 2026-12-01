@@ -1,6 +1,6 @@
 {
-  "id": "43849bc9-9b5b-4def-a4c1-641ed9b815aa",
-  "prevId": "ff701483-1978-40e2-89e7-009eb4fd81b2",
+  "id": "40868ed8-642c-4548-bbc5-6fab6f2e065e",
+  "prevId": "d7ef6d59-97d3-456f-8129-fa2970473c0c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3942,7 +3942,14 @@
           "name": "organization_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'settings'"
         },
         "name": {
           "name": "name",
@@ -4054,9 +4061,13 @@
           "name": "email_connection_version",
           "value": "\"club\".\"email_connection\".\"version\" > 0"
         },
+        "email_connection_source": {
+          "name": "email_connection_source",
+          "value": "\"club\".\"email_connection\".\"source\" in ('settings','installation') and (\"club\".\"email_connection\".\"organization_id\" is not null or \"club\".\"email_connection\".\"source\" = 'installation')"
+        },
         "email_connection_verified_default": {
           "name": "email_connection_verified_default",
-          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null"
+          "value": "not \"club\".\"email_connection\".\"is_default\" or \"club\".\"email_connection\".\"verified_at\" is not null or \"club\".\"email_connection\".\"source\" = 'installation'"
         },
         "email_connection_settings": {
           "name": "email_connection_settings",
@@ -6600,7 +6611,7 @@
           "name": "form_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "endpoint": {
           "name": "endpoint",
@@ -6643,39 +6654,8 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "form_webhook_club": {
-          "name": "form_webhook_club",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"club\".\"form_webhook\".\"form_id\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "form_webhook_organization_id_organization_id_fk": {
-          "name": "form_webhook_organization_id_organization_id_fk",
-          "tableFrom": "form_webhook",
-          "tableTo": "organization",
-          "schemaTo": "club",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "form_webhook_form_id_organization_id_form_id_organization_id_fk": {
           "name": "form_webhook_form_id_organization_id_form_id_organization_id_fk",
           "tableFrom": "form_webhook",
@@ -6702,11 +6682,12 @@
             "form_id"
           ]
         },
-        "form_webhook_org": {
-          "name": "form_webhook_org",
+        "form_webhook_scope": {
+          "name": "form_webhook_scope",
           "nullsNotDistinct": false,
           "columns": [
             "id",
+            "form_id",
             "organization_id"
           ]
         }
@@ -6894,17 +6875,19 @@
         }
       },
       "foreignKeys": {
-        "form_webhook_delivery_webhook_org": {
-          "name": "form_webhook_delivery_webhook_org",
+        "form_webhook_delivery_webhook_id_form_id_organization_id_form_webhook_id_form_id_organization_id_fk": {
+          "name": "form_webhook_delivery_webhook_id_form_id_organization_id_form_webhook_id_form_id_organization_id_fk",
           "tableFrom": "form_webhook_delivery",
           "tableTo": "form_webhook",
           "schemaTo": "club",
           "columnsFrom": [
             "webhook_id",
+            "form_id",
             "organization_id"
           ],
           "columnsTo": [
             "id",
+            "form_id",
             "organization_id"
           ],
           "onDelete": "cascade",

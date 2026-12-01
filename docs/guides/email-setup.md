@@ -1,14 +1,16 @@
 # Email before the first sign-in
 
-Configure one server sender before opening owner setup. It delivers the first
+Set up one email account before opening owner setup. It delivers the first
 owner's verification code, so it cannot depend on access to administration.
-After installation, **Settings → Email sending** shows this as
-**Sender set during installation**. The owner can keep it or send with a
-tested email account added there.
+Wherever it is entered, RotaPress keeps it in the database, with its password or
+API key encrypted, never in a settings file the website reads. After installation,
+**Settings → Email sending** lists it with the label **Set up during installation**,
+in use, with **Edit** like any other account. The owner can change its details,
+or add another account, test it and choose **Send with this**.
 
 ```mermaid
 flowchart LR
-  A[Operator configures SMTP or Resend] --> B[Operator nominates owner]
+  A[Installer saves the SMTP or Resend account] --> B[Operator nominates owner]
   B --> C[Owner receives email code]
   C --> D[Owner verifies code and submits private claim]
   D --> E[Owner manages the club and email settings]
@@ -19,14 +21,23 @@ collects sender settings, nominates the owner and creates a private setup link.
 For another container platform, use the [container contract](../development/hosting.md).
 The examples below explain the sender requirements for either hosting path.
 
-## 1. Configure the sender
+## 1. Set up the email account
 
-Choose **one** provider below and replace its example sender and credentials with
-your own. The hosting installer collects these settings; a container platform
-stores them in protected server environment fields.
+Choose **one** provider below and use your own sender and credentials.
 
-Credentials belong in the host's protected environment or secret manager.
-Never put them in `NEXT_PUBLIC_*`, source control,
+- **Shared hosting:** the [installer](shared-hosting.md) asks for them, sends a
+  test if you like, and saves the account in the database during installation.
+  `rotapress.env` receives no email password or key.
+- **Docker hosting:** `node scripts/host.mjs` asks for them and keeps them in the
+  hosting settings with the other secrets. On start, the supervisor saves the
+  account in the database (once: a saved account from installation is never
+  replaced), and the website process never receives the password or key. Change
+  it later in **Settings → Email sending**, not in the hosting settings.
+
+The values below are the hosting-settings names (Docker, and what installers
+before this change wrote into `rotapress.env`).
+
+Never put credentials in `NEXT_PUBLIC_*`, source control,
 browser storage, URLs or a public setup form. Do not paste credentials into issues.
 Use a sending credential limited to the intended domain when the provider supports it.
 
@@ -64,9 +75,9 @@ and rejects private destinations, plaintext delivery and custom ports. See
 [Nodemailer's SMTP contract](https://nodemailer.com/smtp).
 
 Both providers accept optional `EMAIL_REPLY_TO`. A blank value omits it.
-Restart the application and job runner after changing server settings. Enabling
-delivery allows application emails to leave the server; use only an authorized
-sender and intended recipients.
+`EMAIL_REMOTE_DELIVERY_ENABLED=true` is the server's switch that lets emails
+leave; it stays in the settings because it holds no secret. Use only an
+authorized sender and intended recipients.
 
 ## 2. Nominate the owner
 
@@ -81,8 +92,9 @@ For a local source installation, first generate local infrastructure and secrets
 node scripts/pnpm.mjs setup
 ```
 
-Add the chosen provider settings to `.env.local`, then nominate the owner and
-start the local application:
+A local source installation uses development capture (Mailpit) for email; to
+send real email, add an account in **Settings → Email sending** after setup. Then
+nominate the owner and start the local application:
 
 ```sh
 node scripts/pnpm.mjs setup --owner-email your-real-address@example.org
@@ -103,9 +115,9 @@ be supplied through the setup screen.
 ## 3. Verify and claim the club
 
 Open the private hosted setup link, or `/setup` for a local source installation.
-If the sender is absent or disabled, setup explains what the
-server administrator must configure and does not offer a broken sign-in action.
-Configured means the settings are present, not that a provider has accepted a message.
+If no email account is saved or sending is turned off, setup explains what
+whoever installed RotaPress must do and does not offer a broken sign-in action.
+Saved means the account is present, not that a provider has accepted a message.
 
 Request a code for the nominated owner, read it in that owner's real inbox, then
 verify it. Better Auth checks the expiring code and creates the session. Complete
@@ -126,34 +138,60 @@ be claimed again.
 
 ## 4. Manage email after installation
 
-The server sender remains in use until the owner selects another connection in
-[Email settings](email.md). Admin connections are encrypted in the database;
-server credentials remain in the protected server environment. The server
-connection appears automatically, including when delivery is disabled, titled
-**Sender set during installation**. Its read-only **Technical details** reflect the selected
-provider, sender, reply-to and SMTP settings after a restart. API keys and
-passwords show only **Configured**, never their values. Selecting an admin
-connection leaves the environment settings intact and marks the server sender
-as not selected.
+The account set up during installation stays in use until the owner chooses
+another one in [Email settings](email.md). Every account is a row in the
+database whose password or API key is encrypted with the installation's key
+(`INTEGRATION_ENCRYPTION_KEY`, in the private settings). Pages and APIs never
+return a saved password or key: they show **Saved**, and the edit form says
+**Leave empty to keep the saved key** (or password). Nothing logs them.
 
-To change an admin connection, save it, send a test to your signed-in account,
-check your inbox, then select it. To return to the server sender, choose **Test
-and use server sender**: a failed test leaves the current connection selected.
-Changing delivery requires recent owner authentication.
+- **Change the account in use:** **Edit** it and choose **Test and save changes**.
+  RotaPress first sends a test to your signed-in address with the new details
+  and saves them only when the email service accepts it, so sign-in emails never
+  switch to untested details.
+- **Use another account:** add it, send a test, check your inbox, then choose
+  **Send with this**. An account in use cannot be deleted; choose another first.
 
-Keep a working owner session while changing the sender. If the active admin
-provider fails, changing the server environment alone does not override it.
-Repair that provider or switch through the existing authorized session. If all
-sessions have expired, repair the selected sender before requesting another code.
-The local `recover:owner` command is restricted to development identities and does
-not recover a hosted email outage. Never reopen ownership setup as a recovery
-shortcut.
+Changing email accounts requires the owner's recent sign-in.
+
+Keep a working owner session while changing the sender. If the account in use
+stops working, repair it or switch to another tested account through an existing
+session. The local `recover:owner` command is restricted to development
+identities. Never reopen ownership setup as a recovery shortcut.
+
+### When nobody can sign in because email stopped working
+
+Sign-in codes and the [owner recovery](shared-hosting.md#recover-owner-access)
+link go through the account in use, so a changed mailbox password can lock
+everyone out. Whoever can open the hosting account's files can replace the account
+from installation without signing in:
+
+- **Shared hosting:** in File Manager, add the new settings to
+  `rotapress-data/rotapress.env` with the names shown in step 1 (for example
+  `EMAIL_PROVIDER="smtp"`, `EMAIL_FROM_ADDRESS`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USERNAME`, `SMTP_PASSWORD`) and the line `EMAIL_REPLACE="yes"`. Within
+  five minutes the update task saves them over the account set up during
+  installation, makes it the account in use, reads it back and removes all these
+  lines from the file. **Settings → Updates** then says what happened.
+- **Docker hosting:** put the new values in the hosting settings, add
+  `EMAIL_REPLACE=yes`, restart once, then remove `EMAIL_REPLACE`.
+
+Without `EMAIL_REPLACE`, email settings in the file never override the database:
+the update task removes them and keeps the saved account. Before the owner has
+set up the club, the file's settings always replace the saved account.
+
+Update notices from the scheduled task (shared hosting) use the account in use,
+read from the database with the website's account and the encryption key. When
+the database cannot be read, no notice can be sent: there is no copy of the
+password in a file. **Settings → Updates** then says the owner was not emailed and why.
 
 ## Development email
 
-`EMAIL_PROVIDER=disabled` is the default. Production mode is the default when
-`ROTAPRESS_ENVIRONMENT` is absent. Production rejects the development provider;
-it never connects to a local capture mailbox as an email fallback.
+`EMAIL_PROVIDER=development` is the only provider the website reads from its
+environment: local capture for development and tests, used while no account is
+in use. Production mode is the default when `ROTAPRESS_ENVIRONMENT` is absent.
+Production rejects the development provider; it never connects to a local
+capture mailbox as an email fallback.
 
 Mailpit is an opt-in development service under Compose's `development` profile.
 It captures synthetic test messages locally and cannot verify delivery to a real

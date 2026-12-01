@@ -120,12 +120,20 @@
     padding-bottom: 28px;
     border-bottom: 1px solid var(--line);
   }
+  /* Rows sit on the footer's own tint; a saved soft tone must not box them in. */
+  & .site-footer > .cms-design[data-tone="soft"] {
+    padding: 0;
+    background: transparent;
+  }
   & .site-footer .site-column {
     align-items: flex-start;
+    gap: 6px;
+  }
+  & .site-footer .site-column-left {
     gap: 14px;
   }
   & .site-footer .site-column :is(h2, h3) {
-    margin: 8px 0 2px;
+    margin: 8px 0 6px;
     font-size: 0.8125rem;
     line-height: 1.4;
     letter-spacing: 0.055em;
@@ -150,16 +158,24 @@
   & .site-footer a {
     color: inherit;
   }
+  /* Secondary footer buttons read as one list of links beside the menu. */
   & .site-footer .button-outline {
-    border-color: var(--line);
-    color: var(--ink);
-    background: #fff;
-    padding: 10px 16px;
-    border-radius: 8px;
+    min-height: 36px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   & .site-footer .button-outline:hover {
-    border-color: var(--club-accent);
+    background: transparent;
     color: var(--club-accent);
+    text-decoration: underline;
+  }
+  & .site-footer .site-contact h2 {
+    margin-bottom: 0;
   }
   & .site-footer .site-social:empty {
     display: none;

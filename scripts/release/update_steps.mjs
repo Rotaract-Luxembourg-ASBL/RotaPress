@@ -4,6 +4,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import mysql from "mysql2/promise";
 import { configureMariaDbSession, mariaDbConnectionOptions } from "../../db/mariadb/connection.mjs";
 import { backupNamePattern } from "./backup_archive.mjs";
+import { mariaDbAccess, senderInUse } from "./email_accounts.mjs";
 
 /*
  * The host-side steps of an automatic update, kept apart from the decisions in
@@ -91,6 +92,21 @@ export async function ownerEmails(runtimeUrl) {
       `SELECT DISTINCT u.email AS email FROM membership m JOIN \`user\` u ON u.id = m.user_id
        WHERE m.status = 'approved' AND m.role = 'owner' AND u.email_verified = TRUE ORDER BY u.email LIMIT 5`);
     return rows.map((row) => String(row.email));
+  } finally {
+    await connection.end().catch(() => undefined);
+  }
+}
+
+/**
+ * The club's email account in use, read with the website's restricted account and
+ * decrypted with the installation's key, for update notices. Throws when the
+ * database or the account cannot be read; null when no account is in use.
+ */
+export async function emailSenderInUse(runtimeUrl, key) {
+  const connection = await mysql.createConnection(mariaDbConnectionOptions(runtimeUrl));
+  try {
+    await configureMariaDbSession(connection);
+    return await senderInUse(mariaDbAccess(connection), key);
   } finally {
     await connection.end().catch(() => undefined);
   }

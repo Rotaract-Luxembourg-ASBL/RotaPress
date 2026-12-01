@@ -10,4 +10,5 @@ ALTER TABLE `form_webhook` ADD `club_organization_id` varchar(36) GENERATED ALWA
 ALTER TABLE `form_webhook` ADD CONSTRAINT `form_webhook_org` UNIQUE(`id`,`organization_id`);--> statement-breakpoint
 ALTER TABLE `form_webhook` ADD CONSTRAINT `form_webhook_club` UNIQUE(`club_organization_id`);--> statement-breakpoint
 ALTER TABLE `form_webhook` ADD CONSTRAINT `form_webhook_organization_id_organization_id_fk` FOREIGN KEY (`organization_id`) REFERENCES `organization`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `form_webhook_delivery` ADD CONSTRAINT `form_webhook_delivery_webhook_org` FOREIGN KEY (`webhook_id`,`organization_id`) REFERENCES `form_webhook`(`id`,`organization_id`) ON DELETE cascade ON UPDATE no action;
+ALTER TABLE `form_webhook_delivery` ADD CONSTRAINT `form_webhook_delivery_webhook_org` FOREIGN KEY (`webhook_id`,`organization_id`) REFERENCES `form_webhook`(`id`,`organization_id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX `form_webhook_recent` ON `form_webhook_delivery` (`webhook_id`,`created_at`);

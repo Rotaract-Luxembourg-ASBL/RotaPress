@@ -2,11 +2,12 @@ import { lookup } from "node:dns/promises";
 import { publicAddress } from "./hosting_checks.mjs";
 
 /*
- * Email to the owner from the installer, before the website runs: the "Send test
- * email" button and the private setup link after installation. Both use the same
- * settings as the website (Resend's HTTPS API, or SMTP over TLS to a public address
- * only). The result is a plain sentence; it never contains the API key, password or
- * message body, and provider answers are shortened.
+ * Email to the owner outside the website: the installer's "Send test email"
+ * button and private setup link (with the account entered in the installer), and
+ * the update task's notices (with the account in use, read from the database).
+ * Both send like the website (Resend's HTTPS API, or SMTP over TLS to a public
+ * address only). The result is a plain sentence; it never contains the API key,
+ * password or message body, and provider answers are shortened.
  */
 
 const shorten = (text, secret) =>
@@ -24,18 +25,20 @@ const smtpReasons = {
 
 /**
  * Sends one plain-text message to the owner email.
- * @param {{ ownerEmail: string, emailSettings: Record<string, string> }} site validated settings
+ * @param {{ ownerEmail: string, sender: import("./email_accounts.mjs").Sender }} site a validated account
  * @param {{ subject: string, text: string }} message
  * @param {{ fetchFn?: typeof fetch, createTransport?: (options: object) => { sendMail: (mail: object) => Promise<unknown>, close: () => void },
  *   resolve?: (host: string) => Promise<{ address: string }[]> }} [dependencies] injected in tests
  * @returns {Promise<{ ok: boolean, message: string }>}
  */
 export async function sendOwnerEmail(site, { subject, text }, dependencies = {}) {
-  const settings = site.emailSettings;
+  const sender = site.sender;
   const to = site.ownerEmail;
   const name = senderName(site);
-  if (settings.EMAIL_PROVIDER === "resend") {
-    const key = settings.RESEND_API_KEY;
+  const from = { name, address: sender.senderEmail };
+  const replyTo = sender.replyTo || undefined;
+  if (sender.provider === "resend") {
+    const key = sender.secret;
     let response;
     try {
       response = await (dependencies.fetchFn ?? fetch)("https://api.resend.com/emails", {
@@ -43,7 +46,7 @@ export async function sendOwnerEmail(site, { subject, text }, dependencies = {})
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: `${name} <${settings.EMAIL_FROM_ADDRESS}>`, to: [to], subject, text }),
+        body: JSON.stringify({ from: `${name} <${from.address}>`, to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
       });
     } catch {
       return { ok: false, message: "RotaPress could not reach Resend from this server. Try again in a minute." };
@@ -62,8 +65,8 @@ export async function sendOwnerEmail(site, { subject, text }, dependencies = {})
       return { ok: false, message: `Resend did not accept this API key${detail ? `: ${detail}` : "."}` };
     return { ok: false, message: `Resend refused the email${detail ? `: ${detail}` : ` (status ${response.status}).`}` };
   }
-  const host = settings.SMTP_HOST;
-  const port = Number(settings.SMTP_PORT);
+  const host = sender.smtp?.host ?? "";
+  const port = Number(sender.smtp?.port);
   try {
     const addresses = await (dependencies.resolve ?? ((name_) => lookup(name_, { all: true })))(host);
     const target = addresses.find((entry) => publicAddress(entry.address));
@@ -74,7 +77,7 @@ export async function sendOwnerEmail(site, { subject, text }, dependencies = {})
       port,
       secure: port === 465,
       requireTLS: true,
-      auth: { user: settings.SMTP_USERNAME, pass: settings.SMTP_PASSWORD },
+      auth: { user: sender.smtp?.username, pass: sender.secret },
       tls: { servername: host, rejectUnauthorized: true, minVersion: "TLSv1.2" },
       disableFileAccess: true,
       disableUrlAccess: true,
@@ -85,7 +88,7 @@ export async function sendOwnerEmail(site, { subject, text }, dependencies = {})
       debug: false,
     });
     try {
-      await transport.sendMail({ from: { name, address: settings.EMAIL_FROM_ADDRESS }, to, subject, text });
+      await transport.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
     } finally {
       transport.close();
     }
@@ -98,8 +101,8 @@ export async function sendOwnerEmail(site, { subject, text }, dependencies = {})
   }
 }
 
-const senderName = (site) => String(site.emailSettings.EMAIL_FROM_NAME ?? "RotaPress").replace(/["<>\\]/gu, "");
-const service = (site) => (site.emailSettings.EMAIL_PROVIDER === "resend" ? "Resend" : "your SMTP server");
+const senderName = (site) => String(site.sender.senderName || "RotaPress").replace(/["<>\\]/gu, "");
+const service = (site) => (site.sender.provider === "resend" ? "Resend" : "your SMTP server");
 
 /** The "Send test email" button, before anything is installed. */
 export const sendTestEmail = (site, dependencies) =>

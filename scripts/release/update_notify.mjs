@@ -1,15 +1,20 @@
 import { displayPath, readSettings } from "./settings.mjs";
 
 /*
- * Emails the club's owners after an automatic update or a failed one, through the
- * email service chosen in the installer (rotapress.env). The updater sends them
- * itself because the website may be down when an update fails. Recipients are
- * the approved owners with verified addresses, remembered in update-status.json
- * for when the database cannot be read. Messages never contain secrets.
+ * Emails the club's owners after an automatic update or a failed one, with the
+ * email account in use (Settings → Email), read from the database. The updater
+ * sends them itself because the website may be down when an update fails.
+ * Recipients are the approved owners with verified addresses, remembered in
+ * update-status.json. No email settings are kept in files: when the database
+ * cannot be read, no notice can be sent, and the update's status says so.
+ * Messages never contain secrets.
  */
 
-const emailKeys = new Set(["EMAIL_PROVIDER", "EMAIL_FROM_NAME", "EMAIL_FROM_ADDRESS", "EMAIL_REPLY_TO", "RESEND_API_KEY",
-  "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD"]);
+/** Why no notice went out, shown with the update's result in Settings → Updates. */
+const notes = {
+  unreadable: "RotaPress could not read the email account from the database, so the owner was not emailed.",
+  none: "No email account is in use, so the owner was not emailed.",
+};
 
 const messages = {
   updated: ({ appUrl, from, to, backup, notesUrl }) => ({
@@ -70,17 +75,23 @@ export function updateEmail(kind, details) {
 }
 
 /**
- * Sends one update email to every owner. Never throws.
- * @returns {Promise<{ notified: "sent" | "failed" | "skipped", recipients: string[] }>}
+ * Sends one update email to every owner with the club's email account in use,
+ * read from the database with the website's account and the encryption key.
+ * When the database cannot be read, nothing is sent and `note` says why. Never
+ * throws.
+ * @param {{ files: { runtime: string }, kind: string, details: Record<string, unknown>, cached?: string[],
+ *   ownerEmails: (runtimeUrl: string) => Promise<string[]>,
+ *   senderInUse: (runtimeUrl: string, key: string) => Promise<import("./email_accounts.mjs").Sender | null>,
+ *   send?: (site: object, message: { subject: string, text: string }) => Promise<{ ok: boolean }> }} options
+ * @returns {Promise<{ notified: "sent" | "failed" | "skipped", recipients: string[], note?: string }>}
  */
-export async function notifyOwners({ files, kind, details, cached = [], ownerEmails, send }) {
+export async function notifyOwners({ files, kind, details, cached = [], ownerEmails, senderInUse, send }) {
   let settings;
   try {
     settings = readSettings(files.runtime);
   } catch {
     return { notified: "skipped", recipients: cached };
   }
-  if (!["smtp", "resend"].includes(settings.EMAIL_PROVIDER)) return { notified: "skipped", recipients: cached };
   let recipients = cached;
   try {
     recipients = await ownerEmails(settings.DATABASE_URL);
@@ -88,15 +99,20 @@ export async function notifyOwners({ files, kind, details, cached = [], ownerEma
     // The database may be unavailable after a failed update; use the remembered owners.
   }
   if (!recipients.length) return { notified: "skipped", recipients };
+  let sender;
+  try {
+    sender = await senderInUse(settings.DATABASE_URL, settings.INTEGRATION_ENCRYPTION_KEY);
+  } catch {
+    return { notified: "failed", recipients, note: notes.unreadable };
+  }
+  if (!sender) return { notified: "skipped", recipients, note: notes.none };
   const sendEmail = send ?? (await import("./owner_email.mjs").catch(() => null))?.sendOwnerEmail;
   if (!sendEmail) return { notified: "failed", recipients };
-  const message = updateEmail(kind, { ...details, appUrl: settings.APP_URL, clubName: settings.EMAIL_FROM_NAME });
-  // Only the email service's own settings leave this module.
-  const emailSettings = Object.fromEntries(Object.entries(settings).filter(([key]) => emailKeys.has(key)));
+  const message = updateEmail(kind, { ...details, appUrl: settings.APP_URL, clubName: sender.senderName });
   let sent = 0;
   for (const ownerEmail of recipients) {
     try {
-      const result = await sendEmail({ ownerEmail, emailSettings, appUrl: settings.APP_URL }, message);
+      const result = await sendEmail({ ownerEmail, sender, appUrl: settings.APP_URL }, message);
       if (result?.ok) sent += 1;
     } catch {
       // Counted as not sent.
