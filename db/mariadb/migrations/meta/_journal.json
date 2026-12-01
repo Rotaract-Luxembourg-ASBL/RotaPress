@@ -99,6 +99,13 @@
       "when": 1796163403058,
       "tag": "0013_club_form_webhook",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1796167093492,
+      "tag": "0014_recent_sign_in_window",
+      "breakpoints": true
     }
   ]
 }

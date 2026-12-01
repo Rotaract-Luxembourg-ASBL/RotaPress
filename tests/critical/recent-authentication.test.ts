@@ -3,8 +3,21 @@ import {
   requireRecentActor,
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
-import { sessionContextChanged } from "../../src/core/auth/request_address";
-import { sensitiveSessionWindowMs } from "../../src/core/auth/recent_authentication";
+import {
+  browserSignature,
+  sessionContextChanged,
+} from "../../src/core/auth/request_address";
+import {
+  defaultRecentSignInHours,
+  recentSignInHourChoices,
+  recentSignInHours,
+  sensitiveSessionWindowMs,
+} from "../../src/core/auth/recent_authentication";
+
+const chrome = (version: string, platform: string) =>
+  `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version} Safari/537.36`;
+const windows = "Windows NT 10.0; Win64; x64";
+const mac = "Macintosh; Intel Mac OS X 10_15_7";
 
 describe("sensitive changes in an established session", () => {
   const actor: TrustedActor = {
@@ -46,6 +59,122 @@ describe("sensitive changes in an established session", () => {
       time.mockRestore();
     }
   });
+  it("enforces each window the owner can choose and keeps 12 hours as the default", () => {
+    const now = Date.now();
+    const time = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      expect(defaultRecentSignInHours).toBe(12);
+      expect(sensitiveSessionWindowMs).toBe(12 * 3600_000);
+      expect([...recentSignInHourChoices]).toEqual([1, 12, 24, 168]);
+      for (const hours of recentSignInHourChoices) {
+        const limit = hours * 3600_000;
+        const at = (age: number) => ({
+          ...actor,
+          recentSignInHours: hours,
+          authenticatedAt: new Date(now - age),
+        });
+        expect(() => requireRecentActor(at(limit))).not.toThrow();
+        expect(() => requireRecentActor(at(limit + 1))).toThrow(
+          expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }),
+        );
+        // A changed browser still asks at once, whatever the window.
+        expect(() =>
+          requireRecentActor({ ...at(0), sessionContextChanged: true }),
+        ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
+      }
+      // An actor built without a stored choice uses the default, never longer.
+      expect(() =>
+        requireRecentActor({
+          ...actor,
+          authenticatedAt: new Date(now - 12 * 3600_000 - 1),
+        }),
+      ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
+      // Nothing outside the choices can stretch the window past seven days.
+      for (const value of [
+        0,
+        2,
+        169,
+        720,
+        -1,
+        Number.POSITIVE_INFINITY,
+        "168",
+        null,
+      ])
+        expect(recentSignInHours(value)).toBe(12);
+    } finally {
+      time.mockRestore();
+    }
+  });
+  it("names the configured window in plain words", () => {
+    const old = new Date(Date.now() - 8 * 24 * 3600_000);
+    for (const [hours, words] of [
+      [1, "for another hour."],
+      [12, "for another 12 hours."],
+      [24, "for another day."],
+      [168, "for another 7 days."],
+    ] as const)
+      expect(() =>
+        requireRecentActor({
+          ...actor,
+          authenticatedAt: old,
+          recentSignInHours: hours,
+        }),
+      ).toThrow(
+        expect.objectContaining({ message: expect.stringContaining(words) }),
+      );
+  });
+  it("treats a browser or system update as the same browser, but not a different browser or device", () => {
+    const signedIn = chrome("130.0.6723.59", windows);
+    const changed = (userAgent: string) =>
+      sessionContextChanged(
+        { userAgent: signedIn },
+        new Headers({ "user-agent": userAgent }),
+        "none",
+      );
+    expect(changed(chrome("131.0.6778.86", windows))).toBe(false);
+    expect(changed(chrome("131.0.0.0", "Windows NT 11.0; Win64; x64"))).toBe(
+      false,
+    );
+    expect(changed(chrome("131.0.0.0", mac))).toBe(true);
+    expect(
+      changed(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+      ),
+    ).toBe(true);
+    expect(changed(`${chrome("131.0.0.0", windows)} Edg/131.0.2903.70`)).toBe(
+      true,
+    );
+    expect(
+      changed(
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      ),
+    ).toBe(true);
+    const safari = (version: string, os: string) =>
+      `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
+    expect(browserSignature(safari("17.5", "17_5"))).toBe(
+      browserSignature(safari("18.1", "18_1")),
+    );
+    expect(browserSignature(safari("18.1", "18_1"))).not.toBe(
+      browserSignature(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+      ),
+    );
+    // An unrecognised client is never generalised: it must match exactly.
+    expect(
+      sessionContextChanged(
+        { userAgent: "curl/8.4.0" },
+        new Headers({ "user-agent": "curl/8.5.0" }),
+        "none",
+      ),
+    ).toBe(true);
+    expect(
+      sessionContextChanged(
+        { userAgent: "curl/8.4.0" },
+        new Headers({ "user-agent": "curl/8.4.0" }),
+        "none",
+      ),
+    ).toBe(false);
+  });
   it("uses only the configured proxy address and the original browser snapshot", () => {
     const session = {
       ipAddress: "198.51.100.10",
@@ -65,6 +194,19 @@ describe("sensitive changes in an established session", () => {
     expect(sessionContextChanged(session, headers, "trusted")).toBe(true);
     headers.set("user-agent", "Different browser");
     expect(sessionContextChanged(session, headers, "none")).toBe(true);
+    // A browser update behind the trusted proxy: same browser, address still checked.
+    const proxied = {
+      ipAddress: "198.51.100.10",
+      userAgent: chrome("130.0.0.0", windows),
+    };
+    const updated = new Headers({
+      "x-real-ip": "198.51.100.10",
+      "user-agent": chrome("131.0.0.0", windows),
+    });
+    expect(sessionContextChanged(proxied, updated, "trusted")).toBe(false);
+    updated.set("x-real-ip", "198.51.100.12");
+    expect(sessionContextChanged(proxied, updated, "trusted")).toBe(true);
+    expect(sessionContextChanged(proxied, updated, "none")).toBe(false);
     headers.delete("user-agent");
     expect(sessionContextChanged(session, headers, "none")).toBe(true);
     expect(sessionContextChanged({}, headers, "trusted")).toBe(false);

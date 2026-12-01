@@ -1,0 +1,2 @@
+ALTER TABLE "club"."organization" ADD COLUMN "recent_sign_in_hours" smallint DEFAULT 12 NOT NULL;--> statement-breakpoint
+ALTER TABLE "club"."organization" ADD CONSTRAINT "organization_recent_sign_in_hours" CHECK ("club"."organization"."recent_sign_in_hours" in (1, 12, 24, 168));

@@ -21,6 +21,16 @@ export function signInDestination(next: string | null): string {
     "/calendar?tab=subscriptions",
   ];
   if (next && fixed.includes(next)) return next;
+  // Confirming identity returns staff to the administration page they were on.
+  // Only plain lowercase path segments and one tab parameter: no dots, slashes
+  // in a value, encoded characters or other parameters.
+  if (
+    next &&
+    /^\/admin(?:\/[a-z0-9][a-z0-9-]{0,63}){1,6}(?:\?tab=[a-z][a-z-]{0,31})?$/.test(
+      next,
+    )
+  )
+    return next;
   const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
   // These are the destinations already emitted by the reusable public form UI.
   if (

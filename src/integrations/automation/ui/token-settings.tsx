@@ -144,7 +144,7 @@ export function TokenSettings({
         </p>
         <p className="small muted">
           A key works for at most eight hours and stops when you sign out.
-          Creating one needs a sign-in from the last 12 hours.
+          Creating one needs a recent sign-in.
         </p>
         <Link href={`/sign-in?reauth=1&next=/admin/integrations/${transport}`}>
           Sign in again

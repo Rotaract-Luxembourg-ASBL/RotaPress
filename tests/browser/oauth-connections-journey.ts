@@ -5,7 +5,7 @@ async function revokeSignInRecovery(owner: Page, dialog: Locator) {
   const endpoint = "/api/admin/integrations/automation/oauth";
   const before = (await (await owner.request.get(endpoint)).json()) as unknown;
   const message =
-    "Confirm your identity by signing in again to make sensitive changes for another 12 hours. You do not need to sign out.";
+    "Sign in again to confirm it's you. You can then make sensitive changes for another 12 hours. You do not need to sign out.";
   let rejected = false;
   const denied = async (route: Route) => {
     if (route.request().method() !== "DELETE" || rejected)

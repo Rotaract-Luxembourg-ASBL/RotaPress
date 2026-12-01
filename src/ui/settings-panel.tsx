@@ -8,7 +8,19 @@ import { BackupSettings } from "./backup-settings";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
 import { useEffect, useState, type FormEvent } from "react";
-import { type AdminSettings, errorMessage, request, useResource } from "./api";
+import {
+  type AdminSettings,
+  errorMessage,
+  recentSignInConfirmedEvent,
+  request,
+  useResource,
+} from "./api";
+import {
+  recentSignInHourChoices,
+  recentSignInLabels,
+  recentSignInPeriod,
+  type RecentSignInHours,
+} from "@/core/auth/recent_authentication";
 import { useCurrentUser } from "./admin-shell";
 import { ClubFields } from "./club-fields";
 import { Icon } from "./icon";
@@ -39,7 +51,16 @@ function SettingsForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const dirty = JSON.stringify(settings) !== JSON.stringify(baseline);
+  useEffect(() => {
+    const clear = () => {
+      setError(undefined);
+      setConfirmed(true);
+    };
+    window.addEventListener(recentSignInConfirmedEvent, clear);
+    return () => window.removeEventListener(recentSignInConfirmedEvent, clear);
+  }, []);
   useEffect(() => {
     onDirty(dirty || busy);
     // A form that has closed has nothing left to save.
@@ -49,6 +70,7 @@ function SettingsForm({
     event.preventDefault();
     setBusy(true);
     setError(undefined);
+    setConfirmed(false);
     setSaved(false);
     try {
       await request("/api/admin/settings", {
@@ -72,10 +94,14 @@ function SettingsForm({
       aria-busy={busy}
     >
       {error && <Notice>{error} Your entered settings are preserved.</Notice>}
+      {confirmed && dirty && (
+        <Notice kind="info">Confirmed. Choose Save changes again.</Notice>
+      )}
       {saved && (
         <Notice kind="success">
-          Saved. Your website and emails use the new details; the text on
-          published pages is not changed.
+          {panel === "security"
+            ? "Saved. The new sign-in options apply right away."
+            : "Saved. Your website and emails use the new details; the text on published pages is not changed."}
         </Notice>
       )}
       <fieldset className="form-stack" disabled={busy}>
@@ -143,6 +169,14 @@ function SettingsForm({
                 }}
               />
             )}
+            <RecentSignInChoice
+              value={settings.recentSignInHours}
+              owner={me.membership?.role === "owner"}
+              onChange={(recentSignInHours) => {
+                setSettings({ ...settings, recentSignInHours });
+                setSaved(false);
+              }}
+            />
           </>
         )}
       </fieldset>
@@ -192,14 +226,55 @@ const sections = {
 } as const;
 type Section = keyof typeof sections;
 
-function AccountProtection() {
+const recentSignInNotes: Record<RecentSignInHours, string> = {
+  1: "Strictest. Good for shared computers.",
+  12: "Recommended. About once a working day.",
+  24: "Fewer interruptions on your own devices.",
+  168: "Only when you sign in. Sign-ins last a week.",
+};
+
+function RecentSignInChoice({
+  value,
+  owner,
+  onChange,
+}: {
+  value: RecentSignInHours;
+  owner: boolean;
+  onChange: (value: RecentSignInHours) => void;
+}) {
+  return (
+    <div className="form-stack settings-subsection">
+      <h2>Sign in again before sensitive changes</h2>
+      <p className="field-help">
+        {owner
+          ? "Changing roles, backups, connected apps or security settings asks people to confirm it's them this often."
+          : "Only the club owner can change how often people confirm it's them."}
+      </p>
+      <ChoiceCards
+        legend="How often to ask"
+        name="recentSignInHours"
+        value={String(value)}
+        disabled={!owner}
+        compact
+        onChange={(choice) => onChange(Number(choice) as RecentSignInHours)}
+        options={recentSignInHourChoices.map((hours) => ({
+          value: String(hours),
+          label: recentSignInLabels[hours],
+          description: recentSignInNotes[hours],
+        }))}
+      />
+    </div>
+  );
+}
+
+function AccountProtection({ hours }: { hours: RecentSignInHours }) {
   return (
     <section className="panel form-stack">
       <h2>Account protection</h2>
       <CheckList
         items={[
           "Every private action is checked against your current sign-in, role and permissions.",
-          "Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last 12 hours.",
+          `Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last ${recentSignInPeriod(hours)}.`,
           "Other websites cannot use your signed-in session to read or change club data.",
         ]}
       />
@@ -216,8 +291,9 @@ function AccountProtection() {
       </div>
       <Disclosure summary="Technical details">
         <p>
-          Requests from other origins are refused (same-origin CORS). A changed
-          browser or network asks for confirmation sooner than 12 hours. Routine
+          Requests from other origins are refused (same-origin CORS). Switching
+          to a different browser or device, or a different network behind a
+          trusted proxy, asks again sooner; browser updates do not. Routine
           edits use your current session.
         </p>
       </Disclosure>
@@ -304,7 +380,9 @@ export function SettingsPanel() {
         ) : (
           <Loading />
         ))}
-      {panel === "security" && <AccountProtection />}
+      {panel === "security" && (
+        <AccountProtection hours={settings?.recentSignInHours ?? 12} />
+      )}
     </div>
   );
 }

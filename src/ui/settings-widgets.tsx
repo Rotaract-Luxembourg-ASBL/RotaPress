@@ -256,12 +256,15 @@ export function ChoiceCards<T extends string>({
   value,
   options,
   disabled = false,
+  compact = false,
   onChange,
 }: {
   legend: string;
   name: string;
   value: T;
   disabled?: boolean;
+  /** Short options side by side, for example four time spans. */
+  compact?: boolean;
   options: {
     value: T;
     label: string;
@@ -271,7 +274,10 @@ export function ChoiceCards<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset className="settings-choices" disabled={disabled}>
+    <fieldset
+      className={`settings-choices${compact ? " settings-choices-compact" : ""}`}
+      disabled={disabled}
+    >
       <legend>{legend}</legend>
       {options.map((option) => (
         <label

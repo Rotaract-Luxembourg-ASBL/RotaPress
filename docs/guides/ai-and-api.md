@@ -48,7 +48,7 @@ Disabling one rejects its new requests with 409, including existing credentials,
 while retaining content and connection settings. Re-enabling resumes unexpired
 connections; revoke any no longer wanted. A request already completing may finish.
 
-Creating a key requires identity confirmation within 12 hours in the same browser
+Creating a key requires identity confirmation within the club's re-confirmation window (12 hours unless the owner changes it in Settings → Sign-in options) in the same browser
 and network. Keys expire after 5 minutes to 8 hours (default 1 hour), never later
 than their parent session. Sign-out, expired
 sessions, suspended membership or an incompatible Google-only policy stops access.

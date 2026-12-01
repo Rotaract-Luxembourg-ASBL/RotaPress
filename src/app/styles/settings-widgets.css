@@ -511,6 +511,17 @@
   line-height: 1.5;
 }
 
+/* Four short options fit one row on wide screens and two on tablets. */
+:is(.admin-layout, .admin-dialog) fieldset.settings-choices-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+/* A second group of settings inside one Settings form. */
+:is(.admin-layout, .admin-dialog) .settings-subsection {
+  margin-top: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
 /* Numbered instructions with a copy box. */
 :is(.admin-layout, .admin-dialog) .settings-steps {
   display: grid;

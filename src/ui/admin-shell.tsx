@@ -17,6 +17,7 @@ import { AdminAccountMenu } from "./admin-account-menu";
 import { Dialog } from "./dialog";
 import { adminCommands, adminDestinations } from "./admin-navigation";
 import { AdminCommandLauncher } from "./admin-command-launcher";
+import { RecentSignInPrompt } from "./recent-sign-in-prompt";
 import { useCollectionPosition } from "./collection-position";
 import {
   featureCatalogue,
@@ -98,7 +99,12 @@ export function AdminShell({
 
   // Consent owns its page landmark while keeping the trusted staff context.
   if (pathname === "/admin/integrations/automation/authorize")
-    return <UserContext.Provider value={me}>{children}</UserContext.Provider>;
+    return (
+      <UserContext.Provider value={me}>
+        {children}
+        <RecentSignInPrompt me={me} />
+      </UserContext.Provider>
+    );
 
   const links = adminDestinations(me);
   const commands = adminCommands(me);
@@ -125,6 +131,7 @@ export function AdminShell({
             <AdminCommandLauncher destinations={commands} floating />
           </main>
         )}
+        <RecentSignInPrompt me={me} />
       </UserContext.Provider>
     );
   }
@@ -158,6 +165,7 @@ export function AdminShell({
             <AdminCommandLauncher destinations={commands} floating />
           </div>
         )}
+        <RecentSignInPrompt me={me} />
       </UserContext.Provider>
     );
   }
@@ -256,6 +264,7 @@ export function AdminShell({
             <div className="admin-mobile-navigation">{navigation}</div>
           </Dialog>
         )}
+        <RecentSignInPrompt me={me} />
       </div>
     </UserContext.Provider>
   );

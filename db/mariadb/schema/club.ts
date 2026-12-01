@@ -56,6 +56,8 @@ export const organization = mysqlTable(
     })
       .notNull()
       .default("email-or-google"),
+    // Hours a sign-in may make sensitive changes; see recent_authentication.ts.
+    recentSignInHours: smallint("recent_sign_in_hours").notNull().default(12),
     createdAt: recordedAt("created_at"),
     updatedAt: recordedAt("updated_at"),
   },
@@ -64,6 +66,10 @@ export const organization = mysqlTable(
     check(
       "organization_staff_auth_policy",
       sql`${table.staffAuthPolicy} in ('email-or-google', 'google')`,
+    ),
+    check(
+      "organization_recent_sign_in_hours",
+      sql`${table.recentSignInHours} in (1, 12, 24, 168)`,
     ),
   ],
 );

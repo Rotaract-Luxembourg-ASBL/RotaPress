@@ -9,6 +9,7 @@ import {
   type PublicOrganization,
 } from "./organization_schemas";
 import { staffLoginSchema } from "./club_profile";
+import { recentSignInHours } from "../auth/recent_authentication";
 
 export const publicIdentityColumns = {
   name: organization.name,
@@ -28,6 +29,7 @@ export class OrganizationRepository {
       .select({
         policy: organization.staffAuthPolicy,
         appearance: organization.staffLogin,
+        recentSignInHours: organization.recentSignInHours,
       })
       .from(organization)
       .innerJoin(installation, eq(installation.organizationId, organization.id))
@@ -35,6 +37,7 @@ export class OrganizationRepository {
     return {
       googleOnly: row?.policy === "google",
       appearance: staffLoginSchema.parse(row?.appearance ?? {}),
+      recentSignInHours: recentSignInHours(row?.recentSignInHours),
     };
   }
 
@@ -58,6 +61,7 @@ export class OrganizationRepository {
         ...publicIdentityColumns,
         staffAuthPolicy: organization.staffAuthPolicy,
         staffLogin: organization.staffLogin,
+        recentSignInHours: organization.recentSignInHours,
       })
       .from(organization)
       .where(eq(organization.id, organizationId));

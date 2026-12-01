@@ -6,6 +6,15 @@ import { handle, json } from "@/core/http";
 import { featureForCapability } from "@/core/features/feature_catalogue";
 import { readSetupClaim } from "@/core/installation/setup_cookie";
 
+async function signInChoices(installed: boolean) {
+  if (!installed) return { googleOnly: false, recentSignInHours: 12 };
+  const policy = await services.organization.signInPolicy();
+  return {
+    googleOnly: policy.googleOnly,
+    recentSignInHours: policy.recentSignInHours,
+  };
+}
+
 export async function GET(request: Request) {
   return handle(async () => {
     const actor = await getActor(request.headers);
@@ -36,6 +45,7 @@ export async function GET(request: Request) {
           readSetupClaim(request.headers),
         )),
       googleConfigured: await googleAuthStore.enabled(),
+      signIn: await signInChoices(installed),
     });
   });
 }

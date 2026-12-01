@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { en } from "@/locales/en";
 import type { FeatureFlags } from "@/core/features/feature_catalogue";
 import type { ClubProfile, StaffLogin } from "@/core/organization/club_profile";
+import type { RecentSignInHours } from "@/core/auth/recent_authentication";
 import {
   contentGenerationHeader,
   isContentMutationPath,
@@ -22,6 +23,7 @@ export type ClubSettings = {
 export type AdminSettings = ClubSettings & {
   staffAuthPolicy: "email-or-google" | "google";
   staffLogin: StaffLogin;
+  recentSignInHours: RecentSignInHours;
 };
 
 export type MembershipStatus =
@@ -37,6 +39,8 @@ export type CurrentUser = {
   setupEmailReady: boolean;
   setupClaimReady: boolean;
   googleConfigured: boolean;
+  /** How the club signs in; drives the "Confirm it's you" choices. */
+  signIn: { googleOnly: boolean; recentSignInHours: RecentSignInHours };
 };
 
 export type Member = {
@@ -48,11 +52,18 @@ export type Member = {
   role: MembershipRole;
 };
 
+export const recentSignInRequiredCode = "RECENT_AUTH_REQUIRED";
+/** Fired when the server asks for a recent sign-in; the admin shell offers it. */
+export const recentSignInRequiredEvent = "rotapress:recent-sign-in-required";
+/** Fired after the person confirmed it's them, so forms can clear the refusal. */
+export const recentSignInConfirmedEvent = "rotapress:recent-sign-in-confirmed";
+
 /** An HTTP rejection is distinct from an uncertain network/response failure. */
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -98,7 +109,16 @@ export async function request<T>(
       typeof body.error === "string"
         ? body.error
         : en.common.error;
-    throw new ApiError(message, response.status);
+    const code =
+      body &&
+      typeof body === "object" &&
+      "code" in body &&
+      typeof body.code === "string"
+        ? body.code
+        : undefined;
+    if (code === recentSignInRequiredCode && typeof window !== "undefined")
+      window.dispatchEvent(new Event(recentSignInRequiredEvent));
+    throw new ApiError(message, response.status, code);
   }
   return body as T;
 }

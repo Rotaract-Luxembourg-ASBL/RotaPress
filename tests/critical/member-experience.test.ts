@@ -1,5 +1,6 @@
 import { insertReturning } from "@engine";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import * as schema from "@schema";
 import {
@@ -17,6 +18,7 @@ import { MemberAccountService } from "../../src/features/members/MemberAccountSe
 import { MembershipService } from "../../src/features/members/MembershipService";
 import { DomainService } from "../../src/core/organization/DomainService";
 import { OrganizationService } from "../../src/core/organization/OrganizationService";
+import { SignInPolicy } from "../../src/core/auth/SignInPolicy";
 import { FormService } from "../../src/features/forms/FormService";
 import { SubmissionService } from "../../src/features/forms/SubmissionService";
 import { InboxService } from "../../src/features/forms/InboxService";
@@ -227,6 +229,110 @@ it("C02 permits routine settings with an older session and keeps security change
     expect(permittedBrowserOrigin(value, "https://club.example.org")).toBe(
       false,
     );
+});
+
+it("C02 lets only the owner change the re-confirmation window, with a recent sign-in, audited and read back on the server", async () => {
+  const { owner, scope } = await installed();
+  const organization = new OrganizationService(db, authorization, {
+    enabled: async () => true,
+    accepts: async () => true,
+  });
+  const policy = new SignInPolicy(db);
+  const current = await organization.settings(owner);
+  // New and existing clubs keep 12 hours.
+  expect(current.recentSignInHours).toBe(12);
+  expect((await policy.sessionRules("email-otp")).recentSignInHours).toBe(12);
+  const windowAudits = async () =>
+    (
+      await db
+        .select({ action: schema.auditEntry.action })
+        .from(schema.auditEntry)
+        .where(eq(schema.auditEntry.organizationId, scope.organizationId))
+    )
+      .map((row) => row.action)
+      .filter((action) => action.startsWith("organization.recent_sign_in"));
+
+  const administrator = await identity("administrator");
+  await db.insert(schema.membership).values({
+    organizationId: scope.organizationId,
+    userId: administrator.userId,
+    status: "approved",
+    role: "administrator",
+  });
+  await expect(
+    organization.update(administrator, { ...current, recentSignInHours: 168 }),
+  ).rejects.toMatchObject({ code: "ACCESS_DENIED" });
+  const older = {
+    ...owner,
+    authenticatedAt: new Date(Date.now() - 13 * 3600000),
+  };
+  await expect(
+    organization.update(older, { ...current, recentSignInHours: 24 }),
+  ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+  await expect(
+    organization.update(
+      { ...owner, sessionContextChanged: true },
+      { ...current, recentSignInHours: 24 },
+    ),
+  ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+  for (const invalid of [0, 2, 48, 720, "24", null])
+    await expect(
+      organization.update(owner, { ...current, recentSignInHours: invalid }),
+    ).rejects.toThrow();
+  expect(await windowAudits()).toEqual([]);
+  expect((await organization.settings(owner)).recentSignInHours).toBe(12);
+
+  for (const hours of [24, 1, 168, 12] as const) {
+    expect(
+      (
+        await organization.update(owner, {
+          ...current,
+          recentSignInHours: hours,
+        })
+      ).recentSignInHours,
+    ).toBe(hours);
+    const rules = await policy.sessionRules("email-otp");
+    expect(rules).toEqual({ accepted: true, recentSignInHours: hours });
+    // The server-built actor carries the saved window, and it is enforced.
+    const signedIn = (age: number) => ({
+      ...owner,
+      recentSignInHours: rules.recentSignInHours,
+      authenticatedAt: new Date(Date.now() - age),
+    });
+    expect(() =>
+      authorization.requireRecent(signedIn(hours * 3600000 - 60000)),
+    ).not.toThrow();
+    expect(() =>
+      authorization.requireRecent(signedIn(hours * 3600000 + 60000)),
+    ).toThrow(expect.objectContaining({ code: "RECENT_AUTH_REQUIRED" }));
+  }
+  expect(await windowAudits()).toHaveLength(4);
+  expect(await windowAudits()).toEqual(
+    expect.arrayContaining([
+      "organization.recent_sign_in_window_24h",
+      "organization.recent_sign_in_window_1h",
+      "organization.recent_sign_in_window_168h",
+      "organization.recent_sign_in_window_12h",
+    ]),
+  );
+  // Omitting the window (an older client) keeps the saved choice and is not a change.
+  await organization.update(owner, { ...current, recentSignInHours: 24 });
+  const withoutWindow: Partial<typeof current> = { ...current };
+  delete withoutWindow.recentSignInHours;
+  expect(
+    (await organization.update(older, { ...withoutWindow, tagline: "Routine" }))
+      .recentSignInHours,
+  ).toBe(24);
+  expect(await windowAudits()).toHaveLength(5);
+  // An administrator may still save routine details without touching the window.
+  expect(
+    (
+      await organization.update(administrator, {
+        ...withoutWindow,
+        tagline: "Administrator edit",
+      })
+    ).recentSignInHours,
+  ).toBe(24);
 });
 
 it("C02 verifies exact domain ownership without activating origins and enforces owner scope", async () => {

@@ -24,7 +24,7 @@ positive control; repeat it with an unrelated identity and forged authority fiel
 | Surface             | Required checks and existing regression locations                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Setup and recovery  | Verified nominated identity, expiring one-use claim, replay/races, recent sign-in, per-identity attempt isolation; recovery links only to the recorded owner email with one answer for every address, nothing revoked without the opened link and a verified sign-in, claims issued by the scheduled task only: `membership.test.ts` (`recovery-link-cases.ts`), `recovery-link-endpoint.test.ts`, `hosting.test.ts`, `owner-endpoint-boundary.test.ts`, M10 |
-| Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks, revocation and per-target sign-in limits: `auth_boundary.test.ts`, `google-auth.test.ts`, `visitor-limits.test.ts`, `shared-hosting-limits.test.ts`, B01 |
+| Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks, revocation, per-target sign-in limits and the owner's recent sign-in window: `auth_boundary.test.ts`, `google-auth.test.ts`, `recent-authentication.test.ts`, `visitor-limits.test.ts`, `shared-hosting-limits.test.ts`, B01 |
 | Private API         | Server authorization on every path, organization/event/record scope, strict input, bounded bodies, no-store responses and generic internal errors: B01 `api-security-journey.ts`, owning domain tests                                             |
 | REST and MCP        | Shared scopes/services, unknown-tool denial, closed outputs, session/key revocation, exact-target publication, explicit participant grants, current resource scope and connection-bound execution/export receipts: C14 and B01 automation helpers |
 | CMS and files       | Private revisions/previews/media, nested sanitization, validated media references, safe upload types, bounded decoding and storage paths: `cms.test.ts`, `media.test.ts`, `media_boundary.test.ts`, B02                                           |
@@ -50,6 +50,17 @@ or expanded grants, opting out of renewal, current-session revocation and the
 ten-second same-client/scope/resource refresh retry grace. Grace must not widen
 scope or accept a different resource. Refresh may omit only the fixed MCP resource;
 initial authorization/code exchange must still name it explicitly.
+
+For the recent sign-in that sensitive changes need, prove on the server that each
+owner choice (1 hour, 12 hours by default, 1 day, 7 days) is enforced at its limit
+and one millisecond past it, that nothing else (0, 2, 720, strings, missing) can
+stretch the window beyond the default, and that only a recent owner can change it,
+with an audit entry and no change on refusal. A browser or system update must not
+count as a different browser; a different family, platform or unrecognised client
+text must, and the `X-Real-IP` comparison stays limited to `ROTAPRESS_PROXY=trusted`.
+The "Confirm it's you" dialog only starts an ordinary sign-in; the server still
+decides. Regressions: `recent-authentication.test.ts`, C02 in
+`member-experience.test.ts`, return paths in `auth_boundary.test.ts`.
 
 For identity-protected sensitive actions, authenticate and verify the actor before
 charging their attempt quota. Key that quota with trusted identity, never a
