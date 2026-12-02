@@ -1,8 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { permittedBrowserOrigin } from "./core/origin-policy";
+import {
+  appProtocolPath,
+  appProtocolPreflight,
+  permittedBrowserOrigin,
+} from "./core/origin-policy";
 
 export function proxy(request: NextRequest) {
   const origin = request.headers.get("origin");
+  // AI apps and their servers call these with a bearer token or client
+  // credentials, never a cookie, so another origin gains nothing by calling
+  // them. Each route still checks the Host and authenticates the caller.
+  if (appProtocolPath(request.nextUrl.pathname))
+    return request.method === "OPTIONS"
+      ? new NextResponse(null, { status: 204, headers: appProtocolPreflight })
+      : NextResponse.next();
   // Provider callbacks and server webhooks retain their own state/signature checks.
   // A missing Origin on ordinary GETs does not prove identity; route authorization still applies.
   const provider =
