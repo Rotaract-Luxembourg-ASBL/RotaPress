@@ -17,6 +17,7 @@ const icons: Record<FeatureKey, IconName> = {
   forms: "forms",
   calendar: "calendar",
   projects: "image",
+  member_portal: "members",
 };
 
 function FeatureRow({

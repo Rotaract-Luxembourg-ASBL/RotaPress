@@ -1,5 +1,14 @@
-/** Permit only implemented local entry points; never accept an arbitrary return URL. */
-export function signInDestination(next: string | null): string {
+/**
+ * Permit only implemented local entry points; never accept an arbitrary return URL.
+ * With the member portal off, the portal and the default lead to administration,
+ * which sends anyone without staff access back to the signed-in notice.
+ */
+export function signInDestination(
+  next: string | null,
+  memberPortal = true,
+): string {
+  const portal = memberPortal ? "/membership" : "/admin";
+  if (next === "/membership") return portal;
   const fixed = [
     "/setup",
     "/admin",
@@ -31,7 +40,7 @@ export function signInDestination(next: string | null): string {
       ))
   )
     return next;
-  return "/membership";
+  return portal;
 }
 
 /** Return failed Google flows to sign-in without losing the supported destination. */

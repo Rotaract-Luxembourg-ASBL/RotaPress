@@ -73,6 +73,8 @@ export function SignInForm({
   const hasDestinationAccess =
     (!target.startsWith("/admin") && target !== "/oauth/continue") ||
     Boolean(me?.capabilities.includes("admin.access"));
+  // With the member portal off, people without staff access go back to the website.
+  const memberPortal = me?.features.member_portal !== false;
 
   function accountPanel(children: ReactNode) {
     return (
@@ -234,21 +236,24 @@ export function SignInForm({
       <section className="auth-card" aria-labelledby="sign-in-title">
         <header className="auth-card-heading">
           <h1 id="sign-in-title">
-            {hasDestinationAccess
+            {hasDestinationAccess || !memberPortal
               ? "You're signed in"
               : "Workspace access needs approval"}
           </h1>
           <p>
             {hasDestinationAccess
               ? "Your account is ready. Continue when you're ready."
-              : "You're signed in. Club staff must be approved before opening the workspace."}
+              : memberPortal
+                ? "You're signed in. Club staff must be approved before opening the workspace."
+                : "This account has no staff access to the club's administration."}
           </p>
         </header>
         {error && <Notice>{error}</Notice>}
         {!hasDestinationAccess && (
           <Notice kind="info">
-            Contact your club owner for staff access. Sign out to use another
-            account, or continue to your member account.
+            {memberPortal
+              ? "Contact your club owner for staff access. Sign out to use another account, or continue to your member account."
+              : "Contact your club owner for staff access, or sign out to use another account."}
           </Notice>
         )}
         <div className="auth-actions">
@@ -259,10 +264,16 @@ export function SignInForm({
                 ? "/setup"
                 : hasDestinationAccess
                   ? target
-                  : "/membership"
+                  : memberPortal
+                    ? "/membership"
+                    : "/"
             }
           >
-            {hasDestinationAccess ? copy.continueLabel : "Open member account"}{" "}
+            {hasDestinationAccess
+              ? copy.continueLabel
+              : memberPortal
+                ? "Open member account"
+                : "Back to website"}{" "}
             <Arrow />
           </Link>
           <SignOutButton signInReturnTo={target} reauth={reauth} />

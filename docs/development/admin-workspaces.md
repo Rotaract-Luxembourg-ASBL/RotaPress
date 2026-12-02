@@ -9,8 +9,8 @@ Settings and Website use the same section navigation as the Calendar selector.
 On phones, Website uses a compact **Website section** selector beside language.
 
 The [administration header and account menu](../guides/member-portal.md#staff-access)
-share published club branding with the member portal and link to the personal
-profile. Club membership and staff permissions remain separate.
+share published club branding with the member portal and link to the member's
+details while the portal is on. Club membership and staff permissions remain separate.
 
 ## Finding and managing records
 

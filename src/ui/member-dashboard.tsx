@@ -1,93 +1,56 @@
 "use client";
-import { mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PublicOrganization } from "@/core/organization/organization_schemas";
 import type { AccountWorkspace } from "@/features/members/profile_schemas";
 import { CalendarView } from "@/features/calendar/ui/calendar-view";
 import { CalendarSubscriptionsPanel } from "@/features/calendar/ui/calendar-subscriptions";
 import { type CurrentUser, useResource } from "./api";
-import { Dialog } from "./dialog";
+import { mayDiscard } from "./confirm";
 import { Icon, type IconName } from "./icon";
 import { Loading, Notice } from "./primitives";
 import { SignOutButton } from "./sign-out-button";
+import { MemberBookings } from "./member-bookings";
 import { MemberHome } from "./member-home";
+import { MembershipChip, MembershipStatusCard } from "./member-membership";
 import { MemberProfileEditor } from "./member-profile";
-import { MemberBookings, MemberResponses } from "./member-sections";
+import { MemberForms } from "./member-sections";
 
-const sections = {
-  home: {
-    label: "Home",
-    icon: "overview",
-    description: "Your activities, bookings and membership, all in one place.",
-  },
-  calendar: {
-    label: "Calendar",
-    icon: "calendar",
-    description: "Find your next activity and choose how to stay in touch.",
-  },
+const areas = {
+  overview: { label: "Overview", icon: "overview", href: "/membership" },
   bookings: {
-    label: "My bookings",
+    label: "Bookings",
     icon: "ticket",
-    description: "Your registrations and event invitations, together.",
+    href: "/membership?tab=bookings",
   },
-  responses: {
-    label: "My responses",
-    icon: "forms",
-    description: "Keep track of the forms you have sent to the club.",
+  forms: { label: "Forms", icon: "forms", href: "/membership?tab=forms" },
+  details: {
+    label: "My details",
+    icon: "user",
+    href: "/membership?tab=details",
   },
-  profile: {
-    label: "My profile",
-    icon: "members",
-    description: "Your personal details and club membership.",
-  },
-} satisfies Record<
-  string,
-  { label: string; icon: IconName; description: string }
->;
-type Section = keyof typeof sections;
+} satisfies Record<string, { label: string; icon: IconName; href: string }>;
+type Area = keyof typeof areas;
+type View = Area | "calendar";
 
-export function MemberDashboard({
-  me,
-  club,
-  children,
-}: {
-  me: CurrentUser;
-  club?: PublicOrganization | null;
-  children: ReactNode;
-}) {
-  const query = useSearchParams();
-  const requested = query.get("tab") ?? "home";
-  const tab: Section = Object.hasOwn(sections, requested)
-    ? (requested as Section)
-    : "home";
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const previousTab = useRef(tab);
-  const { data, error, refresh } =
-    useResource<AccountWorkspace>("/api/account");
-  const timezone = club?.timezone ?? "UTC";
-  const name = data?.profile.displayName || me.actor?.name || "";
-  const available = (id: Section) =>
-    (id !== "calendar" || me.features.calendar) &&
-    (id !== "bookings" || me.features.events);
+/** Older links (tab=responses, tab=profile) keep working. */
+function viewFor(tab: string | null): View {
+  if (tab === "bookings" || tab === "forms" || tab === "calendar") return tab;
+  if (tab === "responses") return "forms";
+  if (tab === "profile" || tab === "details") return "details";
+  return "overview";
+}
+
+/** Profile edits survive portal, header and footer links, sign-out and reloads. */
+function useLeaveWarning(dirty: boolean) {
   useEffect(() => {
-    if (previousTab.current !== tab) heading.current?.focus();
-    previousTab.current = tab;
-  }, [tab]);
-  useEffect(() => {
-    // Published header/footer links must preserve profile edits too.
     let skipUnload = false;
     let resetUnload: number | undefined;
     function warn(event: BeforeUnloadEvent) {
-      if (skipUnload) {
-        skipUnload = false;
-      } else if (dirty) {
-        event.preventDefault();
-      }
+      if (skipUnload) skipUnload = false;
+      else if (dirty) event.preventDefault();
     }
     function leave(event: MouseEvent) {
       const target = event.target;
@@ -112,29 +75,22 @@ export function MemberDashboard({
         link.pathname === location.pathname &&
         link.search === location.search
       ) {
-        if (
-          link.href === location.href ||
-          link.closest(".member-mobile-navigation")
-        )
-          event.preventDefault();
-        setMenuOpen(false);
+        if (link.href === location.href) event.preventDefault();
         return;
       }
-      if (dirty) {
-        if (!mayDiscard(true)) {
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
-        // A native link must not ask again during its default navigation.
-        // Expire approval if a client transition or sign-out fails instead.
-        skipUnload = true;
-        window.clearTimeout(resetUnload);
-        resetUnload = window.setTimeout(() => {
-          skipUnload = false;
-        }, 0);
+      if (!dirty) return;
+      if (!mayDiscard(true)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
       }
-      setMenuOpen(false);
+      // A native link must not ask again during its default navigation.
+      // Expire approval if a client transition or sign-out fails instead.
+      skipUnload = true;
+      window.clearTimeout(resetUnload);
+      resetUnload = window.setTimeout(() => {
+        skipUnload = false;
+      }, 0);
     }
     document.addEventListener("click", leave, true);
     window.addEventListener("beforeunload", warn);
@@ -144,157 +100,159 @@ export function MemberDashboard({
       window.clearTimeout(resetUnload);
     };
   }, [dirty]);
-  const navigation = (
-    <nav aria-label="Member account" className="member-nav">
-      {(Object.keys(sections) as Section[]).filter(available).map((id) => (
+}
+
+function MemberCalendar({ timezone }: { timezone: string }) {
+  const query = useSearchParams();
+  const subscriptions = query.get("view") === "subscriptions";
+  return (
+    <section className="member-card member-calendar">
+      <nav className="member-section-tabs" aria-label="Your calendar">
         <Link
-          key={id}
-          href={id === "home" ? "/membership" : `/membership?tab=${id}`}
-          aria-current={tab === id ? "page" : undefined}
+          href="/membership?tab=calendar"
+          aria-current={!subscriptions ? "page" : undefined}
         >
-          <Icon name={sections[id].icon} />
-          {sections[id].label}
+          Activities
         </Link>
-      ))}
-    </nav>
+        <Link
+          href="/membership?tab=calendar&view=subscriptions"
+          aria-current={subscriptions ? "page" : undefined}
+        >
+          Email & reminders
+        </Link>
+      </nav>
+      {subscriptions ? (
+        <CalendarSubscriptionsPanel />
+      ) : (
+        <CalendarView
+          key={query.get("date") ?? "calendar"}
+          timezone={timezone}
+          initialDate={query.get("date") ?? undefined}
+          subscriptionsHref="/membership?tab=calendar&view=subscriptions"
+        />
+      )}
+    </section>
   );
+}
+
+export function MemberDashboard({
+  me,
+  club,
+  onMembershipChanged,
+}: {
+  me: CurrentUser;
+  club?: PublicOrganization | null;
+  onMembershipChanged: () => void;
+}) {
+  const query = useSearchParams();
+  const view = viewFor(query.get("tab"));
+  const area: Area = view === "calendar" ? "overview" : view;
+  const [dirty, setDirty] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(view);
+  const account = useResource<AccountWorkspace>("/api/account");
+  const timezone = club?.timezone ?? "UTC";
+  const name = (
+    account.data?.profile.displayName ||
+    me.actor?.name ||
+    ""
+  ).split(/\s+/)[0];
+  const available = (id: Area) => id !== "bookings" || me.features.events;
+  const unavailable =
+    !available(area) || (view === "calendar" && !me.features.calendar);
+  useEffect(() => {
+    if (previous.current !== view) heading.current?.focus();
+    previous.current = view;
+  }, [view]);
+  useLeaveWarning(dirty);
+  const title =
+    view === "overview"
+      ? `Hello${name ? `, ${name}` : ""}`
+      : view === "calendar"
+        ? "Calendar"
+        : areas[view].label;
   return (
     <div className="member-portal">
       <main id="main-content" className="member-main content-width">
-        <div className="member-account-bar">
-          <p className="member-kicker">Member space</p>
-          <div className="member-account-actions">
+        <header className="member-top">
+          <div className="member-greeting">
+            <h1 ref={heading} tabIndex={-1} data-private={view === "overview" || undefined}>
+              {title}
+            </h1>
+            {view === "overview" && <MembershipChip me={me} />}
+          </div>
+          <div className="member-top-actions">
             {me.capabilities.length > 0 && (
-              <Link className="member-secondary-link" href="/admin">
+              <Link className="member-quiet-link" href="/admin">
                 <Icon name="controls" width={16} height={16} />
-                Open administration
+                Administration
               </Link>
             )}
             <div className="member-signout" data-member-signout>
               <SignOutButton />
             </div>
           </div>
-        </div>
-        <div className="member-page-heading">
-          <div>
-            <h1
-              ref={heading}
-              tabIndex={-1}
-              data-private={tab === "home" || undefined}
+        </header>
+        <nav aria-label="Member account" className="member-tabs">
+          {(Object.keys(areas) as Area[]).filter(available).map((id) => (
+            <Link
+              key={id}
+              href={areas[id].href}
+              aria-current={area === id ? "page" : undefined}
             >
-              {tab === "home"
-                ? `Welcome${name ? `, ${name}` : " back"}.`
-                : sections[tab].label}
-            </h1>
-            <p>{sections[tab].description}</p>
-          </div>
-          {tab === "home" && me.features.events && (
-            <Link href="/events" className="button button-accent">
-              Explore events <Icon name="external" width={16} height={16} />
+              <Icon name={areas[id].icon} aria-hidden="true" />
+              <span>{areas[id].label}</span>
             </Link>
-          )}
-        </div>
-        <div className="member-navigation">
-          <div className="member-desktop-navigation">{navigation}</div>
-          <button
-            type="button"
-            className="member-menu-button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open member menu"
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-          >
-            <Icon name={sections[tab].icon} />
-            <span>{sections[tab].label}</span>
-            <span className="member-menu-label">
-              Menu <Icon name="outline" />
-            </span>
-          </button>
-        </div>
-        {error && (
+          ))}
+        </nav>
+        {account.error && (view === "overview" || view === "details") && (
           <Notice>
-            {error}{" "}
-            <button className="inline-button" onClick={refresh}>
+            Your account could not be loaded. {account.error}{" "}
+            <button className="inline-button" onClick={account.refresh}>
               Try again
             </button>
           </Notice>
         )}
-        {!available(tab) ? (
+        {unavailable ? (
           <section className="member-card member-empty">
             <Icon name="archive" />
-            <h2>This area is unavailable</h2>
-            <p>
-              The club has paused this feature. Your saved records are kept.
-            </p>
-            <Link className="text-link" href="/membership">
-              Back to Home
+            <h2>This area is turned off</h2>
+            <p>The club has paused it. Your saved records are kept.</p>
+            <Link className="button button-outline button-small" href="/membership">
+              Back to Overview
             </Link>
           </section>
-        ) : tab === "home" ? (
-          <>
-            {me.membership?.status !== "approved" && children}
-            <MemberHome
+        ) : view === "overview" ? (
+          <MemberHome
+            me={me}
+            timezone={timezone}
+            onMembershipChanged={onMembershipChanged}
+          />
+        ) : view === "calendar" ? (
+          <MemberCalendar timezone={timezone} />
+        ) : view === "bookings" ? (
+          <MemberBookings />
+        ) : view === "forms" ? (
+          <MemberForms />
+        ) : (
+          <div className="member-stack">
+            <MembershipStatusCard
               me={me}
-              account={data}
-              timezone={timezone}
-              accountError={error}
+              onChanged={onMembershipChanged}
+              full
             />
-          </>
-        ) : tab === "profile" ? (
-          <>
-            {data ? (
+            {account.data ? (
               <MemberProfileEditor
-                initial={data}
-                onSaved={refresh}
+                initial={account.data}
+                onSaved={account.refresh}
                 onDirty={setDirty}
               />
             ) : (
-              !error && <Loading />
+              !account.error && <Loading />
             )}
-            <div className="member-profile-membership">{children}</div>
-          </>
-        ) : tab === "responses" ? (
-          <MemberResponses account={data} error={error} />
-        ) : tab === "bookings" ? (
-          <MemberBookings />
-        ) : (
-          <section className="member-card member-calendar">
-            <nav className="member-section-tabs" aria-label="Your calendar">
-              <Link
-                href="/membership?tab=calendar"
-                aria-current={
-                  query.get("view") !== "subscriptions" ? "page" : undefined
-                }
-              >
-                Activities
-              </Link>
-              <Link
-                href="/membership?tab=calendar&view=subscriptions"
-                aria-current={
-                  query.get("view") === "subscriptions" ? "page" : undefined
-                }
-              >
-                Email & reminders
-              </Link>
-            </nav>
-            {query.get("view") === "subscriptions" ? (
-              <CalendarSubscriptionsPanel />
-            ) : (
-              <CalendarView
-                key={query.get("date") ?? "calendar"}
-                timezone={timezone}
-                initialDate={query.get("date") ?? undefined}
-                subscriptionsHref="/membership?tab=calendar&view=subscriptions"
-              />
-            )}
-          </section>
+          </div>
         )}
       </main>
-      {menuOpen && (
-        <Dialog title="Member menu" onClose={() => setMenuOpen(false)}>
-          <div className="member-mobile-navigation">{navigation}</div>
-        </Dialog>
-      )}
     </div>
   );
 }

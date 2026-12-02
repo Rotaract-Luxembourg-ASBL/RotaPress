@@ -5,6 +5,7 @@ export const featureKeySchema = z.enum([
   "events",
   "calendar",
   "projects",
+  "member_portal",
 ]);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
 export type FeatureFlags = Record<FeatureKey, boolean>;
@@ -54,6 +55,16 @@ export const featureCatalogue = {
       "Event workspaces, public event pages and listings, new registrations, event forms, guest access and Luma event imports will pause. Saved event features and provider connections will stay configured. Existing bookings will not be cancelled; guests can still view and cancel their own native bookings.",
     enableImpact:
       "Previously published events and enabled event features will resume with their saved settings. Native registration and event forms also require Forms. No new event features are enabled by this change.",
+  },
+  member_portal: {
+    name: "Member portal",
+    description:
+      "Give members a club account page for their bookings, forms, details and membership.",
+    href: "/membership",
+    disableImpact:
+      "The member portal and its links on the website pause, and members can no longer apply from it. Staff sign-in, administration, event registration, guest invitations and website forms keep working. Profiles, memberships and bookings are kept.",
+    enableImpact:
+      "Members can sign in to the portal again and find everything they saved.",
   },
 } satisfies Record<
   FeatureKey,

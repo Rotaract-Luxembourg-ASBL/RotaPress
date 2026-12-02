@@ -1,19 +1,19 @@
 {
   "version": "2.2.0",
-  "contract": "2f2099321562892429c92b2d4f2e62bff93860fe04f32c3111990406481084a4",
+  "contract": "9922c2348a007dcb15ccb813e1ad3df8c0230b992f3e3071ec30546c8ff18c58",
   "domains": {
-    "../db/schema": "07d995f4a7ce29a27612f462342e5783a1410c35e12b86fe225ac196f4ac332c",
-    "app/api": "a2e7dcc4c8013812e7e75b9dffeb0fa1cf316b9126692cf135f281b667d895c5",
+    "../db/schema": "0e75110ac2c68fd77a842264f37739c8e75ec6782692cc40585cab152277d8ea",
+    "app/api": "ee621f91e36d970030cd66eb87419fb86a6c2fd3b602fd630d7fa4f0fae4b517",
     "app/automation-preview": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876",
     "composition": "190a278ed7ba4485169aeac49d45f0ab0e1b8828351bcdb66fb10a1bbd61546f",
-    "core": "0107057e4246b49bfb76f55431f9b1bf216a012bb11b0c8ba2cfd17f75f95e36",
+    "core": "6aff9d225f191b2f8ddd6c6e9aa878b7740ae8cc94bdb84ade11a99be5ea9c5d",
     "features/calendar": "2a649dff3e5724e7eec956a7279149985f211ff817d053ff2a706b9dd720a9b0",
-    "features/cms": "ac812e1c7fcaaa12a250e035667d8528c6ca3e686d23d5569af73cee6922e2dc",
+    "features/cms": "ff75e08138f24f1a03e3c56b2a74e8aac0fdc55fca99a355cbed1c359853563d",
     "features/events": "6880c71494c98f45afc4629fed12d349096994ba2e56e3750db8b704323cb75c",
-    "features/forms": "0355da36b197272614c9bba7b067bf24293e3e3acc1cb21d08d19ff3628cd02d",
+    "features/forms": "0676a30af76dc6b17e364d2ab7d65dc8545b3af4aec71c783e776e59c271f8a9",
     "features/guests": "2a8db0e770544450630b455f211e5513e99c9e06f0abc73e324340dc5c8230a3",
     "features/media": "f49bc2f3d7d8d9a08279e012b9cb0d0e6a64980db933b7cd3c65fc9bc9948f63",
-    "features/members": "648c9f9d1cc641c657af5c89eb2a04de380d7b8dfca7012e433b16517f7d17d8",
+    "features/members": "ae1ef04c6bbb4fe189672b4308c341e2c00880057945379313426bf90f02cba9",
     "features/partners": "ee4442210f09fc9d2a7e5b02cfffbfd70f0d110a44579b5d9896258de82ec829",
     "features/projects": "4e111a7874875069b2cb56152578b13417d7e9b40b2b19fca18c6f69ab9bdf19",
     "infrastructure": "d45cfb87c334f93973ebe02dfe15381c7796f60230dd3737c872de172e2cf447",
@@ -21,6 +21,6 @@
     "integrations/email": "81bb4bc391825964a8e8dc43e6d6b1f51a526bf7212fd71088433dfe39a613cd",
     "integrations/google": "c5a9d2e67e5521302cad42943d2f250b275c1f69d70b67e9f591b01204bc3fe5",
     "integrations/luma": "f9b884cc62300eeff5ff1810a92de847001862491861634ea8b56679b0262c02",
-    "integrations/ui": "14a21105350e2830eb0bd4d77c601541f00b37c67da33b7fd42ed5f9f6cc48cd"
+    "integrations/ui": "d27f1fd409c0c303a43099b378013c3b84085f7f38cb5a3bc17a584052b92cc5"
   }
 }

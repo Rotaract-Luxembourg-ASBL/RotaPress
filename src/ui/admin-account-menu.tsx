@@ -10,14 +10,17 @@ import { Notice } from "./primitives";
 import { SignOutButton } from "./sign-out-button";
 
 export function AdminAccountMenu({ me }: { me: CurrentUser }) {
-  const { data, error, refresh } =
-    useResource<AccountWorkspace>("/api/account");
+  const portal = me.features.member_portal;
+  // The profile lives in the member portal; with it off, /api/me carries the name.
+  const { data, error, refresh } = useResource<AccountWorkspace>(
+    portal ? "/api/account" : null,
+  );
   useEffect(() => {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
   const name = data?.profile.displayName || me.actor?.name || "My account";
-  const initials = data?.profile.displayName
+  const initials = (data?.profile.displayName ?? me.actor?.name ?? "")
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -63,12 +66,16 @@ export function AdminAccountMenu({ me }: { me: CurrentUser }) {
             </button>
           </Notice>
         )}
-        <Link href="/membership?tab=profile">
-          <Icon name="user" /> My profile
-        </Link>
-        <Link href="/membership">
-          <Icon name="overview" /> Member portal
-        </Link>
+        {portal && (
+          <>
+            <Link href="/membership?tab=profile">
+              <Icon name="user" /> My details
+            </Link>
+            <Link href="/membership">
+              <Icon name="overview" /> Member portal
+            </Link>
+          </>
+        )}
         <Link href="/">
           <Icon name="external" /> Club website
         </Link>

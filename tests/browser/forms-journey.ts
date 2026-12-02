@@ -278,7 +278,7 @@ async function membershipJourney(page: Page, browser: Browser, origin: string) {
     expect((await accepted).status()).toBe(201);
     await expect(
       applicant.getByRole("heading", {
-        name: "Your application is with the club.",
+        name: "Application sent",
         exact: true,
       }),
     ).toBeVisible();
