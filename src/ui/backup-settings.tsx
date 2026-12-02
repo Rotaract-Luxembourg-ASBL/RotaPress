@@ -63,7 +63,7 @@ function Status({ data, now, children }: { data: Workspace; now: number; childre
         tone="neutral"
         working
         title="A backup is requested."
-        detail={`Requested ${ago(data.pending.requestedAt, now)}. The update task starts it within five minutes.`}
+        detail={`Requested ${ago(data.pending.requestedAt, now)}. The update task starts it, usually within a minute.`}
         badge="Waiting"
         badgeTone="warning"
       >
@@ -110,7 +110,7 @@ function TaskNotice({ data, now, openUpdates }: { data: Workspace; now: number; 
   return (
     <Notice kind="info">
       {data.task.state === "missing"
-        ? "Backups are made by the update task, a scheduled task that runs every five minutes. It is not set up yet."
+        ? "Backups are made by the update task, a scheduled task that runs every minute. It is not set up yet."
         : `The update task last ran ${ago(data.task.lastRunAt ?? new Date(now).toISOString(), now)}; a requested backup waits until it runs again.`}{" "}
       {data.canManage ? (
         <button type="button" className="inline-button" onClick={openUpdates}>
@@ -204,7 +204,7 @@ export function BackupSettings({
     setMessage("");
     try {
       await request("/api/admin/settings/backup", { method: "POST", body: "{}" });
-      setMessage("Backup requested. The update task makes it within five minutes; you can leave this page.");
+      setMessage("Backup requested. The update task makes it, usually within a minute; you can leave this page.");
       refresh();
     } catch (cause) {
       setError(errorMessage(cause));

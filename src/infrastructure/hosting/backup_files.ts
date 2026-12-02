@@ -109,7 +109,7 @@ export class BackupFiles {
   }
 
   /**
-   * The backup task takes the request on its next run (within five minutes).
+   * The backup task takes the request on its next run (within a minute).
    * The temporary file is created exclusively and renamed over the request, which
    * replaces a link in its place instead of writing through it.
    */

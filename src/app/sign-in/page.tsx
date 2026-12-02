@@ -33,7 +33,10 @@ export default async function SignInPage({
     return <SignInForm setup googleError={Boolean(error)} />;
   }
   const policy = await services.organization.signInPolicy();
-  const returnTo = signInDestination(typeof next === "string" ? next : null);
+  const returnTo = signInDestination(
+    typeof next === "string" ? next : null,
+    (await services.authorization.features.installed()).member_portal,
+  );
   const club = await services.organization.publicIdentity();
   if (policy.googleOnly) {
     const google = await googleAuthStore.current();
