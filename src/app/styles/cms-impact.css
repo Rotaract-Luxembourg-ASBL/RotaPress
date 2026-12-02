@@ -1,0 +1,313 @@
+/* Impact by year: a timeline or a table of yearly results. Theme tokens only.
+   The block measures its own width, so both looks stack on phones and in the
+   editor's phone canvas alike. */
+.cms-public .cms-impact {
+  container: cms-impact / inline-size;
+}
+
+.cms-public .cms-impact .cms-section-heading p {
+  color: var(--muted);
+  max-width: 43rem;
+  white-space: pre-line;
+}
+
+/* Timeline: years in their own column, a rail with a dot, then the figure
+   and who it helped. The year column is as wide as the longest year. */
+.cms-public .cms-impact-timeline-list {
+  --impact-gap: 72px;
+  --impact-dot: 18px;
+  --impact-year-size: clamp(1.75rem, 2.6vw, 2.35rem);
+  --impact-dot-top: calc(
+    var(--impact-year-size) * 0.55 - var(--impact-dot) / 2
+  );
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--impact-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cms-public .cms-impact-timeline-list > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+.cms-public .cms-impact .cms-impact-year {
+  grid-column: 1;
+  margin: 0;
+  text-align: right;
+  color: var(--kit-strong, var(--club-accent));
+  font-size: var(--impact-year-size);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cms-public .cms-impact-body {
+  grid-column: 2;
+  position: relative;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  max-width: 44rem;
+  padding-bottom: 48px;
+}
+
+.cms-public .cms-impact-timeline-list > li:last-child .cms-impact-body {
+  padding-bottom: 0;
+}
+
+/* The rail joins the dots: it starts at the first and stops at the last. */
+.cms-public .cms-impact-body::before,
+.cms-public .cms-impact-body::after {
+  content: "";
+  position: absolute;
+}
+
+.cms-public .cms-impact-body::before {
+  left: calc(var(--impact-gap) / -2 - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.cms-public
+  .cms-impact-timeline-list
+  > li:first-child
+  .cms-impact-body::before {
+  top: calc(var(--impact-dot-top) + var(--impact-dot) / 2);
+}
+
+.cms-public .cms-impact-timeline-list > li:last-child .cms-impact-body::before {
+  bottom: auto;
+  height: calc(var(--impact-dot-top) + var(--impact-dot) / 2);
+}
+
+.cms-public .cms-impact-timeline-list > li:only-child .cms-impact-body::before {
+  display: none;
+}
+
+.cms-public .cms-impact-body::after {
+  left: calc(var(--impact-gap) / -2 - var(--impact-dot) / 2);
+  top: var(--impact-dot-top);
+  width: var(--impact-dot);
+  height: var(--impact-dot);
+  box-sizing: border-box;
+  border: 3px solid var(--kit-highlight, var(--club-accent));
+  border-radius: 50%;
+  background: var(--paper, #fff);
+}
+
+/* The first row, normally the latest year, carries a filled dot. */
+.cms-public .cms-impact-timeline-list > li:first-child .cms-impact-body::after {
+  background: var(--kit-highlight, var(--club-accent));
+}
+
+.cms-public .cms-impact-figure {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.cms-public .cms-impact-figure span,
+.cms-public .cms-impact-table thead th,
+.cms-public .cms-impact-figure-cell::before {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.cms-public .cms-impact-figure strong {
+  color: var(--ink);
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.cms-public .cms-impact-text {
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+/* Table: a soft header band, then one ruled row per year. */
+.cms-public .cms-impact-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cms-public .cms-impact-table th,
+.cms-public .cms-impact-table td {
+  padding: 22px 24px;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.cms-public .cms-impact-table thead th {
+  padding-block: 14px;
+  background: var(--cms-soft);
+}
+
+.cms-public .cms-impact-table thead th:first-child {
+  border-radius: var(--cms-radius) 0 0 var(--cms-radius);
+}
+
+.cms-public .cms-impact-table thead th:last-child {
+  border-radius: 0 var(--cms-radius) var(--cms-radius) 0;
+}
+
+.cms-public .cms-impact-table tbody :is(th, td) {
+  border-bottom: 1px solid var(--line);
+}
+
+.cms-public .cms-impact-table tbody th {
+  width: 9rem;
+  color: var(--kit-strong, var(--club-accent));
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.cms-public .cms-impact-figure-cell {
+  width: 13rem;
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cms-public .cms-impact-table tbody td:last-child {
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+@container cms-impact (max-width: 640px) {
+  /* Timeline: one column, the rail and dot at the left of each year. */
+  .cms-public .cms-impact-timeline-list {
+    --impact-dot: 16px;
+    --impact-year-size: 1.6rem;
+    display: block;
+  }
+
+  .cms-public .cms-impact-timeline-list > li {
+    display: block;
+    position: relative;
+    padding-left: 40px;
+  }
+
+  .cms-public .cms-impact .cms-impact-year {
+    margin-bottom: 8px;
+    text-align: left;
+  }
+
+  .cms-public .cms-impact-body {
+    max-width: none;
+    padding-bottom: 36px;
+  }
+
+  .cms-public .cms-impact-body::before,
+  .cms-public .cms-impact-body::after {
+    display: none;
+  }
+
+  .cms-public .cms-impact-timeline-list > li::before,
+  .cms-public .cms-impact-timeline-list > li::after {
+    content: "";
+    position: absolute;
+  }
+
+  .cms-public .cms-impact-timeline-list > li::before {
+    left: calc(var(--impact-dot) / 2 - 1px);
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--line);
+  }
+
+  .cms-public .cms-impact-timeline-list > li:first-child::before {
+    top: calc(var(--impact-dot-top) + var(--impact-dot) / 2);
+  }
+
+  .cms-public .cms-impact-timeline-list > li:last-child::before {
+    bottom: auto;
+    height: calc(var(--impact-dot-top) + var(--impact-dot) / 2);
+  }
+
+  .cms-public .cms-impact-timeline-list > li:only-child::before {
+    display: none;
+  }
+
+  .cms-public .cms-impact-timeline-list > li::after {
+    left: 0;
+    top: var(--impact-dot-top);
+    width: var(--impact-dot);
+    height: var(--impact-dot);
+    box-sizing: border-box;
+    border: 3px solid var(--kit-highlight, var(--club-accent));
+    border-radius: 50%;
+    background: var(--paper, #fff);
+  }
+
+  .cms-public .cms-impact-timeline-list > li:first-child::after {
+    background: var(--kit-highlight, var(--club-accent));
+  }
+
+  /* Table: each year becomes a small card, year and figure, then the line. */
+  .cms-public .cms-impact-table,
+  .cms-public .cms-impact-table tbody {
+    display: block;
+  }
+
+  .cms-public .cms-impact-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cms-public .cms-impact-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: 6px 20px;
+    align-items: baseline;
+    padding-block: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cms-public .cms-impact-table tbody tr:first-child {
+    border-top: 2px solid var(--kit-strong, var(--club-accent));
+  }
+
+  .cms-public .cms-impact-table tbody :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .cms-public .cms-impact-figure-cell {
+    display: grid;
+    justify-items: end;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .cms-public .cms-impact-figure-cell[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+  }
+
+  .cms-public .cms-impact-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+}

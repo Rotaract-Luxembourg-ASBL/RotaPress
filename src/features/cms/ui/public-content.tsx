@@ -58,6 +58,7 @@ import {
 } from "./basic-block-renderers";
 import { ImageSliderBlock } from "./image-slider";
 import { DonateBlock } from "./donate-block";
+import { ImpactByYearBlock } from "./impact-block";
 import { StoryDateBlock } from "./story-date";
 import { latestStories } from "../news";
 import { PublicForm } from "@/features/forms/ui/public-form";
@@ -292,6 +293,8 @@ export async function RenderContent({
                 return <FeatureSectionBlock {...block.props} />;
               case "Programme":
                 return <ProgrammeBlock {...block.props} />;
+              case "ImpactByYear":
+                return <ImpactByYearBlock {...block.props} />;
               case "ParticipationOptions":
                 return <ParticipationOptionsBlock {...block.props} />;
               case "EventCollection":

@@ -126,6 +126,11 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
     description: "Set out times, activities and practical details in order.",
     icon: "outline",
   },
+  ImpactByYear: {
+    description:
+      "Show results year by year, as a timeline or a table: the year, one figure and who it helped.",
+    icon: "calendar",
+  },
   ParticipationOptions: {
     description: "Present package information and registration links.",
     icon: "ticket",

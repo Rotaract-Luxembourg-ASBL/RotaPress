@@ -1,0 +1,202 @@
+import { randomUUID } from "node:crypto";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { cmsBlockSchema, type Block } from "../../src/features/cms/cms_schemas";
+import {
+  contentAssets,
+  validateContent,
+} from "../../src/features/cms/cms_validation";
+import { impactRows } from "../../src/features/cms/impact";
+import { ImpactByYearBlock } from "../../src/features/cms/ui/impact-block";
+import {
+  copyPageTemplate,
+  pageTemplateIdSchema,
+} from "../../src/features/cms/page_templates";
+import {
+  kitRecipes,
+  kits,
+  type KitId,
+} from "../../src/features/cms/kits/catalogue";
+import { templateRegistry } from "../../src/features/cms/kits/template_registry";
+
+type ImpactProps = Extract<Block, { type: "ImpactByYear" }>["props"];
+const impact = (props: Partial<ImpactProps> = {}) => ({
+  type: "ImpactByYear" as const,
+  props: {
+    id: randomUUID(),
+    version: 1 as const,
+    title: "Our impact, year by year",
+    introduction: "",
+    layout: "timeline" as const,
+    yearLabel: "Year",
+    figureLabel: "Raised",
+    textLabel: "Who it helped",
+    items: [
+      { year: "2025", figure: "€6,200", text: "A local food bank" },
+      { year: "2024", figure: "€5,400", text: "Two primary schools" },
+    ],
+    ...props,
+  },
+});
+const parses = (value: unknown) => cmsBlockSchema.safeParse(value).success;
+const render = (props: ImpactProps, editing = false) =>
+  renderToStaticMarkup(createElement(ImpactByYearBlock, { ...props, editing }));
+
+describe("C04 Impact by year block input", () => {
+  it("accepts rows of year, figure and short line in either look", () => {
+    expect(parses(impact())).toBe(true);
+    expect(parses(impact({ layout: "table" }))).toBe(true);
+    expect(parses(impact({ items: [] }))).toBe(true);
+    expect(
+      parses(
+        impact({
+          items: [{ year: "2023–24", figure: "1,900 bags", text: "" }],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses unknown looks, extra fields, oversized values and too many rows", () => {
+    const row = { year: "2025", figure: "€1", text: "" };
+    for (const change of [
+      { layout: "carousel" },
+      { items: [{ ...row, html: "<b>x</b>" }] },
+      { items: [{ ...row, year: "y".repeat(41) }] },
+      { items: [{ ...row, figure: "9".repeat(81) }] },
+      { items: [{ ...row, text: "t".repeat(251) }] },
+      { items: Array.from({ length: 41 }, () => row) },
+      { figureLabel: "l".repeat(61) },
+    ])
+      expect(parses(impact(change as Partial<ImpactProps>))).toBe(false);
+    const extra = impact();
+    expect(
+      parses({ ...extra, props: { ...extra.props, backgroundCss: "red" } }),
+    ).toBe(false);
+  });
+
+  it("keeps markup as plain text and escapes it in both looks", () => {
+    const hostile = {
+      year: "<script>alert(1)</script>",
+      figure: '<img src=x onerror="alert(2)">',
+      text: '<a href="javascript:alert(3)">click</a>',
+    };
+    const saved = validateContent(
+      { root: { props: {} }, content: [impact({ items: [hostile] })] },
+      "page",
+    ).content[0] as Extract<Block, { type: "ImpactByYear" }>;
+    expect(saved.props.items[0]).toEqual(hostile);
+    expect(
+      contentAssets(
+        validateContent({ root: { props: {} }, content: [saved] }, "page"),
+      ),
+    ).toEqual([]);
+    for (const layout of ["timeline", "table"] as const) {
+      const html = render({ ...saved.props, layout });
+      expect(html).not.toMatch(/<script|<img|<a /u);
+      expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+      expect(html).toContain("&lt;img src=x onerror=");
+    }
+  });
+
+  it("hides empty rows, and the whole block for visitors until it has a year", () => {
+    expect(
+      impactRows([
+        { year: " ", figure: "", text: "" },
+        { year: "", figure: "€10", text: "" },
+      ]),
+    ).toEqual([{ year: "", figure: "€10", text: "" }]);
+    const empty = impact({ items: [{ year: "", figure: "", text: "" }] }).props;
+    expect(render(empty)).toBe("");
+    expect(render(empty, true)).toContain("Add a year");
+  });
+
+  it("renders a labelled table with row headers and a timeline in the saved order", () => {
+    const props = impact().props;
+    const table = render({ ...props, layout: "table" });
+    expect(table).toContain(`aria-labelledby="impact-${props.id}"`);
+    expect(table).toContain('<th scope="col">Raised</th>');
+    expect(table).toContain('<th scope="row">2025</th>');
+    expect(table).toContain('data-label="Raised"');
+    const blank = render({
+      ...props,
+      layout: "table",
+      figureLabel: "",
+      textLabel: "",
+    });
+    expect(blank).toContain('<th scope="col">Result</th>');
+    expect(blank).toContain('<th scope="col">Details</th>');
+    const timeline = render(props);
+    expect(timeline.indexOf("2025")).toBeLessThan(timeline.indexOf("2024"));
+    expect(timeline).toContain('<ol class="cms-impact-timeline-list">');
+  });
+});
+
+describe("C03 Fundraiser page layout in the templates", () => {
+  const order = [
+    "Hero",
+    "Programme",
+    "ImpactByYear",
+    "Heading",
+    "Gallery",
+    "Donate",
+    "PageCollection",
+  ];
+
+  it("is offered in New page, not installed with the website", () => {
+    const recipe = kitRecipes.find((item) => item.id === "fundraiser");
+    expect(recipe).toMatchObject({ name: "Fundraiser", optional: true });
+    for (const kit of Object.keys(kits) as KitId[]) {
+      expect(kits[kit].websiteRecipes).not.toContain("fundraiser");
+      expect(pageTemplateIdSchema.safeParse(`${kit}:fundraiser`).success).toBe(
+        true,
+      );
+    }
+  });
+
+  it.each(Object.keys(kits) as KitId[])(
+    "%s builds a valid fundraiser page from shared blocks",
+    (kit) => {
+      const page = validateContent(
+        copyPageTemplate(`${kit}:fundraiser`),
+        "page",
+      );
+      expect(page.root.props).toMatchObject({ kit });
+      expect(page.content.map((block) => block.type)).toEqual(order);
+      const [hero, , yearly, , photos, donate, news] = page.content;
+      expect(hero.type === "Hero" && hero.props.buttonHref).toBe("#donate");
+      expect(yearly.type === "ImpactByYear" && yearly.props.layout).toBe(
+        kit === "rotaract-action" ? "timeline" : "table",
+      );
+      expect(
+        yearly.type === "ImpactByYear" && yearly.props.items.length,
+      ).toBeGreaterThan(2);
+      expect(
+        yearly.type === "ImpactByYear" && yearly.props.introduction,
+      ).toMatch(/example figures/iu);
+      expect(
+        photos.type === "Gallery" && photos.props.items.length,
+      ).toBeGreaterThan(0);
+      // Bank details and the order link stay empty until the club adds its own.
+      expect(donate.type === "Donate" && donate.props).toMatchObject({
+        iban: "",
+        bic: "",
+        accountHolder: "",
+        linkHref: "",
+      });
+      expect(news.type === "PageCollection" && news.props).toMatchObject({
+        source: "latest",
+        perPage: 3,
+        pageIds: [],
+      });
+      // Bundled template photographs are application assets, not media rows.
+      expect(contentAssets(page)).toEqual([]);
+      const own = templateRegistry[kit].fundraiser({ kit, assets: [] });
+      expect(
+        own.content.find((block) => block.type === "Gallery"),
+      ).toMatchObject({
+        props: { items: [] },
+      });
+    },
+  );
+});

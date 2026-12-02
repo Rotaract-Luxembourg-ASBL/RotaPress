@@ -14,7 +14,10 @@ import {
 } from "./recipe_helpers";
 
 export function catalogueRecipe(
-  id: Exclude<RecipeId, "home" | "projects" | "header" | "footer" | "support">,
+  id: Exclude<
+    RecipeId,
+    "home" | "projects" | "header" | "footer" | "support" | "fundraiser"
+  >,
   context: RecipeContext,
 ) {
   const action = context.kit === "rotaract-action";

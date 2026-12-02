@@ -20,6 +20,7 @@ export const recipeIdSchema = z.enum([
   "gallery",
   "partners",
   "support",
+  "fundraiser",
   "news",
   "story",
   "legal",
@@ -112,6 +113,13 @@ export const kitRecipes: {
     name: "Support us",
     description:
       "Ways to help: donate, volunteer, partner and share, with bank details the club adds.",
+  },
+  {
+    id: "fundraiser",
+    name: "Fundraiser",
+    description:
+      "A yearly campaign: how it works, results year by year, photos, a way to order or give, and the latest news.",
+    optional: true,
   },
   {
     id: "news",
