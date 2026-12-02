@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import type {
-  BackupDownloadCheck,
-  BackupWorkspace,
-} from "@/core/installation/BackupService";
+import type { BackupDownloadCheck, BackupWorkspace } from "@/core/installation/BackupService";
 import { errorMessage, request } from "./api";
 import { StatusBadge } from "./collection";
 import { Icon } from "./icon";
 import { Loading, Notice } from "./primitives";
-import { FactTiles, ProgressSteps, StatusHeader } from "./settings-widgets";
+import {
+  FactTiles,
+  ProgressSteps,
+  StatusHeader,
+} from "./settings-widgets";
 import { ago } from "./time-ago";
 
 type Workspace = Extract<BackupWorkspace, { supported: true }>;
@@ -32,29 +33,17 @@ const reauthentication = `/sign-in?next=${encodeURIComponent("/admin/settings?ta
 function size(bytes: number) {
   const megabytes = bytes / 1024 ** 2;
   if (megabytes < 1) return "Less than 1 MB";
-  if (megabytes < 1024)
-    return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} MB`;
+  if (megabytes < 1024) return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} MB`;
   return `${(megabytes / 1024).toFixed(1)} GB`;
 }
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const plural = (count: number, word: string) =>
   `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
 
 /** Whether the website is backed up, and the button that backs it up. */
-function Status({
-  data,
-  now,
-  children,
-}: {
-  data: Workspace;
-  now: number;
-  children: ReactNode;
-}) {
+function Status({ data, now, children }: { data: Workspace; now: number; children: ReactNode }) {
   if (data.running)
     return (
       <StatusHeader
@@ -116,15 +105,7 @@ function Status({
   );
 }
 
-function TaskNotice({
-  data,
-  now,
-  openUpdates,
-}: {
-  data: Workspace;
-  now: number;
-  openUpdates: () => void;
-}) {
+function TaskNotice({ data, now, openUpdates }: { data: Workspace; now: number; openUpdates: () => void }) {
   if (data.task.state === "ok") return null;
   return (
     <Notice kind="info">
@@ -133,9 +114,7 @@ function TaskNotice({
         : `The update task last ran ${ago(data.task.lastRunAt ?? new Date(now).toISOString(), now)}; a requested backup waits until it runs again.`}{" "}
       {data.canManage ? (
         <button type="button" className="inline-button" onClick={openUpdates}>
-          {data.task.state === "missing"
-            ? "Add it in Updates"
-            : "Check it in Updates"}
+          {data.task.state === "missing" ? "Add it in Updates" : "Check it in Updates"}
         </button>
       ) : (
         "The club's owner sets it up in the hosting panel."
@@ -144,20 +123,9 @@ function TaskNotice({
   );
 }
 
-function BackupList({
-  data,
-  onDownload,
-}: {
-  data: Workspace;
-  onDownload: (id: string) => void;
-}) {
+function BackupList({ data, onDownload }: { data: Workspace; onDownload: (id: string) => void }) {
   if (!data.backups.length)
-    return (
-      <p className="field-help">
-        No backups yet.{" "}
-        {data.canManage ? "Choose Back up now to make the first one." : ""}
-      </p>
-    );
+    return <p className="field-help">No backups yet. {data.canManage ? "Choose Back up now to make the first one." : ""}</p>;
   return (
     <ul className="backup-list">
       {data.backups.map((backup) => (
@@ -170,14 +138,10 @@ function BackupList({
               <strong>{when(backup.createdAt)}</strong>
               <StatusBadge>{kinds[backup.kind]}</StatusBadge>
             </p>
-            <ul
-              className="backup-list-facts"
-              aria-label="What this backup holds"
-            >
+            <ul className="backup-list-facts" aria-label="What this backup holds">
               <li>{size(backup.bytes)}</li>
               <li>
-                {plural(backup.tables, "table")},{" "}
-                {plural(backup.rows, "record")}
+                {plural(backup.tables, "table")}, {plural(backup.rows, "record")}
               </li>
               <li>{plural(backup.uploads, "uploaded file")}</li>
               {backup.version && <li>RotaPress {backup.version}</li>}
@@ -220,9 +184,7 @@ export function BackupSettings({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const [downloadProblem, setDownloadProblem] = useState<
-    "sign-in" | "missing" | null
-  >(null);
+  const [downloadProblem, setDownloadProblem] = useState<"sign-in" | "missing" | null>(null);
   const [downloadError, setDownloadError] = useState("");
   const working = Boolean(data?.running || data?.pending);
   useEffect(() => {
@@ -241,13 +203,8 @@ export function BackupSettings({
     setError("");
     setMessage("");
     try {
-      await request("/api/admin/settings/backup", {
-        method: "POST",
-        body: "{}",
-      });
-      setMessage(
-        "Backup requested. The update task makes it within five minutes; you can leave this page.",
-      );
+      await request("/api/admin/settings/backup", { method: "POST", body: "{}" });
+      setMessage("Backup requested. The update task makes it within five minutes; you can leave this page.");
       refresh();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -297,19 +254,14 @@ export function BackupSettings({
       </Status>
       {step >= 0 && (
         <div className="panel">
-          <ProgressSteps
-            label="Backup progress"
-            steps={stepNames}
-            current={step}
-          />
+          <ProgressSteps label="Backup progress" steps={stepNames} current={step} />
         </div>
       )}
       <TaskNotice data={data} now={now} openUpdates={openUpdates} />
       {data.expiredRequest && (
         <Notice kind="info">
-          The backup requested {ago(data.expiredRequest.requestedAt, now)} was
-          not made: the update task did not take it within a day. Check the task
-          in Updates, then choose Back up now again.
+          The backup requested {ago(data.expiredRequest.requestedAt, now)} was not made: the update task did not take
+          it within a day. Check the task in Updates, then choose Back up now again.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
@@ -335,10 +287,7 @@ export function BackupSettings({
             ? [
                 {
                   label: "Last request",
-                  value:
-                    result.outcome === "created"
-                      ? "Backed up"
-                      : "Not backed up",
+                  value: result.outcome === "created" ? "Backed up" : "Not backed up",
                   hint: `${ago(result.at, now)}. ${result.message}`,
                   icon: "clock" as const,
                 },
@@ -346,20 +295,13 @@ export function BackupSettings({
             : []),
         ]}
       />
-      {!data.canManage && (
-        <p className="field-help">
-          Only the club&apos;s owner can make or download backups.
-        </p>
-      )}
+      {!data.canManage && <p className="field-help">Only the club&apos;s owner can make or download backups.</p>}
       <div className="panel form-stack">
         <h2>Saved backups</h2>
         {data.canManage && !data.canDownload && data.backups.length > 0 && (
           <div className="settings-callout">
             <Icon name="shield" />
-            <p>
-              Backups hold your members&apos; personal data, so downloading
-              needs a recent sign-in.
-            </p>
+            <p>Backups hold your members&apos; personal data, so downloading needs a recent sign-in.</p>
             <Link className="button button-outline" href={reauthentication}>
               Confirm your identity
             </Link>
@@ -368,8 +310,7 @@ export function BackupSettings({
         {downloadProblem === "sign-in" && (
           <Notice>
             Downloading a backup needs a recent sign-in.{" "}
-            <Link href={reauthentication}>Confirm your identity</Link>, then
-            choose Download again.
+            <Link href={reauthentication}>Confirm your identity</Link>, then choose Download again.
           </Notice>
         )}
         {downloadProblem === "missing" && (
@@ -380,9 +321,7 @@ export function BackupSettings({
         {downloadError && <Notice>{downloadError}</Notice>}
         <BackupList data={data} onDownload={(id) => void download(id)} />
         {data.canManage && data.backups.length > 0 && (
-          <p className="field-help">
-            A download holds all club data. Keep it private.
-          </p>
+          <p className="field-help">A download holds all club data. Keep it private.</p>
         )}
       </div>
     </section>
