@@ -260,7 +260,7 @@ function AutomaticSwitch({
 }
 
 export function UpdateSettings({
-  data,
+  data: loaded,
   error: loadError,
   refresh,
 }: {
@@ -273,6 +273,12 @@ export function UpdateSettings({
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [checking, setChecking] = useState(false);
+  // A check's answer carries the whole workspace: shown until the next load replaces it.
+  const [answered, setAnswered] = useState<{
+    base: Workspace | undefined;
+    value: Workspace;
+  }>();
+  const data = answered && answered.base === loaded ? answered.value : loaded;
   const autoChecked = useRef(false);
   const working = Boolean(data?.running || data?.pending);
   useEffect(() => {
@@ -308,21 +314,22 @@ export function UpdateSettings({
   }
   /** Asks the release feed now; the page shows the answer as soon as it arrives. */
   const check = useCallback(
-    async (stale: boolean) => {
+    async (stale: boolean, base: Workspace | undefined) => {
       setChecking(true);
       if (!stale) {
         setError("");
         setMessage("");
       }
       try {
-        const answer = await request<{
-          check?: { outcome: string; message: string };
-        }>("/api/admin/settings/updates", {
+        const answer = await request<
+          UpdateWorkspace & { check?: { outcome: string; message: string } }
+        >("/api/admin/settings/updates", {
           method: "POST",
           body: JSON.stringify(
             stale ? { action: "check", stale } : { action: "check" },
           ),
         });
+        if (answer.supported) setAnswered({ base, value: answer });
         if (!stale && answer.check?.outcome === "busy")
           setError(answer.check.message);
       } catch (cause) {
@@ -346,8 +353,8 @@ export function UpdateSettings({
   useEffect(() => {
     if (!shouldCheck || autoChecked.current) return;
     autoChecked.current = true;
-    void check(true);
-  }, [shouldCheck, check]);
+    void check(true, loaded);
+  }, [shouldCheck, check, loaded]);
   if (loadError) return <Notice>{loadError}</Notice>;
   if (!data) return <Loading />;
   const action = data.available ? "update" : "check";
@@ -367,7 +374,7 @@ export function UpdateSettings({
                     { action },
                     "Update requested. The update task starts it within a minute; you can leave this page.",
                   )
-                : void check(false)
+                : void check(false, loaded)
             }
           >
             {action === "update"
