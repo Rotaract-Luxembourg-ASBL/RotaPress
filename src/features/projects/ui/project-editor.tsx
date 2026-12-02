@@ -3,6 +3,7 @@ import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { ApiError, errorMessage, request, useResource } from "@/ui/api";
@@ -17,7 +18,13 @@ import {
   type ProjectContent,
   type ProjectDto,
 } from "../project_schemas";
-import { ProjectFields } from "./project-fields";
+import { ProjectDetailPage } from "./project-detail-page";
+import {
+  ProjectFields,
+  projectFieldTabs,
+  projectTabs,
+  type ProjectTab,
+} from "./project-fields";
 import { ProjectStory } from "./project-public";
 import {
   discardProject,
@@ -77,7 +84,17 @@ function Editor({
   );
   const [saved, setSaved] = useState(recovered?.saved ?? initial);
   const [draft, setDraft] = useState(recovered?.draft ?? initial.draft);
-  const [section, setSection] = useState<"story" | "preview">("story");
+  const query = useSearchParams();
+  const [section, setSection] = useState<ProjectTab>(
+    () =>
+      projectTabs.find((tab) => tab.key === query.get("tab"))?.key ?? "story",
+  );
+  function openTab(tab: ProjectTab) {
+    setSection(tab);
+    const url = new URL(location.href);
+    url.searchParams.set("tab", tab);
+    history.replaceState(history.state, "", url);
+  }
   const [device, setDevice] = useState("desktop");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -152,6 +169,7 @@ function Editor({
           endDate: "End date",
           linkLabel: "Link label",
           linkUrl: "Link address",
+          photos: "Photos",
         };
         setError(
           valid.error.issues
@@ -161,7 +179,11 @@ function Editor({
             )
             .join(" "),
         );
-        setSection("story");
+        openTab(
+          projectFieldTabs[
+            String(valid.error.issues[0]?.path[0]) as keyof ProjectContent
+          ] ?? "story",
+        );
         return;
       }
     }
@@ -190,6 +212,29 @@ function Editor({
           "Project restored as a private draft. Review it before publishing again.",
       };
       setMessage(messages[action]);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setStale(cause instanceof ApiError && cause.status === 409);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createPage() {
+    setError("");
+    setMessage("");
+    setBusy(true);
+    try {
+      const result = await request<{ project: ProjectDto; pageId: string }>(
+        `/api/admin/projects/${saved.id}/page`,
+        {
+          method: "POST",
+          body: JSON.stringify({ expectedVersion: saved.version }),
+        },
+      );
+      setSaved(result.project);
+      setDraft(result.project.draft);
+      setStale(false);
+      setMessage("Draft page created and chosen as the detail page.");
     } catch (cause) {
       setError(errorMessage(cause));
       setStale(cause instanceof ApiError && cause.status === 409);
@@ -325,10 +370,10 @@ function Editor({
       >
         <p>
           {saved.archived
-            ? "This project is archived and hidden from visitors. Restore it to continue editing."
+            ? "Archived and hidden from visitors."
             : saved.published
-              ? "Visitors see the last published story. Saving edits keeps that public version unchanged."
-              : "Only authorized staff can see this draft. Publish it when you are ready to share it."}
+              ? "Saving keeps the published version until you publish again."
+              : "Only staff can see this draft."}
         </p>
         {saved.published && !saved.archived && (
           <Link
@@ -341,8 +386,7 @@ function Editor({
         )}
         {!canPublish && !saved.archived && (
           <p className="field-help">
-            You can prepare and save this project. A staff member with
-            publishing permission can make it public.
+            Someone with publishing permission can make it public.
           </p>
         )}
       </section>
@@ -367,43 +411,46 @@ function Editor({
           )}
         </Notice>
       )}
-      <div
-        className="admin-workspace-tabs"
-        role="group"
-        aria-label="Project workspace"
-      >
-        <button
-          type="button"
-          aria-pressed={section === "story"}
-          onClick={() => setSection("story")}
-        >
-          Edit story
-        </button>
-        <button
-          type="button"
-          aria-pressed={section === "preview"}
-          onClick={() => setSection("preview")}
-        >
-          Preview project
-        </button>
-      </div>
-      {section === "story" ? (
+      <nav className="admin-workspace-tabs" aria-label="Project workspace">
+        {projectTabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            aria-current={section === tab.key ? "page" : undefined}
+            aria-controls={`project-${tab.key}-content`}
+            onClick={() => openTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+      {section !== "preview" ? (
         <ProjectFields
+          tab={section}
           draft={draft}
           change={change}
           disabled={disabled}
           canManageMedia={canManageMedia}
+          detailPage={
+            <ProjectDetailPage
+              key={saved.version}
+              value={draft.detailPageId}
+              onChange={(detailPageId) => change({ detailPageId })}
+              disabled={disabled}
+              canCreate={!dirty}
+              creating={busy}
+              onCreate={() => void createPage()}
+            />
+          }
         />
       ) : (
         <section
+          id="project-preview-content"
           className="project-preview-panel form-stack"
           aria-label="Private project preview"
         >
           <div className="project-preview-toolbar">
-            <p className="field-help">
-              Private preview of your current edits, including unsaved changes.
-              Your website header and footer appear on the public page.
-            </p>
+            <p className="field-help">Includes unsaved changes.</p>
             <div
               className="cms-actions"
               role="group"
@@ -476,7 +523,7 @@ function Editor({
                 )}
               </>
             ) : review === "publish" && !saved.draft.summary.trim() ? (
-              "Add a short summary in Edit story and save before publishing."
+              "Add a short summary in Story and save before publishing."
             ) : undefined
           }
           onCancel={() => setReview(null)}

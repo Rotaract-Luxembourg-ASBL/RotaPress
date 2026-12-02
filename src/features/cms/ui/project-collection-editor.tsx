@@ -82,6 +82,7 @@ export const projectCollectionConfig: Config<PuckBlocks>["components"]["ProjectC
           { value: "all", label: "All published projects" },
           { value: "planned", label: "Planned" },
           { value: "ongoing", label: "In progress" },
+          { value: "recurring", label: "Every year" },
           { value: "completed", label: "Completed" },
         ],
       },

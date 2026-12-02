@@ -47,6 +47,9 @@ const example = {
   outcomes: "",
   linkLabel: "",
   linkUrl: "",
+  photos: [],
+  photoLayout: "grid",
+  detailPageId: null,
 };
 function content(project: ProjectDto) {
   return {
@@ -111,7 +114,7 @@ export const projectOperations = [
       path: "/projects",
       scope: "projects:write",
       description:
-        "Create a private project story from verified facts. Dates, cover image, outcomes and link are optional. Never invent impact figures or completed work.",
+        "Create a private project story from verified facts. Status is planned, ongoing, recurring (shown as Every year, for projects the club runs again each year) or completed. Dates, cover image, photos, outcomes, link and detail page are optional. detailPageId names one of the club's website pages (never an event page); once both are published, project links lead there. Never invent impact figures or completed work.",
       input: projectContentSchema,
       output: projectOutput,
       example,
