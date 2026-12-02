@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
-import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
 import type { SubmissionStatus } from "../form_schemas";
 import { responseStatusNames } from "./response-status";
@@ -48,6 +47,7 @@ function WebhookForm({
   formId?: string;
   archived: boolean;
 }) {
+  const help = useId();
   const [saved, setSaved] = useState(initial);
   const [endpoint, setEndpoint] = useState(initial.endpoint);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -79,9 +79,7 @@ function WebhookForm({
       });
       setSaved(next);
       setSecret("");
-      setMessage(
-        "Saved. Notifications that were waiting are cancelled; new responses use these settings.",
-      );
+      setMessage("Webhook saved.");
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -107,38 +105,15 @@ function WebhookForm({
     }
   }
   return (
-    <section className="panel forms-settings">
-      <h2>
-        {formId
-          ? "Tell another app about new responses"
-          : "Tell another app about every form's responses"}
-      </h2>
-      <p>
-        {formId
-          ? "When this form gets a response, RotaPress can notify another app, such as a spreadsheet or a chat tool."
-          : "Set one address once and it hears about new responses to every form, including event forms. A form's own address keeps working beside it."}
-      </p>
-      <Disclosure summary="What is sent">
-        <CheckList
-          items={[
-            "A notice that a response arrived, with its reference and a private link to it.",
-            "If you choose it below, a notice each time a response is marked New, In progress or Closed, with that status.",
-            "Answers, names and email addresses are never included.",
-            "Event registration forms send a registration notice.",
-          ]}
-        />
-      </Disclosure>
+    <section className="panel form-options">
+      <h2>{formId ? "Webhook" : "Webhook for every form"}</h2>
       {!saved.deliveryEnabled && (
-        <Notice>
-          Sending to other apps is turned off on this installation. You can fill
-          this in now; notifications wait until it is turned on.
-        </Notice>
+        <p className="muted">Webhooks are turned off on this installation.</p>
       )}
       {saved.paused && (
         <Notice>
-          Paused. The other app did not accept the last{" "}
-          {pauseAfterFailedNotices} notices, so RotaPress stopped trying. Check
-          the address, then save to start again.
+          Paused after {pauseAfterFailedNotices} failed tries. Check the URL,
+          then save to start again.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
@@ -149,7 +124,7 @@ function WebhookForm({
           disabled={busy || archived}
         >
           <label>
-            Address of the other app
+            Webhook URL
             <input
               type="url"
               value={endpoint}
@@ -158,10 +133,6 @@ function WebhookForm({
               onChange={(event) => setEndpoint(event.target.value)}
             />
           </label>
-          <p className="field-help">
-            The https:// address the other app gives you for incoming
-            notifications (its webhook URL).
-          </p>
           <label>
             {saved.secretConfigured
               ? "Replace signing secret (optional)"
@@ -173,12 +144,12 @@ function WebhookForm({
               minLength={32}
               maxLength={128}
               required={!saved.secretConfigured}
+              aria-describedby={help}
               onChange={(event) => setSecret(event.target.value)}
             />
           </label>
-          <p className="field-help">
-            A password both sides know, at least 32 characters. Enter the same
-            one in the other app. It is stored encrypted and never shown.
+          <p id={help} className="field-help">
+            At least 32 characters.
           </p>
           <label className="forms-check">
             <input
@@ -186,7 +157,7 @@ function WebhookForm({
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
             />
-            <span>Send a notification for each new response</span>
+            <span>Send new responses</span>
           </label>
           <label className="forms-check">
             <input
@@ -194,39 +165,39 @@ function WebhookForm({
               checked={statusEvents}
               onChange={(event) => setStatusEvents(event.target.checked)}
             />
-            <span>Also when a response is marked In progress or Closed</span>
+            <span>Send status changes</span>
           </label>
           <div>
             <button className="button button-accent" disabled={busy}>
-              {busy ? "Saving…" : "Save notification settings"}
+              {busy ? "Saving…" : "Save webhook"}
             </button>
           </div>
         </fieldset>
       </form>
-      <Disclosure summary="Technical details">
-        <p>
-          Use a public HTTPS endpoint. Redirects, private networks and
-          credentials in URLs are not supported.
-        </p>
-        <p>
-          The receiver verifies the HMAC-SHA256 signature in{" "}
-          <code>X-RotaPress-Signature</code> over <code>timestamp.body</code>,
-          using <code>X-RotaPress-Timestamp</code>. Deduplicate by{" "}
-          <code>X-RotaPress-Id</code> and reject stale timestamps. Return a 2xx
-          response to acknowledge delivery.
-        </p>
-        <p>
-          Delivery is retried up to five times. Changing the destination, secret
-          or enabled setting cancels older queued deliveries. A request already
-          in flight may finish.
-        </p>
-      </Disclosure>
-      <h3>Recent notifications</h3>
+      <dl className="form-webhook-facts" aria-label="Request format">
+        <dt>Contents</dt>
+        <dd>Response reference, status and a private link. No answers.</dd>
+        <dt>Signature</dt>
+        <dd>
+          <code>X-RotaPress-Signature</code>, HMAC-SHA256 of{" "}
+          <code>timestamp.body</code>
+        </dd>
+        <dt>Timestamp</dt>
+        <dd>
+          <code>X-RotaPress-Timestamp</code>
+        </dd>
+        <dt>Delivery ID</dt>
+        <dd>
+          <code>X-RotaPress-Id</code>
+        </dd>
+        <dt>Success</dt>
+        <dd>Any 2xx response. Up to 5 tries.</dd>
+        <dt>URL</dt>
+        <dd>Public HTTPS only, no redirects.</dd>
+      </dl>
+      <h3>Recent deliveries</h3>
       {!saved.deliveries.length ? (
-        <p className="muted">
-          Nothing sent yet. New responses appear here once sending is switched
-          on.
-        </p>
+        <p className="muted">Nothing sent yet.</p>
       ) : (
         <ul className="forms-list">
           {saved.deliveries.map((delivery) => (
