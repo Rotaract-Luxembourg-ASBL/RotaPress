@@ -41,12 +41,58 @@ export async function eventPageSectionsJourney(editor: Page) {
     .getByRole("textbox", { name: "Answer", exact: true })
     .fill("Bring comfortable shoes.");
 
-  await editor
-    .getByRole("button", { name: "Page layout", exact: true })
+  // The active Content tab returns from a section to the list of sections.
+  await editor.getByRole("button", { name: "Content", exact: true }).click();
+  const sections = editor.getByRole("navigation", {
+    name: "Event page editor",
+    exact: true,
+  });
+  const faqBeforeProgramme = async () => {
+    const order = await sections
+      .getByRole("button", { name: /^Edit / })
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
+    return order.indexOf("Edit FAQ") < order.indexOf("Edit Programme");
+  };
+  await expect(
+    sections.getByRole("button", { name: "Edit FAQ", exact: true }),
+  ).toBeVisible();
+  expect(await faqBeforeProgramme()).toBe(false);
+  // Drag FAQ onto Programme: it lands above it.
+  const grip = sections.getByRole("button", {
+    name: "Reorder FAQ",
+    exact: true,
+  });
+  await grip.scrollIntoViewIfNeeded();
+  const from = await grip.boundingBox();
+  if (!from) throw new Error("The drag handle is not visible.");
+  await editor.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await editor.mouse.down();
+  await editor.mouse.move(
+    from.x + from.width / 2 + 12,
+    from.y + from.height / 2 - 12,
+    { steps: 5 },
+  );
+  const to = await sections
+    .getByRole("button", { name: "Edit Programme", exact: true })
+    .boundingBox();
+  if (!to) throw new Error("The drop target is not visible.");
+  await editor.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 10,
+  });
+  await editor.mouse.up();
+  await expect.poll(faqBeforeProgramme).toBe(true);
+  // The arrow keys move it too, and the handle keeps the focus.
+  await grip.focus();
+  await editor.keyboard.press("ArrowDown");
+  await expect.poll(faqBeforeProgramme).toBe(false);
+  await expect(grip).toBeFocused();
+  // So does the row's menu, which is what a phone uses.
+  await sections.getByLabel("Actions for FAQ", { exact: true }).click();
+  await sections
+    .getByRole("group", { name: "Actions for FAQ options", exact: true })
+    .getByRole("button", { name: "Move up", exact: true })
     .click();
-  await editor
-    .getByRole("button", { name: "Move FAQ up", exact: true })
-    .click();
+  await expect.poll(faqBeforeProgramme).toBe(true);
   await editor
     .getByRole("checkbox", { name: "Show Programme", exact: true })
     .uncheck();

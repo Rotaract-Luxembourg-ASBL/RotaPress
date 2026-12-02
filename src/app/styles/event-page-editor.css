@@ -23,6 +23,9 @@
   color: var(--muted);
   max-width: 75ch;
 }
+.event-page-address {
+  margin-bottom: 22px;
+}
 .event-section-fields {
   display: grid;
   gap: 22px;
@@ -93,34 +96,6 @@
 .event-section-appearance > .event-section-fields {
   margin-top: 20px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.event-layout-list {
-  display: grid;
-  gap: 14px;
-  margin-bottom: 24px;
-}
-.event-layout-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.event-layout-number {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #eeeafa;
-  color: #5145cd;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-.event-layout-description {
-  flex: 1;
-  min-width: 0;
 }
 .event-visibility {
   display: flex;
@@ -216,24 +191,222 @@
 .event-custom-field [contenteditable] {
   min-height: 160px;
 }
-@media (max-width: 1200px) {
-  .event-live-preview {
-    position: static;
-  }
+.event-section-list ol {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.event-section-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 8px 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.event-section-list li:hover {
+  border-color: #cdc5b8;
+}
+.event-section-list li[data-hidden="true"] {
+  border-style: dashed;
+  background: #fbfaf7;
+}
+.event-section-list li[data-hidden="true"] strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.event-section-list li[data-dragging="true"] {
+  opacity: 0.45;
+}
+.event-section-list li[data-drop-position="before"] {
+  box-shadow: 0 -3px 0 var(--club-accent);
+}
+.event-section-list li[data-drop-position="after"] {
+  box-shadow: 0 3px 0 var(--club-accent);
+}
+.event-section-grip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #9a9ea8;
+  cursor: grab;
+  touch-action: none;
+}
+.event-section-grip:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.event-section-grip:active {
+  cursor: grabbing;
+}
+.event-section-grip svg {
+  width: 18px;
+  height: 18px;
+}
+.event-section-open {
+  display: grid;
+  align-content: center;
+  align-self: stretch;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+.event-section-open strong {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.event-section-open small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.event-section-open:hover strong {
+  color: var(--club-accent);
+}
+:is(
+  .event-section-grip,
+  .event-section-open,
+  .event-section-steps button
+):focus-visible {
+  outline: 2px solid var(--club-accent);
+  outline-offset: 1px;
+}
+.event-section-switch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 44px;
+}
+.event-section-switch input {
+  position: absolute;
+  inset: 0;
+  /* Above the track, so a tap anywhere on the switch reaches the input. */
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.event-section-switch input:disabled {
+  cursor: not-allowed;
+}
+.event-section-switch span {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 12px;
+  /* 3:1 or better against the row, on and off. */
+  background: #76808f;
+  pointer-events: none;
+  transition: background 0.14s;
+}
+.event-section-switch span::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.14s;
+}
+.event-section-switch input:checked + span {
+  background: #2c7a45;
+}
+.event-section-switch input:checked + span::after {
+  transform: translateX(16px);
+}
+.event-section-switch input:focus-visible + span {
+  outline: 2px solid var(--club-accent);
+  outline-offset: 2px;
+}
+.event-section-switch input:disabled + span {
+  opacity: 0.5;
+}
+.event-section-list .actions-menu > summary {
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+.event-section-list .actions-menu[open] > summary {
+  background: var(--paper);
+}
+.event-section-list .actions-menu-options {
+  width: 12rem;
+}
+.event-section-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -8px -8px 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.event-section-steps > span {
+  margin: 0 6px 0 auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.event-section-steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.event-section-steps button:hover:not(:disabled) {
+  background: var(--paper);
+}
+.event-section-steps button:disabled {
+  opacity: 0.3;
+}
+.event-section-steps svg {
+  width: 16px;
+  height: 16px;
 }
 @media (max-width: 760px) {
+  .event-section-steps {
+    margin: -6px -6px 16px;
+  }
   .event-page-panel {
     padding: 22px 16px;
   }
   .event-page-panel > header h2 {
     font-size: 21px;
-  }
-  .event-layout-row {
-    flex-wrap: wrap;
-    padding: 16px;
-  }
-  .event-layout-row > .event-inline-actions {
-    flex-basis: 100%;
   }
   .event-palette-options {
     grid-template-columns: minmax(0, 1fr);
