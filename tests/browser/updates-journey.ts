@@ -76,9 +76,23 @@ async function checkJourney(owner: Page) {
   await expect(owner.getByText(/signature is not valid/u).first()).toBeVisible();
   await expect(owner.getByText(/0\.2\.[01]/u)).toHaveCount(0);
 
-  // The button answers on the page, without waiting for the update task.
+  // A click seconds later repeats that answer: nothing is asked or recorded again.
   serve("available");
-  await owner.getByRole("button", { name: "Check for updates", exact: true }).click();
+  const button = owner.getByRole("button", { name: "Check for updates", exact: true });
+  const failedAt = status().lastCheck.at;
+  const answered = owner.waitForResponse((response) =>
+    response.url().endsWith("/api/admin/settings/updates") && response.request().method() === "POST");
+  await button.click();
+  expect((await answered).ok()).toBe(true);
+  await expect(owner.getByText("RotaPress could not check for updates.", { exact: true })).toBeVisible();
+  await expect(owner.getByText(/0\.2\.[01]/u)).toHaveCount(0);
+  expect(status().lastCheck.at).toBe(failedAt);
+
+  // Once that answer is over 15 seconds old, the button asks the feed again and
+  // answers on the page, without waiting for the update task.
+  writeFileSync(join(data, "update-status.json"), JSON.stringify({ ...status(),
+    lastCheck: { ...status().lastCheck, at: new Date(Date.now() - 20_000).toISOString() } }));
+  await button.click();
   await expect(owner.getByText("RotaPress 0.2.0 is available.", { exact: true })).toBeVisible();
   await expect(owner.getByText("Found RotaPress 0.2.0.", { exact: true })).toBeVisible();
   expect(existsSync(join(data, "update-request.json"))).toBe(false);
