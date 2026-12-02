@@ -127,15 +127,19 @@ export class UpdateService {
           return this.workspace(actor);
       }
       const check = await checker.run();
-      if (check.outcome !== "busy")
+      // A busy answer asked nothing; a reused one repeats a check already recorded.
+      if (check.outcome !== "busy" && !check.reused)
         await this.audit.record(this.db, {
           organizationId: scope.organizationId,
           actorUserId: actor.userId,
           action: "update.check_requested",
         });
-      return { ...(await this.workspace(actor)), check };
+      return {
+        ...(await this.workspace(actor)),
+        check: { outcome: check.outcome, message: check.message },
+      };
     }
-    await files.request("update", actor.userId, this.now());
+    await files.request(actor.userId, this.now());
     await this.audit.record(this.db, {
       organizationId: scope.organizationId,
       actorUserId: actor.userId,

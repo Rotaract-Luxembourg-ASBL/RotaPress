@@ -155,6 +155,8 @@ async function check({ o, lock, files, releaseRoot, forced }) {
     layout: layout.stable ? "stable" : "single",
     signing: o.keys.size > 0,
     feed: feed?.source ?? null,
+    // The website judges a release's Node.js range with the task's version, not its own.
+    node: o.nodeVersion,
   });
   if (!existsSync(files.runtime) || !existsSync(files.migrator))
     return { outcome: "not-installed", message: "RotaPress is not installed in this data folder yet." };
@@ -164,8 +166,12 @@ async function check({ o, lock, files, releaseRoot, forced }) {
     migratorUrl: readSettings(files.migrator).MIGRATION_DATABASE_URL };
   if (request) status = writeStatus(files, { lastRequest: { action: request.action, takenAt: at() } });
   c.status = status;
+  // Most runs, once a minute, end here after reading only local files.
+  if (quiet(c, request)) return { outcome: "idle", message: "Nothing to do until the next check." };
 
   const position = databasePosition(await o.appliedTags(runtime.DATABASE_URL).catch(() => null), current);
+  if (status.database?.release !== current.name || status.database?.position !== position)
+    c.status = status = writeStatus(files, { database: { release: current.name, position } });
   if (position === "behind") return finishDatabase(c);
   // A website process still runs another release (a manual upload, a move to the
   // application folder, a rollback): LiteSpeed ignores tmp/restart.txt, so end it.
@@ -206,6 +212,24 @@ async function check({ o, lock, files, releaseRoot, forced }) {
   if (!(request?.action === "update" || recovering || (readUpdateSettings(files).automatic && !held)))
     return { outcome: "available", message: held ? `RotaPress ${manifest.version} failed earlier; choose Update now to try it again.` : found.message };
   return install(c, manifest, notesUrl, recovering);
+}
+
+/**
+ * Whether this run can end without the database or a process scan: nothing was
+ * asked, no update is running, stopped or being watched, an earlier run found this
+ * release's database current, the website last started this release, and the last
+ * check is under an hour old (or cannot happen here). A manual upload, a request or
+ * the hourly check makes the run a full one.
+ */
+function quiet({ o, files, current, layout, feed, status }, request) {
+  if (request || status.running || status.watch || status.retryAt) return false;
+  if (status.database?.release !== current.name || status.database.position !== "current") return false;
+  if (layout.stable && steps.runningWebsite(files)?.release !== current.name) return false;
+  if (localRefusal({ stable: layout.stable, feed, keys: o.keys })) return status.lastCheck?.local === true;
+  const check = status.lastCheck;
+  if (!check || check.local) return false;
+  if (check.source === "website" && check.outcome === "available" && readUpdateSettings(files).automatic) return false;
+  return o.now().getTime() - Date.parse(check.at ?? "") < checkEveryMs;
 }
 
 function checked(c, outcome, message, local = false) {

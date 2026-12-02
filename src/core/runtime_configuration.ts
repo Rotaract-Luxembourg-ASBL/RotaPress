@@ -41,9 +41,13 @@ const schema = z.object({
     .optional(),
   // A loopback stand-in for the release feed (release rehearsals and browser checks).
   // Its manifest is still verified with the keys shipped in the release.
-  ROTAPRESS_UPDATE_FEED: z
-    .url({ protocol: /^http$/u, hostname: /^(127\.0\.0\.1|localhost|\[::1\])$/u })
-    .optional(),
+  // An empty value counts as unset.
+  ROTAPRESS_UPDATE_FEED: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .url({ protocol: /^http$/u, hostname: /^(127\.0\.0\.1|localhost|\[::1\])$/u })
+      .optional(),
+  ),
 });
 
 /** Startup policy is explicit; hosting never relaxes development/test targeting. */

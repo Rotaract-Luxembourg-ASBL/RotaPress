@@ -276,6 +276,28 @@ describe("M08 automatic updates", () => {
     expect(existsSync(files.updateRequest)).toBe(false);
   });
 
+  it("ends an idle run, once a minute, without the database or a process scan", async () => {
+    writeFileSync(files.updateStatus, JSON.stringify({ format: 1,
+      lastCheck: { at: new Date(Date.now() - 10 * 60_000).toISOString(), outcome: "current", message: "Up to date." } }));
+    writeFileSync(files.releaseStarted, JSON.stringify({ pid: 4242, release: current.name }));
+    const appliedTags = vi.fn(async () => ledger);
+    const staleProcesses = vi.fn(() => []);
+    // The first run reads the database once and records its position for this release.
+    expect((await run({ appliedTags, staleProcesses })).outcome).toBe("idle");
+    expect(appliedTags).toHaveBeenCalledOnce();
+    expect(readStatus(files)).toMatchObject({ database: { release: current.name, position: "current" }, node: "v24.22.3" });
+    appliedTags.mockClear();
+    staleProcesses.mockClear();
+    expect((await run({ appliedTags, staleProcesses })).outcome).toBe("idle");
+    expect(appliedTags).not.toHaveBeenCalled();
+    expect(staleProcesses).not.toHaveBeenCalled();
+    // A website started on another release (a manual upload, a rollback) makes the run a full one.
+    writeFileSync(files.releaseStarted, JSON.stringify({ pid: 4242, release: "rotapress-0.1.0-aaaaaaaaaaaa-mariadb" }));
+    await run({ appliedTags, staleProcesses });
+    expect(appliedTags).toHaveBeenCalledOnce();
+    expect(staleProcesses).toHaveBeenCalledOnce();
+  });
+
   it("checks hourly, and installs at once what the website's check found while automatic updates are on", async () => {
     const hourAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
     const recent = { format: 1, lastCheck: { at: hourAgo(50), outcome: "current", message: "RotaPress 0.2.0 is the latest version." } };

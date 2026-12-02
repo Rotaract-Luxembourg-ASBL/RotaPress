@@ -11,6 +11,13 @@ import { existsSync, readFileSync } from "node:fs";
  * No module-level paths: the website bundles it for Check for updates.
  */
 
+/**
+ * A verified release manifest (validateManifest checks every field).
+ * @typedef {{ format: string, engine: string, channel: string, name: string, version: string, commit: string,
+ *   tag: string, archive: string, size: number, unpackedSize: number, sha256: string, node: string,
+ *   migrations: string[], publishedAt: string }} Manifest
+ */
+
 export const feedAsset = "rotapress-mariadb-update.json";
 const envelopeFormat = "rotapress-signed-update/1";
 const manifestFormat = "rotapress-update/1";
@@ -48,7 +55,10 @@ export function signManifest(manifest, privateKey, keyId) {
   return `${JSON.stringify({ format: envelopeFormat, keyId, signature, manifest: text }, null, 2)}\n`;
 }
 
-/** Verifies a downloaded envelope against the trusted keys and returns its manifest. */
+/**
+ * Verifies a downloaded envelope against the trusted keys and returns its manifest.
+ * @returns {Manifest}
+ */
 export function verifyManifest(text, keys) {
   let envelope;
   try {

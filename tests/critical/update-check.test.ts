@@ -1,5 +1,5 @@
 import { generateKeyPairSync, type KeyObject } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import type { Database } from "@/infrastructure/database/client";
 import { UpdateCheck } from "@/infrastructure/hosting/update_check";
 import { UpdateFiles } from "@/infrastructure/hosting/update_files";
 import { signManifest } from "../../scripts/release/update_manifest.mjs";
+import { acquireUpdateLock } from "../../scripts/release/update_state.mjs";
 
 /*
  * C15 Check for updates from Settings → Updates: the website asks the release feed
@@ -69,6 +70,9 @@ function feed(body: string | (() => Promise<Response>)) {
 }
 
 const status = () => JSON.parse(readFileSync(join(data, "update-status.json"), "utf8"));
+/** Drops the last answer, so the next check asks the feed instead of reusing it. */
+const forget = () => writeFileSync(join(data, "update-status.json"), JSON.stringify({ ...status(), lastCheck: undefined }));
+const lockFiles = () => ({ updateLock: join(data, "update.lock") });
 const checker = (fetchFn: typeof fetch, options: ConstructorParameters<typeof UpdateCheck>[2] = {}) =>
   new UpdateCheck(data, release, { fetchFn, lockWaitMs: 0, ...options });
 
@@ -97,8 +101,10 @@ describe("C15 Check for updates from the website", () => {
     expect(status()).toMatchObject({ lastCheck: { outcome: "refused", source: "website" }, available: null });
     expect(JSON.stringify(status())).not.toContain("0.3.0");
     // Another key under the trusted name, or no signature at all, fails the same way.
+    forget();
     expect((await checker(feed(signed("0.3.0", stranger))).run()).message).toMatch(/signature is not valid/u);
     const unsigned = JSON.parse(signed("0.3.0")).manifest;
+    forget();
     expect(await checker(feed(unsigned)).run()).toMatchObject({ outcome: "refused", message: expect.stringMatching(/unknown format/u) });
     expect(JSON.stringify(status())).not.toContain("0.3.0");
   });
@@ -158,6 +164,40 @@ describe("C15 Check for updates from the website", () => {
     expect(JSON.parse(readFileSync(join(data, "update.lock"), "utf8")).pid).toBe(process.pid);
   });
 
+  it("names a backup in progress as busy", async () => {
+    writeFileSync(join(data, "backup-status.json"), JSON.stringify({ running: { startedAt: new Date().toISOString() } }));
+    const held = acquireUpdateLock(lockFiles());
+    expect(await checker(feed(signed("0.3.0")), { lockWaitMs: 5_000 }).run())
+      .toMatchObject({ outcome: "busy", message: expect.stringMatching(/backup/u) });
+    held?.release();
+  });
+
+  it("waits out the update task's own short check instead of saying busy", async () => {
+    const held = acquireUpdateLock(lockFiles());
+    const sleep = vi.fn(async () => held?.release());
+    const fetchFn = feed(signed("0.3.0"));
+    expect((await checker(fetchFn, { lockWaitMs: 5_000, sleep }).run()).outcome).toBe("available");
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers with the check another process just recorded when the lock stays taken", async () => {
+    const held = acquireUpdateLock(lockFiles());
+    const fetchFn = feed(signed("0.3.0"));
+    expect(await checker(fetchFn).run()).toMatchObject({ outcome: "busy", message: expect.stringMatching(/checking for updates already/u) });
+    writeFileSync(join(data, "update-status.json"), JSON.stringify({ format: 1,
+      lastCheck: { at: new Date().toISOString(), outcome: "current", message: "RotaPress 0.2.0 is the latest version." } }));
+    expect(await checker(fetchFn).run()).toEqual({ outcome: "current", message: "RotaPress 0.2.0 is the latest version.", reused: true });
+    expect(fetchFn).not.toHaveBeenCalled();
+    held?.release();
+  });
+
+  it("decides with the update task's Node.js version when it has recorded one", async () => {
+    writeFileSync(join(data, "update-status.json"), JSON.stringify({ format: 1, node: "v18.20.0" }));
+    expect(await checker(feed(signed("0.3.0"))).run())
+      .toMatchObject({ outcome: "refused", message: expect.stringMatching(/needs Node\.js >=20; the scheduled task runs v18\.20\.0/u) });
+  });
+
   it("releases the lock after checking", async () => {
     await checker(feed(signed("0.2.0"))).run();
     expect(() => readFileSync(join(data, "update.lock"))).toThrow();
@@ -209,11 +249,44 @@ describe("C15 Check for updates in UpdateService", () => {
       .toMatchObject({ check: { outcome: "available" } });
   });
 
+  it("reuses a failed answer for repeated clicks without asking or auditing again", async () => {
+    const fetchFn = feed("x".repeat(70_000));
+    const owned = service(owner, checker(fetchFn));
+    expect((await owned.request(actor, { action: "check" })).check).toMatchObject({ outcome: "failed" });
+    expect(await owned.request(actor, { action: "check" })).toMatchObject({ check: { outcome: "failed" } });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses administrators and any address from the browser", async () => {
     const fetchFn = feed(signed("0.3.0"));
     await expect(service(["settings.manage"], checker(fetchFn)).request(actor, { action: "check" })).rejects.toThrow(DomainError);
     await expect(service(owner, checker(fetchFn)).request(actor, { action: "check", feed: "https://evil.example" })).rejects.toThrow();
     await expect(service(owner, checker(fetchFn)).request(actor, { action: "update", stale: true })).rejects.toThrow();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("C15 The update lock", () => {
+  const old = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+
+  it("takes over a lock whose process ended or stopped renewing it, once", () => {
+    for (const holder of [{ pid: 2_147_483_000, heartbeatAt: new Date().toISOString() }, { pid: process.pid, heartbeatAt: old }, "{"]) {
+      writeFileSync(join(data, "update.lock"), typeof holder === "string" ? holder : JSON.stringify({ ...holder, token: "gone" }));
+      const lock = acquireUpdateLock(lockFiles());
+      expect(lock).not.toBeNull();
+      expect(acquireUpdateLock(lockFiles())).toBeNull();
+      lock?.release();
+    }
+    expect(readdirSync(data)).toEqual([]);
+  });
+
+  it("lets only its holder renew or remove it", () => {
+    const lock = acquireUpdateLock(lockFiles());
+    const other = JSON.stringify({ pid: process.pid, token: "other", heartbeatAt: new Date().toISOString() });
+    writeFileSync(join(data, "update.lock"), other);
+    lock?.beat();
+    lock?.release();
+    expect(readFileSync(join(data, "update.lock"), "utf8")).toBe(other);
   });
 });

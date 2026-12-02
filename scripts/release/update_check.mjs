@@ -43,7 +43,7 @@ export const checkFailed = (at, outcome, message, extra = {}) => ({
  * @param {{ current: Release, feed: NonNullable<Feed>, keys: Map<string, import("node:crypto").KeyObject>,
  *   at: () => string, nodeVersion?: string, fetchFn?: typeof fetch, timeoutMs?: number, maxBytes?: number }} options
  * @returns {Promise<{ outcome: "available" | "current" | "failed" | "refused", message: string,
- *   manifest: Record<string, any> | null, notesUrl: string | null, change: CheckChange }>}
+ *   manifest: import("./update_manifest.mjs").Manifest | null, notesUrl: string | null, change: CheckChange }>}
  */
 export async function checkFeed({ current, feed, keys, at, nodeVersion = process.version, fetchFn, timeoutMs, maxBytes }) {
   let manifest;
