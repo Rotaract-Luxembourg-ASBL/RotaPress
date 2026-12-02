@@ -16,7 +16,12 @@ export async function GET(request: Request) {
     const features = await services.authorization.features.installed();
     const installed = await services.installation.isComplete();
     return json({
-      actor: actor ? { email: actor.email } : null,
+      actor: actor
+        ? {
+            email: actor.email,
+            name: (await services.account.displayName(actor)) ?? undefined,
+          }
+        : null,
       membership: actor ? await services.members.own(actor) : null,
       capabilities: [
         ...(access?.capabilities ?? []),
