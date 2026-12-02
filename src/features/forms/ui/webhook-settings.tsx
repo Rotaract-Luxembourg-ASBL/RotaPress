@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import { webhookSaveSchema, type WebhookSettings } from "../webhook_schemas";
@@ -47,6 +47,7 @@ function WebhookForm({
   formId?: string;
   archived: boolean;
 }) {
+  const help = useId();
   const [saved, setSaved] = useState(initial);
   const [endpoint, setEndpoint] = useState(initial.endpoint);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -143,10 +144,13 @@ function WebhookForm({
               minLength={32}
               maxLength={128}
               required={!saved.secretConfigured}
+              aria-describedby={help}
               onChange={(event) => setSecret(event.target.value)}
             />
-            <span className="field-help">At least 32 characters.</span>
           </label>
+          <p id={help} className="field-help">
+            At least 32 characters.
+          </p>
           <label className="forms-check">
             <input
               type="checkbox"

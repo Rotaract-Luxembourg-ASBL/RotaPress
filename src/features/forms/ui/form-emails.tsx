@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FormSettingsDto } from "../form_types";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { StatusBadge } from "@/ui/collection";
@@ -67,6 +67,7 @@ function EmailsForm({
   onDirtyChange: (dirty: boolean) => void;
   workspace: ScopedEmailWorkspace;
 }) {
+  const help = useId();
   const [workspace, setWorkspace] = useState(initial);
   const row = workspace.templates[0];
   const [recipients, setRecipients] = useState(settings.recipients.join("\n"));
@@ -172,6 +173,7 @@ function EmailsForm({
           Send to
           <textarea
             rows={3}
+            aria-describedby={`${help}-to`}
             value={recipients}
             onChange={(event) => {
               setRecipients(event.target.value);
@@ -179,8 +181,10 @@ function EmailsForm({
             }}
             placeholder="team@example.org"
           />
-          <span className="field-help">One address per line, up to 10.</span>
         </label>
+        <p id={`${help}-to`} className="field-help">
+          One address per line, up to 10.
+        </p>
         <div className="form-option-row">
           <span>
             <strong>Wording</strong>{" "}
@@ -226,14 +230,15 @@ function EmailsForm({
               Message
               <textarea
                 rows={5}
+                aria-describedby={`${help}-body`}
                 value={wording.body}
                 maxLength={3000}
                 onChange={(event) => edit("body", event.target.value)}
               />
-              <span className="field-help">
-                {"{{club_name}}"} is replaced by the club&apos;s name.
-              </span>
             </label>
+            <p id={`${help}-body`} className="field-help">
+              {"{{club_name}}"} is replaced by the club&apos;s name.
+            </p>
             <label>
               Button text
               <input

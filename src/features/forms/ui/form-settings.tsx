@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { formSettingsSchema } from "../form_schemas";
 import type { FormSettingsDto, RetentionPreview } from "../form_types";
 import { errorMessage, request } from "@/ui/api";
@@ -121,6 +121,7 @@ export function FormSettingsPanel({
   onSaved: (next: FormSettingsDto) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const help = useId();
   const savedDays = settings.retentionDays?.toString() ?? "";
   const [days, setDays] = useState(savedDays);
   const [busy, setBusy] = useState(false);
@@ -164,6 +165,7 @@ export function FormSettingsPanel({
             Keep responses for (days)
             <input
               className="form-option-number"
+              aria-describedby={help}
               disabled={registration}
               type="number"
               inputMode="numeric"
@@ -177,12 +179,12 @@ export function FormSettingsPanel({
               }}
               placeholder="No limit"
             />
-            <span className="field-help">
-              {registration
-                ? "Registrations are kept with the event's bookings."
-                : "Nothing is deleted until you choose Delete old responses."}
-            </span>
           </label>
+          <p id={help} className="field-help">
+            {registration
+              ? "Registrations are kept with the event's bookings."
+              : "Nothing is deleted until you choose Delete old responses."}
+          </p>
           {error && <Notice>{error}</Notice>}
           {!registration && (
             <div className="form-option-save">
