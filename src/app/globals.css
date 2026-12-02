@@ -38,6 +38,8 @@
 @import "./styles/admin-shell.css";
 @import "./styles/forms-workspace.css";
 @import "./styles/form-studio.css";
+@import "./styles/form-builder.css";
+@import "./styles/form-builder-panels.css";
 @import "./styles/events.css";
 @import "./styles/event-studio.css";
 @import "./styles/event-readiness.css";

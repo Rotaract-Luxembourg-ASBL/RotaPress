@@ -21,9 +21,10 @@ not need to learn where a feature's database record happens to be stored.
 | Design an individual event              | Event → Event page → Sections, live preview and layouts                | Opening a second competing event workspace                        |
 | Connect event sponsors or people        | Event page → Partners, Sponsors or Team → Published directory profiles | Copying directory records into unrelated event-only lists         |
 | Create a form                           | Forms → New form → Choose a template → Edit                            | A permanent creation form squeezed beside the list                |
-| Change a question                       | Form → Build → Select a question                                       | Expanding every question's settings at once                       |
+| Change a question                       | Form → Questions → Select a question, edit it in place                 | Expanding every question's settings at once                       |
 | Review a form's responses               | Form → Responses → Results for that form                               | Opening all responses and asking the user to filter again         |
 | Remove an old form                      | Archive → Archived → Review permanent deletion                         | An ambiguous Remove button or no way to finish deletion           |
+| Show a question only for some answers   | Form → Questions → the question → Show only when…, one sentence        | A query builder: match modes, numbered conditions, empty answers  |
 | Try conditional questions               | Form → Preview                                                         | Guessing how rules will behave from configuration alone           |
 | Put a form on the website               | Form → Share → Add to a website page                                   | Copying internal IDs or requiring manual block wiring             |
 | Read received answers                   | Response center, with the form filter already selected                 | Separate disconnected inboxes for each entry point                |

@@ -18,7 +18,7 @@ export const fieldLabels: Record<FieldType, string> = {
   date: "Date",
   time: "Time",
   consent: "Consent",
-  heading: "Heading and text",
+  heading: "Heading",
   page_break: "New page",
 };
 
@@ -37,13 +37,13 @@ export const fieldHints: Record<FieldType, string> = {
   date: "Pick a day",
   time: "Pick a time of day",
   consent: "Agree to your exact wording",
-  heading: "Introduce the next questions",
+  heading: "A title and text between questions",
   page_break: "Continue on another step",
 };
 
 export const fieldGroups: { title: string; types: FieldType[] }[] = [
   {
-    title: "Text and contact details",
+    title: "Text and contact",
     types: ["text", "textarea", "email", "phone", "url"],
   },
   {
@@ -51,7 +51,7 @@ export const fieldGroups: { title: string; types: FieldType[] }[] = [
     types: ["radio", "multiselect", "choice", "checkbox", "consent"],
   },
   { title: "Numbers and dates", types: ["number", "rating", "date", "time"] },
-  { title: "Text and pages", types: ["heading", "page_break"] },
+  { title: "Headings and pages", types: ["heading", "page_break"] },
 ];
 
 /** The wording a new question starts with, ready to be replaced. */

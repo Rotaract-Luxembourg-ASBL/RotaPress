@@ -58,6 +58,7 @@ export class OrganizationRepository {
         ...publicIdentityColumns,
         staffAuthPolicy: organization.staffAuthPolicy,
         staffLogin: organization.staffLogin,
+        recentSignInHours: organization.recentSignInHours,
       })
       .from(organization)
       .where(eq(organization.id, organizationId));

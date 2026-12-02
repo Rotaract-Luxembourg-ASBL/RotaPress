@@ -322,8 +322,8 @@ export function ConnectionEditor({
                 </span>
               </div>
               <p className="small muted">
-                Identity confirmation lasts 12 hours in the same browser and
-                network.
+                Confirming it&apos;s you lasts as long as Settings → Sign-in
+                options allows, in the same browser.
               </p>
             </div>
           </form>

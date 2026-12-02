@@ -20,6 +20,12 @@ function canonicalAddress(value: string | null | undefined) {
   return family === 6 ? new URL(`http://[${address}]`).hostname : address;
 }
 
+/** The browser text without version numbers, so an automatic browser or
+ * system update is the same browser; any other difference still counts. */
+export function browserWithoutVersions(userAgent: string): string {
+  return userAgent.replace(/\d+(?:[._]\d+)*/g, "#");
+}
+
 /** Compare with the library's sign-in snapshot, not sliding session updatedAt.
  * Forwarded IPs are useful only behind the configured, overwriting proxy.
  * A missing legacy snapshot cannot establish a network/browser change.
@@ -29,8 +35,15 @@ export function sessionContextChanged(
   headers: Headers,
   proxy: "none" | "trusted",
 ): boolean {
-  if (session.userAgent && session.userAgent !== headers.get("user-agent"))
-    return true;
+  if (session.userAgent) {
+    const current = headers.get("user-agent");
+    if (
+      !current ||
+      browserWithoutVersions(session.userAgent) !==
+        browserWithoutVersions(current)
+    )
+      return true;
+  }
   const original = canonicalAddress(session.ipAddress);
   return proxy === "trusted" && original !== null
     ? original !== canonicalAddress(headers.get("x-real-ip"))

@@ -3,19 +3,30 @@ import { eq } from "drizzle-orm";
 import { installation, organization } from "@schema/club";
 import type { Database } from "../../infrastructure/database/client";
 import { DomainError } from "../DomainError";
+import {
+  recentSignInHours,
+  type RecentSignInHours,
+} from "./recent_authentication";
 
 /** The saved sign-in choice applies to every installed-club entry point. */
 export class SignInPolicy {
   constructor(private readonly db: Database) {}
 
-  async requiresGoogle(): Promise<boolean> {
+  private async current() {
     const [current] = await this.db
-      .select({ policy: organization.staffAuthPolicy })
+      .select({
+        policy: organization.staffAuthPolicy,
+        recentSignInHours: organization.recentSignInHours,
+      })
       .from(installation)
       .innerJoin(organization, eq(installation.organizationId, organization.id))
       .where(eq(installation.id, 1));
+    return current;
+  }
+
+  async requiresGoogle(): Promise<boolean> {
     // Before installation, the nominated owner still uses protected email setup.
-    return current?.policy === "google";
+    return (await this.current())?.policy === "google";
   }
 
   async requireEmailSignIn(): Promise<void> {
@@ -28,7 +39,20 @@ export class SignInPolicy {
   }
 
   async acceptsSession(method: string): Promise<boolean> {
-    if (method === "google") return true;
-    return method === "email-otp" && !(await this.requiresGoogle());
+    return (await this.sessionRules(method)).accepted;
+  }
+
+  /** One read per request: whether the session's method is allowed and how
+   * long its sign-in may make sensitive changes. */
+  async sessionRules(
+    method: string,
+  ): Promise<{ accepted: boolean; recentSignInHours: RecentSignInHours }> {
+    const current = await this.current();
+    return {
+      accepted:
+        method === "google" ||
+        (method === "email-otp" && current?.policy !== "google"),
+      recentSignInHours: recentSignInHours(current?.recentSignInHours),
+    };
   }
 }

@@ -10,7 +10,11 @@ import type { Database } from "../../infrastructure/database/client";
 import { DomainError } from "../DomainError";
 import { FeatureAvailability } from "../features/FeatureAvailability";
 import { featureForCapability } from "../features/feature_catalogue";
-import { sensitiveSessionWindowMs } from "../auth/recent_authentication";
+import {
+  recentSignInPeriod,
+  recentSignInWindowMs,
+  type RecentSignInHours,
+} from "../auth/recent_authentication";
 export { DomainError } from "../DomainError";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -27,6 +31,8 @@ export type TrustedActor = {
   authProviderVersion?: string;
   /** Server-observed browser/network change; never supplied by mutation input. */
   sessionContextChanged?: boolean;
+  /** The club's saved re-confirmation window, read on the server with the session. */
+  recentSignInHours?: RecentSignInHours;
 };
 export type ScheduledIdentity = { actor: TrustedActor; expiresAt: Date };
 export type ResolveScheduledActor = (
@@ -131,14 +137,14 @@ export function requireRecentActor(actor: TrustedActor): void {
   if (
     !Number.isFinite(age) ||
     age < 0 ||
-    age > sensitiveSessionWindowMs ||
+    age > recentSignInWindowMs(actor.recentSignInHours) ||
     actor.sessionContextChanged
   ) {
     throw new DomainError(
       "RECENT_AUTH_REQUIRED",
       actor.sessionContextChanged
-        ? "Your browser or network changed. Confirm your identity by signing in again before this sensitive change. You do not need to sign out."
-        : "Confirm your identity by signing in again to make sensitive changes for another 12 hours. You do not need to sign out.",
+        ? "This looks like a different browser or network. Sign in again to confirm it's you before this sensitive change. You do not need to sign out."
+        : `Sign in again to confirm it's you. You can then make sensitive changes for another ${recentSignInPeriod(actor.recentSignInHours)}. You do not need to sign out.`,
       401,
     );
   }
