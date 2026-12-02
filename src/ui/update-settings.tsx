@@ -11,8 +11,6 @@ import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
 import { ScheduledTasks } from "./scheduled-tasks";
 import {
-  CheckList,
-  Disclosure,
   FactTiles,
   ProgressSteps,
   StatusHeader,
@@ -69,7 +67,7 @@ const staleAfterMs = 60 * 60_000;
 /** What the last check found, in words that stay true after an update. */
 function checkResult(data: Workspace) {
   const check = data.lastCheck;
-  if (!check) return "RotaPress checks every hour.";
+  if (!check) return "";
   if (check.outcome === "current") return "No newer version found.";
   // A check that found a version which is no longer available found the one
   // installed since (earlier updaters left that check as "available").
@@ -112,7 +110,7 @@ function Status({
         tone="neutral"
         working
         title={`Updating to RotaPress ${data.running.version}`}
-        detail={`${steps[data.running.step] ?? "Working"}… Your website keeps working. You can leave this page.`}
+        detail={`${steps[data.running.step] ?? "Working"}… You can leave this page.`}
         badge="In progress"
         badgeTone="warning"
       />
@@ -194,7 +192,7 @@ function Status({
         tone="warning"
         icon="clock"
         title={`RotaPress last checked for updates ${checkedAgo}.`}
-        detail={`RotaPress ${data.version} was the newest version then. It normally checks every hour.`}
+        detail={`RotaPress ${data.version} was the newest version then.`}
         badge="Check overdue"
       >
         {children}
@@ -205,7 +203,7 @@ function Status({
       live
       tone="success"
       title="RotaPress is up to date."
-      detail={`Checked ${checkedAgo}. It checks again every hour.`}
+      detail={`Checked ${checkedAgo}.`}
       badge="Up to date"
     >
       {children}
@@ -217,18 +215,10 @@ function Status({
 function MoveNotice({ data }: { data: Workspace }) {
   if (data.layout !== "single") return null;
   return (
-    <section className="panel form-stack">
-      <h2>Move to automatic updates</h2>
-      <p>
-        This website runs from a release folder chosen in Setup Node.js App.
-        Automatic updates need the RotaPress application folder, which never
-        changes when RotaPress updates.
-      </p>
-      <p className="field-help">
-        Follow “Move to automatic updates” in the automatic updates guide once;
-        it takes a few minutes in File Manager and Setup Node.js App.
-      </p>
-    </section>
+    <Notice kind="info">
+      Updates need the RotaPress application folder: follow “Move to automatic
+      updates” in the automatic updates guide.
+    </Notice>
   );
 }
 
@@ -394,6 +384,7 @@ export function UpdateSettings({
       )}
       {error && <Notice>{error}</Notice>}
       {message && <Notice kind="success">{message}</Notice>}
+      <MoveNotice data={data} />
       <FactTiles
         label="Update details"
         items={[
@@ -436,22 +427,15 @@ export function UpdateSettings({
         )}
       {data.signing === false && (
         <Notice kind="info">
-          This version of RotaPress cannot update itself yet. Automatic updates
-          start with a version that can, installed once by hand.
+          This version cannot update itself yet: install the next one once by
+          hand.
         </Notice>
       )}
-      {!data.canManage ? (
+      {!data.canManage && (
         <p className="field-help">
           Only the club&apos;s owner can start updates or change automatic
           updates.
         </p>
-      ) : (
-        data.layout === "single" && (
-          <p className="field-help">
-            Checking and updating from here become available after the move to
-            the application folder, described below.
-          </p>
-        )
       )}
       <div className="panel form-stack">
         <AutomaticSwitch
@@ -464,23 +448,11 @@ export function UpdateSettings({
               { automatic },
               automatic
                 ? "Automatic updates are on."
-                : "Automatic updates are off. RotaPress still checks and shows new versions here.",
+                : "Automatic updates are off.",
             )
           }
         />
-        <Disclosure summary="What happens during an update">
-          <CheckList
-            items={[
-              "Your website keeps working while RotaPress downloads and checks the new version.",
-              "Before installing, it backs up the database, uploaded files and keys.",
-              "After installing, it checks that the website answers.",
-              "If the new version does not start and the database was not changed, it goes back to the version you have now.",
-              "The owner receives an email after every update or problem.",
-            ]}
-          />
-        </Disclosure>
       </div>
-      <MoveNotice data={data} />
       <ScheduledTasks now={now} />
     </section>
   );
