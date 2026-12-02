@@ -3,7 +3,7 @@ import { count, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { expect, it } from "vitest";
 import { cmsContent } from "@schema/cms";
-import { mediaUsage } from "@schema/media";
+import { mediaAsset, mediaUsage } from "@schema/media";
 import { project } from "@schema/projects";
 import type { CmsService } from "../../src/features/cms";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
@@ -13,10 +13,16 @@ import type {
   TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import type { Database } from "../../src/infrastructure/database/client";
+import { EventModuleService } from "../../src/features/events/EventModuleService";
+import { EventService } from "../../src/features/events/EventService";
 import { ProjectPageService } from "../../src/features/projects/ProjectPageService";
 import { ProjectReader } from "../../src/features/projects/ProjectReader";
 import { ProjectService } from "../../src/features/projects/ProjectService";
-import type { ProjectDto } from "../../src/features/projects/project_schemas";
+import {
+  projectContentSchema,
+  type ProjectDto,
+} from "../../src/features/projects/project_schemas";
+import { projectStarterPage } from "../../src/features/projects/project_page";
 
 type Context = {
   db: Database;
@@ -159,7 +165,7 @@ export function projectDetailPageChecks(get: () => Context) {
     const outsider = await c.actor("project-outsider");
     await expect(
       pages.create(outsider, row.id, { expectedVersion: row.version }),
-    ).rejects.toBeTruthy();
+    ).rejects.toMatchObject({ code: "ACCESS_DENIED" });
     await expect(
       pages.create(owner, row.id, { expectedVersion: row.version + 1 }),
     ).rejects.toMatchObject({ code: "PROJECT_CONFLICT" });
@@ -214,5 +220,104 @@ export function projectDetailPageChecks(get: () => Context) {
     expect(usage.map((item) => item.ownerKey)).toContain(
       `project:${row.id}:published`,
     );
+    // A photo made private after publication drops out of the public project.
+    await c.migrator
+      .update(mediaAsset)
+      .set({ visibility: "private" })
+      .where(eq(mediaAsset.id, photo.id));
+    expect((await reader.publicBySlug(row.slug))?.photos).toEqual([]);
+  });
+
+  it("C03 refuses other file types as project images and never links an event's page", async () => {
+    const c = get();
+    const { owner } = await c.installedClub();
+    const projects = new ProjectService(c.db, c.authorization, c.media);
+    const reader = new ProjectReader(c.db);
+    const bytes = await sharp({
+      create: { width: 4, height: 4, channels: 3, background: "#235f6b" },
+    })
+      .png()
+      .toBuffer();
+    const file = await c.media.upload(owner, {
+      filename: "synthetic-report.png",
+      bytes,
+      title: "Synthetic report",
+    });
+    // Stands in for a public PDF in this club's library: owned, but not an image.
+    await c.migrator
+      .update(mediaAsset)
+      .set({
+        kind: "document",
+        mimeType: "application/pdf",
+        width: null,
+        height: null,
+        visibility: "public",
+      })
+      .where(eq(mediaAsset.id, file.id));
+    const kindInvalid = { code: "MEDIA_KIND_INVALID" };
+    const photos = [{ assetId: file.id, alt: "" }];
+    await expect(
+      projects.create(owner, { ...story, photos }),
+    ).rejects.toMatchObject(kindInvalid);
+    await expect(
+      projects.create(owner, { ...story, coverImageId: file.id }),
+    ).rejects.toMatchObject(kindInvalid);
+    const data = projectStarterPage({
+      ...projectContentSchema.parse(story),
+      photos,
+    });
+    await expect(
+      c.db.transaction((tx) =>
+        c.cms.createDraft(
+          owner,
+          { kind: "page", locale: "en", title: "Report", templateId: "blank" },
+          tx,
+          { data, socialImageId: null },
+        ),
+      ),
+    ).rejects.toMatchObject(kindInvalid);
+
+    const events = new EventService(c.db, c.authorization);
+    const modules = new EventModuleService(c.db, events);
+    let event = await events.create(owner, {
+      title: "Synthetic gala",
+      description: "",
+      startsAt: "2026-12-05T17:00:00Z",
+      endsAt: null,
+      timezone: "Europe/Luxembourg",
+      venue: "",
+      visibility: "public",
+      managerUserId: owner.userId,
+    });
+    event = await modules.change(owner, {
+      id: event.id,
+      expectedVersion: event.version,
+      key: "website",
+      operation: "enable",
+      confirmed: true,
+    });
+    let eventPage = await c.cms.create(owner, {
+      kind: "page",
+      locale: "en",
+      title: "Synthetic gala",
+      slug: "synthetic-gala",
+      event: { id: event.id, moduleKey: "website" },
+    });
+    eventPage = await c.cms.publish(owner, pageAction(eventPage));
+    expect(eventPage.publishedRevisionId).not.toBeNull();
+    await expect(
+      projects.create(owner, { ...story, detailPageId: eventPage.id }),
+    ).rejects.toMatchObject({ code: "PROJECT_DETAIL_PAGE_UNAVAILABLE" });
+    // Written past the service, a live event page still never becomes the
+    // project's address, so /projects/{slug} does not redirect to it.
+    let row = await projects.create(owner, story);
+    row = await projects.change(owner, row.id, "publish", action(row));
+    await c.migrator
+      .update(project)
+      .set({ published: { ...row.published, detailPageId: eventPage.id } })
+      .where(eq(project.id, row.id));
+    const listed = await reader.publicBySlug(row.slug);
+    expect(listed?.title).toBe(story.title);
+    expect(listed?.href).toBeUndefined();
   });
 }

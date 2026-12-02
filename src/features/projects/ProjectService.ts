@@ -313,18 +313,26 @@ export class ProjectService {
   private async retain(row: ProjectRow, tx: Transaction) {
     for (const slot of ["draft", "published"] as const) {
       const content = row[slot] ? projectContentSchema.parse(row[slot]) : null;
+      const ids = content
+        ? [
+            ...(content.coverImageId ? [content.coverImageId] : []),
+            ...content.photos.map((photo) => photo.assetId),
+          ]
+        : [];
       await this.media.replaceUsage(
         `project:${row.id}:${slot}`,
         row.organizationId,
-        content
-          ? [
-              ...(content.coverImageId ? [content.coverImageId] : []),
-              ...content.photos.map((photo) => photo.assetId),
-            ]
-          : [],
+        ids,
         tx,
         slot === "published",
       );
+      // The cover and photos are shown as images, so a PDF or video is refused.
+      if (slot === "draft" && ids.length)
+        await this.media.assertAssetKinds(
+          row.organizationId,
+          ids.map((id) => ({ id, kind: "image" as const })),
+          tx,
+        );
     }
   }
 

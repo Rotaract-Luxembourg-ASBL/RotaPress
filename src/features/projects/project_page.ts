@@ -11,18 +11,30 @@ function escape(value: string) {
     .replaceAll('"', "&quot;");
 }
 
-/** Plain project text becomes paragraphs; nothing typed in a project becomes markup. */
+/**
+ * Plain project text becomes paragraphs; nothing typed in a project becomes markup.
+ * Long paragraphs are split on the plain text, so an entity or tag is never cut.
+ */
+function paragraphMarkup(value: string) {
+  const limit = RICH_TEXT_LIMIT - 200 - "<p></p>".length;
+  const paragraphs: string[] = [];
+  for (const paragraph of value.split(/\n\s*\n/u)) {
+    let piece = "";
+    for (const character of paragraph.trim()) {
+      const markup = character === "\n" ? "<br>" : escape(character);
+      if (piece.length + markup.length > limit) {
+        paragraphs.push(`<p>${piece}</p>`);
+        piece = "";
+      }
+      piece += markup;
+    }
+    if (piece) paragraphs.push(`<p>${piece}</p>`);
+  }
+  return paragraphs;
+}
+
 function richText(heading: string, value: string): Block[] {
-  const paragraphs = value
-    .split(/\n\s*\n/u)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .map((paragraph) =>
-      `<p>${escape(paragraph).replaceAll("\n", "<br>")}</p>`.slice(
-        0,
-        RICH_TEXT_LIMIT - 200,
-      ),
-    );
+  const paragraphs = paragraphMarkup(value);
   if (!paragraphs.length) return [];
   const chunks: string[] = [`<h2>${escape(heading)}</h2>`];
   for (const paragraph of paragraphs) {

@@ -66,26 +66,28 @@ export class ProjectReader {
         ? [{ id: row.id, slug: row.slug, ...content.data }]
         : [];
     });
-    const coverIds = [
+    const assetIds = [
       ...new Set(
-        published.flatMap((item) =>
-          item.coverImageId ? [item.coverImageId] : [],
-        ),
+        published.flatMap((item) => [
+          ...(item.coverImageId ? [item.coverImageId] : []),
+          ...item.photos.map((photo) => photo.assetId),
+        ]),
       ),
     ];
-    const coverAlts = new Map<string, string>();
-    for (let offset = 0; offset < coverIds.length; offset += 256) {
-      const covers = await executor
+    // Files made private after publication drop out instead of breaking.
+    const publicAlts = new Map<string, string>();
+    for (let offset = 0; offset < assetIds.length; offset += 256) {
+      const assets = await executor
         .select({ id: mediaAsset.id, alt: mediaAsset.alt })
         .from(mediaAsset)
         .where(
           and(
             eq(mediaAsset.organizationId, organizationId),
             eq(mediaAsset.visibility, "public"),
-            inArray(mediaAsset.id, coverIds.slice(offset, offset + 256)),
+            inArray(mediaAsset.id, assetIds.slice(offset, offset + 256)),
           ),
         );
-      for (const cover of covers) coverAlts.set(cover.id, cover.alt);
+      for (const asset of assets) publicAlts.set(asset.id, asset.alt);
     }
     const pages = await this.detailPages(
       organizationId,
@@ -98,11 +100,12 @@ export class ProjectReader {
     // The chosen page's ID stays private: it may name an unpublished page.
     return published.map(({ detailPageId, ...item }) => {
       const coverAlt = item.coverImageId
-        ? coverAlts.get(item.coverImageId)
+        ? publicAlts.get(item.coverImageId)
         : undefined;
       const href = detailPageId ? pages.get(detailPageId) : undefined;
       return {
         ...item,
+        photos: item.photos.filter((photo) => publicAlts.has(photo.assetId)),
         ...(coverAlt === undefined ? {} : { coverAlt }),
         ...(href ? { href } : {}),
       };

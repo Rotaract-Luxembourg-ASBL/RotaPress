@@ -218,12 +218,17 @@ export class CmsService {
     tx: Transaction,
     prefill?: CmsPrefill,
   ) {
+    return this.creation().create(actor, input, tx, prefill);
+  }
+
+  private creation() {
     return new CmsCreationService(
       this.authorization,
       this.repository,
       this.scope,
       this.revisions,
-    ).create(actor, input, tx, prefill);
+      this.media,
+    );
   }
 
   requireMutation(
@@ -242,12 +247,7 @@ export class CmsService {
   ): Promise<CmsDetail> {
     const parsed = duplicateInput.parse(input);
     const apply = (tx: Transaction) =>
-      new CmsCreationService(
-        this.authorization,
-        this.repository,
-        this.scope,
-        this.revisions,
-      ).addLocale(actor, parsed, tx);
+      this.creation().addLocale(actor, parsed, tx);
     if (executor) await apply(executor);
     else await this.db.transaction(apply);
     return this.detail(actor, parsed.id, parsed.locale, executor);

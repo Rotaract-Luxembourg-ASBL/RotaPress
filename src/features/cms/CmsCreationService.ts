@@ -13,7 +13,9 @@ import type { CmsScopePolicy } from "./CmsScopePolicy";
 import type { CmsRevisionWriter } from "./CmsRevisionWriter";
 import { createInput, duplicateInput } from "./cms_commands";
 import { isSitePart, emptyCmsData, type CmsData } from "./cms_schemas";
-import { validateContent } from "./cms_validation";
+import { contentAssets, validateContent } from "./cms_validation";
+import { contentAssetKinds } from "./cms_asset_kinds";
+import type { MediaService } from "../media/MediaService";
 import { sitePartStarter } from "./site_part_starter";
 import { copyPageTemplate } from "./page_templates";
 import { withDefaultEventDesign } from "../events/event_design";
@@ -27,6 +29,7 @@ export class CmsCreationService {
     private readonly repository: CmsRepository,
     private readonly scope: CmsScopePolicy,
     private readonly revisions: CmsRevisionWriter,
+    private readonly media: MediaService,
   ) {}
   async addLocale(actor: TrustedActor, input: unknown, tx: Transaction) {
     const parsed = duplicateInput.parse(input);
@@ -200,6 +203,17 @@ export class CmsCreationService {
       tx,
       actor,
     );
+    if (prefill) {
+      // Prefilled blocks name files directly, so check them as a draft save does.
+      const socialImageId = prefill.socialImageId;
+      const assets = contentAssets(data, socialImageId);
+      await this.media.assertOwnedAssets(organizationId, assets, tx);
+      await this.media.assertAssetKinds(
+        organizationId,
+        contentAssetKinds(data, socialImageId),
+        tx,
+      );
+    }
     await this.revisions.createVariant(
       tx,
       actor,
