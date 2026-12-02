@@ -7,12 +7,7 @@ import { request, useResource, errorMessage } from "@/ui/api";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { ConfirmDialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
-import {
-  CheckList,
-  Disclosure,
-  SettingsBack,
-  StatusHeader,
-} from "@/ui/settings-widgets";
+import { SettingsBack, StatusHeader } from "@/ui/settings-widgets";
 import { EmailConnectionDialog } from "./email-connection-dialog";
 import { EmailTemplateEditor } from "./email-template-editor";
 import { emailTemplateCatalogue } from "../email_templates";
@@ -209,8 +204,7 @@ export function EmailSettings() {
         )}
         {!data.remoteEnabled && (
           <p className="email-local-note">
-            You can save email accounts now. Sending through them is turned off
-            on this server.
+            Sending is turned off on this server.
           </p>
         )}
         {!data.canManageConnections && (
@@ -296,22 +290,12 @@ export function EmailSettings() {
               )}
               {c.isDefault && data.canManageConnections && (
                 <p className="muted email-connection-help">
-                  Changing its details sends you a test email first. To use
-                  another account, add it, test it and choose Send with this.
+                  Changing its details sends you a test email first.
                 </p>
               )}
             </article>
           ))}
         </div>
-        <Disclosure summary="About test emails">
-          <CheckList
-            items={[
-              "A test email goes only to your own address.",
-              "An accepted test does not prove it arrived. Check your inbox.",
-              "Emails that could not be sent stay waiting and are tried again.",
-            ]}
-          />
-        </Disclosure>
       </section>
       <section
         id="email-templates"
