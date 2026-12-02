@@ -17,39 +17,31 @@ export async function eventDraftJourney(
 ) {
   await owner.goto("/admin/events");
   await owner.getByRole("button", { name: "New event", exact: true }).click();
-  const creation = owner.getByRole("dialog", { name: "New event draft" });
+  const creation = owner.getByRole("dialog", {
+    name: "New event",
+    exact: true,
+  });
   async function createDetailsOnly() {
-    await creation.getByRole("checkbox", { name: /^Event page\b/ }).uncheck();
     await creation
-      .getByRole("button", { name: "Review event setup", exact: true })
-      .click();
+      .getByRole("checkbox", { name: "Event page", exact: true })
+      .uncheck();
     await creation
-      .getByRole("checkbox", {
-        name: "Enable the listed features and create this private draft.",
-        exact: true,
-      })
-      .check();
-    await creation
-      .getByRole("button", {
-        name: "Confirm features and create draft",
-        exact: true,
-      })
+      .getByRole("button", { name: "Create event", exact: true })
       .click();
   }
   await creation
     .getByLabel("Event name", { exact: true })
     .fill("Synthetic Event A");
   await creation
+    .getByLabel("Start time", { exact: true })
+    .fill(futureDateTime(30));
+  await creation.getByText(/^More options/).click();
+  await creation
     .getByLabel("Description", { exact: true })
     .fill("Private planning description for Event A.");
   await creation
     .getByRole("combobox", { name: "Responsible manager", exact: true })
     .selectOption({ label: identities.managerEmail });
-  await creation.getByRole("button", { name: "Next", exact: true }).click();
-  await creation
-    .getByLabel("Start time", { exact: true })
-    .fill(futureDateTime(30));
-  await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
   const eventA = new URL(owner.url()).pathname.split("/").at(-1)!;
@@ -61,11 +53,9 @@ export async function eventDraftJourney(
   await creation
     .getByLabel("Event name", { exact: true })
     .fill("Synthetic Event B");
-  await creation.getByRole("button", { name: "Next", exact: true }).click();
   await creation
     .getByLabel("Start time", { exact: true })
     .fill(futureDateTime(31));
-  await creation.getByRole("button", { name: "Next", exact: true }).click();
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
   const eventB = new URL(owner.url()).pathname.split("/").at(-1)!;
@@ -389,6 +379,17 @@ export async function eventDraftJourney(
       exact: true,
     }),
   });
+  // A cancelled event leaves Upcoming and is kept under Cancelled.
+  const views = manager.getByRole("group", {
+    name: "Filter events by status",
+    exact: true,
+  });
+  await expect(
+    views.getByRole("button", { name: /^Upcoming\s*\d+$/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(eventRow).toHaveCount(0);
+  await views.getByRole("button", { name: /^Cancelled/ }).click();
+  await expect(eventRow.getByText("Cancelled", { exact: true })).toBeVisible();
   await eventRow
     .getByLabel("Actions for Synthetic Event A", { exact: true })
     .click();
@@ -399,10 +400,7 @@ export async function eventDraftJourney(
   await removal.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(removal).toHaveCount(0);
   await expect(eventRow).toHaveCount(0);
-  await manager
-    .getByRole("group", { name: "Filter events by status", exact: true })
-    .getByRole("button", { name: /^Archived/ })
-    .click();
+  await views.getByRole("button", { name: /^Archived/ }).click();
   await expect(eventRow.getByText("Archived", { exact: true })).toBeVisible();
   const retained = await manager.request
     .get(`/api/admin/events/${eventA}/forms`)

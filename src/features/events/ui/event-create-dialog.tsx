@@ -1,15 +1,16 @@
 "use client";
-import { confirmDiscard } from "@/ui/confirm";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { confirmDiscard } from "@/ui/confirm";
 import { collectionEditorHref } from "@/ui/collection-return";
 import { errorMessage, request, useResource } from "@/ui/api";
-import { Dialog } from "@/ui/dialog";
-import { Loading, Notice } from "@/ui/primitives";
+import { Dialog, DialogActions } from "@/ui/dialog";
+import { Notice } from "@/ui/primitives";
+import { ChoiceCards, Disclosure } from "@/ui/settings-widgets";
+import { TimeZonePicker, timeZoneLabel } from "@/ui/time-zone-picker";
 import {
   createEventSchema,
-  eventFieldsSchema,
   type EventFields as Fields,
   type EventSummary,
   type ManagerOption,
@@ -20,137 +21,197 @@ import {
   type EventTemplateSelection,
 } from "../event_templates";
 import type { EventModuleKey } from "../event_modules";
-import { EventFields } from "./event-fields";
 import { EventFeaturePicker } from "./event-feature-picker";
-import { EventTemplateReviewPanel } from "./event-template-review";
 import { EventCopyPicker } from "./event-copy-picker";
+import { EventDateTile } from "./event-date-tile";
+import { eventWhenLine, fromLocalInput, toLocalInput } from "./event-when";
 
-const steps = ["Basics", "Schedule & location", "Setup & features", "Review"];
-const basicsSchema = eventFieldsSchema.pick({
-  title: true,
-  description: true,
-  visibility: true,
-});
+type Start = keyof typeof eventPresets | "copy";
+const starts: { value: Start; label: string; description: string }[] = [
+  {
+    value: "simple",
+    label: "Simple event",
+    description: "A page for a meeting or gathering.",
+  },
+  {
+    value: "networking",
+    label: "Networking",
+    description: "A page with free sign-up.",
+  },
+  {
+    value: "fundraiser",
+    label: "Fundraiser",
+    description: "A page with a gallery, sponsors and an enquiry form.",
+  },
+  {
+    value: "copy",
+    label: "Copy an event",
+    description: "Start from one you ran before.",
+  },
+];
+const audiences: {
+  value: Fields["visibility"];
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "private",
+    label: "Team only",
+    description: "Only people working on the event.",
+  },
+  {
+    value: "unlisted",
+    label: "Link only",
+    description: "Anyone who has the link.",
+  },
+  {
+    value: "public",
+    label: "On the website",
+    description: "Listed with your other events.",
+  },
+];
+type Problems = Partial<
+  Record<"title" | "startsAt" | "endsAt" | "copy", string>
+>;
+
+/** What is wrong with one field, announced and tied to it, outside its label. */
+function Problem({ id, text }: { id: string; text?: string }) {
+  return text ? (
+    <span id={id} className="event-create-problem" role="alert">
+      {text}
+    </span>
+  ) : null;
+}
+
+function copied(review: EventTemplateReview) {
+  const count = (items: unknown[], one: string) =>
+    items.length
+      ? [`${items.length} ${one}${items.length === 1 ? "" : "s"}`]
+      : [];
+  return [
+    ...count(review.pages, "page"),
+    ...count(review.forms, "form"),
+    ...count(review.packages, "package"),
+    ...count(review.prizes, "prize"),
+  ];
+}
 
 export function EventCreateDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { data, error } = useResource<{ managers: ManagerOption[] }>(
     "/api/admin/events/managers",
   );
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [value, setValue] = useState<Fields>({
     title: "",
     description: "",
     startsAt: "",
     endsAt: null,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: device,
     venue: "",
     visibility: "private",
   });
-  const [step, setStep] = useState(0);
-  const [template, setTemplate] = useState("custom");
-  const [selectedModules, setSelectedModules] = useState<EventModuleKey[]>([
-    "website",
+  const [start, setStart] = useState<Start>("simple");
+  const [tools, setTools] = useState<EventModuleKey[]>([
+    ...eventPresets.simple.features,
   ]);
-  const [manager, setManager] = useState("");
-  const [review, setReview] = useState<{
-    preview: EventTemplateReview;
-    input: {
-      event: Fields & { managerUserId: string };
-      template: EventTemplateSelection;
-    };
-    requestId: string;
+  const [source, setSource] = useState("");
+  const [sourceReview, setSourceReview] = useState<{
+    key: string;
+    items: string[];
   }>();
+  const [manager, setManager] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [problems, setProblems] = useState<Problems>({});
   const [dirty, setDirty] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const headingId = useId();
+  const attempt = useRef<{ key: string; requestId: string }>(undefined);
+  const name = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const managerUserId =
     manager || data?.managers.find((person) => person.isCurrent)?.userId || "";
-  useEffect(() => {
-    heading.current?.focus();
-  }, [step]);
-
-  function back(target: number) {
-    setReview(undefined);
+  const managerName = data?.managers.find(
+    (person) => person.userId === managerUserId,
+  );
+  function set<K extends keyof Fields>(key: K, next: Fields[K]) {
+    setValue((current) => ({ ...current, [key]: next }));
+    setDirty(true);
     setProblem(undefined);
-    setStep(target);
+    setProblems({});
   }
-  async function next(event: FormEvent<HTMLFormElement>) {
+  function selection(): EventTemplateSelection {
+    return start === "copy"
+      ? { kind: "copy", id: source }
+      : { kind: "preset", id: start, selectedModules: tools };
+  }
+  // What a copy brings along, read from the server once the source is chosen.
+  const reviewKey = start === "copy" && source ? source : "";
+  useEffect(() => {
+    const event = createEventSchema.safeParse({ ...value, managerUserId });
+    if (!reviewKey || !event.success) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      request<EventTemplateReview>("/api/admin/events/template-preview", {
+        method: "POST",
+        body: JSON.stringify({
+          event: event.data,
+          template: { kind: "copy", id: reviewKey },
+        }),
+      })
+        .then((review) => {
+          if (current)
+            setSourceReview({ key: reviewKey, items: copied(review) });
+        })
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [reviewKey, value, managerUserId]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const found: Problems = {};
+    if (value.title.trim().length < 2) found.title = "Give the event a name.";
+    if (!value.startsAt) found.startsAt = "Choose when it starts.";
+    else if (value.endsAt && new Date(value.endsAt) <= new Date(value.startsAt))
+      found.endsAt = "The end must be after the start.";
+    if (start === "copy" && !source) found.copy = "Choose the event to copy.";
+    setProblems(found);
     setProblem(undefined);
-    if (step === 0) {
-      const result = basicsSchema.safeParse({
-        title: value.title,
-        description: value.description,
-        visibility: value.visibility,
-      });
-      if (!result.success) {
-        setProblem(
-          result.error.issues[0]?.message ?? "Check the event details.",
-        );
-        return;
-      }
-      if (!managerUserId) {
-        setProblem("Choose a responsible manager before continuing.");
-        return;
-      }
-      setStep(1);
+    const first = Object.keys(found)[0];
+    if (first) {
+      form.current
+        ?.querySelector<HTMLElement>(`[data-field="${first}"]`)
+        ?.focus();
       return;
     }
-    const result = createEventSchema.safeParse({ ...value, managerUserId });
-    if (!result.success) {
-      setProblem(
-        result.error.issues[0]?.message ?? "Check the event schedule.",
-      );
-      return;
-    }
-    if (step === 1) {
-      setStep(2);
+    const parsed = createEventSchema.safeParse({ ...value, managerUserId });
+    if (!parsed.success) {
+      setProblem(parsed.error.issues[0]?.message ?? "Check the event details.");
       return;
     }
     setBusy(true);
     try {
-      if (template === "copy:") {
-        setProblem("Choose the event to copy before continuing.");
-        return;
-      }
-      const selection: EventTemplateSelection = template.startsWith("copy:")
-        ? { kind: "copy", id: template.slice(5) }
-        : {
-            kind: "preset",
-            id:
-              template === "custom"
-                ? "simple"
-                : (template as "simple" | "networking" | "fundraiser"),
-            selectedModules,
-          };
-      const input = { event: result.data, template: selection };
-      const preview = await request<EventTemplateReview>(
+      // The server checks the saved starting point again before anything is created.
+      const input = { event: parsed.data, template: selection() };
+      // Trying the same event again after a failure never creates a second one.
+      const key = JSON.stringify(input);
+      if (attempt.current?.key !== key)
+        attempt.current = { key, requestId: crypto.randomUUID() };
+      const review = await request<EventTemplateReview>(
         "/api/admin/events/template-preview",
         { method: "POST", body: JSON.stringify(input) },
       );
-      setReview({ preview, input, requestId: crypto.randomUUID() });
-      setStep(3);
-    } catch (cause) {
-      setProblem(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function confirm() {
-    if (!review) return;
-    setBusy(true);
-    setProblem(undefined);
-    try {
       const draft = await request<EventSummary>(
         "/api/admin/events/from-template",
         {
           method: "POST",
           body: JSON.stringify({
-            ...review.input,
-            requestId: review.requestId,
-            reviewToken: review.preview.token,
+            ...input,
+            requestId: attempt.current.requestId,
+            reviewToken: review.token,
             confirmed: true,
           }),
         },
@@ -163,221 +224,225 @@ export function EventCreateDialog({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   }
+  const line = [
+    eventWhenLine(value) || "Pick a date",
+    ...(value.venue.trim() ? [value.venue.trim()] : []),
+  ].join(" · ");
   return (
     <Dialog
-      title="New event draft"
+      title="New event"
+      size="large"
       onClose={onClose}
+      initialFocusRef={name}
       canClose={async () =>
         !busy && (!dirty || (await confirmDiscard("Close without saving?")))
       }
+      actions={
+        <DialogActions>
+          <button
+            type="button"
+            className="button button-outline"
+            disabled={busy}
+            onClick={async () => {
+              if (!dirty || (await confirmDiscard("Close without saving?")))
+                onClose();
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            form="event-create-form"
+            className="button button-accent"
+            disabled={busy || !data}
+          >
+            {busy ? "Creating…" : "Create event"}
+          </button>
+        </DialogActions>
+      }
     >
-      <div className="event-create-flow" aria-busy={busy}>
-        <nav aria-label="Event creation steps">
-          <ol className="event-create-steps">
-            {steps.map((label, index) => (
-              <li key={label}>
-                <button
-                  type="button"
-                  aria-current={step === index ? "step" : undefined}
-                  disabled={busy || index > step || !data}
-                  onClick={() => index < step && back(index)}
-                >
-                  <span aria-hidden="true">{index + 1}</span>
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        {error && <Notice>{error}</Notice>}
-        {!data && !error && <Loading />}
-        {data && (
-          <section className="event-create-stage" aria-labelledby={headingId}>
-            <div className="event-create-stage-heading">
-              <p className="field-help">
-                Step {step + 1} of {steps.length}
-              </p>
-              <h3 ref={heading} id={headingId} tabIndex={-1}>
-                {steps[step]}
-              </h3>
-            </div>
-            {problem && <Notice>{problem}</Notice>}
-            {step === 3 && review ? (
-              <>
-                <dl className="event-create-summary">
-                  <div>
-                    <dt>Event</dt>
-                    <dd>{review.input.event.title}</dd>
-                  </div>
-                  <div>
-                    <dt>Responsible manager</dt>
-                    <dd>
-                      {
-                        data.managers.find(
-                          (person) => person.userId === managerUserId,
-                        )?.name
-                      }
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Starts</dt>
-                    <dd>
-                      {new Intl.DateTimeFormat(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                        timeZone: review.input.event.timezone,
-                      }).format(new Date(review.input.event.startsAt))}{" "}
-                      · {review.input.event.timezone}
-                    </dd>
-                  </div>
-                  {review.input.event.endsAt && (
-                    <div>
-                      <dt>Ends</dt>
-                      <dd>
-                        {new Intl.DateTimeFormat(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                          timeZone: review.input.event.timezone,
-                        }).format(new Date(review.input.event.endsAt))}
-                      </dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Venue</dt>
-                    <dd>{review.input.event.venue || "Not specified"}</dd>
-                  </div>
-                  <div>
-                    <dt>Visibility when published</dt>
-                    <dd>
-                      {review.input.event.visibility}. This draft stays private.
-                    </dd>
-                  </div>
-                </dl>
-                <EventTemplateReviewPanel
-                  review={review.preview}
-                  busy={busy}
-                  onBack={() => back(2)}
-                  onConfirm={() => void confirm()}
+      <form
+        id="event-create-form"
+        ref={form}
+        className="event-create"
+        onSubmit={submit}
+        aria-busy={busy}
+        noValidate
+      >
+        <div className="event-create-preview" aria-hidden="true">
+          <EventDateTile event={value} />
+          <div>
+            <strong className={value.title.trim() ? undefined : "is-empty"}>
+              {value.title.trim() || "Your new event"}
+            </strong>
+            <span>{line}</span>
+          </div>
+          <span className="admin-status admin-status-warning">Draft</span>
+        </div>
+        {(problem || error) && <Notice>{problem ?? error}</Notice>}
+        <fieldset className="form-stack event-create-fields" disabled={busy}>
+          <div className="event-create-field">
+            <label>
+              Event name
+              <input
+                ref={name}
+                data-field="title"
+                maxLength={160}
+                value={value.title}
+                aria-invalid={Boolean(problems.title)}
+                aria-describedby={
+                  problems.title && "event-create-title-problem"
+                }
+                onChange={(event) => set("title", event.target.value)}
+              />
+            </label>
+            <Problem id="event-create-title-problem" text={problems.title} />
+          </div>
+          <div className="form-pair">
+            <div className="event-create-field">
+              <label>
+                Start time
+                <input
+                  type="datetime-local"
+                  data-field="startsAt"
+                  value={toLocalInput(value.startsAt)}
+                  aria-invalid={Boolean(problems.startsAt)}
+                  aria-describedby={
+                    problems.startsAt && "event-create-start-problem"
+                  }
+                  onChange={(event) =>
+                    set("startsAt", fromLocalInput(event.target.value))
+                  }
                 />
-              </>
-            ) : (
-              <form
-                className="form-stack"
-                onSubmit={next}
-                onChange={() => {
+              </label>
+              <Problem
+                id="event-create-start-problem"
+                text={problems.startsAt}
+              />
+            </div>
+            <div className="event-create-field">
+              <label>
+                End time (optional)
+                <input
+                  type="datetime-local"
+                  data-field="endsAt"
+                  value={toLocalInput(value.endsAt)}
+                  aria-invalid={Boolean(problems.endsAt)}
+                  aria-describedby={
+                    problems.endsAt && "event-create-end-problem"
+                  }
+                  onChange={(event) =>
+                    set("endsAt", fromLocalInput(event.target.value) || null)
+                  }
+                />
+              </label>
+              <Problem id="event-create-end-problem" text={problems.endsAt} />
+            </div>
+          </div>
+          {value.timezone !== device && (
+            <p className="field-help">
+              Type times as they are on this device ({timeZoneLabel(device)}).
+            </p>
+          )}
+          <label>
+            Venue
+            <input
+              maxLength={300}
+              value={value.venue}
+              onChange={(event) => set("venue", event.target.value)}
+            />
+          </label>
+          <ChoiceCards
+            legend="Start from"
+            name="event-start"
+            compact
+            value={start}
+            options={starts}
+            onChange={(next) => {
+              setStart(next);
+              setDirty(true);
+              setProblems({});
+              if (next !== "copy") setTools([...eventPresets[next].features]);
+            }}
+          />
+          {start === "copy" ? (
+            <>
+              <EventCopyPicker
+                value={source}
+                problem={problems.copy}
+                onChange={(id) => {
+                  setSource(id);
                   setDirty(true);
-                  setProblem(undefined);
+                  setProblems({});
                 }}
-              >
-                <fieldset className="form-stack event-fieldset" disabled={busy}>
-                  {step < 2 && (
-                    <EventFields
-                      value={value}
-                      onChange={setValue}
-                      section={step === 0 ? "basics" : "schedule"}
-                    />
-                  )}
-                  {step === 0 && (
-                    <>
-                      <label>
-                        Responsible manager
-                        <select
-                          required
-                          value={managerUserId}
-                          onChange={(event) => setManager(event.target.value)}
-                        >
-                          <option value="" disabled>
-                            Choose a manager
-                          </option>
-                          {data.managers.map((person) => (
-                            <option key={person.userId} value={person.userId}>
-                              {person.name}
-                              {person.isCurrent ? " (You)" : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p className="field-help">
-                        Only a currently approved member can manage an event.
-                        This assignment grants access to this event alone.
-                      </p>
-                    </>
-                  )}
-                  {step === 2 && (
-                    <>
-                      <label>
-                        Starting setup
-                        <select
-                          value={
-                            template.startsWith("copy:") ? "copy:" : template
-                          }
-                          onChange={(event) => {
-                            const choice = event.target.value;
-                            setTemplate(choice);
-                            if (choice === "custom")
-                              setSelectedModules(["website"]);
-                            else if (choice in eventPresets)
-                              setSelectedModules([
-                                ...eventPresets[
-                                  choice as keyof typeof eventPresets
-                                ].features,
-                              ]);
-                          }}
-                        >
-                          <option value="custom">Choose features</option>
-                          {Object.entries(eventPresets).map(([id, preset]) => (
-                            <option key={id} value={id}>
-                              {preset.label}
-                            </option>
-                          ))}
-                          <option value="copy:">Copy an existing event</option>
-                        </select>
-                      </label>
-                      {template.startsWith("copy:") ? (
-                        <>
-                          <EventCopyPicker
-                            value={template.slice(5)}
-                            onChange={(id) => setTemplate(`copy:${id}`)}
-                          />
-                          <p className="field-help">
-                            The copy keeps the source event's features and
-                            content as private drafts. You will review what is
-                            included before creating it.
-                          </p>
-                        </>
-                      ) : (
-                        <EventFeaturePicker
-                          selected={selectedModules}
-                          onChange={setSelectedModules}
-                        />
-                      )}
-                    </>
-                  )}
-                </fieldset>
-                <div className="form-actions event-create-actions">
-                  {step > 0 && (
-                    <button
-                      type="button"
-                      className="button button-outline"
-                      disabled={busy}
-                      onClick={() => back(step - 1)}
-                    >
-                      Back
-                    </button>
-                  )}
-                  <button className="button button-accent" disabled={busy}>
-                    {busy
-                      ? "Preparing review…"
-                      : step === 2
-                        ? "Review event setup"
-                        : "Next"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </section>
-        )}
-      </div>
+              />
+              <p className="field-help" role="status">
+                {sourceReview?.key === source && sourceReview.items.length
+                  ? `Copies ${sourceReview.items.join(", ")} as private drafts. `
+                  : "Copies its pages, forms, packages and prizes as private drafts. "}
+                People and responses are not copied.
+              </p>
+            </>
+          ) : (
+            <EventFeaturePicker
+              selected={tools}
+              onChange={(next) => {
+                setTools(next);
+                setDirty(true);
+              }}
+            />
+          )}
+          <Disclosure
+            summary={`More options: ${
+              audiences.find((item) => item.value === value.visibility)?.label
+            } · ${managerName?.isCurrent ? "managed by you" : (managerName?.name ?? "no manager")}`}
+          >
+            <label>
+              Description
+              <textarea
+                rows={3}
+                maxLength={5000}
+                value={value.description}
+                onChange={(event) => set("description", event.target.value)}
+              />
+            </label>
+            <ChoiceCards
+              legend="Who can see it once published"
+              name="event-visibility"
+              compact
+              value={value.visibility}
+              options={audiences}
+              onChange={(next) => set("visibility", next)}
+            />
+            <div className="form-pair">
+              <label>
+                Responsible manager
+                <select
+                  value={managerUserId}
+                  onChange={(event) => {
+                    setManager(event.target.value);
+                    setDirty(true);
+                  }}
+                >
+                  <option value="" disabled>
+                    Choose a manager
+                  </option>
+                  {data?.managers.map((person) => (
+                    <option key={person.userId} value={person.userId}>
+                      {person.name}
+                      {person.isCurrent ? " (You)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <TimeZonePicker
+                label="Time zone"
+                value={value.timezone}
+                onChange={(zone) => set("timezone", zone)}
+              />
+            </div>
+          </Disclosure>
+        </fieldset>
+      </form>
     </Dialog>
   );
 }

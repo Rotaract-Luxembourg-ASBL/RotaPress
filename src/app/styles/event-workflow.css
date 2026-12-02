@@ -1,96 +1,288 @@
-.admin-dialog:has(.event-create-flow) {
-  width: min(52rem, calc(100vw - 2rem));
-}
-.event-create-flow {
-  min-width: 0;
-}
-.event-create-steps {
+/* Events list rows and the New event dialog (administration only). */
+
+/* The start date as a small calendar leaf. */
+.event-date-tile {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0 0 1.5rem;
-  padding: 0;
-  list-style: none;
-}
-.event-create-steps button {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 3.5rem;
-  padding: 0.65rem;
+  grid-template-rows: auto 1fr;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.875rem;
+  height: 3.125rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: 0.6rem;
   background: var(--panel);
   color: var(--muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  line-height: 1.3;
-  text-align: left;
+  line-height: 1;
+  overflow: hidden;
 }
-.event-create-steps button:not(:disabled) {
-  cursor: pointer;
+.event-date-tile > span {
+  width: 100%;
+  padding: 0.25rem 0 0.2rem;
+  background: var(--admin-soft);
+  color: var(--club-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
 }
-.event-create-steps button[aria-current="step"] {
-  border-color: var(--club-accent);
-  background: var(--paper);
+.event-date-tile > strong {
   color: var(--ink);
-  font-weight: 650;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.event-create-steps button:disabled {
-  opacity: 0.65;
+.event-date-tile > svg {
+  grid-row: 1 / -1;
 }
-.event-create-steps button > span {
+.event-date-tile.is-over > span {
+  background: #eef0ef;
+  color: var(--muted);
+}
+.event-date-tile.is-over > strong {
+  color: var(--muted);
+}
+
+/* List: the tile replaces the generic row icon. */
+.event-list .admin-collection-icon {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+}
+.event-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+.event-list-toolbar .admin-collection-search {
+  flex: 1 1 15rem;
+  max-width: 22rem;
+}
+.event-row-countdown {
+  margin: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 2rem;
+  background: var(--admin-soft);
+  color: var(--club-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.event-row-status {
   display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.event-row-status > span:not(.admin-status) {
+  color: var(--muted);
   font-size: 0.75rem;
 }
-.event-create-stage {
+@container (max-width: 64rem) {
+  .event-row-status {
+    justify-items: end;
+  }
+}
+@container (max-width: 36rem) {
+  .event-list-toolbar .admin-collection-search {
+    max-width: none;
+  }
+  .event-row-status {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-items: start;
+    justify-content: start;
+    gap: 0.5rem;
+  }
+  .event-list .admin-collection-detail {
+    display: none;
+  }
+  .event-list .admin-collection-actions .button {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* New event: one screen. */
+.event-create {
+  display: grid;
+  gap: 1.1rem;
   min-width: 0;
 }
-.event-create-stage-heading {
-  margin-bottom: 1.25rem;
+.admin-dialog .event-create-fields {
+  gap: 1.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-.event-create-stage-heading h3 {
-  margin-top: 0.25rem;
-  font-size: 1.25rem;
+.event-create-fields .field-help {
+  margin: 0;
 }
-.event-create-actions {
-  justify-content: flex-end;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-}
-.event-create-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  padding: 1rem;
-  margin: 0 0 1.5rem;
+.event-create-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
+  border-radius: 0.75rem;
   background: var(--paper);
 }
-.event-create-summary dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
+.event-create-preview > div {
+  display: grid;
+  flex: 1;
+  gap: 0.2rem;
+  min-width: 0;
 }
-.event-create-summary dd {
-  margin: 0.3rem 0 0;
+.event-create-preview strong {
+  font-size: 1rem;
   overflow-wrap: anywhere;
 }
-@media (max-width: 640px) {
-  .event-create-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .event-create-summary {
-    grid-template-columns: 1fr;
-  }
-  .event-create-actions .button {
-    flex: 1;
-  }
+.event-create-preview strong.is-empty {
+  color: var(--muted);
+  font-weight: 500;
+}
+.event-create-preview > div > span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.event-create-field {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.event-create-problem {
+  color: #963d2e;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.event-create :is(input, select)[aria-invalid="true"] {
+  border-color: #b4483a;
+}
+.event-create fieldset.settings-choices-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+}
+.event-create fieldset.settings-choices label {
+  padding: 0.8rem;
+}
+.event-tools,
+.event-copy {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.event-tools legend,
+.event-copy legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.event-tools-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-dialog .event-tools-chips label {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.event-tools-chips input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.admin-dialog .event-tools-chips label:has(input:checked) {
+  border-color: var(--club-accent);
+  background: var(--admin-soft);
+  color: var(--ink);
+}
+.event-tools-chips label:has(input:checked) svg {
+  color: var(--club-accent);
+}
+.event-tools-chips label > svg:last-child {
+  display: none;
+}
+.event-tools-chips label:has(input:checked) > svg:last-child {
+  display: block;
+}
+.event-tools-chips label:has(input:focus-visible) {
+  outline: 2px solid var(--club-accent);
+  outline-offset: 2px;
+}
+.event-copy-options {
+  display: grid;
+  gap: 0.4rem;
+}
+.admin-dialog .event-copy-options label {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--panel);
+  cursor: pointer;
+}
+.admin-dialog .event-copy-options label:has(input:checked) {
+  border-color: var(--club-accent);
+  background: var(--admin-soft);
+  box-shadow: inset 0 0 0 1px var(--club-accent);
+}
+.event-copy-options input {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.event-copy-options label > span:last-child {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.event-copy-options strong {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.event-copy-options small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.event-create .time-zone-picker {
+  flex: none;
+  gap: 0.5rem;
+}
+.event-create .time-zone-picker > label {
+  font-size: inherit;
+  font-weight: 550;
 }

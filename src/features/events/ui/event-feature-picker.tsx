@@ -5,6 +5,7 @@ import { presetModuleDependencies } from "../event_templates";
 import { eventFeaturePresentation } from "./event-feature-catalogue";
 import { Icon } from "@/ui/icon";
 
+/** The tools of a new event as chips: tick what it needs, more can be added later. */
 export function EventFeaturePicker({
   selected,
   onChange,
@@ -26,40 +27,30 @@ export function EventFeaturePicker({
     );
   }
   return (
-    <fieldset className="event-feature-picker">
-      <legend>Choose your event features</legend>
-      <p className="field-help">
-        Select only what you need. Required features are included automatically.
-        Nothing is published and registration stays closed.
-      </p>
-      <div className="event-feature-picker-grid">
+    <fieldset className="event-tools">
+      <legend>Tools</legend>
+      <div className="event-tools-chips">
         {(Object.keys(eventModules) as EventModuleKey[]).map((key) => {
           const feature = eventFeaturePresentation[key];
-          const checked = selected.includes(key);
           return (
-            <label
-              key={key}
-              className={`event-feature-option${checked ? " is-selected" : ""}`}
-            >
+            <label key={key} title={feature.description}>
               <input
                 type="checkbox"
                 aria-label={feature.label}
-                checked={checked}
+                checked={selected.includes(key)}
                 onChange={(event) => toggle(key, event.target.checked)}
               />
-              <Icon name={feature.icon} />
-              <span>
-                <strong>{feature.label}</strong>
-                <small>{feature.description}</small>
-              </span>
+              <Icon name={feature.icon} width="16" height="16" />
+              {feature.label}
+              <Icon name="check" width="14" height="14" />
             </label>
           );
         })}
       </div>
       <p className="field-help">
-        {selected.length === 0
-          ? "Details only. You can add an event page or other features later."
-          : `${selected.length} features selected. Review the pages and forms before creating the event.`}
+        {selected.length
+          ? "It starts as a private draft. You can add or remove tools later."
+          : "Details only: no page yet. You can add tools later."}
       </p>
     </fieldset>
   );
