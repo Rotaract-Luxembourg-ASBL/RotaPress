@@ -15,7 +15,7 @@ import {
 } from "./recipe_helpers";
 
 export function catalogueRecipe(
-  id: Exclude<RecipeId, "home" | "projects" | "header" | "footer">,
+  id: Exclude<RecipeId, "home" | "projects" | "header" | "footer" | "support">,
   context: RecipeContext,
 ) {
   const action = context.kit === "rotaract-action";

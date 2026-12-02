@@ -281,6 +281,12 @@ export const blockGuidance = [
       "Use Cards for parallel items, with real labels and links. Use CallToAction for one focused invitation. Manual cards do not create registrations, payments or volunteering records.",
   },
   {
+    sourcePattern: "Donate, bank details or a fundraising link",
+    blockTypes: ["Donate", "Statistics"],
+    guidance:
+      "Donate shows bank transfer details (IBAN with a checked checksum, optional BIC and reference), one https donation link or local page, and a QR picture from Media, each behind its own show switch. Copy only details the club confirms; never invent an IBAN, amount or impact claim. The website never takes a payment.",
+  },
+  {
     sourcePattern: "Photograph grid or image sequence",
     blockTypes: ["Gallery", "ImageSlider"],
     guidance:

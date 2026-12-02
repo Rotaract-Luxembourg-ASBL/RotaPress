@@ -42,13 +42,14 @@ export function homeRecipe(context: RecipeContext) {
       responsive: { mobile: { spacing: "compact" } },
     },
   });
+  const support = context.links?.support;
   const benefits = block("Cards", {
     items: [
       {
         title: "Discover our projects",
         text: "Explore the causes and community ideas that bring us together.",
         href: context.links?.projects ?? "",
-        icon: "heart",
+        icon: support ? "globe" : "heart",
         linkLabel: "Explore our projects",
       },
       {
@@ -65,13 +66,25 @@ export function homeRecipe(context: RecipeContext) {
         icon: "spark",
         linkLabel: "Find your place",
       },
+      // The Support us page is installed with the template; a lone homepage has no tile.
+      ...(support
+        ? [
+            {
+              title: "Support us",
+              text: "Donate, volunteer or partner with us to do more good.",
+              href: support,
+              icon: "heart" as const,
+              linkLabel: "Ways to help",
+            },
+          ]
+        : []),
     ],
     design: {
       tone: "soft",
       spacing: "comfortable",
-      columns: "three",
+      columns: support ? "four" : "three",
       responsive: {
-        tablet: { columns: "three" },
+        tablet: { columns: support ? "two" : "three" },
         mobile: { columns: "one", spacing: "compact" },
       },
     },

@@ -34,6 +34,7 @@ import { eventReferenceConfig } from "./event-reference-config";
 import { partnerBlockConfig } from "./directory-block";
 import { withDesign } from "./designed-config";
 import { fileBlockConfig } from "./file-block-config";
+import { donateBlockConfig } from "./donate-block-config";
 import { sectionBlockConfig, featureIconField } from "./section-block-config";
 import {
   imageWidthField,
@@ -58,7 +59,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
     },
     participation: {
       title: "Contact & participation",
-      components: ["Form", "EventRegistration"],
+      components: ["Form", "Donate", "EventRegistration"],
     },
     directory: {
       title: "People & shared content",
@@ -142,6 +143,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
     ...sectionBlockConfig,
     ...fileBlockConfig,
     PartnerCollection: partnerBlockConfig,
+    Donate: donateBlockConfig,
     Form: {
       label: "Form",
       fields: {
@@ -432,7 +434,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
         },
       },
       defaultProps: { version, items: [] },
-      render: (props) => <FaqBlock {...props} />,
+      render: (props) => <FaqBlock {...props} editing />,
     },
     Team: {
       label: "Team (existing page content)",

@@ -1,0 +1,144 @@
+/* Donate and support block: phone first, one column, then side-by-side ways to give. */
+.cms-donate {
+  scroll-margin-top: 96px;
+}
+
+.cms-donate .cms-section-heading p {
+  color: var(--muted);
+  max-width: 43rem;
+  white-space: pre-line;
+}
+
+.cms-donate-impact {
+  border-left: 4px solid var(--club-accent);
+  padding: 4px 0 4px 16px;
+  margin-bottom: 24px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.cms-donate-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cms-donate-way {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--club-accent);
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--panel, #fff);
+}
+
+.cms-donate-way h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.cms-donate-way p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.cms-donate-bank dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.cms-donate-bank dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cms-donate-bank dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.cms-donate-code {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.cms-copy-button {
+  min-height: 44px;
+  min-width: 72px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cms-copy-button:hover {
+  border-color: var(--club-accent);
+}
+
+.cms-copy-button:focus-visible {
+  outline: 3px solid var(--club-accent);
+  outline-offset: 2px;
+}
+
+.cms-donate-qr .cms-image {
+  width: min(220px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+}
+
+.cms-donate-online .button {
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .cms-donate-way {
+    padding: 20px;
+  }
+
+  .cms-donate-online .button {
+    align-self: stretch;
+    text-align: center;
+  }
+}
+
+.donate-checked-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.donate-checked-field input {
+  width: 100%;
+}
+
+.donate-checked-field input[aria-invalid="true"] {
+  border-color: #b42318;
+}
+
+.donate-checked-field .field-error {
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
