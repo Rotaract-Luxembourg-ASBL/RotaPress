@@ -71,13 +71,64 @@ export async function eventTemplateJourney(
       await expect(startingPoint).toBeChecked();
     }
     if (copy) {
-      const source = await owner.request
-        .get(`/api/admin/events/${selection.slice(5)}`)
-        .then((response) => response.json());
+      const copiedFrom = selection.slice(5);
+      const read = () =>
+        owner.request
+          .get(`/api/admin/events/${copiedFrom}`)
+          .then((response) => response.json());
+      const source = await read();
       await dialog.getByLabel("Find an event to copy").fill(source.title);
       await dialog
         .getByRole("radio", { name: source.title, exact: true })
         .check();
+      // A copy names the tools it switches on; they are not a choice here.
+      const copiedTools = dialog.getByRole("group", {
+        name: "Tools it switches on",
+        exact: true,
+      });
+      for (const tool of ["Event page", "Registration"]) {
+        const chip = copiedTools.getByRole("checkbox", {
+          name: tool,
+          exact: true,
+        });
+        await expect(chip).toBeChecked();
+        await expect(chip).toBeDisabled();
+      }
+      // The source changes after its preview: the old review creates nothing.
+      const saveVenue = async (venue: string) =>
+        owner.request.patch(`/api/admin/events/${copiedFrom}`, {
+          headers: { origin },
+          data: {
+            title: source.title,
+            description: source.description,
+            startsAt: source.startsAt,
+            endsAt: source.endsAt,
+            timezone: source.timezone,
+            venue,
+            visibility: source.visibility,
+            expectedVersion: (await read()).version,
+          },
+        });
+      const changed = dialog.getByText(
+        "The event you are copying has changed. Check what is copied, then create it.",
+        { exact: true },
+      );
+      const registrationChip = copiedTools.getByRole("checkbox", {
+        name: "Registration",
+        exact: true,
+      });
+      expect((await saveVenue(`${source.venue} (moved)`)).ok()).toBe(true);
+      await submit.click();
+      await expect(changed).toBeVisible();
+      // The refreshed preview is on screen before the person creates it.
+      await expect(registrationChip).toBeChecked();
+      // Editing the new event's details afterwards does not hide a second change.
+      await dialog.getByLabel("Venue", { exact: true }).fill("Synthetic hall");
+      await expect(changed).toBeHidden();
+      expect((await saveVenue(source.venue)).ok()).toBe(true);
+      await submit.click();
+      await expect(changed).toBeVisible();
+      await expect(registrationChip).toBeChecked();
     } else if (selection === "networking") {
       // The starting point shows the tools it switches on before anything exists.
       for (const tool of ["Event page", "Registration"])

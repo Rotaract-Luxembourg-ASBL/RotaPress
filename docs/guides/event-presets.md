@@ -34,13 +34,14 @@ unpublished, and registration stays closed until configured. The page builder
 can add, edit, reorder, hide or remove these sections later.
 
 The screen names what is created before anything is written: the tools that are
-switched on, and for a copy the number of pages, forms, packages and prizes that
-come along. **Create event** has the server check the chosen starting point again
-and create the draft in the same step; a source that changed in between is
-rejected with a message. Trying the same event again after a failure returns the
-same event, never a second one. Creation of the event, manager assignment,
-features, content and registration settings is one transaction; a failure leaves
-no partial event.
+switched on, and for a copy also the number of pages, forms, packages and prizes
+that come along. A copy's tools are shown ticked and cannot be changed there.
+**Create event** creates the draft from what the screen showed, in the same step.
+If the copied event changed after it was shown, nothing is created: the screen
+says so and shows the copy as it is now. Trying the same event again after a
+failure returns the same event, never a second one. Creation of the event,
+manager assignment, features, content and registration settings is one
+transaction; a failure leaves no partial event.
 
 Only club owners/administrators with `events.create` can create. The responsible
 manager must be a currently approved member. The server checks current authority

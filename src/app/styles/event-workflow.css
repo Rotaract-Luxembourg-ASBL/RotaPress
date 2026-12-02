@@ -197,7 +197,7 @@
   flex-direction: row;
   align-items: center;
   gap: 0.4rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: 2rem;
@@ -230,6 +230,18 @@
 }
 .event-tools-chips label:has(input:checked) > svg:last-child {
   display: block;
+}
+.admin-dialog .event-tools-chips label:has(input:disabled),
+.event-tools-chips input:disabled {
+  cursor: default;
+}
+.event-tools-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .event-tools-chips label:has(input:focus-visible) {
   outline: 2px solid var(--club-accent);

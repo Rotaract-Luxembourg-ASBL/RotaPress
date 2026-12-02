@@ -72,6 +72,18 @@ const views = {
   }
 >;
 type View = keyof typeof views;
+
+/** Links saved before these views existed still open the matching one. */
+function requestedView(params: URLSearchParams): View {
+  const view = params.get("view");
+  if (view && view in views) return view as View;
+  const status = params.get("status") ?? "";
+  if (status === "draft") return "drafts";
+  if (status === "cancelled" || status === "archived") return status;
+  const timing = params.get("timing");
+  if (timing === "past" || timing === "upcoming") return timing;
+  return status === "active" || status === "published" ? "all" : "upcoming";
+}
 const visibility = {
   public: "On the website",
   unlisted: "Link only",
@@ -89,8 +101,7 @@ export function EventList({ navigation }: { navigation?: ReactNode }) {
   const { capabilities } = useCurrentUser();
   const { params, page, change } = useCollectionLocation();
   const query = params.get("search") ?? "";
-  const requested = params.get("view") ?? "upcoming";
-  const view: View = requested in views ? (requested as View) : "upcoming";
+  const view = requestedView(params);
   const returnTo = encodeURIComponent(`/admin/events?${params}`);
   const { data, error, refresh } = useResource<EventCollection>(
     `/api/admin/events?${new URLSearchParams({ page: String(page), search: query, ...views[view].query })}`,
@@ -134,7 +145,12 @@ export function EventList({ navigation }: { navigation?: ReactNode }) {
               label="Filter events by status"
               value={view}
               onChange={(next) =>
-                change({ view: next === "upcoming" ? undefined : next })
+                change({
+                  view: next === "upcoming" ? undefined : next,
+                  status: undefined,
+                  timing: undefined,
+                  sort: undefined,
+                })
               }
               options={(Object.keys(views) as View[]).map((key) => ({
                 value: key,
