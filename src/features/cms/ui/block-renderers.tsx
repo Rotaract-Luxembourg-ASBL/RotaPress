@@ -4,6 +4,7 @@ import { isSafeLink, type Block } from "../cms_schemas";
 import { FeatureIcon } from "./feature-icon";
 import { cmsImageSource } from "../kits/template_images";
 import { PublicAccountLink } from "@/ui/public-account-link";
+import { isMemberPortalHref } from "@/ui/member-portal-links";
 import { GalleryPresentation } from "./gallery-presentation";
 
 export type BlockProps<T extends Block["type"]> = Extract<
@@ -20,18 +21,23 @@ export function SafeLink({
   children: ReactNode;
   className?: string;
 }) {
-  if (href === "/sign-in" || href.startsWith("/sign-in?"))
+  if (!href || !isSafeLink(href))
+    return <span className={className}>{children}</span>;
+  // Sign-in and portal links follow the session and the member portal switch.
+  if (
+    href === "/sign-in" ||
+    href.startsWith("/sign-in?") ||
+    isMemberPortalHref(href)
+  )
     return (
       <PublicAccountLink href={href} className={className}>
         {children}
       </PublicAccountLink>
     );
-  return href && isSafeLink(href) ? (
+  return (
     <a href={href} className={className}>
       {children}
     </a>
-  ) : (
-    <span className={className}>{children}</span>
   );
 }
 
