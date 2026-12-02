@@ -72,6 +72,8 @@ export const cmsVariant = club.table(
     publicationVersion: integer("publication_version").notNull().default(0),
     publishedSlug: text("published_slug"),
     homeEverPublished: boolean("home_ever_published").notNull().default(false),
+    // Set by the first publication and kept afterwards: the default story date.
+    firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
   },
   (table) => [
     unique("cms_variant_content_locale").on(table.contentId, table.locale),

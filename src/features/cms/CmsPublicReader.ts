@@ -10,6 +10,9 @@ import type { PageCard } from "./page_collection";
 import { MediaService } from "../media";
 import { PartnerReader } from "../partners/PartnerReader";
 import { CmsRepository } from "./CmsRepository";
+import { OrganizationRepository } from "../../core/organization/OrganizationRepository";
+import { storyFacts } from "./story_cards";
+import { clubDay } from "./news";
 import {
   cmsLocaleSchema,
   siteSettingsSchema,
@@ -55,12 +58,32 @@ export class CmsPublicReader {
       (row) => row.kind === "page" && row.revision.slug === parsed.data.slug,
     );
     if (!page) return null;
-    return this.safePublicProjection(
+    const projected = await this.safePublicProjection(
       organizationId,
       page.id,
       page.locale,
       page.revision,
     );
+    return projected && this.dated(organizationId, projected, page);
+  }
+
+  /** Adds the club-local day of first publication, the default story date. */
+  private async dated(
+    organizationId: string,
+    page: PublicPage,
+    row: { firstPublishedAt: Date | null },
+  ): Promise<PublicPage> {
+    return {
+      ...page,
+      publishedOn: row.firstPublishedAt
+        ? clubDay(row.firstPublishedAt, await this.timeZone(organizationId))
+        : null,
+    };
+  }
+
+  private async timeZone(organizationId: string) {
+    return (await new OrganizationRepository(this.db).settings(organizationId))
+      ?.timezone;
   }
 
   async publicHome(
@@ -81,16 +104,18 @@ export class CmsPublicReader {
           ? row.id === settings.homePageId
           : row.revision.slug === "home"),
     );
-    if (home)
+    if (home) {
+      const page = await this.safePublicProjection(
+        organizationId,
+        home.id,
+        locale,
+        home.revision,
+      );
       return {
         configured: true,
-        page: await this.safePublicProjection(
-          organizationId,
-          home.id,
-          locale,
-          home.revision,
-        ),
+        page: page && (await this.dated(organizationId, page, home)),
       };
+    }
     // Draft creation must not remove the installation's existing public identity.
     // Once a CMS home was published, unpublishing it must not restore old content.
     return {
@@ -106,6 +131,7 @@ export class CmsPublicReader {
     const organizationId = await this.repository.organizationId();
     if (!organizationId) return [];
     const rows = await this.repository.published(organizationId, locale);
+    const timeZone = await this.timeZone(organizationId);
     const cards: PageCard[] = [];
     for (const row of rows) {
       if (row.kind !== "page") continue;
@@ -122,6 +148,7 @@ export class CmsPublicReader {
           description: page.description,
           assetId: page.socialImageId,
           href: `/pages/${locale}/${page.slug}`,
+          ...storyFacts(page.data, row.firstPublishedAt, timeZone),
         });
     }
     return cards;

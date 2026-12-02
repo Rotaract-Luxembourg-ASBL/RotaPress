@@ -88,6 +88,14 @@ until you write one. Clubs that installed a template earlier can add the page fr
 
 Optional News, Story, Legal and event-detail starting layouts remain available to
 their existing editors. Legal content requires the club's actual reviewed text.
+
+**News and stories.** Make each story a page from the **Story** layout: it carries
+a **Story date** block under the heading. Leave the date blank to use the day the
+story is first published, or pick the original date for an older story. The
+**News** layout lists every published story automatically, newest first, nine to a
+page, with the date on each card and **Older stories** / **Newer stories** links,
+so every story stays reachable. A story appears there once it is published; a
+draft, or a saved date change, stays private until you publish it.
 Patterns and block controls support different arrangements without changing the
 template lifecycle. Sliders have named manual controls and do not autoplay.
 

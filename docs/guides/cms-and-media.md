@@ -95,6 +95,15 @@ gift does, then switch on the parts you need:
 The bank panel appears once an IBAN is filled in. RotaPress never takes, holds or
 records a payment; gifts go straight to the club's account or fundraising page.
 Pair the block with **Statistics** for figures the club can substantiate.
+
+**Page cards and latest news** shows cards for published pages. **Show → Pages I
+choose** keeps a hand-picked list (up to 24) as a grid or carousel. **Show → Latest
+news** lists every published page that has a **Story date** block, newest first,
+6 to 24 per page, with **Older stories** and **Newer stories** links (`?page=2`).
+Cards of dated pages show their date in either mode. A **Story date** block shows
+the story's date on its page; a blank date means the day the page was first
+published. The first publication is recorded once and kept when the page is
+unpublished and published again.
 Questions and answers hide a question until it has an answer.
 
 Design controls use approved spacing, width, colors, corners and alignment.

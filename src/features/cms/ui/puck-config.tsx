@@ -67,6 +67,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
         "ClubDetails",
         "PartnerCollection",
         "PageCollection",
+        "StoryDate",
         "SharedSection",
       ],
     },

@@ -89,6 +89,8 @@ export const cmsVariant = mysqlTable(
     publicationVersion: int("publication_version").notNull().default(0),
     publishedSlug: varchar("published_slug", { length: 255 }),
     homeEverPublished: boolean("home_ever_published").notNull().default(false),
+    // Set by the first publication and kept afterwards: the default story date.
+    firstPublishedAt: instant("first_published_at"),
   },
   // Annotated: the revision pointers make cms_variant and cms_revision mutually referential.
   (table): MySqlTableExtraConfigValue[] => [

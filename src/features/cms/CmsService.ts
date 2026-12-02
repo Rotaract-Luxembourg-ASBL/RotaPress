@@ -324,6 +324,7 @@ export class CmsService {
       .set({
         publishedRevisionId: revision.id,
         publicationVersion: variant.publicationVersion + 1,
+        firstPublishedAt: variant.firstPublishedAt ?? new Date(),
         publishedSlug:
           content.kind === "page" && !content.eventId ? draft.slug : null,
         homeEverPublished:

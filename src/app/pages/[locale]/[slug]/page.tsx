@@ -5,9 +5,13 @@ import { cmsLocaleSchema } from "@/features/cms/cms_schemas";
 import { CmsPublicPage } from "@/ui/cms-public-page";
 import { publicMetadata } from "@/features/cms/public_metadata";
 import { config } from "@/core/config";
+import { listPageNumber } from "@/features/cms/news";
 
 export const dynamic = "force-dynamic";
-type Context = { params: Promise<{ locale: string; slug: string }> };
+type Context = {
+  params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 async function published(context: Context) {
   const { locale: language, slug } = await context.params;
@@ -39,5 +43,12 @@ export default async function PublishedPage(context: Context) {
     services.cms.publicSite(page.locale),
   ]);
   if (site.eventsPageId === page.id) redirect(`/events?locale=${page.locale}`);
-  return <CmsPublicPage page={page} site={site} club={club} />;
+  return (
+    <CmsPublicPage
+      page={page}
+      site={site}
+      club={club}
+      listPage={listPageNumber((await context.searchParams).page)}
+    />
+  );
 }
