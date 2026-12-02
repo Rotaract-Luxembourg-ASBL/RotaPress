@@ -25,8 +25,7 @@ import {
   isContentElement,
   MAX_FORM_ELEMENTS,
 } from "../form_elements";
-import { FormSettingsPanel } from "./form-settings";
-import { ScopedEmailTemplates } from "@/integrations/email/ui/scoped-email-templates";
+import { FormOptionPanels } from "./form-option-panels";
 import { FormArchiveAction, formArchiveMessage } from "./form-archive-action";
 import { ruleSources } from "../form_logic";
 import { applyQuestionChange, followUpQuestion } from "../form_dependencies";
@@ -67,7 +66,7 @@ function Builder({
   const [tab, setTab] = useState("build");
   const [previewing, setPreviewing] = useState(false);
   const [activity, setActivity] = useState<"save" | "publish">();
-  const [emailDirty, setEmailDirty] = useState(false);
+  const [optionsDirty, setOptionsDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -80,7 +79,7 @@ function Builder({
   const disabled = busy || saved.archived || !canEdit;
 
   useEffect(() => {
-    if (!dirty && !emailDirty) return;
+    if (!dirty && !optionsDirty) return;
     function preventLoss(event: BeforeUnloadEvent) {
       event.preventDefault();
     }
@@ -104,7 +103,7 @@ function Builder({
       window.removeEventListener("beforeunload", preventLoss);
       document.removeEventListener("click", followLink, true);
     };
-  }, [dirty, emailDirty]);
+  }, [dirty, optionsDirty]);
 
   /** A problem the person can fix on this screen, without reloading. */
   function explain(text: string) {
@@ -291,12 +290,16 @@ function Builder({
   const canSettings = saved.event
     ? saved.event.canPublish
     : user.capabilities.includes("forms.settings");
+  // Webhooks send response notices to another app: integration managers only.
+  const canDevelop =
+    canSettings && user.capabilities.includes("integrations.manage");
   const tabs = [
     ["build", "Questions"],
     ["design", "Design"],
     ...(canSettings ? [["settings", "Settings"]] : []),
     ...(canSettings ? [["emails", "Emails"]] : []),
     ["share", "Share"],
+    ...(canDevelop ? [["developer", "Developer"]] : []),
   ];
   const upToDate = saved.publishedVersionNumber === saved.draftRevision;
   const state = saved.archived
@@ -318,8 +321,9 @@ function Builder({
           : "Draft"
     }`,
   }[state];
-  // Emails are saved on their own tab, apart from the form's draft.
-  const drafting = previewing || tab !== "emails";
+  // Settings, Emails and Developer save on their own, apart from the draft.
+  const drafting =
+    previewing || !["settings", "emails", "developer"].includes(tab);
   return (
     <div className="form-editor">
       <Link
@@ -563,35 +567,22 @@ function Builder({
           />
         </div>
         {canSettings && (
-          <div
-            id="form-panel-emails"
-            role="tabpanel"
-            aria-labelledby="form-tab-emails"
-            hidden={tab !== "emails"}
-          >
-            <ScopedEmailTemplates
-              key={saved.id}
-              target={{ kind: "form", id: saved.id }}
-              onDirtyChange={setEmailDirty}
-            />
-          </div>
-        )}
-        {canSettings && (
-          <div
-            id="form-panel-settings"
-            role="tabpanel"
-            aria-labelledby="form-tab-settings"
-            hidden={tab !== "settings"}
-          >
-            <div className="form-settings-layout">
-              <FormSettingsPanel
-                formId={saved.id}
-                archived={saved.archived}
-                registration={saved.kind === "registration"}
-                canReview={saved.event?.canReadSubmissions}
-              />
-            </div>
-          </div>
+          <FormOptionPanels
+            key={saved.id}
+            form={saved}
+            tab={tab}
+            title={draft.title || "Untitled form"}
+            hasEmailQuestion={draft.fields.some(
+              (field) => field.type === "email",
+            )}
+            canDelete={
+              saved.event
+                ? saved.event.canReadSubmissions
+                : user.capabilities.includes("submissions.manage")
+            }
+            canDevelop={canDevelop}
+            onDirtyChange={setOptionsDirty}
+          />
         )}
         <div
           id="form-panel-share"

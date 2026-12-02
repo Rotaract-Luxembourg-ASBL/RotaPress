@@ -36,53 +36,45 @@ export async function formEmailJourney(
   await page.goto(`/admin/forms/${form.id}`);
   await page.getByRole("tab", { name: "Emails", exact: true }).click();
   const panel = page.getByRole("region", {
-    name: "Email templates for Email template enquiry",
+    name: "Emails for Email template enquiry",
     exact: true,
   });
-  await expect(
-    panel.getByText("Sending: shared template", { exact: true }),
-  ).toBeVisible();
-  await panel
-    .getByRole("button", { name: "Customize for this form", exact: true })
-    .click();
+  const save = async () => {
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+  };
+  await expect(panel.getByText("Club default", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Customize", exact: true }).click();
   await panel
     .getByLabel("Subject", { exact: true })
     .fill("Response from this enquiry");
   await panel
     .getByLabel("Heading", { exact: true })
     .fill("A message for your community team");
-  await panel.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(
-    panel.getByText("Email draft saved for this form.", { exact: true }),
-  ).toBeVisible();
-  expect((await workspace()).templates[0].published).toBeNull();
-  await panel
-    .getByRole("button", { name: "Publish template", exact: true })
-    .click();
-  await expect(
-    panel.getByText("Sending: custom template", { exact: true }),
-  ).toBeVisible();
+  await save();
+  // One Save publishes the wording: no separate draft step for a form email.
+  expect((await workspace()).templates[0].published?.subject).toBe(
+    "Response from this enquiry",
+  );
   const otherSettings = (await page.request
     .get(`/api/admin/email-templates?kind=form&id=${other.id}`)
     .then((r) => r.json())) as ScopedEmailWorkspace;
   expect(otherSettings.templates[0].published).toBeNull();
   await panel
-    .getByRole("button", { name: "Use shared template", exact: true })
+    .getByRole("button", { name: "Use club default", exact: true })
     .click();
-  await expect(
-    panel.getByText("Sending: shared template", { exact: true }),
-  ).toBeVisible();
+  await save();
+  await expect(panel.getByText("Club default", { exact: true })).toBeVisible();
+  expect((await workspace()).templates[0].published).toBeNull();
+  // The custom wording is kept and comes back when customizing again.
+  await panel.getByRole("button", { name: "Customize", exact: true }).click();
   await expect(panel.getByLabel("Subject", { exact: true })).toHaveValue(
     "Response from this enquiry",
   );
-  await panel
-    .getByRole("button", { name: "Publish template", exact: true })
-    .click();
-  await expect(
-    panel.getByText("Sending: custom template", { exact: true }),
-  ).toBeVisible();
+  await save();
   await page.reload();
   await page.getByRole("tab", { name: "Emails", exact: true }).click();
+  await expect(panel.getByText("Custom", { exact: true })).toBeVisible();
   await expect(panel.getByLabel("Subject", { exact: true })).toHaveValue(
     "Response from this enquiry",
   );
