@@ -20,7 +20,7 @@
     "integrations/automation": "ff7011d7a62b3ed8816c229d6c18705184fd9d1a53eadbc3bd18f0f3c90d24bc",
     "integrations/email": "d1c4484ab59b0a0d87346175854ee88451c3ed947c2b0f41e9cd1a4756c38176",
     "integrations/google": "5f93b2f569a25d27da579d3c78f5c9056fb0f1e095f3ab150fef58bdd1a6bbc3",
-    "integrations/luma": "6559e88d4f16f83e1770784c7717d0787629629a9647da60abef78b9c04cc5cc",
+    "integrations/luma": "119c19a40009a8f103122dd0c4886cfa7908c3b77dd2b6e342464ce43256fa3c",
     "integrations/ui": "5a3c37e5b4545bd1ab29ed5a8362822c2ae29689680beaf1385e2f65cbae4fca"
   }
 }

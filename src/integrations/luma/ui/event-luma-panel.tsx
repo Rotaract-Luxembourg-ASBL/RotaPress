@@ -185,7 +185,7 @@ function LinkEditor({
           />
         </label>
         <p className="field-help">
-          The event's link on luma.com or lu.ma, without query parameters.
+          Check the link opens the right event in Luma before publishing.
         </p>
         <div className="form-actions">
           <button className="button button-outline" disabled={locked || !dirty}>
@@ -294,9 +294,7 @@ function LinkEditor({
               ? "Visitors register on Luma. Bookings and payments are managed there."
               : "It leaves your website straight away. Bookings in Luma are not changed."
           }
-          confirmLabel={
-            review.operation === "publish" ? "Publish" : "Remove link"
-          }
+          confirmLabel={review.operation === "publish" ? "Publish" : "Remove link"}
           busy={busy}
           problem={problem}
           onCancel={() => setReview(undefined)}

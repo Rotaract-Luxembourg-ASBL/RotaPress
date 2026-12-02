@@ -129,6 +129,10 @@ export function AdminShell({
     );
   }
 
+  const canManageFeatures = me.capabilities.includes("integrations.manage");
+  const turnedOffNote = canManageFeatures
+    ? "Saved content is kept. Turn it on in Settings → Features."
+    : "Saved content is kept. An administrator can turn it on.";
   const unavailable = (
     ["forms", "events", "calendar", "projects"] as FeatureKey[]
   ).find(
@@ -143,7 +147,7 @@ export function AdminShell({
           <main id="main-content" className="content-width standalone-state">
             <section className="panel empty-state">
               <h1>Events is turned off</h1>
-              <p>Saved content is kept. Turn it on in Settings → Features.</p>
+              <p>{turnedOffNote}</p>
               <Link href="/admin/events" className="button button-outline">
                 Back to events
               </Link>
@@ -227,8 +231,8 @@ export function AdminShell({
             {unavailable ? (
               <section className="panel empty-state">
                 <h1>{featureCatalogue[unavailable].name} is turned off</h1>
-                <p>Saved content is kept. Turn it on in Settings → Features.</p>
-                {me.capabilities.includes("integrations.manage") && (
+                <p>{turnedOffNote}</p>
+                {canManageFeatures && (
                   <Link
                     href="/admin/settings/features"
                     className="button button-accent"

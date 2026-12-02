@@ -47,7 +47,10 @@ export function ReconciliationJobs({
     <div className="form-stack" aria-label="Queued reconciliations">
       <div>
         <h3>Reconciliation requests</h3>
-        <p>You can leave this page while a request runs.</p>
+        <p>
+          You can leave this page. Signing out or losing event access cancels
+          it.
+        </p>
       </div>
       <ul className="content-rows">
         {jobs.map((job) => (
