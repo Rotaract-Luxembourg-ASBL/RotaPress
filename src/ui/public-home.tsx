@@ -59,13 +59,15 @@ export function PublicHome({
             </p>
           )}
           <div className="welcome-actions">
-            <Link
-              href={club ? "/membership" : "/setup"}
-              className="button button-accent"
-            >
-              {club ? text.join : en.public.setup}
-              <Arrow />
-            </Link>
+            {(!club || site.memberPortal !== false) && (
+              <Link
+                href={club ? "/membership" : "/setup"}
+                className="button button-accent"
+              >
+                {club ? text.join : en.public.setup}
+                <Arrow />
+              </Link>
+            )}
             {club && events && (
               <Link href="/events" className="button button-outline">
                 {text.events}

@@ -17,6 +17,7 @@ const icons: Record<FeatureKey, IconName> = {
   forms: "forms",
   calendar: "calendar",
   projects: "image",
+  member_portal: "members",
 };
 
 function FeatureRow({
@@ -61,11 +62,7 @@ function FeatureRow({
       </span>
       <div className="feature-row-copy">
         <h2 id={titleId}>{feature.name}</h2>
-        <p>
-          {state.enabled
-            ? feature.description
-            : `${feature.description} Turned off; your saved content is kept.`}
-        </p>
+        <p>{feature.description}</p>
       </div>
       <StatusBadge tone={state.enabled ? "success" : "neutral"}>
         {state.enabled ? "On" : "Off"}
@@ -121,14 +118,7 @@ function FeatureRow({
           }
           onCancel={() => setReview(false)}
           onConfirm={() => void apply()}
-        >
-          <details className="dialog-details">
-            <summary>Details</summary>
-            <p>
-              {state.enabled ? feature.disableImpact : feature.enableImpact}
-            </p>
-          </details>
-        </ConfirmDialog>
+        />
       )}
     </article>
   );

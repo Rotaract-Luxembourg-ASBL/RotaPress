@@ -7,7 +7,8 @@ Both use the [form editor](forms.md) and keep submitted answers private.
 Staff can search registration history, filter confirmed or cancelled bookings,
 and page through every authorized record. The registration form chooser also
 supports search and pagination. Account holders have the same complete history
-for their own bookings in **My bookings**, with no fixed recent-record cutoff.
+for their own bookings under **Bookings** in the
+[member portal](member-portal.md), with no fixed recent-record cutoff.
 
 ## Workflow
 

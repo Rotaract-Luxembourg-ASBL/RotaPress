@@ -267,7 +267,14 @@ export const services = {
   ),
   formDeletion: new FormDeletionService(db, authorization),
   eventDirectory,
-  account: new MemberAccountService(db),
+  // Staff keep their own details in the admin account menu with the portal off.
+  account: new MemberAccountService(
+    db,
+    authorization.features,
+    async (actor) =>
+      Boolean(await authorization.optional(actor)) ||
+      (await events.hasAccess(actor)),
+  ),
   domains: new DomainService(db, authorization, config.APP_URL),
   // Automatic updates and backups from Settings exist only for prebuilt releases
   // on shared Node hosting; Docker keeps its own documented backup.
