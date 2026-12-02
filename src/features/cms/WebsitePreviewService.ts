@@ -11,11 +11,16 @@ import {
   cmsDataSchema,
   cmsLocaleSchema,
   type CmsData,
+  type CmsLocale,
+  type CmsSummary,
   type PublicPage,
   type PublicSite,
+  type SiteSettings,
 } from "./cms_schemas";
+import { clubDay } from "./news";
 import { storyFacts } from "./story_cards";
 import type { PageCard } from "./page_collection";
+import { pageUses } from "./preview_sources";
 import {
   kitIdSchema,
   kitRecipes,
@@ -36,11 +41,23 @@ const templateInput = z.strictObject({
   locale: cmsLocaleSchema,
   recipe: recipeIdSchema.default("home"),
 });
+const websiteInput = z.strictObject({
+  locale: cmsLocaleSchema,
+  cards: z.boolean().default(false),
+});
 export type WebsitePreview = {
   page: PublicPage;
   site: PublicSite;
   cards: PageCard[];
   contactFormPreviewId?: string;
+};
+/** The saved draft website in one language, with links kept inside the preview. */
+type DraftScope = {
+  locale: CmsLocale;
+  draft: SiteSettings;
+  items: CmsSummary[];
+  href: (pageId?: string | null) => string;
+  rewrite: (data: CmsData) => CmsData;
 };
 
 /** Authorized render projections only: previewing a template never creates CMS records. */
@@ -79,15 +96,12 @@ export class WebsitePreviewService {
 
   async selected(actor: TrustedActor, input: unknown): Promise<WebsitePreview> {
     const parsed = selectedInput.parse(input);
-    await this.authorization.require(actor, "cms.edit");
-    const [settings, contents] = await Promise.all([
-      this.cms.getSite(actor, parsed.locale),
-      this.cms.list(actor),
-    ]);
-    const draft = settings.draft;
-    const items = contents.filter(
-      (item) => item.locale === parsed.locale && !item.archived,
+    const { organizationId } = await this.authorization.require(
+      actor,
+      "cms.edit",
     );
+    const scope = await this.scope(actor, parsed.locale, parsed.inline);
+    const { draft, items } = scope;
     const pageId =
       parsed.pageId ??
       draft.homePageId ??
@@ -101,12 +115,54 @@ export class WebsitePreviewService {
         "Choose a home page or a page to preview first.",
         404,
       );
-    const href = (id: string) =>
-      `/admin/website/preview?locale=${parsed.locale}&pageId=${encodeURIComponent(id)}${parsed.inline ? "&inline=true" : ""}`;
+    const page = await this.cms.preview(actor, pageId, parsed.locale);
+    return {
+      page: { ...page, data: scope.rewrite(page.data) },
+      site: await this.site(actor, scope, draft.homePageId ?? page.id),
+      cards: pageUses(page, "PageCollection")
+        ? await this.cards(actor, organizationId, scope)
+        : [],
+    };
+  }
+
+  /**
+   * The saved draft website around a single page preview: draft header, footer,
+   * menu and appearance, and draft page cards when the page lists pages.
+   */
+  async website(
+    actor: TrustedActor,
+    input: unknown,
+  ): Promise<Pick<WebsitePreview, "site" | "cards">> {
+    const parsed = websiteInput.parse(input);
+    const { organizationId } = await this.authorization.require(
+      actor,
+      "cms.edit",
+    );
+    const scope = await this.scope(actor, parsed.locale, false);
+    return {
+      site: await this.site(actor, scope, scope.draft.homePageId),
+      cards: parsed.cards ? await this.cards(actor, organizationId, scope) : [],
+    };
+  }
+
+  private async scope(
+    actor: TrustedActor,
+    locale: CmsLocale,
+    inline: boolean,
+  ): Promise<DraftScope> {
+    const [settings, contents] = await Promise.all([
+      this.cms.getSite(actor, locale),
+      this.cms.list(actor),
+    ]);
+    const items = contents.filter(
+      (item) => item.locale === locale && !item.archived,
+    );
+    const href = (id?: string | null) =>
+      `/admin/website/preview?locale=${locale}${id ? `&pageId=${encodeURIComponent(id)}` : ""}${inline ? "&inline=true" : ""}`;
     const links = new Map(
       items
         .filter((item) => item.kind === "page")
-        .map((item) => [`/pages/${parsed.locale}/${item.slug}`, href(item.id)]),
+        .map((item) => [`/pages/${locale}/${item.slug}`, href(item.id)]),
     );
     const rewrite = (data: CmsData) =>
       cmsDataSchema.parse(
@@ -116,34 +172,14 @@ export class WebsitePreviewService {
           ),
         ),
       );
-    const selected = draft.templateSetup?.installations.find(
-      (item) => item.kitId === draft.templateSetup?.selectedKitId,
-    );
-    const previewIds = new Set([
-      pageId,
-      draft.homePageId,
-      draft.eventsPageId,
-      ...draft.navigation.flatMap((item) =>
-        "pageId" in item ? [item.pageId] : [],
-      ),
-      ...(selected?.recipes.map((item) => item.id) ?? []),
-    ]);
-    const cards: PageCard[] = [];
-    for (const item of items.filter(
-      (item) => item.kind === "page" && previewIds.has(item.id),
-    )) {
-      const page = await this.cms.preview(actor, item.id, parsed.locale);
-      cards.push({
-        id: page.id,
-        title: page.title,
-        description: page.description,
-        assetId: page.socialImageId,
-        href: href(page.id),
-        // A private preview has no publication date to fall back on.
-        ...storyFacts(page.data, null),
-      });
-    }
-    const page = await this.cms.preview(actor, pageId, parsed.locale);
+    return { locale, draft: settings.draft, items, href, rewrite };
+  }
+
+  private async site(
+    actor: TrustedActor,
+    { locale, draft, items, href, rewrite }: DraftScope,
+    homeId?: string | null,
+  ): Promise<PublicSite> {
     const parts: Pick<PublicSite, "header" | "footer"> = {
       header: null,
       footer: null,
@@ -163,9 +199,7 @@ export class WebsitePreviewService {
             `Choose an active ${kind} in this language.`,
             422,
           );
-        parts[kind] = rewrite(
-          (await this.cms.preview(actor, id, parsed.locale)).data,
-        );
+        parts[kind] = rewrite((await this.cms.preview(actor, id, locale)).data);
       }
     }
     const navigation = draft.navigation.flatMap((item) =>
@@ -183,23 +217,84 @@ export class WebsitePreviewService {
                     ? "/calendar"
                     : draft.eventsPageId
                       ? href(draft.eventsPageId)
-                      : `/events?locale=${parsed.locale}`,
+                      : `/events?locale=${locale}`,
             },
           ],
     );
     return {
-      page: { ...page, data: rewrite(page.data) },
-      site: {
-        ...parts,
-        ...appearanceOf(draft),
-        branding: draft.branding,
-        footerText: draft.footerText,
-        socialLinks: draft.socialLinks,
-        navigation,
-        homeHref: href(draft.homePageId ?? page.id),
-      },
-      cards,
+      ...parts,
+      ...appearanceOf(draft),
+      branding: draft.branding,
+      footerText: draft.footerText,
+      socialLinks: draft.socialLinks,
+      navigation,
+      homeHref: href(homeId),
     };
+  }
+
+  /**
+   * Every saved draft page in the language as a card, so Latest news and chosen
+   * pages show unpublished stories. Unpublished pages of a template the club
+   * has not chosen stay out, and a page that cannot be shown is skipped, as on
+   * the public site.
+   */
+  private async cards(
+    actor: TrustedActor,
+    organizationId: string,
+    { locale, draft, items, href }: DraftScope,
+  ): Promise<PageCard[]> {
+    const setup = draft.templateSetup;
+    const unchosen = new Set(
+      setup?.installations
+        .filter((item) => item.kitId !== setup.selectedKitId)
+        .flatMap((item) => item.recipes.map((recipe) => recipe.id)) ?? [],
+    );
+    const pages = items.filter(
+      (item) =>
+        item.kind === "page" &&
+        (item.publishedRevisionId || !unchosen.has(item.id)),
+    );
+    const projected = await Promise.all(
+      pages.map(async (item) => {
+        try {
+          return await this.cms.preview(actor, item.id, locale);
+        } catch (error) {
+          if (error instanceof z.ZodError || error instanceof DomainError)
+            return null;
+          throw error;
+        }
+      }),
+    );
+    const timeZone = (await this.organization.settings(organizationId))
+      ?.timezone;
+    let published: Map<string, PageCard> | undefined;
+    const cards: PageCard[] = [];
+    for (const [index, page] of projected.entries()) {
+      if (!page) continue;
+      const facts = storyFacts(page.data, null);
+      // A blank story date means the day of first publication: the recorded
+      // day once published, otherwise today, as publishing now would set.
+      if (facts.story && !facts.date) {
+        if (pages[index].publishedRevisionId) {
+          published ??= new Map(
+            (await this.cms.publicPageCards(locale)).map((card) => [
+              card.id,
+              card,
+            ]),
+          );
+          facts.date = published.get(page.id)?.date ?? null;
+        } else facts.date = clubDay(new Date(), timeZone);
+      }
+      cards.push({
+        id: page.id,
+        title: page.title,
+        description: page.description,
+        assetId: page.socialImageId,
+        href: href(page.id),
+        ...facts,
+      });
+    }
+    return cards;
   }
 
   async template(actor: TrustedActor, input: unknown): Promise<WebsitePreview> {

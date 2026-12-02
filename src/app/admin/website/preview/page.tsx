@@ -8,6 +8,7 @@ import { CmsPublicPage } from "@/ui/cms-public-page";
 import { kits, kitIdSchema } from "@/features/cms/kits/catalogue";
 import { cmsLocaleSchema } from "@/features/cms/cms_schemas";
 import { TemplateContactPreview } from "@/features/cms/ui/template-contact-preview";
+import { draftProjects, pageUses } from "@/features/cms/preview_sources";
 
 export const dynamic = "force-dynamic";
 export default async function WebsitePreview({
@@ -55,7 +56,13 @@ export default async function WebsitePreview({
       </main>
     );
   }
-  const identity = await services.organization.publicIdentity();
+  const [identity, projects] = await Promise.all([
+    services.organization.publicIdentity(),
+    // Saved project drafts belong to the club's own draft website only.
+    !template && !query.layout && pageUses(preview.page, "ProjectCollection")
+      ? draftProjects(services.projects, actor)
+      : undefined,
+  ]);
   return (
     <>
       {query.inline !== "true" && (
@@ -93,6 +100,7 @@ export default async function WebsitePreview({
           club={identity}
           preview
           previewCards={preview.cards}
+          previewProjects={projects}
           previewLabel={
             query.inline === "true"
               ? ""

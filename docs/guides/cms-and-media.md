@@ -103,7 +103,10 @@ news** lists every published page that has a **Story date** block, newest first,
 Cards of dated pages show their date in either mode. A **Story date** block shows
 the story's date on its page; a blank date means the day the page was first
 published. The first publication is recorded once and kept when the page is
-unpublished and published again.
+unpublished and published again. Signed-in previews also list saved draft
+stories and pages, and the **Projects** block there shows saved project drafts,
+so you can review the lists before publishing. An unpublished story without a
+date shows today's date there. Visitors only ever see published items.
 Questions and answers hide a question until it has an answer.
 
 Design controls use approved spacing, width, colors, corners and alignment.

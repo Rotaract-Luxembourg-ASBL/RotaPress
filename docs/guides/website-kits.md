@@ -34,7 +34,9 @@ Open **Website → Templates** at `/admin/website?tab=templates`.
 3. Edit through the website sidebar: **Pages**, **Menus**, **Header & footer** and
    **Appearance**. New pages have one Page layout selector, including Blank page.
 4. **Preview website** combines the saved draft pages, menu, parts and appearance.
-   It does not accept form submissions. Unsaved editor input is not included.
+   Its news and project lists include saved drafts. It does not accept form
+   submissions. Unsaved editor input is not included. A single page's preview
+   shows the same saved draft header, menu and footer around the page.
 5. **Publish website** publishes the saved pages with the website settings in one
    step. The dialog lists the forms and private files that go live with them. Once
    published, **Publish the menu only** can update navigation without including

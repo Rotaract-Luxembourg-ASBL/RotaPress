@@ -2,12 +2,15 @@ import "server-only";
 import Link from "next/link";
 import { services } from "@/composition/services";
 import { ProjectCards } from "@/features/projects/ui/project-public";
+import type { PublicProject } from "@/features/projects/project_schemas";
 import type { BlockProps } from "./block-renderers";
 
-export async function PublicProjectCollection(
-  props: BlockProps<"ProjectCollection">,
-) {
-  const items = (await services.projectReader.publicList())
+/** Published projects; a signed-in preview passes saved drafts instead. */
+export async function PublicProjectCollection({
+  previewItems,
+  ...props
+}: BlockProps<"ProjectCollection"> & { previewItems?: PublicProject[] }) {
+  const items = (previewItems ?? (await services.projectReader.publicList()))
     .filter(
       (project) => props.status === "all" || project.status === props.status,
     )
@@ -19,7 +22,7 @@ export async function PublicProjectCollection(
         <h2>{props.title}</h2>
         {props.introduction && <p>{props.introduction}</p>}
       </header>
-      <ProjectCards items={items} />
+      <ProjectCards items={items} preview={Boolean(previewItems)} />
       <p className="cms-events-more">
         <Link href="/projects" className="text-link">
           Explore all projects →

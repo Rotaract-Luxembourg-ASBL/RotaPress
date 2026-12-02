@@ -5,7 +5,29 @@ import { getActor } from "@/core/auth/actor";
 import { cmsLocaleSchema, isSitePart } from "@/features/cms/cms_schemas";
 import { CmsPublicPage } from "@/ui/cms-public-page";
 import { EventPublicDetails } from "@/features/events/ui/event-public-details";
-import { DomainError } from "@/core/authorization/AuthorizationService";
+import {
+  DomainError,
+  type TrustedActor,
+} from "@/core/authorization/AuthorizationService";
+import type { CmsLocale, PublicPage } from "@/features/cms/cms_schemas";
+import { draftProjects, pageUses } from "@/features/cms/preview_sources";
+
+/** The saved draft website around a page, or null when it cannot be shown. */
+async function draftWebsite(
+  actor: TrustedActor,
+  locale: CmsLocale,
+  page: PublicPage,
+) {
+  try {
+    return await services.websiteSetup.previewWebsite(actor, {
+      locale,
+      cards: pageUses(page, "PageCollection"),
+    });
+  } catch (error) {
+    if (error instanceof DomainError) return null;
+    throw error;
+  }
+}
 
 export const dynamic = "force-dynamic";
 export default async function DraftPreview({
@@ -40,15 +62,16 @@ export default async function DraftPreview({
   const page =
     unsaved?.page ??
     (await services.cms.preview(actor, (await params).id, locale));
-  const [club, site] = await Promise.all([
-    services.organization.publicIdentity(),
-    unsaved?.site
-      ? Promise.resolve(unsaved.site)
-      : (await searchParams).appearance === "draft"
-        ? services.cms.previewSite(actor, locale)
-        : services.cms.publicSite(locale),
-  ]);
+  const draftAppearance = (await searchParams).appearance === "draft";
+  const siteFor = () =>
+    draftAppearance
+      ? services.cms.previewSite(actor, locale)
+      : services.cms.publicSite(locale);
   if (isSitePart(page.kind)) {
+    const [club, site] = await Promise.all([
+      services.organization.publicIdentity(),
+      unsaved?.site ?? siteFor(),
+    ]);
     const home = await services.cms.publicHome(locale);
     const contextPage = home.page ?? {
       ...page,
@@ -72,6 +95,16 @@ export default async function DraftPreview({
     ? await services.events.detail(actor, detail.event.id)
     : null;
   const event = unsaved?.event ?? currentEvent;
+  // A website page shows the saved draft header, footer, menu, pages and
+  // projects around it. Event pages keep their own presentation.
+  const draft = detail.event ? null : await draftWebsite(actor, locale, page);
+  const [club, site, projects] = await Promise.all([
+    services.organization.publicIdentity(),
+    unsaved?.site ?? draft?.site ?? siteFor(),
+    draft && pageUses(page, "ProjectCollection")
+      ? draftProjects(services.projects, actor)
+      : undefined,
+  ]);
   return (
     <CmsPublicPage
       page={page}
@@ -80,6 +113,8 @@ export default async function DraftPreview({
       eventId={detail.event?.id}
       eventDetails={event ?? undefined}
       preview
+      previewCards={draft?.cards}
+      previewProjects={projects}
       previewLabel={
         event
           ? `Private event preview: ${event.title}. ${snapshot ? "Unsaved changes" : "Saved draft"}; publication remains unchanged.`

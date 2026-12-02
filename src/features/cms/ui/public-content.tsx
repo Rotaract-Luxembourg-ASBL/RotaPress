@@ -7,6 +7,7 @@ import { services } from "@/composition/services";
 import { PageIntroBlock, PageCollectionBlock } from "./page-collection";
 import type { PageCard } from "../page_collection";
 import type { PublicEventCard } from "../../events/event_catalogue";
+import type { PublicProject } from "../../projects/project_schemas";
 import type { EventFields } from "../../events/event_schemas";
 import { FileBlock, AudioBlock, VideoBlock } from "./file-blocks";
 import {
@@ -91,6 +92,7 @@ export async function RenderContent({
   locale = "en",
   previewCards,
   previewEvents,
+  previewProjects,
   eventId,
   eventShareUrl,
   eventDetails,
@@ -104,6 +106,8 @@ export async function RenderContent({
   locale?: CmsLocale;
   previewCards?: PageCard[];
   previewEvents?: PublicEventCard[];
+  /** Saved project drafts, given only by signed-in previews. */
+  previewProjects?: PublicProject[];
   eventId?: string;
   eventShareUrl?: string;
   eventDetails?: EventFields;
@@ -137,7 +141,12 @@ export async function RenderContent({
               case "Calendar":
                 return <CalendarPublicBlock {...block.props} />;
               case "ProjectCollection":
-                return <PublicProjectCollection {...block.props} />;
+                return (
+                  <PublicProjectCollection
+                    {...block.props}
+                    previewItems={preview ? previewProjects : undefined}
+                  />
+                );
               case "EventHero":
                 return eventId ? (
                   <EventHeroBlock
@@ -238,6 +247,7 @@ export async function RenderContent({
                             locale={locale}
                             previewCards={previewCards}
                             previewEvents={previewEvents}
+                            previewProjects={previewProjects}
                             listPage={listPage}
                             publishedOn={publishedOn}
                           />
@@ -453,6 +463,8 @@ export async function RenderContent({
                     partners={partners}
                     locale={locale}
                     preview={preview}
+                    previewCards={previewCards}
+                    previewProjects={previewProjects}
                   />
                 ) : null;
             }

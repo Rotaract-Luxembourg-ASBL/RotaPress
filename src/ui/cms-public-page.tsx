@@ -5,6 +5,7 @@ import { RenderContent } from "@/features/cms/ui/public-content";
 import { PublicSiteShell } from "./public-site-shell";
 import type { PageCard } from "@/features/cms/page_collection";
 import type { PublicEventCard } from "@/features/events/event_catalogue";
+import type { PublicProject } from "@/features/projects/project_schemas";
 import type { EventFields } from "@/features/events/event_schemas";
 import { eventPageNavigation } from "@/features/events/event_sections";
 import {
@@ -22,6 +23,7 @@ export function CmsPublicPage({
   showTitle = true,
   previewCards,
   previewEvents,
+  previewProjects,
   eventId,
   eventShareUrl,
   eventDetails,
@@ -36,6 +38,7 @@ export function CmsPublicPage({
   showTitle?: boolean;
   previewCards?: PageCard[];
   previewEvents?: PublicEventCard[];
+  previewProjects?: PublicProject[];
   eventId?: string;
   eventShareUrl?: string;
   eventDetails?: EventFields;
@@ -113,6 +116,7 @@ export function CmsPublicPage({
           preview={preview}
           previewCards={preview ? previewCards : undefined}
           previewEvents={preview ? previewEvents : undefined}
+          previewProjects={preview ? previewProjects : undefined}
           eventId={eventId}
           eventDetails={eventDetails}
           eventShareUrl={preview ? undefined : eventShareUrl}
