@@ -439,7 +439,9 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
 - **Automatic updates** (`updater.mjs`, `update_*.mjs`): a second cron task runs
   `rotapress.mjs update --scheduled` outside the website, so only it reads
   `migrator.env`. It finishes a release's pending database update (manual uploads),
-  checks the signed manifest every six hours or on the owner's request, refuses
+  checks the signed manifest every hour or on the owner's request (the website's
+  Check for updates asks the same feed through the shared `update_check.mjs` and
+  writes the answer under the update lock), refuses
   other engines, older versions, other builds, Node mismatches and changed
   history, checks the website and disk space, downloads through GitHub hosts only,
   verifies size and checksum, unpacks, runs the new release's activation, waits

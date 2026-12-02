@@ -34,6 +34,12 @@ permissions and published club branding. Separate story translations, volunteer
 sign-ups and automatic impact calculations are outside this version. See
 [Projects](../guides/projects.md).
 
+The member portal is a simple club account page with four areas (Overview,
+Bookings, Forms and My details) in the published website's theme, with a phone tab
+bar. Clubs can turn it off in Settings → Features: the portal and its links pause,
+while staff sign-in, event registration, guest invitations and website forms keep
+working, and no records are deleted. See [member portal](../guides/member-portal.md).
+
 Fresh installation supports atomic template/theme setup, platform-wide Google-only
 or email-and-Google sign-in with optional managed-domain configuration, public
 club identity fields,

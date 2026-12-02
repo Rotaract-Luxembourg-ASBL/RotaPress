@@ -39,10 +39,16 @@ export class MembershipService {
       : null;
   }
 
+  /** The portal's own application, which pauses with the member portal. */
   async apply(actor: TrustedActor) {
     requireVerifiedActor(actor);
     return this.db.transaction(async (tx) => {
       const organizationId = await this.lockOrganization(tx);
+      await this.authorization.features.require(
+        organizationId,
+        "member_portal",
+        tx,
+      );
       await this.forms.assertDirectMembershipApplicationAllowed(
         organizationId,
         tx,
@@ -51,7 +57,21 @@ export class MembershipService {
     });
   }
 
-  /** Reuse the same approval boundary atomically with a membership form submission. */
+  /** The published application form the portal shows; refused with the portal off. */
+  async applicationForm() {
+    const organizationId = await this.repository.installedOrganization();
+    if (organizationId)
+      await this.authorization.features.require(
+        organizationId,
+        "member_portal",
+      );
+    return this.forms.publishedMembershipForm();
+  }
+
+  /**
+   * Reuse the same approval boundary atomically with a membership form submission.
+   * A membership form published on the website keeps working with the portal off.
+   */
   async applyInTransaction(actor: TrustedActor, tx: Transaction) {
     requireVerifiedActor(actor);
     return this.applyLocked(actor, await this.lockOrganization(tx), tx);

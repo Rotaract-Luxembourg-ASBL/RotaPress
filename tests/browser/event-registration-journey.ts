@@ -177,18 +177,18 @@ export async function eventRegistrationJourney(
     visitor.getByText("This event is full.", { exact: true }),
   ).toBeVisible();
   await owner.goto("/membership?tab=bookings");
+  const bookings = owner.getByRole("region", {
+    name: "Your bookings",
+    exact: true,
+  });
+  const cancelBooking = bookings.getByRole("button", {
+    name: /^Cancel booking: /,
+  });
+  await expect(cancelBooking).toBeVisible();
+  await cancelBooking.click();
+  expect(await answerConfirm(owner)).toBe("Cancel your place?");
   await expect(
-    owner.getByRole("heading", { name: "My bookings", exact: true }),
-  ).toBeVisible();
-  await expect(
-    owner.getByRole("button", { name: "Cancel registration", exact: true }),
-  ).toBeVisible();
-  await owner
-    .getByRole("button", { name: "Cancel registration", exact: true })
-    .click();
-  await answerConfirm(owner);
-  await expect(
-    owner.getByRole("listitem").getByText("Cancelled", { exact: true }),
+    bookings.getByRole("listitem").getByText("Cancelled", { exact: true }),
   ).toBeVisible();
   await visitor.reload();
   await expect(

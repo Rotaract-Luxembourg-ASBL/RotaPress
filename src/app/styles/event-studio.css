@@ -269,57 +269,6 @@
   color: var(--club-accent);
 }
 
-.event-feature-picker {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.event-feature-picker legend {
-  margin-bottom: 8px;
-  font-weight: 650;
-}
-.event-feature-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-block: 16px;
-}
-.event-feature-picker .event-feature-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 15px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.event-feature-picker .event-feature-option.is-selected {
-  border-color: #9990e4;
-  background: #f6f5ff;
-}
-.event-feature-picker .event-feature-option input {
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
-  accent-color: #5145cd;
-}
-.event-feature-picker .event-feature-option svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: #5145cd;
-}
-.event-feature-picker .event-feature-option span {
-  display: grid;
-  gap: 4px;
-}
-.event-feature-picker .event-feature-option small {
-  font-weight: 400;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
 @media (max-width: 1050px) {
   .event-studio {
     grid-template-columns: 215px minmax(0, 1fr);
@@ -385,8 +334,5 @@
   }
   .event-studio .event-field-wide {
     grid-column: auto;
-  }
-  .event-feature-picker-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -484,6 +484,8 @@ export type PublicSite = Appearance & {
   socialLinks: SiteSettings["socialLinks"];
   header: CmsData | null;
   footer: CmsData | null;
+  /** False when the club turned the member portal off; account links are then hidden. */
+  memberPortal?: boolean;
 };
 export type SiteDraft = {
   version: number;

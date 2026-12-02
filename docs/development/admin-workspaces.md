@@ -9,8 +9,8 @@ Settings and Website use the same section navigation as the Calendar selector.
 On phones, Website uses a compact **Website section** selector beside language.
 
 The [administration header and account menu](../guides/member-portal.md#staff-access)
-share published club branding with the member portal and link to the personal
-profile. Club membership and staff permissions remain separate.
+share published club branding with the member portal and link to the member's
+details while the portal is on. Club membership and staff permissions remain separate.
 
 ## Finding and managing records
 
@@ -50,7 +50,7 @@ underlying collection. Counts must follow the same authorization as the records.
 | Workspace           | Meaning                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Forms               | Active excludes archived. Published means a published form version exists; edits may still be private.                                                                                                  |
-| Events              | Active includes retained cancellations. Upcoming excludes cancelled/archived events and uses saved start dates. Details published does not promise a live public event page.                            |
+| Events              | Upcoming excludes cancelled/archived events and uses saved start dates. Past is every unarchived event that has started. All excludes archived events and keeps retained cancellations. Published on a row means the details are published; it does not promise a live public event page. |
 | Calendar            | Calendar counts cover managed calendars. Activities count saved schedules once, including repeating schedules. Connected Events appear in Combined calendar, not as duplicate activity records.         |
 | Community directory | Counts follow the selected category. Published profiles can be selected in blocks. Placement counts describe existing published placements. Unpublished changes are saved edits to a published profile. |
 | Members             | Approved, pending and inactive memberships are separate from staff roles. Access changes retain the existing authorized review.                                                                         |
