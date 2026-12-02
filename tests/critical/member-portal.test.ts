@@ -12,10 +12,12 @@ import {
   type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import { signInDestination } from "../../src/core/auth/sign_in_destination";
+import { isMemberPortalHref } from "../../src/ui/member-portal-links";
 import { FeatureService } from "../../src/core/features/FeatureService";
 import { InstallationService } from "../../src/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { MemberAccountService } from "../../src/features/members/MemberAccountService";
+import { EventService } from "../../src/features/events/EventService";
 import { MembershipService } from "../../src/features/members/MembershipService";
 import { FormService } from "../../src/features/forms/FormService";
 import { SubmissionService } from "../../src/features/forms/SubmissionService";
@@ -93,13 +95,21 @@ async function club() {
   };
   const forms = new FormService(db, authorization);
   const members = new MembershipService(db, authorization, forms);
+  const events = new EventService(db, authorization);
   return {
     owner,
     organizationId,
     join,
     forms,
     members,
-    account: new MemberAccountService(db),
+    // The same staff check as composition and the administration layout.
+    account: new MemberAccountService(
+      db,
+      authorization.features,
+      async (actor) =>
+        Boolean(await authorization.optional(actor)) ||
+        (await events.hasAccess(actor)),
+    ),
     features: new FeatureService(db, authorization),
     submissions: new SubmissionService(db, authorization, members),
   };
@@ -136,9 +146,7 @@ it("C02 the member portal switch needs current administrator authority and is au
     ),
   ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
   await s.features.configure(s.owner, turn(false, 0));
-  await expect(
-    s.features.configure(s.owner, turn(true, 0)),
-  ).rejects.toThrow();
+  await expect(s.features.configure(s.owner, turn(true, 0))).rejects.toThrow();
   expect((await authorization.features.installed()).member_portal).toBe(false);
   await s.features.configure(s.owner, turn(true, 1));
   const audit = await db
@@ -157,6 +165,7 @@ it("C02 with the member portal off the server refuses it, website forms keep wor
   const s = await club();
   const person = await s.join("member", "member");
   const other = await s.join("other", "member");
+  const helper = await s.join("event-helper", "member");
   const first = await s.account.workspace(person);
   await s.account.save(person, {
     expectedVersion: 0,
@@ -211,6 +220,12 @@ it("C02 with the member portal off the server refuses it, website forms keep wor
     answers: { private: "Booking answer" },
     submittedByUserId: person.userId,
   });
+  await db.insert(schema.eventManager).values({
+    eventId,
+    organizationId: s.organizationId,
+    userId: helper.userId,
+    role: "editor",
+  });
   expect((await s.account.responses(person)).total).toBe(1);
   expect((await s.account.workspace(person)).responses).toHaveLength(1);
   expect((await s.account.responses(other)).total).toBe(0);
@@ -241,6 +256,20 @@ it("C02 with the member portal off the server refuses it, website forms keep wor
     });
   // Account menus still name the person; staff checks are unchanged.
   expect(await s.account.displayName(person)).toBe("Synthetic member");
+  // Club staff and event teams keep their own details in the admin account menu.
+  for (const staff of [s.owner, helper]) {
+    const own = await s.account.workspace(staff);
+    await s.account.save(staff, {
+      expectedVersion: own.version,
+      profile: { ...own.profile, phone: "+352 000 000 001" },
+    });
+    expect((await s.account.workspace(staff)).profile.phone).toBe(
+      "+352 000 000 001",
+    );
+    await expect(s.account.responses(staff)).rejects.toMatchObject({
+      code: "FEATURE_DISABLED",
+    });
+  }
   await expect(
     authorization.require(s.owner, "settings.manage"),
   ).resolves.toBeDefined();
@@ -256,11 +285,35 @@ it("C02 with the member portal off the server refuses it, website forms keep wor
     answers: { name: "Synthetic applicant", motivation: "Synthetic interest" },
   });
   expect(receipt.membershipStatus).toBe("pending");
-  expect(signInDestination("/membership", false)).toBe("/admin");
-  expect(signInDestination(null, false)).toBe("/admin");
-  expect(signInDestination("/registrations", false)).toBe("/registrations");
-  expect(signInDestination("/guest", false)).toBe("/guest");
+  // Sign-in without the portal defaults to the website; staff are sent on from there.
+  for (const next of [null, "/membership", "/unknown", "/membership?tab=forms"])
+    expect(signInDestination(next, false)).toBe("/");
+  const invitation = `/guest/${randomUUID()}/${randomUUID()}?returnTo=%2Fguest%3F`;
+  for (const next of [
+    "/registrations",
+    "/registrations?bookingsPage=2&bookingsStatus=confirmed&bookingsSearch=a",
+    "/guest",
+    "/guest?invitationsPage=2",
+    invitation,
+    "/admin",
+  ])
+    expect(signInDestination(next, false)).toBe(next);
+  expect(signInDestination("/registrations?", false)).toBe("/registrations");
   expect(signInDestination(null)).toBe("/membership");
+  // Portal links leave the website; a malformed link never breaks the page.
+  for (const href of [
+    "/membership?tab=forms",
+    "/sign-in",
+    "/sign-in?next=%2Fmembership",
+  ])
+    expect(isMemberPortalHref(href)).toBe(true);
+  for (const href of [
+    "//[",
+    "/sign-in?next=http://[",
+    "/sign-in?next=/guest",
+    "/events",
+  ])
+    expect(isMemberPortalHref(href)).toBe(false);
 
   await s.features.configure(s.owner, turn(true, 1));
   const restored = await s.account.workspace(person);

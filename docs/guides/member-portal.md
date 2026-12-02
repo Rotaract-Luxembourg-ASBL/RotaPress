@@ -61,13 +61,17 @@ While it is off:
 
 - `/membership` returns not found, and the member account APIs (`/api/account`,
   form history, the portal's membership application) refuse with
-  `FEATURE_DISABLED`.
+  `FEATURE_DISABLED`. Staff (club staff and event teams) keep their own details:
+  **My details** in the administration account menu opens them in a dialog, and
+  `/api/account` still answers for them.
 - Portal links leave the website header, footer and account menus, including
   **My account**, **Member login** and sign-in links that lead to the portal. The
   administration sidebar and account menu drop their portal links.
-- Members without staff access who sign in see a short signed-in notice with a
-  link back to the website instead of the portal. Staff sign in to
-  administration as before.
+- Sign-in without a supported destination returns to the website, never to
+  administration; staff are sent on to administration once signed in. Someone
+  without staff access who opens `/admin` sees a short signed-in notice with a
+  link back to the website. Booking and invitation links keep their page, filter
+  and search through sign-in.
 - Public event registration, `/registrations`, guest invitations at `/guest`,
   website forms and the public calendar keep working.
 - Applications: the portal's own **Apply for membership** pauses. A membership

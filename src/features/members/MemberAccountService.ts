@@ -26,17 +26,25 @@ import {
   type AccountWorkspace,
 } from "./profile_schemas";
 
-/** A member's own portal records. Every read and write is refused while the club has the portal off. */
+/** Whether someone may open administration: club staff or an event team. */
+export type StaffCheck = (actor: TrustedActor) => Promise<boolean>;
+
+/**
+ * A member's own portal records. Every read and write is refused while the club
+ * has the portal off, except that staff keep their own details for the admin
+ * account menu.
+ */
 export class MemberAccountService {
   private readonly memberships: MembershipRepository;
   constructor(
     private readonly db: Database,
     private readonly features = new FeatureAvailability(db),
+    private readonly staff: StaffCheck = async () => false,
   ) {
     this.memberships = new MembershipRepository(db);
   }
 
-  private async scope(actor: TrustedActor) {
+  private async scope(actor: TrustedActor, ownDetails = false) {
     requireVerifiedActor(actor);
     const organizationId = await this.memberships.installedOrganization();
     if (!organizationId)
@@ -45,7 +53,12 @@ export class MemberAccountService {
         "The club is not ready yet.",
         409,
       );
-    await this.features.require(organizationId, "member_portal");
+    const staffDetails =
+      ownDetails &&
+      !(await this.features.enabled(organizationId, "member_portal")) &&
+      (await this.staff(actor));
+    if (!staffDetails)
+      await this.features.require(organizationId, "member_portal");
     return organizationId;
   }
 
@@ -85,7 +98,7 @@ export class MemberAccountService {
   }
 
   async workspace(actor: TrustedActor): Promise<AccountWorkspace> {
-    const organizationId = await this.scope(actor);
+    const organizationId = await this.scope(actor, true);
     const [saved] = await this.db
       .select()
       .from(memberProfile)
@@ -148,7 +161,7 @@ export class MemberAccountService {
 
   async save(actor: TrustedActor, input: unknown) {
     const values = saveProfileSchema.parse(input);
-    const organizationId = await this.scope(actor);
+    const organizationId = await this.scope(actor, true);
     await this.db.transaction(async (tx) => {
       await tx
         .select({ id: organization.id })

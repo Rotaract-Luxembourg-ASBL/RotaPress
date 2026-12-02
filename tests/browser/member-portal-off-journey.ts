@@ -1,4 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
+
+type SignIn = (
+  page: Page,
+  email: string,
+  next: string,
+  preserveNavigation?: boolean,
+) => Promise<void>;
 
 /**
  * B01's owner turns the Member portal off and on again while the approved,
@@ -8,6 +16,7 @@ export async function memberPortalOffJourney(
   owner: Page,
   member: Page,
   browser: Browser,
+  signIn: SignIn,
 ) {
   // The owner's page returns where it was, so the calling journey can carry on.
   const ownerUrl = owner.url();
@@ -28,7 +37,9 @@ export async function memberPortalOffJourney(
     const dialog = owner.getByRole("dialog", {
       name: `Turn ${verb} Member portal?`,
     });
-    await dialog.getByRole("button", { name: `Turn ${verb}`, exact: true }).click();
+    await dialog
+      .getByRole("button", { name: `Turn ${verb}`, exact: true })
+      .click();
     await expect(dialog).toHaveCount(0);
     await expect(
       card.getByText(enabled ? "On" : "Off", { exact: true }),
@@ -44,6 +55,19 @@ export async function memberPortalOffJourney(
   await expect(
     owner.getByRole("link", { name: "My details", exact: true }),
   ).toHaveCount(0);
+  // Staff keep their own details in the account menu.
+  const details = owner.getByRole("dialog", { name: "My details" });
+  const phone = details.getByLabel("Phone", { exact: true });
+  await owner.getByRole("button", { name: "My details", exact: true }).click();
+  await phone.fill("+352 000 000 001");
+  await details
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await expect(details).toHaveCount(0);
+  await owner.getByRole("button", { name: "My details", exact: true }).click();
+  await expect(phone).toHaveValue("+352 000 000 001");
+  await details.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(details).toHaveCount(0);
   await owner.keyboard.press("Escape");
   // Staff administration keeps working.
   await owner.goto("/admin");
@@ -68,15 +92,31 @@ export async function memberPortalOffJourney(
     const header = page.locator(".cms-public > header");
     await expect(header).toBeVisible();
     for (const name of ["My account", "Member login"])
-      await expect(
-        header.getByRole("link", { name, exact: true }),
-      ).toHaveCount(0);
+      await expect(header.getByRole("link", { name, exact: true })).toHaveCount(
+        0,
+      );
     await expect(page.locator("a[href*='/membership']")).toHaveCount(0);
   }
 
+  // A visitor who signs in lands on the website, never in administration.
+  await visitor.goto("/sign-in?next=%2Fmembership");
+  await signIn(visitor, `visitor-${randomUUID()}@example.test`, "/", true);
+  await expect(visitor.locator(".cms-public > header")).toBeVisible();
+  // A booking list keeps its filter through sign-in.
+  const bookings = "/registrations?bookingsStatus=confirmed";
+  await visitor.goto(`/sign-in?next=${encodeURIComponent(bookings)}`);
+  await expect(
+    visitor.getByRole("heading", { name: "You're signed in", exact: true }),
+  ).toBeVisible();
+  await expect(
+    visitor.getByRole("link", { name: /Continue to your account/ }),
+  ).toHaveAttribute("href", bookings);
+
   // A member without staff access no longer lands in the portal after sign-in.
   await member.goto("/admin");
-  await expect(member).toHaveURL(/\/sign-in\?next=%2Fadmin$|\/sign-in\?next=\/admin$/);
+  await expect(member).toHaveURL(
+    /\/sign-in\?next=%2Fadmin$|\/sign-in\?next=\/admin$/,
+  );
   await expect(
     member.getByRole("heading", { name: "You're signed in", exact: true }),
   ).toBeVisible();

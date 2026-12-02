@@ -21,6 +21,8 @@ export function SafeLink({
   children: ReactNode;
   className?: string;
 }) {
+  if (!href || !isSafeLink(href))
+    return <span className={className}>{children}</span>;
   // Sign-in and portal links follow the session and the member portal switch.
   if (
     href === "/sign-in" ||
@@ -32,12 +34,10 @@ export function SafeLink({
         {children}
       </PublicAccountLink>
     );
-  return href && isSafeLink(href) ? (
+  return (
     <a href={href} className={className}>
       {children}
     </a>
-  ) : (
-    <span className={className}>{children}</span>
   );
 }
 

@@ -16,7 +16,7 @@ import {
   signInErrorCallbackURL,
 } from "@/core/auth/sign_in_destination";
 import { en } from "@/locales/en";
-import { type CurrentUser, errorMessage, useResource } from "./api";
+import { type CurrentUser, errorMessage, request, useResource } from "./api";
 import { Arrow, Loading, Notice } from "./primitives";
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { SignOutButton } from "./sign-out-button";
@@ -25,6 +25,24 @@ import { SetupFrame, SetupHelp, SetupEmailRequired } from "./setup-frame";
 function destination() {
   const next = new URLSearchParams(window.location.search).get("next");
   return signInDestination(next);
+}
+
+/** The same staff check as the administration layout: club staff or an event team. */
+function isStaff(me: CurrentUser) {
+  return me.capabilities.some(
+    (capability) =>
+      capability === "admin.access" || capability === "events.access",
+  );
+}
+
+/** The website default sends staff on to administration once they are signed in. */
+async function signedInDestination(next: string) {
+  if (next !== "/") return next;
+  try {
+    return isStaff(await request<CurrentUser>("/api/me")) ? "/admin" : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export function SignInForm({
@@ -67,13 +85,22 @@ export function SignInForm({
     error: loadError,
     refresh,
   } = useResource<CurrentUser>("/api/me");
-  const target = returnTo ?? "/membership";
-  const copy = signInContext(target, reauth, appearance);
+  // With the member portal off, the default is the website; staff continue to administration.
+  const target =
+    returnTo === "/" && me && isStaff(me)
+      ? "/admin"
+      : (returnTo ?? "/membership");
   const optionsLoading = !setup && !me && !loadError;
   const hasDestinationAccess =
-    (!target.startsWith("/admin") && target !== "/oauth/continue") ||
-    Boolean(me?.capabilities.includes("admin.access"));
-  // With the member portal off, people without staff access go back to the website.
+    target === "/oauth/continue"
+      ? Boolean(me?.capabilities.includes("admin.access"))
+      : !target.startsWith("/admin") || Boolean(me && isStaff(me));
+  // Someone signed in without staff access is not offered the workspace.
+  const copy = signInContext(
+    me?.actor && !hasDestinationAccess ? "/" : target,
+    reauth,
+    appearance,
+  );
   const memberPortal = me?.features.member_portal !== false;
 
   function accountPanel(children: ReactNode) {
@@ -118,7 +145,11 @@ export function SignInForm({
           throw new Error(
             result.error.message || "The code could not be verified.",
           );
-        router.replace(setup ? "/setup" : (returnTo ?? destination()));
+        router.replace(
+          setup
+            ? "/setup"
+            : await signedInDestination(returnTo ?? destination()),
+        );
         router.refresh();
       } else {
         const result = await authClient.emailOtp.sendVerificationOtp({
@@ -146,13 +177,12 @@ export function SignInForm({
     setError(undefined);
     setFailedField(undefined);
     try {
+      const next = setup ? "/setup" : (returnTo ?? destination());
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: setup ? "/setup" : (returnTo ?? destination()),
-        errorCallbackURL: signInErrorCallbackURL(
-          setup ? "/setup" : (returnTo ?? destination()),
-          reauth,
-        ),
+        // The website default returns here, where staff are offered administration.
+        callbackURL: next === "/" ? "/sign-in" : next,
+        errorCallbackURL: signInErrorCallbackURL(next, reauth),
       });
       if (result.error)
         throw new Error(

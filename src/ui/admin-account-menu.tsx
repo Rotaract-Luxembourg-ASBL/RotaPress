@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { AccountWorkspace } from "@/features/members/profile_schemas";
 import { ActionsMenu } from "./actions-menu";
+import { AdminAccountDetails } from "./admin-account-details";
 import { type CurrentUser, useResource } from "./api";
 import { Icon } from "./icon";
 import { Notice } from "./primitives";
@@ -11,10 +12,10 @@ import { SignOutButton } from "./sign-out-button";
 
 export function AdminAccountMenu({ me }: { me: CurrentUser }) {
   const portal = me.features.member_portal;
-  // The profile lives in the member portal; with it off, /api/me carries the name.
-  const { data, error, refresh } = useResource<AccountWorkspace>(
-    portal ? "/api/account" : null,
-  );
+  const [editing, setEditing] = useState(false);
+  // Staff keep their own details here, with or without the member portal.
+  const { data, error, refresh } =
+    useResource<AccountWorkspace>("/api/account");
   useEffect(() => {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
@@ -66,7 +67,7 @@ export function AdminAccountMenu({ me }: { me: CurrentUser }) {
             </button>
           </Notice>
         )}
-        {portal && (
+        {portal ? (
           <>
             <Link href="/membership?tab=profile">
               <Icon name="user" /> My details
@@ -75,6 +76,10 @@ export function AdminAccountMenu({ me }: { me: CurrentUser }) {
               <Icon name="overview" /> Member portal
             </Link>
           </>
+        ) : (
+          <button type="button" onClick={() => setEditing(true)}>
+            <Icon name="user" /> My details
+          </button>
         )}
         <Link href="/">
           <Icon name="external" /> Club website
@@ -83,6 +88,12 @@ export function AdminAccountMenu({ me }: { me: CurrentUser }) {
           <SignOutButton />
         </div>
       </ActionsMenu>
+      {editing && (
+        <AdminAccountDetails
+          onClose={() => setEditing(false)}
+          onSaved={refresh}
+        />
+      )}
     </div>
   );
 }
