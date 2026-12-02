@@ -7,7 +7,7 @@ export const eventCollectionSchema = collectionQuerySchema.extend({
     .enum(["all", "active", "published", "draft", "cancelled", "archived"])
     .default("active"),
   timing: z.enum(["all", "upcoming", "past"]).default("all"),
-  sort: z.enum(["newest", "title", "starts"]).default("newest"),
+  sort: z.enum(["newest", "title", "starts", "latest"]).default("newest"),
 });
 export type EventCollectionQuery = z.infer<typeof eventCollectionSchema>;
 export type EventCollection = {
@@ -22,7 +22,8 @@ export type EventCollection = {
     | "draft"
     | "cancelled"
     | "archived"
-    | "upcoming",
+    | "upcoming"
+    | "past",
     number
   >;
 };
