@@ -1,18 +1,25 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 /*
  * B01 Settings → Updates, against the synthetic release and data folders that
- * scripts/smoke_server.mjs prepares (a shared-hosting installation's shape). The
- * test writes the updater's status itself; nothing is downloaded or installed.
- * The scheduled tasks are added to the server's stand-in crontab, never a real one.
+ * scripts/smoke_server.mjs prepares (a shared-hosting installation's shape). Check
+ * for updates asks the server's signed loopback feed (tests/release/smoke-update-feed.mjs);
+ * for the update task's results the test writes the status itself. Nothing is
+ * downloaded or installed. The scheduled tasks are added to the server's stand-in
+ * crontab, never a real one.
  */
 
-const data = resolve(".local", "smoke-updates", "rotapress-data");
+const updates = resolve(".local", "smoke-updates");
+const data = join(updates, "rotapress-data");
 // The stand-in crontab that scripts/smoke_server.mjs prepares (tests/release/fake-crontab.mjs).
-const crontab = resolve(".local", "smoke-updates", "crontab", "crontab.txt");
+const crontab = join(updates, "crontab", "crontab.txt");
 const unrelated = 'MAILTO=""\n15 3 * * * /usr/local/bin/other-task\n';
+/** Chooses the signed answer the stand-in feed serves. */
+const serve = (variant: "current" | "available" | "tampered") =>
+  copyFileSync(join(updates, "feed-variants", `${variant}.json`), join(updates, "feed", "rotapress-mariadb-update.json"));
+const status = () => JSON.parse(readFileSync(join(data, "update-status.json"), "utf8"));
 
 /** Settings → Updates adds both scheduled tasks after the owner reads the exact lines. */
 async function scheduledTasksJourney(owner: Page) {
@@ -23,10 +30,14 @@ async function scheduledTasksJourney(owner: Page) {
   const lines = panel.getByLabel("Lines RotaPress will add", { exact: true });
   await expect(lines).toContainText("# BEGIN RotaPress scheduled tasks for ");
   await expect(lines).toContainText('*/5 * * * * curl --silent --show-error --fail --max-time 240 --config "');
+  // The update task runs every minute, so Update now and backups start promptly.
+  await expect(lines).toContainText('* * * * * "');
   await expect(lines).toContainText('rotapress.mjs" update --scheduled --data "');
-  // The manual steps stay one click away, with both commands.
+  // The manual steps stay one click away, with both commands and their schedules.
   await panel.getByText("Add them yourself in cPanel", { exact: true }).click();
-  await expect(panel.getByRole("textbox", { name: "Update task command", exact: true })).toHaveValue(/rotapress\.mjs" update --scheduled --data "/u);
+  const updateCommand = panel.getByRole("textbox", { name: "Update task command", exact: true });
+  await expect(updateCommand).toHaveValue(/rotapress\.mjs" update --scheduled --data "/u);
+  await expect(updateCommand).toHaveAccessibleDescription("Common setting: Once Per Minute (* * * * *)");
   await expect(panel.getByRole("textbox", { name: "Website jobs command", exact: true })).toHaveValue(/cron\.curl"$/u);
   for (const width of [1440, 390]) {
     await owner.setViewportSize({ width, height: 1000 });
@@ -53,15 +64,42 @@ async function scheduledTasksJourney(owner: Page) {
   await expect(owner.getByRole("button", { name: "Add these lines to Cron Jobs", exact: true })).toHaveCount(0);
 }
 
+/** Check for updates: on opening when the last check is old, and from the button, in seconds. */
+async function checkJourney(owner: Page) {
+  // A check over an hour old is repeated on opening. An answer changed after
+  // signing shows "could not check" and never its version.
+  serve("tampered");
+  writeFileSync(join(data, "update-status.json"), JSON.stringify({ ...status(),
+    lastCheck: { ...status().lastCheck, at: new Date(Date.now() - 2 * 60 * 60_000).toISOString() } }));
+  await owner.goto("/admin/settings?tab=updates");
+  await expect(owner.getByText("RotaPress could not check for updates.", { exact: true })).toBeVisible();
+  await expect(owner.getByText(/signature is not valid/u).first()).toBeVisible();
+  await expect(owner.getByText(/0\.2\.[01]/u)).toHaveCount(0);
+
+  // The button answers on the page, without waiting for the update task.
+  serve("available");
+  await owner.getByRole("button", { name: "Check for updates", exact: true }).click();
+  await expect(owner.getByText("RotaPress 0.2.0 is available.", { exact: true })).toBeVisible();
+  await expect(owner.getByText("Found RotaPress 0.2.0.", { exact: true })).toBeVisible();
+  expect(existsSync(join(data, "update-request.json"))).toBe(false);
+  expect(status()).toMatchObject({ lastCheck: { outcome: "available", source: "website" }, available: { version: "0.2.0" } });
+}
+
 export async function updateSettingsJourney(owner: Page) {
   for (const file of ["update-status.json", "update-request.json", "update-settings.json", "scheduled-jobs.json", "scheduled-tasks.json"])
     rmSync(join(data, file), { force: true });
   writeFileSync(crontab, unrelated);
+  serve("current");
   await owner.goto("/admin/settings");
   await owner.getByRole("link", { name: /^Updates/u }).click();
   await expect(owner.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
   await expect(owner.getByText("RotaPress 0.1.0", { exact: true })).toBeVisible();
-  await expect(owner.getByText("RotaPress has not checked for updates yet.")).toBeVisible();
+  // Never checked: opening the page asks the feed by itself and shows the answer.
+  await expect(owner.getByText("RotaPress is up to date.", { exact: true })).toBeVisible();
+  await expect(owner.getByText(/^Checked less than a minute ago\./u)).toBeVisible();
+  expect(status().lastCheck).toMatchObject({ outcome: "current", source: "website" });
+  expect(existsSync(join(data, "update-request.json"))).toBe(false);
+  await owner.screenshot({ path: ".local/update-settings-checked.png", fullPage: true, mask: [owner.locator(".admin-account")] });
   await scheduledTasksJourney(owner);
 
   const automatic = owner.getByLabel("Install new versions automatically", { exact: true });
@@ -73,14 +111,9 @@ export async function updateSettingsJourney(owner: Page) {
   await owner.getByLabel("Install new versions automatically", { exact: true }).check();
   await expect(owner.getByText("Automatic updates are on.", { exact: true })).toBeVisible();
 
-  await owner.getByRole("button", { name: "Check for updates", exact: true }).click();
-  await expect(owner.getByText(/Check requested\./u)).toBeVisible();
-  await expect(owner.getByText(/^Requested less than a minute ago/u)).toBeVisible();
-  await expect(owner.getByRole("button", { name: "Check for updates", exact: true })).toBeDisabled();
-  expect(JSON.parse(readFileSync(join(data, "update-request.json"), "utf8")).action).toBe("check");
+  await checkJourney(owner);
 
-  // Both tasks ran: the update task took the request and found a new version.
-  rmSync(join(data, "update-request.json"), { force: true });
+  // Both tasks ran: the update task reports an earlier result beside the found version.
   const now = new Date().toISOString();
   writeFileSync(join(data, "scheduled-jobs.json"), JSON.stringify({ lastSucceededAt: now, lastOutcome: "succeeded" }));
   writeFileSync(join(data, "update-status.json"), JSON.stringify({
@@ -106,7 +139,7 @@ export async function updateSettingsJourney(owner: Page) {
     });
   }
   await owner.getByRole("button", { name: "Update to 0.2.0 now", exact: true }).click();
-  await expect(owner.getByText(/Update requested\./u)).toBeVisible();
+  await expect(owner.getByText(/Update requested\. The update task starts it within a minute/u)).toBeVisible();
   expect(existsSync(join(data, "update-request.json"))).toBe(true);
   expect(JSON.parse(readFileSync(join(data, "update-request.json"), "utf8")).action).toBe("update");
   await owner.setViewportSize({ width: 1440, height: 1000 });

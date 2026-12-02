@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import { errorMessage, request } from "./api";
 import { Loading, Notice } from "./primitives";
@@ -55,13 +61,15 @@ const stepNames = [
   "Back up and update",
   "Restart and check",
 ];
-// The update task checks every six hours; two missed checks are worth saying.
-const overdueAfterMs = 13 * 60 * 60_000;
+// RotaPress checks every hour; a few missed checks are worth saying.
+const overdueAfterMs = 3 * 60 * 60_000;
+// Opening this page checks when the last check is older than this (the server decides).
+const staleAfterMs = 60 * 60_000;
 
 /** What the last check found, in words that stay true after an update. */
 function checkResult(data: Workspace) {
   const check = data.lastCheck;
-  if (!check) return "The update task checks every six hours.";
+  if (!check) return "RotaPress checks every hour.";
   if (check.outcome === "current") return "No newer version found.";
   // A check that found a version which is no longer available found the one
   // installed since (earlier updaters left that check as "available").
@@ -76,12 +84,27 @@ function checkResult(data: Workspace) {
 function Status({
   data,
   now,
+  checking,
   children,
 }: {
   data: Workspace;
   now: number;
+  checking: boolean;
   children: ReactNode;
 }) {
+  if (checking && !data.running)
+    return (
+      <StatusHeader
+        live
+        tone="neutral"
+        working
+        title="Checking for updates"
+        detail="This takes a few seconds."
+        badge="Checking"
+      >
+        {children}
+      </StatusHeader>
+    );
   if (data.running)
     return (
       <StatusHeader
@@ -105,7 +128,7 @@ function Status({
             ? "Getting ready to update"
             : "Checking for updates"
         }
-        detail={`Requested ${ago(data.pending.requestedAt, now)}. The update task starts within five minutes.`}
+        detail={`Requested ${ago(data.pending.requestedAt, now)}. The update task starts it, usually within a minute.`}
         badge="Waiting"
         badgeTone="warning"
       >
@@ -115,6 +138,7 @@ function Status({
   if (data.available)
     return (
       <StatusHeader
+        live
         tone="neutral"
         icon="download"
         title={`RotaPress ${data.available.version} is available.`}
@@ -122,7 +146,11 @@ function Status({
           <>
             You have RotaPress {data.version}.{" "}
             {data.available.notesUrl && (
-              <a href={data.available.notesUrl} rel="noreferrer" target="_blank">
+              <a
+                href={data.available.notesUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
                 See what changes in {data.available.version}
               </a>
             )}
@@ -151,6 +179,7 @@ function Status({
   if (check.outcome !== "current" && check.outcome !== "available")
     return (
       <StatusHeader
+        live
         tone="warning"
         title="RotaPress could not check for updates."
         detail={`${check.message} Tried ${checkedAgo}.`}
@@ -165,7 +194,7 @@ function Status({
         tone="warning"
         icon="clock"
         title={`RotaPress last checked for updates ${checkedAgo}.`}
-        detail={`RotaPress ${data.version} was the newest version then. It normally checks every six hours.`}
+        detail={`RotaPress ${data.version} was the newest version then. It normally checks every hour.`}
         badge="Check overdue"
       >
         {children}
@@ -173,9 +202,10 @@ function Status({
     );
   return (
     <StatusHeader
+      live
       tone="success"
       title="RotaPress is up to date."
-      detail={`Checked ${checkedAgo}. It checks again every six hours.`}
+      detail={`Checked ${checkedAgo}. It checks again every hour.`}
       badge="Up to date"
     >
       {children}
@@ -216,7 +246,7 @@ function AutomaticSwitch({
   return (
     <SwitchRow
       label="Install new versions automatically"
-      description="RotaPress installs each new version by itself, usually within six hours of its release."
+      description="RotaPress installs each new version by itself, usually within an hour of its release."
       checked={checked}
       disabled={disabled}
       onChange={(next) => {
@@ -242,6 +272,8 @@ export function UpdateSettings({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [checking, setChecking] = useState(false);
+  const autoChecked = useRef(false);
   const working = Boolean(data?.running || data?.pending);
   useEffect(() => {
     // While an update is requested or running, show its progress.
@@ -274,26 +306,68 @@ export function UpdateSettings({
     }
     return saved;
   }
+  /** Asks the release feed now; the page shows the answer as soon as it arrives. */
+  const check = useCallback(
+    async (stale: boolean) => {
+      setChecking(true);
+      if (!stale) {
+        setError("");
+        setMessage("");
+      }
+      try {
+        const answer = await request<{
+          check?: { outcome: string; message: string };
+        }>("/api/admin/settings/updates", {
+          method: "POST",
+          body: JSON.stringify(
+            stale ? { action: "check", stale } : { action: "check" },
+          ),
+        });
+        if (!stale && answer.check?.outcome === "busy")
+          setError(answer.check.message);
+      } catch (cause) {
+        if (!stale) setError(errorMessage(cause));
+      } finally {
+        setChecking(false);
+        refresh();
+      }
+    },
+    [refresh],
+  );
+  // Opening the page checks when the last check is over an hour old, without
+  // holding the page: the status shows "Checking" until the answer arrives.
+  const lastCheckAt = data?.lastCheck ? Date.parse(data.lastCheck.at) : null;
+  const shouldCheck = Boolean(
+    data?.canManage &&
+    data.layout === "stable" &&
+    !working &&
+    (lastCheckAt === null || now - lastCheckAt > staleAfterMs),
+  );
+  useEffect(() => {
+    if (!shouldCheck || autoChecked.current) return;
+    autoChecked.current = true;
+    void check(true);
+  }, [shouldCheck, check]);
   if (loadError) return <Notice>{loadError}</Notice>;
   if (!data) return <Loading />;
   const action = data.available ? "update" : "check";
   const step = data.running ? (stepPosition[data.running.step] ?? -1) : -1;
   return (
     <section className="form-stack">
-      <Status data={data} now={now}>
+      <Status data={data} now={now} checking={checking}>
         {data.canManage && (
           <button
             type="button"
             className={`button ${action === "update" ? "button-accent" : "button-outline"}`}
-            disabled={busy || working || data.layout === "single"}
+            disabled={busy || checking || working || data.layout === "single"}
             onClick={() =>
-              void send(
-                "POST",
-                { action },
-                action === "update"
-                  ? "Update requested. The update task starts it within five minutes; you can leave this page."
-                  : "Check requested. The result appears here within five minutes.",
-              )
+              action === "update"
+                ? void send(
+                    "POST",
+                    { action },
+                    "Update requested. The update task starts it within a minute; you can leave this page.",
+                  )
+                : void check(false)
             }
           >
             {action === "update"
@@ -345,8 +419,7 @@ export function UpdateSettings({
       />
       {data.emailSettings &&
         (data.emailSettings.outcome === "failed" ||
-          now - Date.parse(data.emailSettings.at) <
-            14 * 24 * 60 * 60_000) && (
+          now - Date.parse(data.emailSettings.at) < 14 * 24 * 60 * 60_000) && (
           <Notice
             kind={data.emailSettings.outcome === "failed" ? "error" : "info"}
           >

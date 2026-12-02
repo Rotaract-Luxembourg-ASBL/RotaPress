@@ -8,6 +8,10 @@ import {
 } from "../authorization/AuthorizationService";
 import type { Database } from "../../infrastructure/database/client";
 import type {
+  CheckAnswer,
+  UpdateCheck,
+} from "../../infrastructure/hosting/update_check";
+import type {
   UpdateFiles,
   UpdateRequest,
   UpdateStatus,
@@ -15,9 +19,10 @@ import type {
 
 /*
  * Settings → Updates on shared Node hosting. Owners and administrators see the
- * version, any available update and the last result; only owners request an
- * update or switch automatic updates. The website records the choice; the
- * scheduled task's updater, outside this process, performs it.
+ * version, any available update and the last result; only owners check, request
+ * an update or switch automatic updates. Checking happens here, while the owner
+ * waits; for an update the website records the choice and the scheduled task's
+ * updater, outside this process, performs it.
  */
 
 export type UpdateWorkspace =
@@ -43,9 +48,16 @@ export type UpdateWorkspace =
       emailSettings: NonNullable<UpdateStatus["emailSettings"]> | null;
     };
 
-const requestInput = z.object({ action: z.enum(["update", "check"]) }).strict();
+const requestInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("update") }).strict(),
+  // `stale`: opening Settings → Updates checks only when the last check is over an hour old.
+  z
+    .object({ action: z.literal("check"), stale: z.literal(true).optional() })
+    .strict(),
+]);
 const configureInput = z.object({ automatic: z.boolean() }).strict();
 const lateAfterMs = 20 * 60_000;
+const staleAfterMs = 60 * 60_000;
 
 export class UpdateService {
   constructor(
@@ -54,6 +66,7 @@ export class UpdateService {
     private readonly files: UpdateFiles | null,
     private readonly audit = new AuditRepository(),
     private readonly now = () => new Date(),
+    private readonly checker: UpdateCheck | null = null,
   ) {}
 
   async workspace(actor: TrustedActor): Promise<UpdateWorkspace> {
@@ -67,7 +80,11 @@ export class UpdateService {
     ]);
     const seen = status?.taskSeenAt ? Date.parse(status.taskSeenAt) : null;
     const state =
-      seen === null ? "missing" : this.now().getTime() - seen > lateAfterMs ? "late" : "ok";
+      seen === null
+        ? "missing"
+        : this.now().getTime() - seen > lateAfterMs
+          ? "late"
+          : "ok";
     return {
       supported: true,
       canManage,
@@ -85,16 +102,44 @@ export class UpdateService {
     };
   }
 
-  /** "update" installs an available update now; "check" only looks for one. */
-  async request(actor: TrustedActor, input: unknown) {
-    const { action } = requestInput.parse(input);
+  /**
+   * "update" asks the update task to install an available update; "check" asks
+   * the signed release feed now and returns its answer with the workspace.
+   */
+  async request(
+    actor: TrustedActor,
+    input: unknown,
+  ): Promise<UpdateWorkspace & { check?: CheckAnswer }> {
+    const parsed = requestInput.parse(input);
     const scope = await this.authorization.require(actor, "ownership.manage");
     const files = this.available();
-    await files.request(action, actor.userId, this.now());
+    if (parsed.action === "check") {
+      const checker = this.checker;
+      if (!checker)
+        throw new DomainError(
+          "UPDATES_UNAVAILABLE",
+          "Checking is not available here.",
+          404,
+        );
+      if (parsed.stale) {
+        const last = checker.lastCheckedAt();
+        if (last !== null && this.now().getTime() - last < staleAfterMs)
+          return this.workspace(actor);
+      }
+      const check = await checker.run();
+      if (check.outcome !== "busy")
+        await this.audit.record(this.db, {
+          organizationId: scope.organizationId,
+          actorUserId: actor.userId,
+          action: "update.check_requested",
+        });
+      return { ...(await this.workspace(actor)), check };
+    }
+    await files.request("update", actor.userId, this.now());
     await this.audit.record(this.db, {
       organizationId: scope.organizationId,
       actorUserId: actor.userId,
-      action: action === "update" ? "update.install_requested" : "update.check_requested",
+      action: "update.install_requested",
     });
     return this.workspace(actor);
   }
@@ -107,7 +152,9 @@ export class UpdateService {
     await this.audit.record(this.db, {
       organizationId: scope.organizationId,
       actorUserId: actor.userId,
-      action: automatic ? "update.automatic_enabled" : "update.automatic_disabled",
+      action: automatic
+        ? "update.automatic_enabled"
+        : "update.automatic_disabled",
     });
     return this.workspace(actor);
   }

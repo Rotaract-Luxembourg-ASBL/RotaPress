@@ -276,6 +276,25 @@ describe("M08 automatic updates", () => {
     expect(existsSync(files.updateRequest)).toBe(false);
   });
 
+  it("checks hourly, and installs at once what the website's check found while automatic updates are on", async () => {
+    const hourAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const recent = { format: 1, lastCheck: { at: hourAgo(50), outcome: "current", message: "RotaPress 0.2.0 is the latest version." } };
+    writeFileSync(files.updateStatus, JSON.stringify(recent));
+    publish("0.3.0");
+    expect((await run()).outcome).toBe("idle");
+    writeFileSync(files.updateStatus, JSON.stringify({ ...recent, lastCheck: { ...recent.lastCheck, at: hourAgo(61) } }));
+    writeFileSync(files.updateSettings, JSON.stringify({ automatic: false }));
+    expect((await run()).outcome).toBe("available");
+    // The website's Check for updates wrote what it found a minute ago.
+    const found = { format: 1, available: { version: "0.3.0" },
+      lastCheck: { at: hourAgo(1), outcome: "available", message: "RotaPress 0.3.0 is available.", source: "website" } };
+    writeFileSync(files.updateStatus, JSON.stringify(found));
+    expect((await run()).outcome).toBe("idle"); // Automatic updates are off: Update now installs it.
+    writeFileSync(files.updateSettings, JSON.stringify({ automatic: true }));
+    expect((await run()).outcome).toBe("updated");
+    expect(readStatus(files).lastCheck).not.toHaveProperty("source");
+  });
+
   it("finishes the running release's database update, and lets one run at a time", async () => {
     const finishDatabase = vi.fn(async () => ({ backup: undefined, applied: ["0001_next"] }));
     const behind = async () => [{ tag: "0000_base", state: "applied" }];
@@ -304,7 +323,7 @@ describe("M08 automatic updates", () => {
     const result = await runUpdater({ files, releaseRoot: single.folder, deps: deps() });
     expect(result).toMatchObject({ outcome: "refused", message: expect.stringMatching(/application folder/u) });
     expect(feed.requests).toEqual([]);
-    // Those refusals never asked the feed, so they do not postpone the first check by six hours.
+    // Those refusals never asked the feed, so they do not postpone the first check by an hour.
     expect((await run()).outcome).toBe("updated");
     expect(readCurrent(root)).toBe(next.name);
   });

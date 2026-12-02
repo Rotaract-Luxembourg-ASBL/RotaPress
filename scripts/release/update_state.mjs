@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { writePrivate } from "./settings.mjs";
+import { writePrivate } from "./private_file.mjs";
 
 /*
  * Files in the private data folder that connect the website with the updater.
@@ -65,8 +65,9 @@ const alive = (pid) => {
 };
 
 /**
- * One updater at a time. The scheduled task starts every five minutes while an
- * update may take longer; a later run leaves a live lock alone. A lock whose
+ * One updater at a time. The scheduled task starts every minute while an update
+ * or a backup may take longer; a later run leaves a live lock alone and ends. The
+ * website's Check for updates takes it for a few seconds to write its answer. A lock whose
  * process ended, or that has not been renewed for two hours, is replaced.
  * @returns {{ beat: () => void, release: () => void } | null} null while another run holds it
  */

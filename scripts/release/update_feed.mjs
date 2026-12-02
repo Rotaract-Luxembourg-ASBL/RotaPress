@@ -46,7 +46,7 @@ export function updateFeed(release, override) {
 /** Thrown for network and HTTP failures; the message is safe to show and store. */
 export class FeedUnavailable extends Error {}
 
-async function open(feed, address, { timeoutMs, fetchFn = fetch }) {
+async function open(feed, address, { signal, fetchFn = fetch }) {
   let url = new URL(address);
   for (let hop = 0; hop < 6; hop += 1) {
     if (!feed.allows(url)) throw new FeedUnavailable("The update download was redirected to an unexpected address.");
@@ -54,7 +54,7 @@ async function open(feed, address, { timeoutMs, fetchFn = fetch }) {
     try {
       response = await fetchFn(url, {
         redirect: "manual",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
         headers: { "user-agent": "RotaPress-updater", accept: "application/octet-stream, application/json" },
       });
     } catch {
@@ -78,16 +78,25 @@ async function open(feed, address, { timeoutMs, fetchFn = fetch }) {
   throw new FeedUnavailable("The update download was redirected too many times.");
 }
 
-/** A small text file (the signed manifest or a checksum), at most `maxBytes`. */
-export async function fetchText(feed, url, { maxBytes = 65_536, fetchFn } = {}) {
-  const response = await open(feed, url, { timeoutMs: 30_000, fetchFn });
+/**
+ * A small text file (the signed manifest or a checksum), at most `maxBytes`,
+ * within `timeoutMs` for the whole exchange, redirects and body included.
+ */
+export async function fetchText(feed, url, { maxBytes = 65_536, timeoutMs = 30_000, fetchFn } = {}) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const response = await open(feed, url, { signal, fetchFn });
   const chunks = [];
   let total = 0;
-  for await (const chunk of response.body) {
-    total += chunk.length;
-    // Leaving the loop cancels the response body.
-    if (total > maxBytes) throw new FeedUnavailable("The update information is larger than expected.");
-    chunks.push(chunk);
+  try {
+    for await (const chunk of response.body) {
+      total += chunk.length;
+      // Leaving the loop cancels the response body.
+      if (total > maxBytes) throw new FeedUnavailable("The update information is larger than expected.");
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error instanceof FeedUnavailable) throw error;
+    throw new FeedUnavailable(`RotaPress could not read the answer from ${feed.source}. It tries again later.`);
   }
   return Buffer.concat(chunks).toString("utf8");
 }
@@ -101,7 +110,7 @@ export async function downloadVerified(feed, url, path, { size, sha256, fetchFn,
   const output = createWriteStream(path, { flags: "wx", mode: 0o600 });
   let total = 0;
   try {
-    const response = await open(feed, url, { timeoutMs, fetchFn });
+    const response = await open(feed, url, { signal: AbortSignal.timeout(timeoutMs), fetchFn });
     const declared = Number(response.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > 0 && declared !== size)
       throw new FeedUnavailable("The update archive does not have the signed size. Nothing was installed.");

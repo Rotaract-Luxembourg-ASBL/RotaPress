@@ -138,7 +138,7 @@ function cronSection({ result, files, displayPath, statusUrl }) {
   const check = `<p><strong>Check that it works:</strong> after five minutes, open <a href="${escape(statusUrl)}">${escape(statusUrl)}</a>. Its <em>Scheduled task</em> line shows Passed and when the task last ran. If a run fails, cPanel emails the error to the Cron Email address at the top of the Cron Jobs page.</p>`;
   if (schedule?.outcome === "added")
     return `<h2 id="cron-heading">1. Scheduled tasks</h2>
-<p>${escape(schedule.message)} These lines run every five minutes:</p>
+<p>${escape(schedule.message)} These lines run on their own schedules:</p>
 <pre id="schedule-added">${escape(schedule.lines.join("\n"))}</pre>
 ${check}
 <p class="hint">You can see and delete them in cPanel → Cron Jobs. They contain no password: the task's key stays in the private file they name.</p>`;
