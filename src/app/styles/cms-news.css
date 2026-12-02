@@ -1,0 +1,75 @@
+/* News: the story date on a story page and on cards, and the pager under Latest news. */
+.cms-story-date {
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Directly under the page introduction it reads as the story's byline. */
+.cms-content .cms-page-intro + .cms-story-date {
+  margin-top: -40px;
+}
+
+.cms-story-date-pending {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.cms-card-copy .cms-card-date,
+.cms-public .cms-card-copy .cms-card-date {
+  margin: 0 0 8px;
+  color: var(--club-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.cms-page-collection {
+  scroll-margin-top: 96px;
+}
+
+.cms-story-pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.cms-story-pager a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: none;
+  color: inherit;
+}
+
+.cms-story-pager a:hover {
+  color: var(--club-accent);
+}
+
+.cms-story-pager a[rel="next"] {
+  justify-self: end;
+}
+
+.cms-story-pager-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .cms-story-pager {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cms-story-pager-count {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}

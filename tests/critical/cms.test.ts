@@ -35,6 +35,7 @@ import { sitePartChecks } from "./cms-site-part-cases";
 import { publicationChecks } from "./cms-publication-cases";
 import { partnerChecks } from "./cms-partner-cases";
 import { sectionChecks } from "./cms-section-cases";
+import { newsChecks } from "./cms-news-cases";
 import { kitChecks } from "./cms-kit-cases";
 import { websiteChecks } from "./cms-website-cases";
 import { brandingChecks } from "./cms-branding-cases";
@@ -76,6 +77,7 @@ eventDirectoryChecks(() => ({
   installedClub,
 }));
 sectionChecks(() => ({ cms, media, installedClub }));
+newsChecks(() => ({ db, cms, installedClub }));
 projectCmsChecks(() => ({ db, cms, authorization, installedClub }));
 workspaceChecks(() => ({
   db,

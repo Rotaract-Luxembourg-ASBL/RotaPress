@@ -17,6 +17,8 @@ import {
   featureIcon,
 } from "./block_fields";
 import { sectionBlockSchemas } from "./section_schemas";
+import { donateBlockSchema } from "./donation";
+import { storyDateBlockSchema } from "./news";
 import { captionLanguageSchema, videoCaptionCuesSchema } from "./video_captions";
 import { eventContentBlockSchemas } from "../events/event_content";
 import { websiteTemplateSetupSchema } from "./website_setup_schemas";
@@ -80,6 +82,8 @@ const leafBlockSchemas = [
       }, "Choose a valid time zone."),
   }),
   ...sectionBlockSchemas,
+  donateBlockSchema,
+  storyDateBlockSchema,
   ...eventContentBlockSchemas,
   block("Hero", {
     title: shortText,
@@ -467,6 +471,8 @@ export type PublicPage = {
   data: CmsData;
   sections: Record<string, CmsData>;
   partners?: Record<string, PublicPartner>;
+  /** The club-local day the page was first published (YYYY-MM-DD). */
+  publishedOn?: string | null;
 };
 export type PublicSite = Appearance & {
   eventsPageId?: string | null;

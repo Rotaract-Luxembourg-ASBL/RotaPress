@@ -57,6 +57,9 @@ import {
   SpacerBlock,
 } from "./basic-block-renderers";
 import { ImageSliderBlock } from "./image-slider";
+import { DonateBlock } from "./donate-block";
+import { StoryDateBlock } from "./story-date";
+import { latestStories } from "../news";
 import { PublicForm } from "@/features/forms/ui/public-form";
 import { FormEditorPreview } from "./form-block";
 import { EventRegistrationPreview } from "./event-registration-block";
@@ -91,6 +94,8 @@ export async function RenderContent({
   eventId,
   eventShareUrl,
   eventDetails,
+  listPage = 1,
+  publishedOn,
 }: {
   data: CmsData;
   sections?: Record<string, CmsData>;
@@ -102,6 +107,10 @@ export async function RenderContent({
   eventId?: string;
   eventShareUrl?: string;
   eventDetails?: EventFields;
+  /** Which page of Latest news to show, from `?page=`. */
+  listPage?: number;
+  /** The page's first publication day, the default story date. */
+  publishedOn?: string | null;
 }) {
   const cards = data.content.some((block) => block.type === "PageCollection")
     ? (previewCards ?? (await services.cms.publicPageCards(locale)))
@@ -229,19 +238,52 @@ export async function RenderContent({
                             locale={locale}
                             previewCards={previewCards}
                             previewEvents={previewEvents}
+                            listPage={listPage}
+                            publishedOn={publishedOn}
                           />
                         </div>
                       ),
                     )}
                   </section>
                 );
-              case "PageCollection":
+              case "PageCollection": {
+                if (block.props.source !== "latest")
+                  return (
+                    <PageCollectionBlock
+                      {...block.props}
+                      locale={locale}
+                      items={block.props.pageIds.flatMap(
+                        (id) => cards.find((item) => item.id === id) ?? [],
+                      )}
+                    />
+                  );
+                const latest = latestStories(
+                  cards,
+                  listPage,
+                  block.props.perPage ?? 9,
+                );
+                const at = (page: number) => `?page=${page}#stories`;
                 return (
                   <PageCollectionBlock
                     {...block.props}
-                    items={block.props.pageIds.flatMap(
-                      (id) => cards.find((item) => item.id === id) ?? [],
-                    )}
+                    locale={locale}
+                    items={latest.items}
+                    pager={{
+                      page: latest.page,
+                      pages: latest.pages,
+                      newerHref: at(latest.page - 1),
+                      olderHref: at(latest.page + 1),
+                    }}
+                  />
+                );
+              }
+              case "StoryDate":
+                return (
+                  <StoryDateBlock
+                    date={block.props.date}
+                    publishedOn={publishedOn}
+                    locale={locale}
+                    editing={preview}
                   />
                 );
               case "HeroSlider":
@@ -370,6 +412,8 @@ export async function RenderContent({
                 return <VideoBlock key={key} {...block.props} />;
               case "Cards":
                 return <CardsBlock key={key} {...block.props} />;
+              case "Donate":
+                return <DonateBlock key={key} {...block.props} />;
               case "Statistics":
                 return <StatisticsBlock key={key} {...block.props} />;
               case "CallToAction":

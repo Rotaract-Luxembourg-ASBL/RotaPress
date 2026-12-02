@@ -47,9 +47,15 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
     icon: "website",
   },
   PageCollection: {
-    description: "Keep cards linked to your published website pages.",
+    description:
+      "Show pages you choose, or the latest news stories automatically, newest first.",
     icon: "website",
     sourceLabel: "Website pages",
+  },
+  StoryDate: {
+    description:
+      "Date a news story. Pages with a story date appear in Latest news.",
+    icon: "clock",
   },
   Columns: {
     description: "Arrange two groups of blocks side by side.",
@@ -166,6 +172,11 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
   Hero: {
     description: "Lead with a heading, introduction and optional image.",
     icon: "website",
+  },
+  Donate: {
+    description:
+      "Show bank details, an online donation link or a QR code. No payments pass through the website.",
+    icon: "heart",
   },
   Form: {
     description: "Add a contact, volunteer, membership or other reusable form.",

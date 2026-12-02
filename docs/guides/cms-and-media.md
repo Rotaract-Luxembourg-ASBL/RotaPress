@@ -79,6 +79,33 @@ automatically, with an optional progress filter. Manage those stories in
 Use domain-backed blocks for real forms, events, calendars and directory profiles;
 manual presentation copy cannot create bookings, memberships or payment rights.
 
+**Donate and support** (under **Contact & participation**) shows the ways your
+club accepts gifts. Add a heading, a short text and an optional line about what a
+gift does, then switch on the parts you need:
+
+- **Bank transfer**: account holder, IBAN, optional BIC and payment reference,
+  shown as text with **Copy** buttons. The editor checks the IBAN's check digits as
+  you type, and a page with a mistyped IBAN or BIC cannot be saved.
+- **Online donation page**: a button to a fundraising page on another secure
+  (`https://`) website, or to a page of your own website. The button names the
+  website it opens.
+- **QR code**: a picture chosen from Media, for example your Payconiq code, with a
+  line underneath. Like every image, it must be public before the page is published.
+
+The bank panel appears once an IBAN is filled in. RotaPress never takes, holds or
+records a payment; gifts go straight to the club's account or fundraising page.
+Pair the block with **Statistics** for figures the club can substantiate.
+
+**Page cards and latest news** shows cards for published pages. **Show → Pages I
+choose** keeps a hand-picked list (up to 24) as a grid or carousel. **Show → Latest
+news** lists every published page that has a **Story date** block, newest first,
+6 to 24 per page, with **Older stories** and **Newer stories** links (`?page=2`).
+Cards of dated pages show their date in either mode. A **Story date** block shows
+the story's date on its page; a blank date means the day the page was first
+published. The first publication is recorded once and kept when the page is
+unpublished and published again.
+Questions and answers hide a question until it has an answer.
+
 Design controls use approved spacing, width, colors, corners and alignment.
 Choose a screen size to add tablet or phone overrides; phone inherits tablet,
 then the default design, and the controls identify the inherited source.

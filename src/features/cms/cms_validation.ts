@@ -115,6 +115,8 @@ export function contentAssets(
   for (const block of flattenBlocks(data.content)) {
     if (block.type === "Video" && block.props.posterAssetId)
       ids.add(block.props.posterAssetId);
+    if (block.type === "Donate" && block.props.showQr && block.props.qrAssetId)
+      ids.add(block.props.qrAssetId);
     if (
       (block.type === "Image" ||
         block.type === "File" ||

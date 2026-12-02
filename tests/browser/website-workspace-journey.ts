@@ -1,6 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import type { WebsiteWorkspace } from "../../src/features/cms/website_setup_schemas";
 import type { WebsitePublicationReview } from "../../src/features/cms/website_publication";
+import { kits } from "../../src/features/cms/kits/catalogue";
+
+/** Pages plus header and footer that the Rotary Template installs. */
+const templateParts = kits["rotary-service"].websiteRecipes.length;
 
 export async function saveWebsiteSettings(page: Page) {
   await page
@@ -132,9 +136,11 @@ export async function websiteWorkspaceJourney(page: Page, visitor: Page) {
     page.getByRole("heading", { name: "Rotary Template", exact: true }),
   ).toBeVisible();
   const selected = await workspace();
-  expect(selected.selection?.contentIds).toHaveLength(13);
+  expect(selected.selection?.contentIds).toHaveLength(templateParts);
   expect(selected.site.published).toEqual(before.site.published);
-  expect(selected.contents).toHaveLength(before.contents.length + 13);
+  expect(selected.contents).toHaveLength(
+    before.contents.length + templateParts,
+  );
   expect(selected.site.draft.headerId).toBeTruthy();
   expect(selected.site.draft.footerId).toBeTruthy();
   expect(selected.site.draft.navigation).toHaveLength(7);

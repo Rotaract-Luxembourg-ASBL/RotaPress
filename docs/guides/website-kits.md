@@ -55,10 +55,11 @@ with numeric suffixes when a draft or published path is already reserved. Existi
 
 ## Included website and layouts
 
-Each fresh installation includes eleven pages plus its header and footer: Home,
-About, Projects, Project detail, Events, Calendar, Our team, Join, Contact, Gallery
-and Partners. Home, About, Projects, Events, Calendar, Join and Contact form the
-initial menu. Our team, Partners and Gallery also have footer links. The homepage and menu can
+Each fresh installation includes twelve pages plus its header and footer: Home,
+About, Projects, Project detail, Events, Calendar, Our team, Join, Contact, Gallery,
+Partners and Support us. Home, About, Projects, Events, Calendar, Join and Contact form the
+initial menu. Our team, Partners and Gallery also have footer links, and the
+homepage's **Support us** tile leads to the Support us page. The homepage and menu can
 be changed, and menu links can be renamed, added, removed and reordered.
 
 | Layout          | Rotary Template                                                                                   | Rotaract Template                                                                          |
@@ -74,9 +75,27 @@ be changed, and menu links can be renamed, added, removed and reordered.
 | Contact         | Narrow information beside a form area                                                             | Balanced contact/form columns                                                              |
 | Gallery         | Captioned image grid with keyboard-accessible lightbox                                            | Masonry photographs with the same lightbox and phone layout                                |
 | Partners        | Automatic published Partner and Sponsor categories and invitation                                 | Same directory connections and collaboration invitation                                    |
+| Support us      | Hero, four ways to help, Donate block, giving questions and an invitation to talk                 | Same structure with activity-led wording                                                   |
+
+The **Support us** page links each way to help to something real: **Donate** to
+the page's own Donate block, **Volunteer** to Join, **Partner with us** to Partners
+and **Spread the word** to the social links in the footer (set them in Website
+settings). Its Donate block starts without bank details: add the club's IBAN, an
+online donation page or a QR code before you rely on it. The question about tax
+deductibility is left blank for the club's own reviewed answer and stays hidden
+until you write one. Clubs that installed a template earlier can add the page from
+**New page → Support us** or by choosing their template again.
 
 Optional News, Story, Legal and event-detail starting layouts remain available to
 their existing editors. Legal content requires the club's actual reviewed text.
+
+**News and stories.** Make each story a page from the **Story** layout: it carries
+a **Story date** block under the heading. Leave the date blank to use the day the
+story is first published, or pick the original date for an older story. The
+**News** layout lists every published story automatically, newest first, nine to a
+page, with the date on each card and **Older stories** / **Newer stories** links,
+so every story stays reachable. A story appears there once it is published; a
+draft, or a saved date change, stays private until you publish it.
 Patterns and block controls support different arrangements without changing the
 template lifecycle. Sliders have named manual controls and do not autoplay.
 

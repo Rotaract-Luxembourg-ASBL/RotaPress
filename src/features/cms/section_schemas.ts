@@ -19,6 +19,9 @@ export const sectionBlockSchemas = [
     title: shortText,
     introduction: text,
     pageIds: z.array(z.uuid()).max(24),
+    // Hand-picked pages, or every published story, newest first, a page at a time.
+    source: z.enum(["selected", "latest"]).optional(),
+    perPage: z.number().int().min(3).max(24).optional(),
     layout: z.enum(["cards", "carousel"]),
     emptyText: shortText,
   }),

@@ -335,6 +335,8 @@ export class CmsKitService {
         description: detail.description,
         assetId: detail.socialImageId,
         href: href(recipe),
+        date: null,
+        story: false,
       });
     }
     const previewEvents =

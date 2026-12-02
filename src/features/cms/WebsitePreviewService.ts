@@ -14,6 +14,7 @@ import {
   type PublicPage,
   type PublicSite,
 } from "./cms_schemas";
+import { storyFacts } from "./story_cards";
 import type { PageCard } from "./page_collection";
 import {
   kitIdSchema,
@@ -138,6 +139,8 @@ export class WebsitePreviewService {
         description: page.description,
         assetId: page.socialImageId,
         href: href(page.id),
+        // A private preview has no publication date to fall back on.
+        ...storyFacts(page.data, null),
       });
     }
     const page = await this.cms.preview(actor, pageId, parsed.locale);
@@ -272,6 +275,7 @@ export class WebsitePreviewService {
         description: page.description,
         assetId: null,
         href: href(page.slug),
+        ...storyFacts(page.data, null),
       })),
     };
   }

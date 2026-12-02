@@ -7,7 +7,6 @@ import {
   text,
   gallery,
   invitation,
-  collection,
   events,
   calendar,
   directory,
@@ -15,7 +14,7 @@ import {
 } from "./recipe_helpers";
 
 export function catalogueRecipe(
-  id: Exclude<RecipeId, "home" | "projects" | "header" | "footer">,
+  id: Exclude<RecipeId, "home" | "projects" | "header" | "footer" | "support">,
   context: RecipeContext,
 ) {
   const action = context.kit === "rotaract-action";
@@ -405,11 +404,16 @@ export function catalogueRecipe(
           "News",
           !action,
         ),
-        collection(
-          { ...context, projectIds: [] },
-          "",
-          "Stories will appear here.",
-        ),
+        // Every published story, newest first, nine to a page.
+        block("PageCollection", {
+          title: "",
+          introduction: "",
+          pageIds: [],
+          source: "latest",
+          perPage: 9,
+          layout: "cards",
+          emptyText: "Stories will appear here.",
+        }),
       ]);
     case "story":
       return document(context, [
@@ -419,6 +423,7 @@ export function catalogueRecipe(
           "Club stories",
           !action,
         ),
+        block("StoryDate", { date: "" }),
         ...image(1),
         text(
           "<h2>Start with the story</h2><p>Good stories bring us closer to an experience. Share the details that matter and the perspective you want readers to take away.</p>",

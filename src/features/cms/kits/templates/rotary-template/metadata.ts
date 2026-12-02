@@ -19,6 +19,7 @@ export const rotaryTemplateMetadata = {
     "contact",
     "gallery",
     "partners",
+    "support",
   ] as const satisfies readonly RecipeId[],
   menuRecipes: [
     "home",

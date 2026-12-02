@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import type { Config } from "@puckeditor/core";
+import { FieldLabel, type Config } from "@puckeditor/core";
 import type { PuckBlocks } from "./puck-config";
 import type { PageCard } from "../page_collection";
 import { useResource } from "@/ui/api";
@@ -10,6 +10,8 @@ import { PageIntroBlock, PageCollectionBlock } from "./page-collection";
 import { PagePicker } from "./page-picker";
 import { useRefreshOnFocus } from "./event-editor-scope";
 import { ConnectionError } from "./connected-source";
+import { latestStories } from "../news";
+import { StoryDateBlock } from "./story-date";
 
 function CollectionPreview(props: PuckBlocks["PageCollection"]) {
   const locale = useContext(EditorLocale);
@@ -24,15 +26,33 @@ function CollectionPreview(props: PuckBlocks["PageCollection"]) {
         Loading published pages...
       </p>
     );
+  if (props.source === "latest") {
+    const latest = latestStories(data.items, 1, props.perPage ?? 9);
+    return (
+      <PageCollectionBlock
+        {...props}
+        id="preview"
+        locale={locale}
+        items={latest.items}
+        pager={{ page: 1, pages: latest.pages }}
+      />
+    );
+  }
   return (
     <PageCollectionBlock
       {...props}
       id="preview"
+      locale={locale}
       items={props.pageIds.flatMap(
         (id) => data?.items.find((item) => item.id === id) ?? [],
       )}
     />
   );
+}
+
+function StoryDatePreview({ date }: { date: string }) {
+  const locale = useContext(EditorLocale);
+  return <StoryDateBlock date={date} locale={locale} editing />;
 }
 const version = {
   type: "custom",
@@ -41,8 +61,34 @@ const version = {
 } as const;
 export const collectionConfig: Pick<
   Config<PuckBlocks>["components"],
-  "PageIntro" | "PageCollection" | "Columns"
+  "PageIntro" | "PageCollection" | "Columns" | "StoryDate"
 > = {
+  StoryDate: {
+    label: "Story date",
+    fields: {
+      version,
+      date: {
+        type: "custom",
+        label: "Date",
+        render: ({ value, onChange, readOnly, id }) => (
+          <FieldLabel
+            label="Date (blank: first publication)"
+            readOnly={readOnly}
+          >
+            <input
+              id={id}
+              type="date"
+              value={value}
+              readOnly={readOnly}
+              onChange={(event) => onChange(event.target.value)}
+            />
+          </FieldLabel>
+        ),
+      },
+    },
+    defaultProps: { version: 1, date: "" },
+    render: (props) => <StoryDatePreview date={props.date} />,
+  },
   Columns: {
     label: "Content columns",
     fields: {
@@ -118,11 +164,27 @@ export const collectionConfig: Pick<
     render: (props) => <PageIntroBlock {...props} />,
   },
   PageCollection: {
-    label: "Selected page cards",
+    label: "Page cards and latest news",
     fields: {
       version,
-      title: { type: "text" },
-      introduction: { type: "textarea" },
+      title: { type: "text", label: "Heading" },
+      introduction: { type: "textarea", label: "Introduction" },
+      source: {
+        type: "radio",
+        label: "Show",
+        options: [
+          { label: "Pages I choose", value: "selected" },
+          { label: "Latest news", value: "latest" },
+        ],
+      },
+      perPage: {
+        type: "select",
+        label: "Stories per page",
+        options: [6, 9, 12, 24].map((value) => ({
+          label: String(value),
+          value,
+        })),
+      },
       pageIds: {
         type: "custom",
         label: "Page sources",
@@ -147,8 +209,20 @@ export const collectionConfig: Pick<
       title: "Our projects",
       introduction: "",
       pageIds: [],
+      source: "selected",
+      perPage: 9,
       layout: "cards",
       emptyText: "Projects will appear here.",
+    },
+    // Latest news lists every published story itself, newest first, in pages.
+    resolveFields: ({ props }, { fields }) => {
+      const latest = props.source === "latest";
+      return {
+        ...fields,
+        pageIds: { ...fields.pageIds, visible: !latest },
+        layout: { ...fields.layout, visible: !latest },
+        perPage: fields.perPage && { ...fields.perPage, visible: latest },
+      };
     },
     render: (props) => <CollectionPreview {...props} />,
   },
