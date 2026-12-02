@@ -89,10 +89,7 @@ export function ImpactByYearBlock({
         </header>
       )}
       {!rows.length ? (
-        <p className="field-help">
-          Add a year in this block&apos;s settings. Visitors see the block once
-          it has a year.
-        </p>
+        <p className="field-help">Add a year in this block&apos;s settings.</p>
       ) : props.layout === "table" ? (
         <Table
           rows={rows}

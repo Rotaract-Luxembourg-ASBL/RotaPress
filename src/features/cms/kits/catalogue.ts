@@ -117,8 +117,7 @@ export const kitRecipes: {
   {
     id: "fundraiser",
     name: "Fundraiser",
-    description:
-      "A yearly campaign: how it works, results year by year, photos, a way to order or give, and the latest news.",
+    description: "Yearly results, photos, a way to give and the latest news.",
     optional: true,
   },
   {

@@ -127,8 +127,7 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
     icon: "outline",
   },
   ImpactByYear: {
-    description:
-      "Show results year by year, as a timeline or a table: the year, one figure and who it helped.",
+    description: "Show results year by year as a timeline or a table.",
     icon: "calendar",
   },
   ParticipationOptions: {
