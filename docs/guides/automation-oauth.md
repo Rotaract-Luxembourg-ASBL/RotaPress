@@ -189,6 +189,13 @@ retry, sign in again or reload changed permissions.
 - Sign-out, session expiry, membership suspension, changed staff authentication
   policy, removed capabilities and revoked connections are checked on the server.
   A linked Google account does not substitute for a current Google session.
+- A connection works only while the person who made it is an owner or
+  administrator. If their role changes, their keys and AI apps stop on the next
+  request, and an owner who becomes an administrator keeps the connection without
+  its owner-only actions.
+- Owners see **Other people's connections** on this page and can revoke any
+  colleague's key or AI app there. The person can connect again if their role
+  still allows it.
 - **Revoke access** in **Existing connections** keeps the registration and requires
   fresh consent. **Remove connection** also removes the registration and requires
   new connection details in the assistant.
@@ -365,8 +372,9 @@ app supplied an ID for a registration that had already been removed.
 Connection failures are separate from Google sign-in errors. A valid pending
 request resumes on the connection review page after sign-in. Signing out from
 that sign-in screen retains the connection destination, so signing back in can
-continue the same unexpired request. If the request expires, start a new one from
-your AI app; no access is approved automatically.
+continue the same request. You have ten minutes from the moment the AI app opened
+RotaPress to sign in and review; after that, start a new one from your AI app.
+No access is approved automatically.
 
 If the AI app asks to reconnect after every action, confirm that **Keep connected**
 was approved and that the app stores and uses the latest rotated refresh token.

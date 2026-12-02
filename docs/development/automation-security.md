@@ -14,7 +14,8 @@ replace an independent security assessment.
 | Connection issuance | Current integration-management permission, recent sign-in, fixed scopes, expiry and origin limits; raw Better Auth management and dynamic-registration routes blocked                                                                                                                        |
 | OAuth               | Official Better Auth provider; exact registered callback/resource, mandatory S256 PKCE, signed consent, short-lived hashed tokens, rotating refresh, current consent checks and revocation; no remote client-metadata fetch or Google-token passthrough                                      |
 | Credential audience | Provider metadata binds each key to REST or MCP; OAuth is MCP-only. Wrong-integration credentials fail before domain operations; legacy keys retain REST only. C14 and B01 cover issuance, filtering and cross-use rejection.                                                                |
-| Identity            | Library-managed API key or OAuth token bound to a genuine session; reload identity, membership, Google policy and current capabilities on requests                                                                                                                                           |
+| Identity            | Library-managed API key or OAuth token bound to a genuine session; reload identity, membership, Google policy and current capabilities on requests. The holder must still be allowed to manage integrations on every use, and a grant acts only while the holder's role still backs it. Owners can see and revoke other people's keys and AI-app connections |
+| Client abuse        | A public client id never counts against or locks its client: per-client limits and the per-client grant lock apply only after the caller is authenticated (signed-in holder, client secret, or a grant issued to a public client)                                                            |
 | Browser/host        | Canonical Host/Origin checks, cross-site API denial and same-origin admin mutations. Only top-level GET navigation to OAuth authorization and its signed sign-in handoff may enter cross-site; route validation and human consent still apply. Cookies alone do not authenticate automation. |
 | Resource authority  | Shared domain services validate organization, event access, feature state and record ownership; input IDs never grant access                                                                                                                                                                 |
 | Draft writes        | Native private drafts and images remain separate from new opt-in operational/private-data grants; exact versions and atomic retry receipts guard direct requested actions                                                             |
@@ -124,6 +125,21 @@ when a consent page remains open past the recent-authentication window.
 bindings, stale/forged/cross-origin denial, real issued-token scope context and
 two-hour browser-session continuity. `recent-authentication.test.ts` covers the
 12-hour boundary, changed browser/trusted IP, spoofed forwarding and invalid dates.
+
+`oauth-abuse-cases.ts` covers what the access audit found. Requests that only
+name a client id are neither counted against the client nor able to hold its
+lock, while the client's own requests are, for confidential and public clients.
+A key or AI-app connection stops when its holder is no longer an owner or
+administrator and loses owner-only actions when an owner becomes an
+administrator. Only an owner, with a recent sign-in, lists and revokes another
+person's key or connection, without ever seeing a credential. A sign-in that
+outlasts the provider's two-minute signed request continues at the authorization
+endpoint inside the ten-minute pending-request window and ends after it; codes
+keep their two minutes. `oauth-refusal-cases.ts` checks that the server
+advertises only the code flow with S256 and no registration endpoint, that the
+provider's other endpoints are unreachable, that no code is issued without S256
+PKCE or for a callback that is not exactly the registered one, and that using a
+replaced refresh token again ends the whole connection.
 
 `automation-website-cases.ts` checks copy retry receipts, exact revision/language
 access, nested CustomCode rejection, current membership and private site settings.

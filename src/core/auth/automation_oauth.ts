@@ -41,6 +41,15 @@ export const oauthOptions: OAuthOptions<string[]> = {
   prefix: { opaqueAccessToken: "rpo_", refreshToken: "rpr_" },
 };
 
+function parseJson(value: string | undefined): unknown {
+  if (!value) return null;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /** Library-owned validation in process; these helpers are never HTTP endpoints. */
 export function automationOAuthValidation() {
   return {
@@ -57,6 +66,102 @@ export function automationOAuthValidation() {
           getOAuthProviderApi(ctx, oauthOptions).requireActiveAccessToken(
             ctx.body.token,
           ),
+      ),
+      /**
+       * Whether the caller of a token or revocation request is the client it
+       * names. A confidential client proves it with its secret. A public client
+       * has none, so it proves it with a grant this server issued to it: the
+       * authorization code, refresh token or access token it presents. The
+       * answer only decides what is counted and locked for that client; the
+       * provider still validates the whole request itself.
+       */
+      authenticateAutomationOAuthCaller: createAuthEndpoint(
+        "/rotapress-oauth/caller",
+        {
+          method: "POST",
+          body: z.object({
+            client_id: z.string().min(1).max(200),
+            client_secret: z.string().min(1).max(300).optional(),
+            code: z.string().min(1).max(500).optional(),
+            refresh_token: z.string().min(1).max(500).optional(),
+            token: z.string().min(1).max(500).optional(),
+          }),
+          metadata: { SERVER_ONLY: true },
+        },
+        async (ctx) => {
+          const api = getOAuthProviderApi(ctx, oauthOptions);
+          const { client_id, client_secret, code, refresh_token, token } =
+            ctx.body;
+          const client = await api.getClient(client_id);
+          if (!client || client.disabled) return { authenticated: false };
+          if (client.tokenEndpointAuthMethod !== "none") {
+            if (!client_secret) return { authenticated: false };
+            try {
+              await api.authenticateClient();
+              return { authenticated: true };
+            } catch {
+              return { authenticated: false };
+            }
+          }
+          const stored = async (
+            model: "oauthRefreshToken" | "oauthAccessToken",
+            value: string,
+            prefix: string,
+          ) => {
+            if (!value.startsWith(prefix)) return false;
+            const row = await ctx.context.adapter.findOne<{ clientId: string }>(
+              {
+                model,
+                where: [
+                  {
+                    field: "token",
+                    value: await api.hashToken(
+                      value.slice(prefix.length),
+                      model === "oauthRefreshToken"
+                        ? "refresh_token"
+                        : "access_token",
+                    ),
+                  },
+                ],
+              },
+            );
+            return row?.clientId === client_id;
+          };
+          if (code) {
+            const row = await ctx.context.adapter.findOne<{ value: string }>({
+              model: "verification",
+              where: [
+                {
+                  field: "identifier",
+                  value: await api.hashToken(code, "authorization_code"),
+                },
+              ],
+            });
+            const issued = z
+              .object({ query: z.object({ client_id: z.string() }) })
+              .safeParse(parseJson(row?.value));
+            return {
+              authenticated:
+                issued.success && issued.data.query.client_id === client_id,
+            };
+          }
+          for (const value of [refresh_token, token])
+            if (
+              value &&
+              ((await stored(
+                "oauthRefreshToken",
+                value,
+                oauthOptions.prefix?.refreshToken ?? "",
+              )) ||
+                (await stored(
+                  "oauthAccessToken",
+                  value,
+                  oauthOptions.prefix?.opaqueAccessToken ?? "",
+                )))
+            )
+              return { authenticated: true };
+          return { authenticated: false };
+        },
       ),
       readAutomationOAuthRequest: createAuthEndpoint(
         "/rotapress-oauth/request",

@@ -106,26 +106,31 @@ describe("C15 visitor limits without a trustworthy client address", () => {
     });
   });
 
-  it("sizes the shared caps above what one target or every invented key can use", () => {
+  it("sizes the shared caps above what one target can use, and has none an anonymous caller could fill for OAuth", () => {
     const library = authenticationRateRules("none");
-    for (const path of Object.keys(authenticationRateRules("trusted")))
-      expect(library[path]!.max).toBeGreaterThan(
-        authenticationRateRules("trusted")[path]!.max,
-      );
+    const cap = (path: string) => {
+      const rule = library[path];
+      if (!rule) throw new Error(`No shared cap for ${path}.`);
+      return rule.max;
+    };
+    const trusted = authenticationRateRules("trusted");
+    for (const [path, rule] of Object.entries(trusted))
+      expect(cap(path)).toBeGreaterThan(rule ? rule.max : 0);
     // The application's email caps come first; the library's are a backstop.
-    expect(library["/email-otp/send-verification-otp"]!.max).toBeGreaterThan(
+    expect(cap("/email-otp/send-verification-otp")).toBeGreaterThan(
       emailCodeBuckets.send.installation.max,
     );
-    expect(library["/sign-in/email-otp"]!.max).toBeGreaterThan(
+    expect(cap("/sign-in/email-otp")).toBeGreaterThan(
       emailCodeBuckets.verify.installation.max,
     );
-    // Invented client ids plus several registered clients stay below each cap.
-    for (const [path, bucket] of Object.entries(oauthClientBuckets))
-      expect(library[path]!.max).toBeGreaterThanOrEqual(
-        unknownOAuthClients.max + 5 * bucket.max,
-      );
-    expect(library["/get-session"]!.max).toBeGreaterThanOrEqual(600);
-    expect(library["/sign-out"]!.max).toBeGreaterThanOrEqual(600);
+    // A shared bucket in front of the OAuth endpoints counts callers nobody has
+    // authenticated, so one visitor could stop every AI app. There is none: each
+    // client is counted by itself once its caller is authenticated.
+    for (const path of Object.keys(oauthClientBuckets))
+      expect(library[path]).toBe(false);
+    expect(unknownOAuthClients.max).toBeGreaterThan(0);
+    expect(cap("/get-session")).toBeGreaterThanOrEqual(600);
+    expect(cap("/sign-out")).toBeGreaterThanOrEqual(600);
   });
 
   it("C02 keeps guessing codes across accounts well below the former shared-bucket level", () => {

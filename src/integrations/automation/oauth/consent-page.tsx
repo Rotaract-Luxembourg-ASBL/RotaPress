@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { getActor } from "@/core/auth/actor";
 import { services } from "@/composition/services";
 import { oauthConnections } from "@/composition/automation";
@@ -7,6 +8,7 @@ import { OAuthConsent } from "./oauth-consent";
 import { Notice } from "@/ui/primitives";
 import { PublishedClubBrand } from "@/ui/published-club-brand";
 import { AuthShell } from "@/ui/auth-shell";
+import { restartExpiredOAuthRequest } from "./handoff";
 import "./consent.css";
 
 export async function OAuthConsentPage({
@@ -14,6 +16,10 @@ export async function OAuthConsentPage({
 }: {
   signedQuery: string | null;
 }) {
+  // Signing in or reading the permissions took longer than the signed request
+  // lasts: start it again instead of sending the person back to their AI app.
+  const restart = restartExpiredOAuthRequest(signedQuery);
+  if (restart) redirect(restart);
   const currentHeaders = await headers();
   const actor = await getActor(currentHeaders);
   const club = await services.organization.publicIdentity();

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { automationTransport } from "./availability_schemas";
 import { sourceRuleSchema, storedSourceRulesSchema } from "./source_rules";
+import type { Capability } from "@/core/authorization/AuthorizationService";
 import {
   scopeDefinitions,
   type AutomationScope,
@@ -9,6 +10,20 @@ export {
   scopeDefinitions,
   type AutomationScope,
 } from "@/core/authorization/automation_scopes";
+
+/**
+ * The granted actions the holder's current role still backs. A connection never
+ * outlives a demotion: an action whose capability its holder lost is no longer
+ * part of the credential, in discovery and on every call.
+ */
+export function currentlyHeldScopes(
+  scopes: readonly AutomationScope[],
+  capabilities: readonly Capability[],
+): AutomationScope[] {
+  return scopes.filter((scope) =>
+    capabilities.includes(scopeDefinitions[scope].capability),
+  );
+}
 
 export const automationScopeSchema = z.enum(
   Object.keys(scopeDefinitions) as [AutomationScope, ...AutomationScope[]],

@@ -29,6 +29,8 @@ import { oauthConsentChecks } from "./oauth-consent-cases";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
 import { oauthLifecycleChecks } from "./oauth-lifecycle-cases";
 import { oauthExportDownloadChecks } from "./oauth-export-download-cases";
+import { oauthAbuseChecks } from "./oauth-abuse-cases";
+import { oauthRefusalChecks } from "./oauth-refusal-cases";
 
 const delivery = vi.hoisted(() => ({ code: "" }));
 vi.mock("@/composition/email", async (original) => ({
@@ -266,7 +268,8 @@ async function exchange(input: Record<string, string>) {
   );
 }
 
-oauthExportDownloadChecks(() => ({
+/** What every case file shares: the suite's real session and database. */
+const fixture = () => ({
   migrator,
   connections,
   access,
@@ -277,59 +280,15 @@ oauthExportDownloadChecks(() => ({
   protocol,
   authorize,
   exchange,
-}));
+});
 
-oauthRenewalChecks(() => ({
-  migrator,
-  connections,
-  access,
-  actor,
-  headers,
-  origin,
-  resource,
-  protocol,
-  authorize,
-  exchange,
-}));
-
-oauthConsentChecks(() => ({
-  migrator,
-  connections,
-  access,
-  actor,
-  headers,
-  origin,
-  resource,
-  protocol,
-  authorize,
-  exchange,
-}));
-
-oauthConnectionChecks(() => ({
-  migrator,
-  connections,
-  access,
-  actor,
-  headers,
-  origin,
-  resource,
-  protocol,
-  authorize,
-  exchange,
-}));
-
-oauthLifecycleChecks(() => ({
-  migrator,
-  connections,
-  access,
-  actor,
-  headers,
-  origin,
-  resource,
-  protocol,
-  authorize,
-  exchange,
-}));
+oauthExportDownloadChecks(fixture);
+oauthRenewalChecks(fixture);
+oauthConsentChecks(fixture);
+oauthConnectionChecks(fixture);
+oauthLifecycleChecks(fixture);
+oauthAbuseChecks(fixture);
+oauthRefusalChecks(fixture);
 
 describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
   it("binds discovery, PKCE, signed consent, exact audience, refresh, current policy and immediate revocation", async () => {

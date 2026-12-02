@@ -12,6 +12,7 @@ import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { readBoundedBody } from "@/core/http";
 import { oauthAccess, automationAvailability } from "@/composition/automation";
+import { services } from "@/composition/services";
 import { automationResource } from "@/core/auth/automation_oauth";
 import { db } from "@/infrastructure/database/client";
 import { withOAuthGrantLock } from "./grant_lock";
@@ -39,25 +40,36 @@ const revokeInput = z.strictObject({
 });
 
 /**
- * Without the trusted proxy, each registered client has its own bucket per
- * protocol step, and every unregistered id shares one small bucket: invented ids
- * cannot fill Better Auth's installation-wide cap, checked afterwards, that
- * registered clients use. The answer for an unknown id is Better Auth's own.
+ * A client id is public: it travels in authorization links. Nothing is counted
+ * or locked for a client because a request names it, or anyone could keep a real
+ * AI app from signing in or renewing its access. Unregistered ids share one
+ * small bucket without the trusted proxy; a registered client is returned so the
+ * caller can be authenticated first.
  */
-async function limitClient(
-  path: keyof typeof oauthClientBuckets,
-  clientId: string | null | undefined,
-) {
-  if (!visitorLimits.perTarget) return;
+async function registeredClient(clientId: string | null | undefined) {
   const [client] = clientId
     ? await db
-        .select({ disabled: oauthClient.disabled })
+        .select({ disabled: oauthClient.disabled, userId: oauthClient.userId })
         .from(oauthClient)
         .where(eq(oauthClient.clientId, clientId))
     : [];
-  if (client && client.disabled !== true)
-    await visitorLimits.byTarget(clientId!, [oauthClientBuckets[path]]);
-  else await visitorLimits.byInstallation(unknownOAuthClients);
+  if (client && client.disabled !== true) return client;
+  await visitorLimits.byInstallation(unknownOAuthClients);
+  return undefined;
+}
+
+/** One protocol step of a client whose caller has been authenticated. */
+async function countClient(
+  path: keyof typeof oauthClientBuckets,
+  clientId: string,
+) {
+  const bucket = oauthClientBuckets[path];
+  await services.limiter.consume(
+    bucket.scope,
+    clientId,
+    bucket.max,
+    bucket.window,
+  );
 }
 
 function problem(error = "invalid_request", status = 400) {
@@ -95,6 +107,9 @@ export async function oauthProtocolRequest(
       window: 60,
     });
     let forwarded: Request;
+    // The client this request is known to come from: its signed-in owner at
+    // authorization, the client itself at the token and revocation endpoints.
+    let authenticatedClient: string | undefined;
     if (path === "/oauth2/authorize" && request.method === "GET") {
       const params = url.searchParams;
       if (
@@ -109,7 +124,7 @@ export async function oauthProtocolRequest(
         (params.has("scope") && !params.get("scope")?.trim())
       )
         return problem();
-      await limitClient(path, params.get("client_id"));
+      const client = await registeredClient(params.get("client_id"));
       // An omitted scope uses Better Auth's registered client defaults. Never
       // replace an explicitly requested subset with more allowed actions.
       // Offer renewal even for clients that request only an application action.
@@ -124,6 +139,11 @@ export async function oauthProtocolRequest(
       // A changed browser/network must not reuse consent to bypass identity review.
       const actor = await getActor(headers);
       if (actor?.sessionContextChanged) params.set("prompt", "login consent");
+      // Only the owner's own session can be issued a code for this client.
+      if (client && actor && client.userId === actor.userId) {
+        authenticatedClient = params.get("client_id")!;
+        await countClient(path, authenticatedClient);
+      }
       forwarded = new Request(url, { headers });
     } else if (
       ["/oauth2/token", "/oauth2/revoke"].includes(path) &&
@@ -150,10 +170,24 @@ export async function oauthProtocolRequest(
         parsed.resource = automationResource;
       }
       // Clients authenticate with client_secret_post or none: the id is in the body.
-      await limitClient(
-        path === "/oauth2/token" ? path : "/oauth2/revoke",
-        parsed.client_id,
-      );
+      if (await registeredClient(parsed.client_id)) {
+        const caller = await auth.api.authenticateAutomationOAuthCaller({
+          body: {
+            client_id: parsed.client_id!,
+            client_secret: parsed.client_secret,
+            ...("grant_type" in parsed
+              ? { code: parsed.code, refresh_token: parsed.refresh_token }
+              : { token: parsed.token }),
+          },
+        });
+        if (caller.authenticated) {
+          authenticatedClient = parsed.client_id!;
+          await countClient(
+            path === "/oauth2/token" ? path : "/oauth2/revoke",
+            authenticatedClient,
+          );
+        }
+      }
       headers.delete("cookie");
       headers.delete("content-length");
       headers.set("content-type", "application/x-www-form-urlencoded");
@@ -179,11 +213,13 @@ export async function oauthProtocolRequest(
       }
       return response;
     };
-    // Serialize remembered-consent code issuance and token exchange with grant
-    // changes so revocation cannot race a new code or replacement token.
+    // Serialize remembered-consent code issuance and token exchange with that
+    // client's grant changes, so revocation cannot race a new code or replacement
+    // token. A request that has not proved it comes from the client can be issued
+    // neither, so it is answered without the lock and cannot hold it.
     const response =
-      path === "/oauth2/token" || path === "/oauth2/authorize"
-        ? await withOAuthGrantLock(db, exchange)
+      authenticatedClient && path !== "/oauth2/revoke"
+        ? await withOAuthGrantLock(db, authenticatedClient, exchange)
         : await exchange();
     const resultHeaders = new Headers(response.headers);
     if (path === "/oauth2/authorize" && resultHeaders.has("location")) {

@@ -36,6 +36,7 @@ export async function IntegrationPage({
       operations={operationCatalogue()}
       version={contractVersion}
       origin={new URL(config.APP_URL).origin}
+      owner={access.capabilities.includes("ownership.manage")}
     />
   );
 }
