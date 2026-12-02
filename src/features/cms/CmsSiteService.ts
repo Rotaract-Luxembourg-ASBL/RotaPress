@@ -535,6 +535,7 @@ export class CmsSiteService {
       navigation,
       footerText: settings.footerText,
       socialLinks: settings.socialLinks,
+      memberPortal: features?.member_portal ?? true,
       ...appearanceOf(settings),
     };
   }

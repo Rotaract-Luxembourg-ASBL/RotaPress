@@ -38,7 +38,10 @@ export function PublicSiteShell({
   eventAppearance?: { style: CSSProperties; palette: string };
 }) {
   return (
-    <PublicAccountProvider preview={preview}>
+    <PublicAccountProvider
+      preview={preview}
+      memberPortal={site.memberPortal !== false}
+    >
       <SitePartProvider
         value={{ clubName: club?.name ?? "Your club", club, site }}
       >

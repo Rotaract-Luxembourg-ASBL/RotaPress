@@ -72,6 +72,14 @@ export function signInContext(
       title: "Sign in to your club account",
       continueLabel: "Continue to membership",
     };
+  if (returnTo === "/")
+    return {
+      context: "Your club account",
+      introductionHeading: "Take part in club life.",
+      description: "Sign in with your own account.",
+      title: "Sign in",
+      continueLabel: "Back to website",
+    };
   return {
     context: "Your club account",
     introductionHeading: "Take part in club life.",

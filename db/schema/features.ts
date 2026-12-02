@@ -18,7 +18,7 @@ export const clubFeature = club.table(
       .notNull()
       .references(() => organization.id),
     key: text("key", {
-      enum: ["forms", "events", "calendar", "projects"],
+      enum: ["forms", "events", "calendar", "projects", "member_portal"],
     }).notNull(),
     enabled: boolean("enabled").notNull(),
     version: integer("version").notNull(),
@@ -28,7 +28,7 @@ export const clubFeature = club.table(
     primaryKey({ columns: [t.organizationId, t.key] }),
     check(
       "feature_key",
-      sql`${t.key} in ('forms', 'events', 'calendar', 'projects')`,
+      sql`${t.key} in ('forms', 'events', 'calendar', 'projects', 'member_portal')`,
     ),
     check("feature_version", sql`${t.version} > 0`),
     check(

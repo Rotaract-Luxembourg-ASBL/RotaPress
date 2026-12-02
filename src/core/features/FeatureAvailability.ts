@@ -43,6 +43,9 @@ export class FeatureAvailability {
       events: states.some((s) => s.key === "events" && s.enabled),
       calendar: states.some((s) => s.key === "calendar" && s.enabled),
       projects: states.some((s) => s.key === "projects" && s.enabled),
+      member_portal: states.some(
+        (s) => s.key === "member_portal" && s.enabled,
+      ),
     };
   }
 
@@ -53,7 +56,13 @@ export class FeatureAvailability {
       .where(eq(installation.id, 1));
     return row?.id
       ? this.flags(row.id)
-      : { forms: false, events: false, calendar: false, projects: false };
+      : {
+          forms: false,
+          events: false,
+          calendar: false,
+          projects: false,
+          member_portal: false,
+        };
   }
 
   async enabled(

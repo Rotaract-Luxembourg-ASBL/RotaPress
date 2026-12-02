@@ -11,6 +11,7 @@ import { googleAuthJourney } from "./google-auth-journey";
 import { automationJourney } from "./automation-journey";
 import { apiSecurityJourney } from "./api-security-journey";
 import { adminHeaderJourney } from "./admin-header-journey";
+import { memberPortalOffJourney } from "./member-portal-off-journey";
 import { updateSettingsJourney } from "./updates-journey";
 import { backupSettingsJourney } from "./backups-journey";
 import { ownerRecoveryJourney } from "./recovery-journey";
@@ -144,7 +145,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
   page,
   browser,
 }) => {
-  test.setTimeout(270_000);
+  test.setTimeout(300_000);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await expect(
@@ -355,6 +356,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
     page.getByText("Membership updated.", { exact: false }),
   ).toBeVisible();
   await memberWorkspaceJourney(applicant);
+  await memberPortalOffJourney(page, applicant, browser, signIn);
   await apiSecurityJourney(page, applicant, browser);
   await page
     .getByRole("group", { name: "Membership views" })

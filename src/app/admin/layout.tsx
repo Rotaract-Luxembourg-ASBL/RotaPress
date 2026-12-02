@@ -24,7 +24,12 @@ export default async function AdminLayout({
     !(await services.authorization.optional(actor)) &&
     !(await services.events.hasAccess(actor))
   )
-    redirect("/membership");
+    // Without the member portal, the sign-in page tells them they have no staff access.
+    redirect(
+      (await services.authorization.features.installed()).member_portal
+        ? "/membership"
+        : "/sign-in?next=/admin",
+    );
   const club = await services.organization.publicIdentity();
   return (
     <AdminShell brand={club ? <PublishedClubBrand club={club} /> : null}>

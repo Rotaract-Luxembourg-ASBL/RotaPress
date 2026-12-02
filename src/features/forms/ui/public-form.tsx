@@ -12,6 +12,7 @@ import {
 } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import { Icon } from "@/ui/icon";
+import { useMemberPortal } from "@/ui/public-account-link";
 import { ErrorSummary, useAnswerErrors } from "./form-errors";
 import { PublicFields, visibleFields, type FormAnswers } from "./public-fields";
 import { isContentElement } from "../form_elements";
@@ -56,6 +57,7 @@ function Received({ message }: { message: string }) {
 }
 
 function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
+  const memberPortal = useMemberPortal();
   const [answers, setAnswers] = useState<FormAnswers>({});
   const idPrefix = useId();
   const validation = useAnswerErrors(form.definition.fields, answers);
@@ -202,9 +204,11 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
             <p>
               Your application is subject to human review. Sending this form
               does not grant staff access or automatically approve membership.{" "}
-              <Link href="/membership" className="text-link">
-                View membership status
-              </Link>
+              {memberPortal && (
+                <Link href="/membership" className="text-link">
+                  View membership status
+                </Link>
+              )}
             </p>
           ) : form.kind === "registration" ? (
             <Link href="/registrations" className="text-link">
