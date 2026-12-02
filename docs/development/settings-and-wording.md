@@ -2,7 +2,7 @@
 
 Club volunteers, not engineers, look after a RotaPress website. Settings must read
 like a club handbook: grouped by what the club wants to do, one place per setting,
-and technical detail folded away for the few who need it. This guide applies the
+and technical detail on a separate developer page for the few who need it. This guide applies the
 [product UX rules](product-ux.md) to Settings and connected apps.
 
 ## One Settings area
@@ -80,8 +80,9 @@ components in `src/ui/settings-widgets.tsx`, in this order:
    of two to four options, ordinary fields for text. Lists are rows with an
    icon, a title, short labelled chips and their own button.
 5. **Step progress** (a bar and named steps) while something runs.
-6. Folded sections for background ("What happens during an update",
-   "Technical details"), written as short ticked points or numbered steps.
+6. No FAQ-style explainers: no folded "How it works" or "Technical details"
+   sections and no tick-lists describing behaviour. Steps the person must carry
+   out (for example commands to paste at the hosting) may stay as numbered steps.
 
 The [product UX rules](product-ux.md#3-keep-screens-focused) set the limits on
 text: at most two short sentences together in the main flow.
@@ -92,8 +93,8 @@ text: at most two short sentences together in the main flow.
 
 - Write to the volunteer: "you", "your club". Short sentences, everyday verbs.
 - Say what happens, then what to do next: "Saved. Visitors see the change now."
-- One idea per help line. Put background and edge cases in a folded
-  **Technical details** section, not in the main text.
+- One short help line at most, only where a field would otherwise be
+  ambiguous. Background and edge cases belong in the guides, not on the screen.
 - Be calm about problems: say what went wrong, that nothing was lost, and the next
   step. Never blame the person.
 - Use the same word for the same thing on every screen (see the glossary).

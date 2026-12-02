@@ -15,11 +15,19 @@ Docker installations update with a new image instead ([Host your club](hosting.m
   public key that came with it, and refuses anything unsigned, changed, older
   than what you run, for another database engine or for another Node.js version.
 - **Who installs them.** A scheduled task (a second line in cPanel's Cron Jobs)
-  runs the updater every five minutes, separately from the website. Only the
-  updater can read the database account that changes tables; the website keeps
-  its restricted account, as during installation.
-- **What it does.** Every six hours the updater looks for a new version. When
-  one is available and automatic updates are on (the default), it:
+  runs the updater every minute, separately from the website. A run with nothing
+  to do ends at once, and a lock in `rotapress-data` keeps a run from starting
+  while another one (an update or a backup) is still working. Only the updater
+  can read the database account that changes tables; the website keeps its
+  restricted account, as during installation.
+- **Who checks.** **Check for updates** in Settings asks GitHub Releases right
+  away and shows the answer within seconds; opening **Settings → Updates** does
+  the same when the last check is over an hour old. The website verifies the
+  signature exactly like the updater, asks only the address named in the
+  installed version, and gives up after 10 seconds. Otherwise the updater looks
+  every hour.
+- **What it does.** When a new version is available and automatic updates are
+  on (the default), the updater:
   1. checks that the website answers and that there is enough free disk space;
   2. downloads the new version and checks its size and signed checksum;
   3. backs up the database, uploaded files and keys to `rotapress-data/backups`;
@@ -78,8 +86,14 @@ and for the owner the exact commands for your hosting account.
 - **Add them yourself.** Under **Add them yourself in cPanel** (open by default
   when RotaPress cannot change Cron Jobs, with the reason):
   1. In cPanel, open **Cron Jobs**.
-  2. Under **Add New Cron Job**, choose **Once Per Five Minutes (*/5 * * * *)**.
+  2. Under **Add New Cron Job**, choose the common setting shown with each
+     command: **Once Per Minute (* * * * *)** for the update task, **Once Per
+     Five Minutes (*/5 * * * *)** for the website's jobs.
   3. Paste the command and choose **Add New Cron Job**.
+
+An update task added earlier every five minutes keeps working; change it to
+**Once Per Minute** in Cron Jobs (**Edit** on its line) so **Update now** and
+backups start sooner.
 
 After five minutes, reload **Settings → Updates**: the box disappears once both
 tasks have run, and **Last checked** shows the result. Administrators see whether the
@@ -104,14 +118,17 @@ The club's owner and administrators see:
   available, with a link to its release notes;
 - **Last checked** (when, and what it found) and **Last update**, with what
   happened and whether the owner was emailed. If no check has run for more than
-  half a day, the page says when it last checked instead of "up to date";
+  three hours, the page says when it last checked instead of "up to date";
 - the progress of a running update (it refreshes on its own).
 
 Only the owner can change anything:
 
+- **Check for updates** asks GitHub Releases now and shows the answer on the page:
+  up to date, the version available, or why RotaPress could not check. Opening
+  the page checks by itself when the last check is over an hour old. A failed or
+  unsigned answer never shows a version.
 - **Update to … now** asks the update task to install the available version. It
-  starts within five minutes; you can leave the page. Without an available
-  version the button reads **Check for updates**.
+  starts within a minute; you can leave the page.
 - **Install new versions automatically** switches automatic updates on or off.
   When off, RotaPress still checks and shows new versions, and installs one only
   when you choose **Update now**. Each change is recorded in the audit log.
@@ -149,7 +166,7 @@ update to a release that keeps it in the database moves it, once:
    key and labelled **Set up during installation**, and reads it back. It is in use
    unless the owner had already chosen another account. The website then reads it
    only from the database.
-3. The next run of the update task (within five minutes) finds it saved, adds
+3. The next run of the update task (within a minute) finds it saved, adds
    nothing, and rewrites `rotapress.env` without the email lines (a new private
    file, mode 0600, replacing the old one in one step). Until then the running
    update task can still email the owners about this update.
@@ -191,7 +208,7 @@ Without the update task, or to install a version yourself:
 2. In File Manager, upload it to your **home folder** (the folder that contains
    `rotapress`) and choose **Extract**. It adds the version to
    `rotapress/releases` and points `rotapress/current.json` at it.
-3. Wait up to five minutes: the update task applies any database change (with a
+3. Wait a minute or two: the update task applies any database change (with a
    backup first) and makes the website run the new version.
 
 Some web servers, such as LiteSpeed on Krystal, keep the old version's process
@@ -229,11 +246,11 @@ File Manager and Setup Node.js App only:
 
    The website is back within about a minute, possibly still on the old version
    (LiteSpeed keeps the old process; the next step replaces it).
-4. In cPanel, open **Cron Jobs** and add the update task, **Once Per Five Minutes
-   (*/5 * * * *)**, with the [command above](#add-the-update-task) and your own
+4. In cPanel, open **Cron Jobs** and add the update task, **Once Per Minute
+   (* * * * *)**, with the [command above](#add-the-update-task) and your own
    account name in place of `cpuser`. The Node.js path is the one Setup Node.js
    App uses for Node 24, `/opt/alt/alt-nodejs24/root/usr/bin/node` on CloudLinux.
-5. Within five minutes, the update task applies any database change and ends
+5. Within a minute or two, the update task applies any database change and ends
    the old version's process, so the website runs the new version. Sign in and
    open **Settings → Updates**: it shows the installed version, and the
    "Set up the scheduled tasks" box is gone once both tasks have run.
@@ -248,7 +265,7 @@ version folder as its Application root (same settings and variables).
 Every change merged to `main` reaches the clubs on its own: once CI passes for
 it, the **Publish release** workflow builds the archive of that exact commit,
 signs `rotapress-mariadb-update.json` and publishes it on GitHub Releases with the
-archive and its `.sha256`. Installations check within six hours. Versions are
+archive and its `.sha256`. Installations check within an hour. Versions are
 numbered automatically: the major and minor version from `package.json`, then
 the number of commits on `main` (for example `0.1.214`, then `0.1.215`). Raise
 the minor version in `package.json` (for example to `0.2.0`) only to mark a
@@ -281,7 +298,7 @@ published. The private key never enters the repository, and it reaches GitHub
 only as a secret. To review each publication before it goes out, add yourself as
 a required reviewer of the `release` environment (Settings → Environments).
 
-**When something goes wrong.** A bad change reaches clubs within six hours.
+**When something goes wrong.** A bad change reaches clubs within an hour.
 Installations back up before each update and go back to the previous version
 when the new one does not start, unless its database changes already ran. Fix
 forward: merge the correction, which is published as the next version. A
@@ -309,6 +326,7 @@ Installations that updated to it trust both; then replace the secret
 - Proven on `dev.rotaract.lu` (Krystal): the move to the application folder, the
   update task in Cron Jobs, switching versions on LiteSpeed, and an update to the
   first signed release (0.1.39) through **Update now**, with backup, website check
-  and owner email. Not yet proven: an update started by the six-hour schedule
-  alone, and one with database changes
+  and owner email. Not yet proven: an update started by the hourly schedule
+  alone, an update task running every minute on Krystal, and one with database
+  changes
   ([portable hosting plan](../development/portable-hosting.md)).

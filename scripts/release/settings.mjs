@@ -5,9 +5,6 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
@@ -15,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { jobsCommand } from "./crontab.mjs";
 import { layoutOf } from "./layout.mjs";
+import { writePrivate } from "./private_file.mjs";
 
 /*
  * Private settings of a prebuilt release on shared Node hosting. The data folder
@@ -92,18 +90,7 @@ export function ensurePrivateDirectory(directory) {
   chmodSync(directory, 0o700);
 }
 
-/** Atomically writes a private file (temporary file, then rename). */
-export function writePrivate(path, content) {
-  const temporary = `${path}.${randomBytes(6).toString("hex")}.tmp`;
-  writeFileSync(temporary, content, { mode: 0o600, flag: "wx" });
-  try {
-    renameSync(temporary, path);
-  } catch (error) {
-    unlinkSync(temporary);
-    throw error;
-  }
-  chmodSync(path, 0o600);
-}
+export { writePrivate };
 
 /** Settings text that Node's env parser reads back exactly. */
 export function envText(values) {

@@ -135,11 +135,7 @@ function SourceLumaSyncPanel({
       >
         <div>
           <h2>Luma guest reconciliation</h2>
-          <p>
-            Keep a private, read-only copy of provider guest records for this
-            booking source. Switch sources above to review their own records and
-            history.
-          </p>
+          <p>A private, read-only copy of this source's guest records.</p>
         </div>
         {error && (
           <Notice>
@@ -405,8 +401,8 @@ function SourceLumaSyncPanel({
               <summary>Details</summary>
               <p>
                 It runs in the background and tries again for a short while if
-                Luma is busy. You can cancel it before it finishes. Changing
-                the event, registration or Luma settings cancels it.
+                Luma is busy. You can cancel it before it finishes. Changing the
+                event, registration or Luma settings cancels it.
                 {data.mode === "fixture" &&
                   " This installation uses a local test server, not Luma."}
               </p>
@@ -452,10 +448,7 @@ function SourceLumaSyncPanel({
           {selectedSource && (
             <p className="break-words">{selectedSource.url}</p>
           )}
-          <p className="field-help">
-            Each source has its own API link, guest records and import history.
-            Additional sources are configured in Packages.
-          </p>
+          <p className="field-help">Add more sources in Packages.</p>
         </section>
       )}
       {content}

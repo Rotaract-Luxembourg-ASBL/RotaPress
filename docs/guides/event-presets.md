@@ -6,19 +6,21 @@ is independent of the club website's design and shared header/footer.
 
 ## Create from a reviewed starting copy
 
-Open `/admin/events`, choose **New event**, and enter the new
-event's details and responsible manager. **Starting setup** offers three small
-presets or an existing event the creator can edit. For a preset, select only the
-features needed; deselect them all for a details-only draft. Required dependencies
-are selected together and checked by the server.
+Open `/admin/events`, choose **New event**, and enter the name, start time and
+venue on one screen. **Start from** offers three small presets or **Copy an
+event**, which searches the events the creator can edit. A preset shows its
+**Tools** as switches: keep only the ones needed, or switch them all off for a
+details-only draft. Required dependencies are selected together and checked by
+the server. **More options** holds the description, who can see the event once
+published, the responsible manager and the time zone.
 
-| Starting copy                        | Features after explicit confirmation                        | Initial content                                                        |
-| ------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Details only (deselect all features) | None                                                        | No pages or forms                                                      |
-| Simple event                         | Website                                                     | Website draft                                                          |
-| Networking                           | Website, Forms, Registration                                | Website draft and free registration form                               |
-| Fundraiser                           | Website, Gallery, Sponsors, Forms                           | Three page drafts and an enquiry form                                  |
-| Existing event                       | Its reviewed enabled, disabled and suspended feature states | Saved page variants, form definitions, package drafts and prize drafts |
+| Starting point               | Tools switched on                                           | Initial content                                                        |
+| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Details only (all tools off) | None                                                        | No pages or forms                                                      |
+| Simple event                 | Event page                                                  | Website draft                                                          |
+| Networking                   | Event page, Forms, Registration                             | Website draft and free registration form                               |
+| Fundraiser                   | Event page, Photo gallery, Sponsors, Forms                  | Three page drafts and an enquiry form                                  |
+| Copy an event                | Its reviewed enabled, disabled and suspended feature states | Saved page variants, form definitions, package drafts and prize drafts |
 
 Fundraiser's default selection does not activate payments, prizes or draws. These presets are event
 configuration choices, separate from visual themes. They are editable starting
@@ -31,12 +33,15 @@ without Registration places the generated enquiry form instead. Forms remain
 unpublished, and registration stays closed until configured. The page builder
 can add, edit, reorder, hide or remove these sections later.
 
-**Review event setup** shows the feature states, pages, forms, package/prize drafts and registration
-configuration without writing a draft. Check the activation confirmation before
-creating. A changed source or changed configuration invalidates this review and
-requires another review. A retry of the same confirmed creation returns the same
-event. Creation of the event, manager assignment, features, content and registration
-settings is one transaction; a failure leaves no partial event.
+The screen names what is created before anything is written: the tools that are
+switched on, and for a copy also the number of pages, forms, packages and prizes
+that come along. A copy's tools are shown ticked and cannot be changed there.
+**Create event** creates the draft from what the screen showed, in the same step.
+If the copied event changed after it was shown, nothing is created: the screen
+says so and shows the copy as it is now. Trying the same event again after a
+failure returns the same event, never a second one. Creation of the event,
+manager assignment, features, content and registration settings is one
+transaction; a failure leaves no partial event.
 
 Only club owners/administrators with `events.create` can create. The responsible
 manager must be a currently approved member. The server checks current authority

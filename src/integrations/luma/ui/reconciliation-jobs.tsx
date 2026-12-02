@@ -48,8 +48,8 @@ export function ReconciliationJobs({
       <div>
         <h3>Reconciliation requests</h3>
         <p>
-          You can leave this page while a request runs. Signing out or losing
-          event access cancels work that has not completed.
+          You can leave this page. Signing out or losing event access cancels
+          it.
         </p>
       </div>
       <ul className="content-rows">

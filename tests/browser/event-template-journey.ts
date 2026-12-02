@@ -15,6 +15,12 @@ export async function eventTemplateJourney(
   const anonymous = await browser.newContext();
   const visitor = await anonymous.newPage();
   const eventStart = futureDateTime(45);
+  const startingPoints: Record<string, RegExp> = {
+    simple: /^Simple event/,
+    networking: /^Networking/,
+    fundraiser: /^Fundraiser/,
+    copy: /^Copy an event/,
+  };
   async function create(
     title: string,
     selection: string,
@@ -23,102 +29,118 @@ export async function eventTemplateJourney(
   ) {
     await owner.goto("/admin/events");
     await owner.getByRole("button", { name: "New event", exact: true }).click();
-    const dialog = owner.getByRole("dialog", { name: "New event draft" });
+    const dialog = owner.getByRole("dialog", {
+      name: "New event",
+      exact: true,
+    });
+    const submit = dialog.getByRole("button", {
+      name: "Create event",
+      exact: true,
+    });
+    const name = dialog.getByLabel("Event name", { exact: true });
+    const start = dialog.getByLabel("Start time", { exact: true });
+    const end = dialog.getByLabel("End time (optional)", { exact: true });
+    const copy = selection.startsWith("copy:");
+    const startingPoint = dialog.getByRole("radio", {
+      name: startingPoints[copy ? "copy" : selection],
+    });
     if (screenshots) {
-      await dialog.getByRole("button", { name: "Next", exact: true }).click();
+      // One screen: every problem is named beside its field and nothing is created.
+      await submit.click();
       await expect(
-        dialog.getByRole("heading", { name: "Basics", exact: true }),
+        dialog.getByText("Give the event a name.", { exact: true }),
       ).toBeVisible();
-    }
-    await dialog.getByLabel("Event name", { exact: true }).fill(title);
-    if (screenshots) {
-      for (const [device, width] of [
-        ["desktop", 1440],
-        ["phone", 390],
-      ] as const) {
-        await owner.setViewportSize({ width, height: 1000 });
-        expect(
-          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
-        ).toBe(true);
-        await dialog.screenshot({
-          path: `.local/event-create-basics-${device}.png`,
-        });
-      }
-    }
-    await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    if (screenshots) {
-      await dialog.getByRole("button", { name: "Next", exact: true }).click();
       await expect(
-        dialog.getByRole("heading", {
-          name: "Schedule & location",
-          exact: true,
-        }),
+        dialog.getByText("Choose when it starts.", { exact: true }),
       ).toBeVisible();
+      await expect(name).toBeFocused();
     }
-    await dialog.getByLabel("Start time", { exact: true }).fill(eventStart);
+    await name.fill(title);
+    await startingPoint.check();
+    await start.fill(eventStart);
     if (screenshots) {
-      await dialog
-        .getByLabel("End time (optional)", { exact: true })
-        .fill(eventStart.replace("T18:00", "T17:00"));
-      await dialog.getByRole("button", { name: "Next", exact: true }).click();
+      await end.fill(eventStart.replace("T18:00", "T17:00"));
+      await submit.click();
       await expect(
         dialog.getByText("The end must be after the start.", { exact: true }),
       ).toBeVisible();
-      await dialog.getByLabel("End time (optional)", { exact: true }).fill("");
+      await end.fill("");
+      // A refused attempt keeps what was typed and chosen.
+      await expect(name).toHaveValue(title);
+      await expect(start).toHaveValue(eventStart);
+      await expect(startingPoint).toBeChecked();
     }
-    await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    await dialog
-      .getByRole("combobox", { name: "Starting setup", exact: true })
-      .selectOption(selection.startsWith("copy:") ? "copy:" : selection);
-    if (selection.startsWith("copy:")) {
-      const source = await owner.request
-        .get(`/api/admin/events/${selection.slice(5)}`)
-        .then((response) => response.json());
+    if (copy) {
+      const copiedFrom = selection.slice(5);
+      const read = () =>
+        owner.request
+          .get(`/api/admin/events/${copiedFrom}`)
+          .then((response) => response.json());
+      const source = await read();
       await dialog.getByLabel("Find an event to copy").fill(source.title);
       await dialog
         .getByRole("radio", { name: source.title, exact: true })
         .check();
-    }
-    if (screenshots) {
-      await dialog.getByRole("button", { name: "Back", exact: true }).click();
-      await expect(
-        dialog.getByLabel("Start time", { exact: true }),
-      ).toHaveValue(eventStart);
-      await dialog.getByRole("button", { name: "Back", exact: true }).click();
-      await expect(
-        dialog.getByLabel("Event name", { exact: true }),
-      ).toHaveValue(title);
-      await dialog.getByRole("button", { name: "Next", exact: true }).click();
-      await dialog.getByRole("button", { name: "Next", exact: true }).click();
-      await expect(
-        dialog.getByRole("combobox", { name: "Starting setup", exact: true }),
-      ).toHaveValue(selection);
-      for (const [device, width] of [
-        ["desktop", 1440],
-        ["phone", 390],
-      ] as const) {
-        await owner.setViewportSize({ width, height: 1000 });
-        expect(
-          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
-        ).toBe(true);
-        await dialog.screenshot({
-          path: `.local/event-create-setup-${device}.png`,
+      // A copy names the tools it switches on; they are not a choice here.
+      const copiedTools = dialog.getByRole("group", {
+        name: "Tools it switches on",
+        exact: true,
+      });
+      for (const tool of ["Event page", "Registration"]) {
+        const chip = copiedTools.getByRole("checkbox", {
+          name: tool,
+          exact: true,
         });
+        await expect(chip).toBeChecked();
+        await expect(chip).toBeDisabled();
       }
+      // The source changes after its preview: the old review creates nothing.
+      const saveVenue = async (venue: string) =>
+        owner.request.patch(`/api/admin/events/${copiedFrom}`, {
+          headers: { origin },
+          data: {
+            title: source.title,
+            description: source.description,
+            startsAt: source.startsAt,
+            endsAt: source.endsAt,
+            timezone: source.timezone,
+            venue,
+            visibility: source.visibility,
+            expectedVersion: (await read()).version,
+          },
+        });
+      const changed = dialog.getByText(
+        "The event you are copying has changed. Check what is copied, then create it.",
+        { exact: true },
+      );
+      const registrationChip = copiedTools.getByRole("checkbox", {
+        name: "Registration",
+        exact: true,
+      });
+      expect((await saveVenue(`${source.venue} (moved)`)).ok()).toBe(true);
+      await submit.click();
+      await expect(changed).toBeVisible();
+      // The refreshed preview is on screen before the person creates it.
+      await expect(registrationChip).toBeChecked();
+      // Editing the new event's details afterwards does not hide a second change.
+      await dialog.getByLabel("Venue", { exact: true }).fill("Synthetic hall");
+      await expect(changed).toBeHidden();
+      expect((await saveVenue(source.venue)).ok()).toBe(true);
+      await submit.click();
+      await expect(changed).toBeVisible();
+      await expect(registrationChip).toBeChecked();
+    } else if (selection === "networking") {
+      // The starting point shows the tools it switches on before anything exists.
+      for (const tool of ["Event page", "Registration"])
+        await expect(
+          dialog.getByRole("checkbox", { name: tool, exact: true }),
+        ).toBeChecked();
+      await expect(
+        dialog.getByRole("checkbox", { name: "Prizes", exact: true }),
+      ).not.toBeChecked();
     }
-    await dialog
-      .getByRole("button", { name: "Review event setup", exact: true })
-      .click();
-    await expect(
-      dialog.getByRole("heading", { name: "Review event setup" }),
-    ).toBeVisible();
-    const confirm = dialog.getByRole("button", {
-      name: "Confirm features and create draft",
-      exact: true,
-    });
-    await expect(confirm).toBeDisabled();
     const events = (await owner.request
-      .get("/api/admin/events")
+      .get(`/api/admin/events?search=${encodeURIComponent(title)}`)
       .then((r) => r.json())) as { events: { title: string }[] };
     expect(events.events.some((e) => e.title === title)).toBe(false);
     if (screenshots) {
@@ -132,17 +154,11 @@ export async function eventTemplateJourney(
           await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
         await dialog.screenshot({
-          path: `.local/event-template-${device}.png`,
+          path: `.local/event-create-${device}.png`,
         });
       }
     }
-    await dialog
-      .getByRole("checkbox", {
-        name: "Enable the listed features and create this private draft.",
-        exact: true,
-      })
-      .check();
-    await confirm.click();
+    await submit.click();
     await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
     const id = new URL(owner.url()).pathname.split("/").at(-1)!;
     expect(
