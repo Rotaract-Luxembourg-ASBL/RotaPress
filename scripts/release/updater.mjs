@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { applyMariaDbMigrations } from "../mariadb/migrations.mjs";
 import { createBackup } from "./backup.mjs";
 import { layoutOf, pointTo, readCurrent, releaseManifest, requestRestart } from "./layout.mjs";
 import { readSettings } from "./settings.mjs";
+import { checkFailed, checkFeed, localRefusal } from "./update_check.mjs";
 import { downloadVerified, fetchText, FeedUnavailable, updateFeed } from "./update_feed.mjs";
-import { decideUpdate, readTrustedKeys, UpdateRefused, verifyManifest } from "./update_manifest.mjs";
+import { readTrustedKeys, UpdateRefused } from "./update_manifest.mjs";
 import { importEmailSettings, moveEmailSettings } from "./email_import.mjs";
 import { notifyOwners } from "./update_notify.mjs";
 import { acquireUpdateLock, readUpdateSettings, takeRequest, writeStatus } from "./update_state.mjs";
@@ -18,8 +20,9 @@ import * as steps from "./update_steps.mjs";
  * command reads the installer account. Each run:
  *   1. finishes the running release's database update (a manual upload, or an
  *      update interrupted after it changed the database);
- *   2. every six hours, or when the owner asked, reads the signed manifest of the
- *      latest release and refuses other engines, older versions and changed history;
+ *   2. every hour, or when the owner asked, reads the signed manifest of the
+ *      latest release and refuses other engines, older versions and changed history
+ *      (update_check.mjs, shared with the website's Check for updates);
  *   3. when automatic updates are on or the owner chose Update now: checks the
  *      website and disk space, downloads and verifies the archive, unpacks it and
  *      runs the new release's activation (backup, migrations, switch, restart),
@@ -28,7 +31,7 @@ import * as steps from "./update_steps.mjs";
  *   4. records the result for the administration and emails the owners.
  */
 
-const checkEveryMs = 6 * 60 * 60_000;
+const checkEveryMs = 60 * 60_000;
 const retryFailedAfterMs = 24 * 60 * 60_000;
 const retryStoppedAfterMs = 15 * 60_000;
 
@@ -52,7 +55,7 @@ function dependencies(deps = {}) {
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     fetchFn: fetch,
     // Every feed, including a rehearsal one, is verified with the keys shipped in this release.
-    keys: readTrustedKeys(),
+    keys: readTrustedKeys(fileURLToPath(new URL("./update-keys.json", import.meta.url))),
     feedOverride,
     healthOrigin: loopback(env.ROTAPRESS_UPDATE_HEALTH_ORIGIN ?? ""),
     // How long a restarted release may take to answer; shorter only in loopback rehearsals.
@@ -152,6 +155,8 @@ async function check({ o, lock, files, releaseRoot, forced }) {
     layout: layout.stable ? "stable" : "single",
     signing: o.keys.size > 0,
     feed: feed?.source ?? null,
+    // The website judges a release's Node.js range with the task's version, not its own.
+    node: o.nodeVersion,
   });
   if (!existsSync(files.runtime) || !existsSync(files.migrator))
     return { outcome: "not-installed", message: "RotaPress is not installed in this data folder yet." };
@@ -161,8 +166,12 @@ async function check({ o, lock, files, releaseRoot, forced }) {
     migratorUrl: readSettings(files.migrator).MIGRATION_DATABASE_URL };
   if (request) status = writeStatus(files, { lastRequest: { action: request.action, takenAt: at() } });
   c.status = status;
+  // Most runs, once a minute, end here after reading only local files.
+  if (quiet(c, request)) return { outcome: "idle", message: "Nothing to do until the next check." };
 
   const position = databasePosition(await o.appliedTags(runtime.DATABASE_URL).catch(() => null), current);
+  if (status.database?.release !== current.name || status.database?.position !== position)
+    c.status = status = writeStatus(files, { database: { release: current.name, position } });
   if (position === "behind") return finishDatabase(c);
   // A website process still runs another release (a manual upload, a move to the
   // application folder, a rollback): LiteSpeed ignores tmp/restart.txt, so end it.
@@ -176,44 +185,55 @@ async function check({ o, lock, files, releaseRoot, forced }) {
   }
   // Decided here without asking the feed, so it never postpones the first real
   // check once the cause is fixed (a trusted key, the application folder).
-  const refuse = (message) => checked(c, "refused", message, true);
-  if (!layout.stable)
-    return refuse("Automatic updates need the RotaPress application folder. Follow “Move to automatic updates” in the automatic updates guide.");
-  if (!feed) return refuse("This release does not say where updates are published.");
-  if (!o.keys.size) return refuse("This release has no update signing key yet. Automatic updates start with a release that includes one.");
+  const refusal = localRefusal({ stable: layout.stable, feed, keys: o.keys });
+  if (refusal) return checked(c, "refused", refusal, true);
 
   const now = o.now().getTime();
   // The database is ahead of this release: an update stopped after its migrations.
   const recovering = position === "ahead" && !(now < Date.parse(status.retryAt ?? ""));
   if (position === "ahead" && !recovering)
     return { outcome: "waiting", message: "Waiting to try the stopped update again." };
-  const lastFeedCheck = status.lastCheck?.local ? Number.NaN : Date.parse(status.lastCheck?.at ?? "");
+  // The website's Check for updates found a version while automatic updates are
+  // on: look again now and install it, rather than at the next hourly check. The
+  // updater's own check replaces that record, so this happens once per find.
+  const websiteFound = status.lastCheck?.source === "website" && status.lastCheck.outcome === "available" &&
+    readUpdateSettings(files).automatic;
+  const lastFeedCheck = status.lastCheck?.local || websiteFound ? Number.NaN : Date.parse(status.lastCheck?.at ?? "");
   if (!request && !recovering && now - lastFeedCheck < checkEveryMs)
     return { outcome: "idle", message: "Nothing to do until the next check." };
-  let manifest;
-  let decision;
-  try {
-    manifest = verifyManifest(await fetchText(feed, feed.manifestUrl, { fetchFn: o.fetchFn }), o.keys);
-    decision = decideUpdate(current, manifest, o.nodeVersion);
-  } catch (error) {
-    if (!(error instanceof UpdateRefused || error instanceof FeedUnavailable)) throw error;
-    return checked(c, error instanceof UpdateRefused ? "refused" : "failed", error.message);
-  }
-  const notesUrl = feed.source.startsWith("github.com/") ? `https://${feed.source}/releases/tag/${manifest.tag}` : null;
-  c.status = writeStatus(files, {
-    lastCheck: { at: at(), outcome: decision.install ? "available" : "current", message: decision.message },
-    available: decision.install ? { version: manifest.version, publishedAt: manifest.publishedAt, notesUrl } : null,
-  });
-  if (!decision.install) return { outcome: "current", message: decision.message };
+  const found = await checkFeed({ current, feed, keys: o.keys, at, nodeVersion: o.nodeVersion, fetchFn: o.fetchFn });
+  c.status = writeStatus(files, found.change);
+  if (found.outcome === "failed" || found.outcome === "refused")
+    return { outcome: found.outcome === "refused" ? "refused" : "check-failed", message: found.message };
+  if (found.outcome === "current") return { outcome: "current", message: found.message };
+  const { manifest, notesUrl } = found;
   const hold = c.status.hold;
   const held = hold?.version === manifest.version && (hold.until === null || now < Date.parse(hold.until));
   if (!(request?.action === "update" || recovering || (readUpdateSettings(files).automatic && !held)))
-    return { outcome: "available", message: held ? `RotaPress ${manifest.version} failed earlier; choose Update now to try it again.` : decision.message };
+    return { outcome: "available", message: held ? `RotaPress ${manifest.version} failed earlier; choose Update now to try it again.` : found.message };
   return install(c, manifest, notesUrl, recovering);
 }
 
+/**
+ * Whether this run can end without the database or a process scan: nothing was
+ * asked, no update is running, stopped or being watched, an earlier run found this
+ * release's database current, the website last started this release, and the last
+ * check is under an hour old (or cannot happen here). A manual upload, a request or
+ * the hourly check makes the run a full one.
+ */
+function quiet({ o, files, current, layout, feed, status }, request) {
+  if (request || status.running || status.watch || status.retryAt) return false;
+  if (status.database?.release !== current.name || status.database.position !== "current") return false;
+  if (layout.stable && steps.runningWebsite(files)?.release !== current.name) return false;
+  if (localRefusal({ stable: layout.stable, feed, keys: o.keys })) return status.lastCheck?.local === true;
+  const check = status.lastCheck;
+  if (!check || check.local) return false;
+  if (check.source === "website" && check.outcome === "available" && readUpdateSettings(files).automatic) return false;
+  return o.now().getTime() - Date.parse(check.at ?? "") < checkEveryMs;
+}
+
 function checked(c, outcome, message, local = false) {
-  writeStatus(c.files, { lastCheck: { at: c.at(), outcome, message, ...(local ? { local: true } : {}) }, available: null });
+  writeStatus(c.files, checkFailed(c.at(), outcome, message, local ? { local: true } : {}));
   return { outcome: outcome === "refused" ? "refused" : "check-failed", message };
 }
 

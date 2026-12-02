@@ -218,7 +218,7 @@ try {
   const crontabAfter = crontab.read()?.toString() ?? "";
   check(crontabAfter.startsWith(existingCrontab) && crontabAfter.includes(`# BEGIN RotaPress scheduled tasks for ${data}`) &&
     (crontabAfter.match(/cron\.curl/gu) ?? []).length === 1 &&
-    crontabAfter.includes(`*/5 * * * * "${process.execPath}" "${join(site, "rotapress.mjs")}" update --scheduled --data "${data}"`),
+    crontabAfter.includes(`* * * * * "${process.execPath}" "${join(site, "rotapress.mjs")}" update --scheduled --data "${data}"`),
   "installer adds both scheduled tasks after the owner's consent, once, keeping every other line");
   const settings = parseEnv(readFileSync(join(data, "rotapress.env"), "utf8"));
   const runtimeUrl = new URL(settings.DATABASE_URL);
