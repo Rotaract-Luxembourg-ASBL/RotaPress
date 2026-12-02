@@ -8,11 +8,14 @@ import { request, errorMessage, useResource } from "@/ui/api";
 import { useCollectionLocation } from "@/ui/collection-location";
 import { ContentStatus } from "@/ui/content-status";
 import { Loading, Notice } from "@/ui/primitives";
+import { findRowPage, groupOf } from "./page-tree-locate";
 
 type Destination = {
   parentId: string | null;
   before: PageRow | null;
   label: string;
+  /** The page chosen with "Inside, at end"; it is shown expanded after the move. */
+  inside?: PageRow;
 };
 type TreeState = {
   locale: CmsLocale;
@@ -101,10 +104,15 @@ export function PageTreeWorkspace({
       setMessage(
         `“${moving.title}” moved ${destination.label}. Page addresses are unchanged.`,
       );
-      if (destination.parentId) {
-        const nextExpanded = new Set(expanded).add(destination.parentId);
-        location.change({ treeOpen: [...nextExpanded].join(",") }, false);
-      }
+      const nextExpanded = new Set(expanded);
+      if (destination.parentId) nextExpanded.add(destination.parentId);
+      location.change(
+        {
+          treeOpen: [...nextExpanded].join(","),
+          treePages: await pagesShowing(destination, moving),
+        },
+        false,
+      );
       setMoving(undefined);
       setDestination(undefined);
       setRevision((value) => value + 1);
@@ -113,6 +121,37 @@ export function PageTreeWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+  /**
+   * Rows shift when a page leaves or joins a group, so the parent it moved into
+   * (or the page itself, placed before another) can now be on a neighbouring
+   * page of its group. Turn that group to the page that shows it.
+   */
+  async function pagesShowing(target: Destination, row: PageRow) {
+    const spot = target.inside
+      ? { id: target.inside.id, group: groupOf(target.inside) }
+      : target.before
+        ? { id: row.id, group: groupOf(target.before) }
+        : undefined;
+    const nextPages = new Map(pages);
+    if (spot) {
+      const found = await findRowPage(
+        async (page) => {
+          const result = await request<PageCollection>(
+            query(locale, { parentId: spot.group, page: String(page) }),
+          );
+          return {
+            ids: result.items.map((item) => item.id),
+            pages: Math.max(1, Math.ceil(result.total / result.pageSize)),
+          };
+        },
+        spot.id,
+        pages.get(spot.group) ?? 1,
+      ).catch(() => undefined);
+      if (found === 1) nextPages.delete(spot.group);
+      else if (found) nextPages.set(spot.group, found);
+    }
+    return [...nextPages].map(([key, value]) => `${key}:${value}`).join(",");
   }
   async function refreshChoice() {
     if (!moving || busy) return;
@@ -343,6 +382,7 @@ function PageSiblingGroup({
                 parentId: row.id,
                 before: null,
                 label: `inside “${row.title}”, at the end`,
+                inside: row,
               };
               return (
                 <li key={row.id}>
