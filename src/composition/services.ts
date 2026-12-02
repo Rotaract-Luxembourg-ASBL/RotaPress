@@ -9,6 +9,7 @@ import { CalendarFeedClient } from "@/features/calendar/providers/CalendarFeedCl
 import { MemberAccountService } from "@/features/members/MemberAccountService";
 import { DomainService } from "@/core/organization/DomainService";
 import { UpdateService } from "@/core/installation/UpdateService";
+import { UpdateCheck } from "@/infrastructure/hosting/update_check";
 import { UpdateFiles } from "@/infrastructure/hosting/update_files";
 import { ScheduledTaskService } from "@/core/installation/ScheduledTaskService";
 import { HostingSchedule } from "@/infrastructure/hosting/hosting_schedule";
@@ -228,6 +229,12 @@ const updateFiles =
   config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
     ? new UpdateFiles(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT)
     : null;
+const updateCheck =
+  config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
+    ? new UpdateCheck(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT, {
+        feedOverride: config.ROTAPRESS_UPDATE_FEED,
+      })
+    : null;
 const calendarReader = new CalendarReader(db, () =>
   eventWebsite.publicList("en"),
 );
@@ -271,7 +278,14 @@ export const services = {
   domains: new DomainService(db, authorization, config.APP_URL),
   // Automatic updates and backups from Settings exist only for prebuilt releases
   // on shared Node hosting; Docker keeps its own documented backup.
-  updates: new UpdateService(db, authorization, updateFiles),
+  updates: new UpdateService(
+    db,
+    authorization,
+    updateFiles,
+    undefined,
+    undefined,
+    updateCheck,
+  ),
   scheduledTasks: new ScheduledTaskService(
     db,
     authorization,

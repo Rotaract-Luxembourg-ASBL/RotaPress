@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { startLumaFixture } from "../tests/browser/luma-provider-fixture.mjs";
 import { crontabStandIn } from "../tests/release/crontab-stand-in.mjs";
+import { startSmokeUpdateFeed } from "../tests/release/smoke-update-feed.mjs";
 import { smokePort, smokeOrigin } from "./smoke_origin.mjs";
 import { compose } from "./local_common.mjs";
 
@@ -37,7 +38,11 @@ rmSync(updates, { recursive: true, force: true });
 mkdirSync(releaseRoot, { recursive: true });
 mkdirSync(join(updates, "rotapress-data"), { mode: 0o700 });
 writeFileSync(join(updates, "rotapress", "current.json"), `${JSON.stringify({ release: releaseName })}\n`);
-writeFileSync(join(releaseRoot, "RELEASE.json"), `${JSON.stringify({ name: releaseName, version: "0.1.0" })}\n`);
+const commit = "0123456789ab".padEnd(40, "0");
+writeFileSync(join(releaseRoot, "RELEASE.json"), `${JSON.stringify({ name: releaseName, version: "0.1.0", commit,
+  engine: "mariadb", migrations: [], updates: { repository: "example/rotapress" } })}\n`);
+// Check for updates asks a signed loopback stand-in for GitHub Releases.
+const releaseFeed = await startSmokeUpdateFeed({ updates, releaseRoot, commit });
 // Settings → Updates adds the scheduled tasks to a stand-in crontab, never a real one.
 const crontab = crontabStandIn(join(updates, "crontab"), {
   content: 'MAILTO=""\n15 3 * * * /usr/local/bin/other-task\n',
@@ -79,6 +84,7 @@ const child = spawn(
       LUMA_FIXTURE_ORIGIN: fixture.origin,
       ROTAPRESS_RELEASE_ROOT: releaseRoot,
       ROTAPRESS_DATA_DIR: join(updates, "rotapress-data"),
+      ROTAPRESS_UPDATE_FEED: releaseFeed.url,
       ROTAPRESS_CRONTAB: crontab.command,
       NEXT_TELEMETRY_DISABLED: "1",
     },
@@ -88,5 +94,6 @@ for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => child.kill(signal));
 child.on("exit", (code) => {
   fixture.close();
+  void releaseFeed.close();
   process.exitCode = code ?? 1;
 });
