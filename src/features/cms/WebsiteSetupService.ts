@@ -409,7 +409,7 @@ export class WebsiteSetupService {
         if (!item.publishedRevisionId)
           throw new DomainError(
             "NAVIGATION_NOT_PUBLISHED",
-            `Publish “${item.title}” first, or choose Entire website.`,
+            `Publish “${item.title}” first, or publish the whole website.`,
             422,
           );
         if (

@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import type { PageRow } from "../cms_workspace_schemas";
-import { Dialog } from "@/ui/dialog";
-import { Notice } from "@/ui/primitives";
+import { ConfirmDialog } from "@/ui/dialog";
 import { pageAddress, type PageAction } from "./page-collection-row";
 
 export const pageActionLabels: Record<PageAction, string> = {
@@ -45,65 +44,51 @@ export function PageActionReview({
   const label = pageActionLabels[action];
   const address = single && pageAddress(single);
   return (
-    <Dialog
+    <ConfirmDialog
       title={
         single
           ? `${single.publishedRevisionId && action === "publish" ? "Publish changes" : label}?`
-          : `${label} ${items.length} ${noun}`
+          : `${label} ${items.length} ${noun}?`
       }
-      onClose={onCancel}
-      canClose={() => !busy}
-    >
-      <div className="page-action-review">
-        {problem && (
-          <Notice>
+      item={single?.title}
+      detail={address}
+      line={consequence[action]}
+      confirmLabel={label}
+      busy={busy}
+      problem={
+        problem && (
+          <>
             {problem}{" "}
-            <button type="button" onClick={onReset}>
+            <button type="button" className="inline-button" onClick={onReset}>
               Clear selection and refresh
             </button>
-          </Notice>
-        )}
-        {single ? (
-          <p className="page-review-subject">
-            <strong>{single.title}</strong>
-            {address && <span>{address}</span>}
-          </p>
-        ) : (
-          <ul className="page-review-list">
-            {items.map((row) => (
-              <li key={row.id}>
-                {row.title} · {row.locale.toUpperCase()}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="muted">{consequence[action]}</p>
-        <div className="form-actions">
-          {single && action === "publish" && (
-            <Link
-              className="button button-outline"
-              href={`/admin/website/${single.id}/preview?locale=${single.locale}`}
-              target="_blank"
-            >
-              Preview
-            </Link>
-          )}
-          <button
+          </>
+        )
+      }
+      extra={
+        single &&
+        action === "publish" && (
+          <Link
             className="button button-outline"
-            disabled={busy}
-            onClick={onCancel}
+            href={`/admin/website/${single.id}/preview?locale=${single.locale}`}
+            target="_blank"
           >
-            Cancel
-          </button>
-          <button
-            className="button button-accent"
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {busy ? "Working…" : label}
-          </button>
-        </div>
-      </div>
-    </Dialog>
+            Preview
+          </Link>
+        )
+      }
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {!single && (
+        <ul className="dialog-items">
+          {items.map((row) => (
+            <li key={row.id}>
+              {row.title} · {row.locale.toUpperCase()}
+            </li>
+          ))}
+        </ul>
+      )}
+    </ConfirmDialog>
   );
 }

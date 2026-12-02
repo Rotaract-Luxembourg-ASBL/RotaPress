@@ -71,11 +71,11 @@ the entered content and offers an explicit reload of the saved version.
 The public form is available at `/forms/{formId}` once published. Forms can also
 be referenced from the website's Form block. Website publication checks that
 referenced forms belong to the club and are published. The
-[website publication review](website-publication.md) can show saved questions and
-publish each explicitly approved club form together with the website. New forms
-need approval; changes to an already published form are optional, so leaving them
-unchecked keeps its current public questions. No form changes become public until
-the final website publication succeeds. Archiving a form stops
+[Publish website dialog](website-publication.md) lists each club form the website
+uses and publishes the ticked ones together with the website. A new form the
+website needs is ticked to begin with; new questions for an already published form
+are not, so leaving them unticked keeps its current public questions. No form
+changes become public until the website publication succeeds. Archiving a form stops
 new submissions and clears its public version without deleting prior answers.
 Restore and publish it again to resume submissions.
 

@@ -13,37 +13,37 @@ export async function saveWebsiteSettings(page: Page) {
   ).toBeVisible();
 }
 
+/** The dialog asks "Publish website?" or, opened from Menus, "Publish menu?". */
+export const publishDialogName = /^Publish (website|menu)\?$/;
+
 export async function publishWebsite(page: Page) {
   await page
     .getByRole("button", { name: "Publish website", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Publish website",
+  const dialog = page.getByRole("dialog", { name: publishDialogName });
+  const whole = dialog.getByRole("button", {
+    name: "Publish the whole website",
     exact: true,
   });
-  await dialog.getByRole("radio", { name: /^Entire website/ }).check();
+  await expect(
+    dialog.getByRole("button", { name: "Publish", exact: true }),
+  ).toBeVisible();
+  if (await whole.isVisible()) await whole.click();
+  await expect(
+    page.getByRole("dialog", { name: "Publish website?", exact: true }),
+  ).toBeVisible();
   const review = (await page.request
     .get("/api/admin/cms/website/review?locale=en&scope=website")
     .then((response) => response.json())) as WebsitePublicationReview;
+  // What the website needs is ticked to begin with.
   for (const form of review.forms.filter((item) => item.status === "draft"))
-    await dialog
-      .getByRole("checkbox", {
+    await expect(
+      dialog.getByRole("checkbox", {
         name: `Publish form: ${form.title}`,
         exact: true,
-      })
-      .check();
-  const confirm = dialog.getByRole("button", {
-    name: "Publish reviewed website",
-    exact: true,
-  });
-  await expect(confirm).toBeDisabled();
-  await dialog
-    .getByRole("checkbox", {
-      name: "I reviewed this website and want to make these saved changes public.",
-      exact: true,
-    })
-    .check();
-  await confirm.click();
+      }),
+    ).toBeChecked();
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(
     page.getByText(

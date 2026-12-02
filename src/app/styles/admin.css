@@ -96,34 +96,6 @@
 .admin-content > .notice {
   margin-bottom: 1.25rem;
 }
-.admin-dialog {
-  width: min(36rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
-  padding: 1.5rem;
-  margin: auto;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--panel);
-  overflow-y: auto;
-}
-.admin-dialog::backdrop {
-  background: #13251dcc;
-}
-.dialog-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-.dialog-heading h2 {
-  font-size: 1.25rem;
-}
-.dialog-heading button {
-  flex-shrink: 0;
-  width: 2.75rem;
-  padding: 0;
-}
 .admin-dialog .form-stack,
 .admin-layout .form-stack {
   gap: 0.875rem;
@@ -163,8 +135,7 @@
   }
 }
 @media (max-width: 35rem) {
-  .admin-layout .panel,
-  .admin-dialog {
+  .admin-layout .panel {
     padding: 1rem;
   }
   .admin-layout .page-heading h1 {

@@ -8,20 +8,32 @@ import {
   type RefObject,
 } from "react";
 import { Icon } from "./icon";
+import { Notice } from "./primitives";
 
-/** Native modal focus containment, Escape handling and focus return. */
+export type DialogSize = "small" | "medium" | "large";
+
+/**
+ * The one administration dialog: a title bar with close, the content, and the
+ * buttons on the right. The native modal contains focus, Escape closes it and
+ * focus returns to whatever opened it. On a phone it becomes a sheet.
+ */
 export function Dialog({
   title,
   children,
   onClose,
   canClose = () => true,
   initialFocusRef,
+  size = "medium",
+  actions,
 }: {
   title: string;
   children: ReactNode;
+  /** A `DialogActions` kept in view under the content. */
+  actions?: ReactNode;
   onClose: () => void;
   canClose?: () => boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  size?: DialogSize;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -43,6 +55,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className="admin-dialog"
+      data-size={size}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -53,14 +66,116 @@ export function Dialog({
         <h2 id={titleId}>{title}</h2>
         <button
           type="button"
-          className="button button-outline button-small"
+          className="dialog-close"
           onClick={dismiss}
           aria-label="Close dialog"
         >
           <Icon name="close" />
         </button>
       </header>
-      {children}
+      <div className="dialog-body">{children}</div>
+      {actions}
     </dialog>
+  );
+}
+
+/** The buttons of a dialog: quiet extras on the left, the main action last. */
+export function DialogActions({
+  children,
+  aside,
+}: {
+  children: ReactNode;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="dialog-actions">
+      {aside && <div className="dialog-actions-aside">{aside}</div>}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A confirmation: a short question, the item, at most one line about what
+ * happens, and the buttons. Deletions use the destructive style.
+ */
+export function ConfirmDialog({
+  title,
+  item,
+  detail,
+  line,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  busyLabel = "Working…",
+  tone = "default",
+  busy = false,
+  disabled = false,
+  problem,
+  extra,
+  children,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  item?: ReactNode;
+  detail?: ReactNode;
+  line?: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  busyLabel?: string;
+  tone?: "default" | "danger";
+  busy?: boolean;
+  disabled?: boolean;
+  problem?: ReactNode;
+  extra?: ReactNode;
+  children?: ReactNode;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog
+      title={title}
+      size="small"
+      onClose={onCancel}
+      canClose={() => !busy}
+      initialFocusRef={tone === "danger" ? cancelRef : confirmRef}
+      actions={
+        <DialogActions>
+          {extra}
+          <button
+            ref={cancelRef}
+            type="button"
+            className="button button-outline"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            className={`button ${tone === "danger" ? "button-danger" : "button-accent"}`}
+            disabled={busy || disabled}
+            onClick={onConfirm}
+          >
+            {busy ? busyLabel : confirmLabel}
+          </button>
+        </DialogActions>
+      }
+    >
+      <div className="dialog-confirm">
+        {problem && <Notice>{problem}</Notice>}
+        {item && (
+          <p className="dialog-subject">
+            <strong>{item}</strong>
+            {detail && <span>{detail}</span>}
+          </p>
+        )}
+        {children}
+        {line && <p className="dialog-line">{line}</p>}
+      </div>
+    </Dialog>
   );
 }

@@ -117,7 +117,7 @@ Website Search & sharing can override the homepage's title and description;
 changes to page/site drafts still require publication.
 
 A Form block uses a reusable form managed in **Forms**. Publish it there first, or
-review and approve it in the [website publication review](website-publication.md)
+leave it ticked in the [Publish website dialog](website-publication.md)
 to publish it together with the website. Preview fields cannot submit real responses.
 Event-owned forms and participation blocks stay within their event scope.
 See [forms](forms.md) and [event design](event-page-design.md).
@@ -198,7 +198,7 @@ contact details have one editor under **Settings → Club details**.
 
 A template switch preserves existing custom content and explicit branding. It does
 not change membership, provider credentials, feature activation or image visibility.
-See [website publication](website-publication.md) for blocking-image review.
+See [website publication](website-publication.md) for private files the website uses.
 
 ## Shared content
 

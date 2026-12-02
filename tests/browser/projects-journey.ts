@@ -393,19 +393,10 @@ async function projectMenu(page: Page, visitor: Page) {
     .getByRole("button", { name: "Publish website", exact: true })
     .click();
   const review = page.getByRole("dialog", {
-    name: "Publish website",
+    name: "Publish menu?",
     exact: true,
   });
-  await review.getByRole("radio", { name: /^Menu only/ }).check();
-  await review
-    .getByRole("checkbox", {
-      name: "I reviewed this menu and want to make these saved choices public.",
-      exact: true,
-    })
-    .check();
-  await review
-    .getByRole("button", { name: "Publish reviewed menu", exact: true })
-    .click();
+  await review.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(review).toHaveCount(0);
   await visitor.goto("/projects");
   await expect(
