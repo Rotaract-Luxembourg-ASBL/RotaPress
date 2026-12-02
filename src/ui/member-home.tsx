@@ -2,24 +2,24 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { AccountWorkspace } from "@/features/members/profile_schemas";
 import type { CalendarFeed } from "@/features/calendar/calendar_schemas";
 import { dateInZone } from "@/features/calendar/ui/calendar-view";
 import type { RegistrationDto } from "@/features/events/registration_schemas";
 import { type CurrentUser, useResource } from "./api";
 import { Icon } from "./icon";
+import { MemberInvitations } from "./member-bookings";
+import { MembershipStatusCard, membershipState } from "./member-membership";
 import { Loading, Notice } from "./primitives";
-import { MemberResponses, membershipLabel } from "./member-sections";
 
-function UpcomingActivities({ timezone }: { timezone: string }) {
+/** The next club activities this account can see, from the club calendar. */
+function ComingUp({ timezone }: { timezone: string }) {
   const [now] = useState(() => new Date());
   const from = dateInZone(now.toISOString(), timezone);
   const to = new Date(new Date(from + "T12:00:00Z").getTime() + 60 * 86400000)
     .toISOString()
     .slice(0, 10);
-  const query = new URLSearchParams({ from, to, timezone });
   const { data, error, refresh } = useResource<CalendarFeed>(
-    "/api/calendar?" + query,
+    "/api/calendar?" + new URLSearchParams({ from, to, timezone }),
   );
   const items = data?.occurrences
     .filter(
@@ -27,19 +27,16 @@ function UpcomingActivities({ timezone }: { timezone: string }) {
         !item.cancelled && new Date(item.endsAt).getTime() > now.getTime(),
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    .slice(0, 3);
+    .slice(0, 4);
   return (
     <section
-      className="member-card member-upcoming"
-      aria-label="Upcoming club activities"
+      className="member-card member-coming-up"
+      aria-labelledby="member-coming-up-title"
     >
       <header className="member-card-heading">
-        <div>
-          <h2>Coming up</h2>
-          <p>Activities you can join in the next 60 days.</p>
-        </div>
+        <h2 id="member-coming-up-title">Coming up</h2>
         <Link className="text-link" href="/membership?tab=calendar">
-          Calendar <span aria-hidden="true">→</span>
+          Full calendar
         </Link>
       </header>
       {error && (
@@ -51,95 +48,83 @@ function UpcomingActivities({ timezone }: { timezone: string }) {
         </Notice>
       )}
       {!data && !error && <Loading />}
-      {data &&
-        !error &&
-        (items?.length ? (
-          <ul className="member-agenda">
-            {items.map((item) => {
-              const date = item.allDay
-                ? item.date
-                : dateInZone(item.startsAt, timezone);
-              const day = new Date(date + "T12:00:00Z");
-              return (
-                <li key={item.id}>
-                  <Link href={`/membership?tab=calendar&date=${date}`}>
-                    <span className="member-date">
-                      <small>
-                        {day.toLocaleDateString("en", {
-                          month: "short",
-                          timeZone: "UTC",
-                        })}
-                      </small>
-                      <strong>{day.getUTCDate()}</strong>
+      {data && !error && items?.length ? (
+        <ul className="member-rows">
+          {items.map((item) => {
+            const date = item.allDay
+              ? item.date
+              : dateInZone(item.startsAt, timezone);
+            const day = new Date(date + "T12:00:00Z");
+            return (
+              <li key={item.id}>
+                <Link
+                  className="member-row member-row-link"
+                  href={`/membership?tab=calendar&date=${date}`}
+                >
+                  <span className="member-date" aria-hidden="true">
+                    <small>
+                      {day.toLocaleDateString("en-GB", {
+                        month: "short",
+                        timeZone: "UTC",
+                      })}
+                    </small>
+                    <strong>{day.getUTCDate()}</strong>
+                  </span>
+                  <span className="member-row-copy">
+                    <strong>{item.title}</strong>
+                    <span>
+                      {item.allDay
+                        ? "All day"
+                        : new Date(item.startsAt).toLocaleTimeString("en-GB", {
+                            timeZone: timezone,
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                      {item.location ? ` · ${item.location}` : ""}
                     </span>
-                    <span className="member-agenda-copy">
-                      <span className="member-activity-time">
-                        {item.allDay
-                          ? "All day"
-                          : new Date(item.startsAt).toLocaleTimeString("en", {
-                              timeZone: timezone,
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                      </span>
-                      <strong>{item.title}</strong>
-                      <span>
-                        {item.location || "Open calendar for details"}
-                      </span>
-                    </span>
-                    <span className="member-row-arrow" aria-hidden="true">
-                      ↗
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="member-empty">
-            <Icon name="calendar" />
-            <h3>A little space in your calendar</h3>
-            <p>
-              No upcoming activities in the next 60 days. Check the calendar for
-              other dates.
-            </p>
-            <Link
-              className="button button-outline button-small"
-              href="/membership?tab=calendar"
-            >
-              Open calendar
-            </Link>
-          </div>
-        ))}
-      {data?.truncated && (
-        <p className="field-help">
-          This is a selection of upcoming activities. Open Calendar to explore
-          by date.
-        </p>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        data &&
+        !error && (
+          <p className="member-empty-line">
+            Nothing planned in the next 60 days.
+          </p>
+        )
       )}
-      <div className="member-card-footnote">
-        <Icon name="calendar" width={15} height={15} />
-        Times shown in {timezone.replaceAll("_", " ")}
-      </div>
+      <footer className="member-card-footer">
+        <Link
+          className="text-link"
+          href="/membership?tab=calendar&view=subscriptions"
+        >
+          <Icon name="mail" width={16} height={16} /> Email reminders
+        </Link>
+        <span>Times in {timezone.replaceAll("_", " ")}</span>
+      </footer>
     </section>
   );
 }
 
-function BookingSummary() {
+/** A short look at confirmed bookings; the Bookings area has the full history. */
+function NextBookings() {
   const { data, error, refresh } = useResource<{
     registrations: RegistrationDto[];
+    total: number;
   }>("/api/registrations?status=confirmed&pageSize=3");
-  const items = data?.registrations
-    .filter((item) => item.status === "confirmed")
-    .slice(0, 2);
   return (
     <section
-      className="member-card member-booking-summary"
-      aria-label="Your registration summary"
+      className="member-card member-next-bookings"
+      aria-labelledby="member-next-bookings-title"
     >
       <header className="member-card-heading">
-        <h2>Your bookings</h2>
-        <Icon name="calendar" />
+        <h2 id="member-next-bookings-title">Your bookings</h2>
+        <Link className="text-link" href="/membership?tab=bookings">
+          All bookings
+        </Link>
       </header>
       {error && (
         <Notice>
@@ -150,104 +135,71 @@ function BookingSummary() {
         </Notice>
       )}
       {!data && !error && <Loading />}
-      {data &&
-        !error &&
-        (items?.length ? (
-          <ul className="member-booking-preview" data-private>
-            {items.map((item) => (
-              <li key={item.id}>
+      {data && data.registrations.length > 0 && (
+        <ul className="member-rows" data-private>
+          {data.registrations.map((item) => (
+            <li key={item.id} className="member-row">
+              <span className="member-row-icon" aria-hidden="true">
+                <Icon name="ticket" />
+              </span>
+              <span className="member-row-copy">
                 <strong>{item.eventTitle}</strong>
-                <span className="member-pill">Confirmed</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="member-empty-copy">
-            No confirmed registrations yet. Find an event you would like to be
-            part of.
-          </p>
-        ))}
-      <Link className="member-card-link" href="/membership?tab=bookings">
-        Manage bookings <span aria-hidden="true">→</span>
-      </Link>
-      <Link
-        className="member-card-link"
-        href="/membership?tab=bookings&view=invitations"
-      >
-        Event invitations <span aria-hidden="true">→</span>
-      </Link>
+              </span>
+              <span className="member-row-status">
+                <span className="member-chip member-chip-success">
+                  Confirmed
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && data.registrations.length === 0 && (
+        <div className="member-empty member-empty-compact">
+          <p>No bookings yet.</p>
+          <Link className="button button-outline button-small" href="/events">
+            Browse events
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
 
 export function MemberHome({
   me,
-  account,
   timezone,
-  accountError,
+  onMembershipChanged,
 }: {
   me: CurrentUser;
-  account?: AccountWorkspace;
   timezone: string;
-  accountError?: string;
+  onMembershipChanged: () => void;
 }) {
+  const { calendar, events } = me.features;
+  // Invitations waiting come before an invitation to join the club.
+  const joining = membershipState(me) === "none";
+  const membership = (
+    <MembershipStatusCard me={me} onChanged={onMembershipChanged} />
+  );
   return (
-    <div className="member-home-grid">
-      <div className="member-home-primary">
-        {me.features.calendar ? (
-          <UpcomingActivities timezone={timezone} />
-        ) : (
-          <section className="member-card member-empty">
-            <Icon name="members" />
-            <h2>Stay connected to your club</h2>
-            <p>
-              Discover what is happening and find your next opportunity to take
-              part.
-            </p>
-            <Link
-              className="button button-accent"
-              href={me.features.events ? "/events" : "/"}
-            >
-              {me.features.events ? "Browse events" : "Visit the club website"}
-            </Link>
-          </section>
-        )}
-        <MemberResponses account={account} error={accountError} preview />
-      </div>
-      <aside
-        className="member-home-aside"
-        aria-label="Your account at a glance"
-      >
-        <section className="member-card member-account-card">
-          <span className="member-account-icon">
-            <Icon name="members" width={25} height={25} />
-          </span>
-          <span className="member-kicker">YOUR MEMBERSHIP</span>
-          <h2>{membershipLabel(me.membership?.status)}</h2>
-          <p>
-            {me.membership?.status === "approved"
-              ? "You’re part of the club. Make yourself at home."
-              : "Your account and membership details are always here."}
-          </p>
-          <Link href="/membership?tab=profile" className="member-card-link">
-            View my profile <span aria-hidden="true">→</span>
+    <div className="member-stack">
+      {!joining && membership}
+      {events && <MemberInvitations preview />}
+      {joining && membership}
+      {calendar || events ? (
+        <div className="member-overview-grid">
+          {calendar && <ComingUp timezone={timezone} />}
+          {events && <NextBookings />}
+        </div>
+      ) : (
+        <section className="member-card member-empty">
+          <Icon name="website" />
+          <h3>Nothing planned here yet</h3>
+          <Link className="button button-outline button-small" href="/">
+            Visit the club website
           </Link>
         </section>
-        {me.features.events && <BookingSummary />}
-        {me.features.calendar && (
-          <Link
-            className="member-reminder-link"
-            href="/membership?tab=calendar&view=subscriptions"
-          >
-            <Icon name="mail" />
-            <span>
-              <strong>Stay in the loop</strong>
-              <span>Choose your updates & reminders</span>
-            </span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
-      </aside>
+      )}
     </div>
   );
 }

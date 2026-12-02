@@ -171,6 +171,11 @@ describe("Authentication transport and provider policy", () => {
       `/forms/${id}`,
       `/events/${id}/en/registration`,
       `/events/${id}/fr/website`,
+      // Booking and invitation lists keep their page, filter and search.
+      "/registrations?bookingsPage=2&bookingsStatus=cancelled&bookingsSearch=a+b",
+      "/guest?invitationsPage=2&invitationsSearch=",
+      `/guest/${id}/${id}`,
+      `/guest/${id}/${id}?returnTo=%2Fguest%3FinvitationsPage%3D2`,
     ]) {
       expect(signInDestination(path)).toBe(path);
       expect(
@@ -193,9 +198,20 @@ describe("Authentication transport and provider policy", () => {
       "/guest\\untrusted.example",
       `/events/${id}/fr/website?next=//untrusted.example`,
       `/events/${id}/zz/website`,
+      "/registrations?next=//untrusted.example",
+      "/registrations?bookingsPage=1&bookingsPage=2",
+      "/registrations?bookingsStatus=//untrusted.example",
+      "/registrations#top",
+      `/guest/${id}/${id}?returnTo=%2F%2Funtrusted.example`,
+      `/guest/${id}/${id}?returnTo=%2Fadmin`,
+      `/guest/${id}/../${id}`,
     ]) {
       expect(signInDestination(path)).toBe("/membership");
-      if (path?.startsWith("/calendar"))
+      if (
+        path?.startsWith("/calendar") ||
+        path?.startsWith("/registrations") ||
+        path?.startsWith(`/guest/${id}`)
+      )
         expect(
           googleSignInSchema.safeParse({
             provider: "google",

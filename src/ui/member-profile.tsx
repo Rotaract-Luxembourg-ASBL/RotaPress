@@ -4,8 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AccountWorkspace } from "@/features/members/profile_schemas";
 import { errorMessage, request } from "./api";
 import { Notice } from "./primitives";
-import { Icon } from "./icon";
 
+const languages = [
+  ["en", "English"],
+  ["fr", "Français"],
+  ["lb", "Lëtzebuergesch"],
+] as const;
+
+/** The member's own details. Saving checks the version the form was opened with. */
 export function MemberProfileEditor({
   initial,
   onSaved,
@@ -25,6 +31,10 @@ export function MemberProfileEditor({
     onDirty(dirty || busy);
     return () => onDirty(false);
   }, [dirty, busy, onDirty]);
+  function edit(next: Partial<typeof profile>) {
+    setProfile({ ...profile, ...next });
+    setMessage("");
+  }
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -37,81 +47,76 @@ export function MemberProfileEditor({
       });
       setSaved(next);
       setProfile(next.profile);
-      setMessage("Profile saved.");
+      setMessage("Your details are saved.");
       onSaved();
     } catch (cause) {
+      // Entered details stay in the form so nothing is lost.
       setError(errorMessage(cause));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <form className="member-card member-profile-form" onSubmit={save}>
+    <form
+      className="member-card member-profile-form"
+      onSubmit={save}
+      aria-labelledby="member-details-title"
+    >
       <header className="member-card-heading">
-        <div>
-          <h2>Personal details</h2>
-          <p>These details stay in your private account.</p>
-        </div>
-        <Icon name="members" />
+        <h2 id="member-details-title">Your details</h2>
       </header>
-      {error && <Notice>{error}</Notice>}
-      {message && <Notice kind="success">{message}</Notice>}
       <fieldset disabled={busy} className="member-profile-fields">
         <label>
-          Display name
+          Name
           <input
             value={profile.displayName}
             maxLength={120}
             autoComplete="name"
             data-private
-            onChange={(e) =>
-              setProfile({ ...profile, displayName: e.target.value })
-            }
+            onChange={(e) => edit({ displayName: e.target.value })}
           />
         </label>
         <label>
-          Email address
+          Email
           <input type="email" value={initial.email} readOnly data-private />
-          <span className="field-help">Your verified sign-in address.</span>
+          <span className="field-help">You sign in with this address.</span>
         </label>
         <label>
-          Phone number
+          Phone
           <input
             type="tel"
             value={profile.phone}
             maxLength={80}
             autoComplete="tel"
             data-private
-            onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+            onChange={(e) => edit({ phone: e.target.value })}
           />
         </label>
-        <label>
-          Preferred language
-          <select
-            value={profile.locale}
-            onChange={(e) =>
-              setProfile({
-                ...profile,
-                locale: e.target.value as typeof profile.locale,
-              })
-            }
-          >
-            <option value="en">English</option>
-            <option value="fr">French</option>
-            <option value="lb">Luxembourgish</option>
-          </select>
-          <span className="field-help">
-            Available translations depend on the club.
-          </span>
-        </label>
+        <fieldset className="member-choice">
+          <legend>Language</legend>
+          <div>
+            {languages.map(([value, label]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="member-language"
+                  value={value}
+                  checked={profile.locale === value}
+                  onChange={() => edit({ locale: value })}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="member-field-wide">
-          About me
+          About you
           <textarea
             value={profile.bio}
             rows={3}
             maxLength={1000}
             data-private
-            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+            onChange={(e) => edit({ bio: e.target.value })}
           />
         </label>
         <label className="member-field-wide">
@@ -121,22 +126,18 @@ export function MemberProfileEditor({
             rows={2}
             maxLength={500}
             data-private
-            onChange={(e) =>
-              setProfile({ ...profile, interests: e.target.value })
-            }
+            onChange={(e) => edit({ interests: e.target.value })}
           />
         </label>
       </fieldset>
+      {error && <Notice>{error}</Notice>}
+      {message && !dirty && <Notice kind="success">{message}</Notice>}
       <footer className="member-save-bar">
-        <span>
-          {busy
-            ? "Saving your changes…"
-            : dirty
-              ? "You have unsaved changes"
-              : "Your profile is up to date"}
+        <span role="status">
+          {busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
         </span>
         <button className="button button-accent" disabled={busy || !dirty}>
-          {busy ? "Saving…" : "Save profile"}
+          {busy ? "Saving…" : "Save changes"}
         </button>
       </footer>
     </form>

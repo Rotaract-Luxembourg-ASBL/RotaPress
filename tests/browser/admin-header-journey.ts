@@ -11,24 +11,24 @@ export async function adminHeaderJourney(owner: Page) {
   await menu.focus();
   await owner.keyboard.press("Enter");
   await expect(
-    owner.getByRole("link", { name: "My profile", exact: true }),
+    owner.getByRole("link", { name: "My details", exact: true }),
   ).toBeVisible();
   await owner.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await menu.click();
-  await owner.getByRole("link", { name: "My profile", exact: true }).click();
+  await owner.getByRole("link", { name: "My details", exact: true }).click();
   await expect(owner).toHaveURL(/\/membership\?tab=profile$/);
   await owner
-    .getByLabel("Display name", { exact: true })
+    .getByLabel("Name", { exact: true })
     .fill("Synthetic club owner");
   await owner
-    .getByRole("button", { name: "Save profile", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(
-    owner.getByText("Profile saved.", { exact: true }),
+    owner.getByText("Your details are saved.", { exact: true }),
   ).toBeVisible();
   await owner
-    .getByRole("link", { name: "Open administration", exact: true })
+    .getByRole("link", { name: "Administration", exact: true })
     .click();
   await expect(header.locator(".admin-account-label strong")).toHaveText(
     "Synthetic club owner",
@@ -47,13 +47,13 @@ export async function adminHeaderJourney(owner: Page) {
   await owner.setViewportSize({ width: 390, height: 1000 });
   await menu.click();
   await expect(
-    owner.getByRole("link", { name: "My profile", exact: true }),
+    owner.getByRole("link", { name: "My details", exact: true }),
   ).toBeVisible();
   await owner
     .getByRole("heading", { name: "Overview", exact: true })
     .click({ position: { x: 0, y: 10 } });
   await expect(
-    owner.getByRole("link", { name: "My profile", exact: true }),
+    owner.getByRole("link", { name: "My details", exact: true }),
   ).not.toBeVisible();
   const navigation = owner.getByRole("button", {
     name: "Open administration menu",
