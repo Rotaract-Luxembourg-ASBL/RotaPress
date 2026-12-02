@@ -35,10 +35,10 @@ Open **Website → Templates** at `/admin/website?tab=templates`.
    **Appearance**. New pages have one Page layout selector, including Blank page.
 4. **Preview website** combines the saved draft pages, menu, parts and appearance.
    It does not accept form submissions. Unsaved editor input is not included.
-5. **Publish website → Entire website** reviews the saved pages and publishes them
-   with website settings in one transaction. The review names blocking images and
-   links to their Media editor. Once published, **Menu only** can update navigation
-   without including pending page or branding drafts; it is the default from Menus.
+5. **Publish website** publishes the saved pages with the website settings in one
+   step. The dialog lists the forms and private files that go live with them. Once
+   published, **Publish the menu only** can update navigation without including
+   pending page or branding drafts; from Menus the dialog starts there.
    Stale revisions and invalid references still reject publication. Ordinary page
    publication remains available in the page editor. See [publication guidance](website-publication.md).
 

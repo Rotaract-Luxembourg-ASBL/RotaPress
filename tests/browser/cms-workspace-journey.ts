@@ -221,7 +221,7 @@ export async function cmsWorkspaceJourney(
   await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const publication = page.getByRole("dialog", {
-    name: "Publish 2 pages",
+    name: "Publish 2 pages?",
     exact: true,
   });
   const [published] = await Promise.all([
@@ -245,7 +245,7 @@ export async function cmsWorkspaceJourney(
     .check();
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Archive 2 pages", exact: true })
+    .getByRole("dialog", { name: "Archive 2 pages?", exact: true })
     .getByRole("button", { name: "Archive", exact: true })
     .click();
   await page
@@ -259,7 +259,7 @@ export async function cmsWorkspaceJourney(
     .getByRole("button", { name: "Restore from archive", exact: true })
     .click();
   await page
-    .getByRole("dialog", { name: "Restore from archive 2 pages", exact: true })
+    .getByRole("dialog", { name: "Restore from archive 2 pages?", exact: true })
     .getByRole("button", { name: "Restore from archive", exact: true })
     .click();
   expect(

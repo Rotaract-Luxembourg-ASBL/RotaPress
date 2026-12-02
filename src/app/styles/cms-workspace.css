@@ -111,21 +111,6 @@
 .page-selection-toolbar [role="status"]:empty {
   display: none;
 }
-.page-action-review {
-  display: grid;
-  gap: 14px;
-  min-width: min(380px, 80vw);
-}
-.page-action-review .form-actions {
-  justify-content: flex-end;
-  margin-top: 6px;
-}
-.page-action-review > * {
-  margin: 0;
-}
-.page-review-list {
-  padding-left: 20px;
-}
 .admin-dialog .form-actions .button {
   display: inline-flex;
   align-items: center;

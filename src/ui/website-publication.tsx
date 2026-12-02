@@ -1,18 +1,44 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CmsLocale } from "@/features/cms/cms_schemas";
 import type { WebsiteWorkspace } from "@/features/cms/website_setup_schemas";
 import type {
   WebsitePublicationReview,
   WebsitePublicationScope,
 } from "@/features/cms/website_publication";
-import { Dialog } from "./dialog";
+import { Dialog, DialogActions } from "./dialog";
 import { Loading, Notice } from "./primitives";
 import { errorMessage, request } from "./api";
-import { WebsitePublicationDependencies } from "./website-publication-dependencies";
+import {
+  WebsitePublicationDetails,
+  WebsitePublicationItems,
+  fileKey,
+  formKey,
+  publicationChoices,
+  publicationDefaults,
+  publicationHeld,
+} from "./website-publication-dependencies";
 
 export { websitePublicationItems } from "@/features/cms/website_publication";
 
+function summary(review: WebsitePublicationReview) {
+  if (review.scope === "menu") return "Menu links only";
+  const pages = review.pages.filter((item) => item.kind === "page").length;
+  return [
+    `${pages} page${pages === 1 ? "" : "s"}`,
+    "menu",
+    ...(["header", "footer"] as const).filter((kind) =>
+      review.pages.some((item) => item.kind === kind),
+    ),
+    "design",
+  ].join(" · ");
+}
+
+/**
+ * "Publish website?": what goes live, the forms and private files that go with
+ * it (ticked unless the owner unticks them), and the buttons. The server still
+ * checks every saved version and publishes nothing that is not ticked here.
+ */
 export function WebsitePublication({
   workspace,
   locale,
@@ -28,19 +54,19 @@ export function WebsitePublication({
 }) {
   const [scope, setScope] = useState(initialScope);
   const [review, setReview] = useState<WebsitePublicationReview>();
-  const [forms, setForms] = useState<string[]>([]);
-  const [assets, setAssets] = useState<string[]>([]);
-  const [confirmed, setConfirmed] = useState(false);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [preview, setPreview] = useState<string>();
+  // While checking again: the saved versions on screen and what was ticked.
+  const shown = useRef<{
+    choices: Map<string, string>;
+    chosen: ReadonlySet<string>;
+  }>(undefined);
   const recheck = useCallback(() => {
     setReview(undefined);
-    setConfirmed(false);
-    setForms([]);
-    setAssets([]);
     setChecking(true);
     setRetry((value) => value + 1);
   }, []);
@@ -50,9 +76,30 @@ export function WebsitePublication({
       `/api/admin/cms/website/review?locale=${locale}&scope=${scope}`,
     )
       .then((result) => {
-        if (active) {
-          setReview(result);
-        }
+        if (!active) return;
+        const before = shown.current;
+        shown.current = undefined;
+        const choices = publicationChoices(result);
+        // A tick never carries over to a saved version that was not shown.
+        const same = (key: string) =>
+          before?.choices.get(key) === choices.get(key);
+        setChanged(
+          new Set(
+            before
+              ? [...choices.keys()].filter(
+                  (key) => before.choices.has(key) && !same(key),
+                )
+              : [],
+          ),
+        );
+        setChosen(
+          new Set(
+            before
+              ? [...before.chosen].filter(same)
+              : publicationDefaults(result),
+          ),
+        );
+        setReview(result);
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause));
@@ -64,34 +111,26 @@ export function WebsitePublication({
       active = false;
     };
   }, [locale, scope, retry]);
-  const pendingForms =
-    review?.forms.filter(
-      (form) => form.status === "draft" && !forms.includes(form.id),
-    ).length ?? 0;
-  const pendingImages =
-    review?.images.filter((image) => !image.id || !assets.includes(image.id))
-      .length ?? 0;
+  const choices = useMemo(
+    () => (review ? publicationChoices(review) : new Map<string, string>()),
+    [review],
+  );
+  const included = (key: string) => choices.has(key) && chosen.has(key);
+  const again = () => {
+    shown.current = { choices, chosen };
+    setError("");
+    recheck();
+  };
   const blocked =
-    !review ||
-    review.problems.length > 0 ||
-    review.forms.some((form) => form.status === "unavailable") ||
-    pendingForms > 0 ||
-    pendingImages > 0;
-  const previewId =
-    review?.pages.find(
-      (item) =>
-        item.kind === "page" &&
-        item.id === (preview ?? workspace.site.draft.homePageId),
-    )?.id ?? review?.pages.find((item) => item.kind === "page")?.id;
-  function approve(kind: "form" | "asset", id: string, checked: boolean) {
-    const setter = kind === "form" ? setForms : setAssets;
-    setter((current) =>
-      checked ? [...current, id] : current.filter((value) => value !== id),
-    );
-    setConfirmed(false);
+    !review || review.problems.length > 0 || publicationHeld(review, included);
+  function choose(next: WebsitePublicationScope) {
+    shown.current = undefined;
+    setScope(next);
+    setError("");
+    recheck();
   }
   async function publish() {
-    if (busy || checking || !confirmed || blocked || !review) return;
+    if (busy || checking || blocked || !review) return;
     setBusy(true);
     setError("");
     try {
@@ -107,14 +146,14 @@ export function WebsitePublication({
             expectedRevisionId,
           })),
           forms: review.forms
-            .filter((form) => forms.includes(form.id))
+            .filter((form) => included(formKey(form.id)))
             .map((form) => ({
               id: form.id,
               expectedRevision: form.expectedRevision,
               confirmed: true,
             })),
           assets: review.images
-            .filter((image) => image.id && assets.includes(image.id))
+            .filter((image) => image.id && included(fileKey(image.id)))
             .map((image) => ({
               id: image.id,
               expectedRevision: image.expectedRevision,
@@ -125,229 +164,123 @@ export function WebsitePublication({
       onPublished(scope);
       onClose();
     } catch (cause) {
-      // Never retry with approvals for saved content that may have changed.
+      // Check again; anything saved since then has to be ticked again.
       const message = errorMessage(cause);
-      recheck();
+      again();
       setError(message);
     } finally {
       setBusy(false);
     }
   }
+  const menu = scope === "menu";
   return (
-    <Dialog title="Publish website" onClose={onClose} canClose={() => !busy}>
-      <div className="website-publication">
-        <div className="website-publication-body form-stack">
-          <p className="publication-intro">
-            Review everything here. Approve any forms or private files below,
-            then publish once.
-          </p>
-          <fieldset className="website-publication-scope" disabled={busy}>
-            <legend>What would you like to publish?</legend>
-            {(["website", "menu"] as const).map((choice) => (
-              <label key={choice}>
-                <input
-                  type="radio"
-                  name="publication-scope"
-                  value={choice}
-                  checked={scope === choice}
-                  disabled={choice === "menu" && !workspace.site.published}
-                  onChange={() => {
-                    setScope(choice);
-                    setError("");
-                    recheck();
-                  }}
-                />
-                <span>
-                  <strong>
-                    {choice === "menu" ? "Menu only" : "Entire website"}
-                  </strong>
-                  <small>
-                    {choice === "menu"
-                      ? "Update links using published pages."
-                      : "Saved pages, menu, header, footer and appearance."}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {error && (
-            <Notice>
-              {error}{" "}
+    <Dialog
+      title={menu ? "Publish menu?" : "Publish website?"}
+      onClose={onClose}
+      canClose={() => !busy}
+      actions={
+        <DialogActions
+          aside={
+            (menu || workspace.site.published) && (
               <button
-                className="inline-button"
-                onClick={() => {
-                  setError("");
-                  recheck();
-                }}
+                type="button"
+                className="dialog-quiet"
                 disabled={busy || checking}
+                onClick={() => choose(menu ? "website" : "menu")}
               >
-                Check again
+                {menu ? "Publish the whole website" : "Publish the menu only"}
               </button>
-            </Notice>
-          )}
-          {checking ? (
-            <Loading />
-          ) : (
-            review && (
-              <div className="website-publication-grid">
-                <div className="publication-checklist form-stack">
-                  {review.problems.map((problem, index) => (
-                    <Notice key={index}>
-                      {problem.message}
-                      {problem.href && (
-                        <>
-                          {" "}
-                          <a
-                            href={problem.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-link"
-                          >
-                            Review affected item
-                          </a>
-                        </>
-                      )}
-                    </Notice>
-                  ))}
-                  <WebsitePublicationDependencies
-                    review={review}
-                    forms={forms}
-                    assets={assets}
-                    busy={busy}
-                    onApprove={approve}
-                  />
-                  <section
-                    className="publication-section"
-                    aria-label={
-                      scope === "menu" ? "Linked pages" : "Reviewed pages"
-                    }
-                  >
-                    <h3>
-                      {scope === "menu"
-                        ? "Menu destinations"
-                        : "Pages and shared parts"}{" "}
-                      <span className="publication-count">
-                        {review.pages.length}
-                      </span>
-                    </h3>
-                    <p className="field-help">
-                      {scope === "menu"
-                        ? "These links use the published pages."
-                        : "These saved versions will be published together. Select a page to preview it here."}
-                    </p>
-                    <ul className="website-publication-list">
-                      {review.pages.map((item) => (
-                        <li key={item.id}>
-                          {item.kind === "page" ? (
-                            <button
-                              type="button"
-                              className="publication-page"
-                              aria-pressed={previewId === item.id}
-                              onClick={() => setPreview(item.id)}
-                            >
-                              <strong>{item.title}</strong>
-                              <span>
-                                {scope === "menu"
-                                  ? "Menu destination"
-                                  : item.changed
-                                    ? "Saved changes"
-                                    : "Published"}{" "}
-                                · Preview
-                              </span>
-                            </button>
-                          ) : (
-                            <div className="publication-page">
-                              <strong>{item.title}</strong>
-                              <span>
-                                {item.kind === "header" ? "Header" : "Footer"} ·{" "}
-                                {item.changed ? "Saved changes" : "Published"}
-                              </span>
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {!review.pages.length && (
-                      <p>This menu has no linked website pages.</p>
-                    )}
-                  </section>
-                </div>
-                <aside
-                  className="publication-preview"
-                  aria-label="Website preview"
-                >
-                  <details open>
-                    <summary>
-                      Website preview <span>Saved draft</span>
-                    </summary>
-                    {previewId && (
-                      <iframe
-                        key={previewId}
-                        title="Saved website preview"
-                        src={`/admin/website/preview?inline=true&locale=${locale}&pageId=${encodeURIComponent(previewId)}`}
-                      />
-                    )}
-                    <p className="field-help">
-                      {scope === "menu"
-                        ? "The preview shows saved drafts; only menu choices will be published."
-                        : "Unsaved edits are excluded. Review form questions in the checklist."}
-                    </p>
-                  </details>
-                </aside>
-              </div>
             )
-          )}
-        </div>
-        <footer className="publication-footer">
-          {review && !checking && (
-            <p className="field-help" role="status">
-              {blocked
-                ? `${pendingForms + pendingImages} required approval${pendingForms + pendingImages === 1 ? "" : "s"} remaining.${review.problems.length || review.forms.some((form) => form.status === "unavailable") ? " Resolve the issues listed above." : ""}`
-                : `${forms.length + assets.length} additional item${forms.length + assets.length === 1 ? "" : "s"} approved. These approvals take effect when you publish.`}
-            </p>
-          )}
-          <label className="website-check">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
-              disabled={busy || checking || blocked}
-            />
-            {scope === "menu"
-              ? "I reviewed this menu and want to make these saved choices public."
-              : "I reviewed this website and want to make these saved changes public."}
-          </label>
-          <div className="publication-footer-actions">
+          }
+        >
+          <a
+            className="button button-outline"
+            href={`/admin/website/preview?locale=${locale}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Preview
+          </a>
+          <button
+            type="button"
+            className="button button-outline"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button-accent"
+            disabled={busy || checking || blocked}
+            onClick={() => void publish()}
+          >
+            {busy ? "Publishing…" : "Publish"}
+          </button>
+        </DialogActions>
+      }
+    >
+      <div className="website-publication">
+        {error && (
+          <Notice>
+            {error}{" "}
             <button
+              type="button"
               className="inline-button"
+              onClick={again}
               disabled={busy || checking}
-              onClick={() => {
-                setError("");
-                recheck();
-              }}
             >
-              Refresh review
+              Check again
             </button>
-            <button
-              className="button button-outline"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Keep drafts
-            </button>
-            <button
-              className="button button-accent"
-              disabled={busy || checking || blocked || !confirmed}
-              onClick={() => void publish()}
-            >
-              {busy
-                ? "Publishing…"
-                : scope === "menu"
-                  ? "Publish reviewed menu"
-                  : "Publish reviewed website"}
-            </button>
-          </div>
-        </footer>
+          </Notice>
+        )}
+        {checking ? (
+          <Loading />
+        ) : (
+          review && (
+            <>
+              <p className="publication-summary">{summary(review)}</p>
+              {review.problems.map((problem, index) => (
+                <Notice key={index}>
+                  {problem.message}
+                  {problem.href && (
+                    <>
+                      {" "}
+                      <a
+                        href={problem.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-link"
+                      >
+                        Open it
+                      </a>
+                    </>
+                  )}
+                </Notice>
+              ))}
+              <WebsitePublicationItems
+                review={review}
+                included={included}
+                changed={(key) => changed.has(key)}
+                busy={busy}
+                onToggle={(key, checked) =>
+                  setChosen((current) => {
+                    const next = new Set(current);
+                    if (checked) next.add(key);
+                    else next.delete(key);
+                    return next;
+                  })
+                }
+              />
+              <p className="dialog-line">
+                {menu
+                  ? "Only the menu changes. Your other drafts stay private."
+                  : "Visitors see it straight away."}
+              </p>
+              <WebsitePublicationDetails review={review} locale={locale} />
+            </>
+          )
+        )}
       </div>
     </Dialog>
   );

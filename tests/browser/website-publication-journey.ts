@@ -7,11 +7,12 @@ import type {
 } from "../../src/features/forms/form_types";
 import type { MediaAssetDto } from "../../src/features/media/media_schemas";
 import {
+  publishDialogName,
   publishWebsite,
   saveWebsiteSettings,
 } from "./website-workspace-journey";
 
-/** B02: review dependencies together; individual consent takes effect only on publish. */
+/** B02: one short dialog; what is ticked takes effect only on Publish. */
 export async function websitePublicationJourney(
   page: Page,
   visitor: Page,
@@ -69,45 +70,63 @@ export async function websitePublicationJourney(
     name: "Publish website",
     exact: true,
   });
-  const dialog = page.getByRole("dialog", {
-    name: "Publish website",
+  const dialog = page.getByRole("dialog", { name: publishDialogName });
+  const websiteDialog = page.getByRole("dialog", {
+    name: "Publish website?",
     exact: true,
   });
-  const images = dialog.getByRole("region", { name: "Images to review" });
+  const menuDialog = page.getByRole("dialog", {
+    name: "Publish menu?",
+    exact: true,
+  });
+  const wholeWebsite = dialog.getByRole("button", {
+    name: "Publish the whole website",
+    exact: true,
+  });
+  const menuOnly = dialog.getByRole("button", {
+    name: "Publish the menu only",
+    exact: true,
+  });
+  const items = dialog.getByRole("region", { name: "Also published" });
   const imageConsent = dialog.getByRole("checkbox", {
     name: `Make public: ${asset.title}`,
     exact: true,
   });
-  const websiteConsent = dialog.getByRole("checkbox", {
-    name: "I reviewed this website and want to make these saved changes public.",
-    exact: true,
-  });
-  const publish = dialog.getByRole("button", {
-    name: "Publish reviewed website",
-    exact: true,
-  });
+  const publish = dialog.getByRole("button", { name: "Publish", exact: true });
+  // Opened after a menu change, the dialog offers the menu on its own first.
   await trigger.click();
-  await expect(dialog.getByRole("radio", { name: /^Menu only/ })).toBeChecked();
-  await dialog.getByRole("radio", { name: /^Entire website/ }).check();
-  await expect(images.getByText(asset.title, { exact: true })).toBeVisible();
-  await expect(images.getByText(/Browser icon \(favicon\)/)).toBeVisible();
-  await expect(imageConsent).not.toBeChecked();
+  await expect(menuDialog).toBeVisible();
+  await expect(publish).toBeEnabled();
+  await expect(items).toHaveCount(0);
+  await wholeWebsite.click();
+  await expect(websiteDialog).toBeVisible();
+  await expect(items.getByText(asset.title, { exact: true })).toBeVisible();
+  await expect(items.getByText(/Browser icon \(favicon\)/)).toBeVisible();
+  // What the website needs is ticked to begin with; without it, nothing publishes.
+  await expect(imageConsent).toBeChecked();
+  await expect(publish).toBeEnabled();
+  await imageConsent.uncheck();
   await expect(publish).toBeDisabled();
-  await imageConsent.check();
-  await dialog.getByRole("radio", { name: /^Menu only/ }).check();
-  await expect(images).toHaveCount(0);
-  await dialog.getByRole("radio", { name: /^Entire website/ }).check();
-  await expect(imageConsent).not.toBeChecked();
-  await dialog.getByRole("radio", { name: /^Menu only/ }).check();
-  await dialog
-    .getByRole("checkbox", {
-      name: "I reviewed this menu and want to make these saved choices public.",
+  await expect(
+    items.getByText("The website needs this file. Tick it to publish.", {
       exact: true,
-    })
-    .check();
-  await dialog
-    .getByRole("button", { name: "Publish reviewed menu", exact: true })
-    .click();
+    }),
+  ).toBeVisible();
+  // Changing what is published starts again from what the website needs.
+  await menuOnly.click();
+  await expect(menuDialog).toBeVisible();
+  await expect(publish).toBeEnabled();
+  await expect(items).toHaveCount(0);
+  await wholeWebsite.click();
+  await expect(imageConsent).toBeChecked();
+  await menuOnly.click();
+  await expect(
+    menuDialog.getByText(
+      "Only the menu changes. Your other drafts stay private.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await publish.click();
   await expect(dialog).toHaveCount(0);
   await expect(
     page.getByText("Menu published. Your other saved changes remain drafts.", {
@@ -141,7 +160,9 @@ export async function websitePublicationJourney(
     name: `Publish form: ${form.draft.title}`,
     exact: true,
   });
-  const formReview = dialog.getByRole("article").filter({ has: formConsent });
+  const questions = dialog.getByText(`Questions in ${form.draft.title}`, {
+    exact: true,
+  });
   const homeId = afterMenu.draft.homePageId!;
   const home = (await page.request
     .get(`/api/admin/cms/content/${homeId}?locale=en`)
@@ -189,24 +210,24 @@ export async function websitePublicationJourney(
     expect(detail.publishedRevisionId).toBe(home.publishedRevisionId);
   };
   await trigger.click();
-  await dialog.getByRole("radio", { name: /^Entire website/ }).check();
-  await expect(formConsent).not.toBeChecked();
-  await expect(
-    formReview.getByRole("textbox", { name: /Your message/ }),
-  ).toBeVisible();
-  await imageConsent.check();
-  await formConsent.check();
-  await websiteConsent.check();
-  await expect(publish).toBeEnabled();
-  await dialog
-    .frameLocator('iframe[title="Saved website preview"]')
-    .getByRole("heading")
-    .first()
-    .click();
-  await websiteConsent.focus();
-  await expect(imageConsent).toBeChecked();
+  await wholeWebsite.click();
+  await expect(websiteDialog).toBeVisible();
   await expect(formConsent).toBeChecked();
-  await expect(websiteConsent).toBeChecked();
+  await expect(imageConsent).toBeChecked();
+  await expect(publish).toBeEnabled();
+  await expect(
+    dialog.getByRole("link", { name: "Preview", exact: true }),
+  ).toHaveAttribute("href", "/admin/website/preview?locale=en");
+  // The questions and every page stay one click away, folded under Details.
+  await dialog.getByText("Details", { exact: true }).click();
+  await questions.click();
+  await expect(
+    dialog.getByRole("textbox", { name: /Your message/ }),
+  ).toBeVisible();
+  await formConsent.uncheck();
+  await expect(publish).toBeDisabled();
+  await formConsent.check();
+  // Ticks alone publish nothing.
   await assertPrivate();
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
@@ -215,13 +236,11 @@ export async function websitePublicationJourney(
   await assertPrivate();
 
   await trigger.click();
-  await dialog.getByRole("radio", { name: /^Entire website/ }).check();
-  await expect(imageConsent).not.toBeChecked();
-  await expect(formConsent).not.toBeChecked();
-  await imageConsent.check();
-  await formConsent.check();
-  await websiteConsent.check();
-  // Another editor changes a reviewed dependency. The whole publication must fail.
+  await wholeWebsite.click();
+  await expect(websiteDialog).toBeVisible();
+  await expect(imageConsent).toBeChecked();
+  await expect(formConsent).toBeChecked();
+  // Another editor changes a listed form. The whole publication must fail.
   const changedDefinition = {
     ...form.draft,
     description:
@@ -241,17 +260,26 @@ export async function websitePublicationJourney(
   const latestForm = (await changedForm.json()) as FormDto;
   await publish.click();
   await expect(dialog).toBeVisible();
-  await expect(websiteConsent).not.toBeChecked();
-  await expect(imageConsent).not.toBeChecked();
+  // The tick does not carry over to questions that were not on screen.
   await expect(formConsent).not.toBeChecked();
+  await expect(
+    items.getByText("Changed since you opened this. Tick to include it.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(imageConsent).toBeChecked();
+  await expect(publish).toBeDisabled();
   await assertPrivate();
   await dialog
     .getByRole("button", { name: "Check again", exact: true })
     .click();
+  await expect(formConsent).not.toBeChecked();
+  await expect(publish).toBeDisabled();
+  await dialog.getByText("Details", { exact: true }).click();
+  await questions.click();
   await expect(
-    formReview.getByText(changedDefinition.description, { exact: true }),
+    dialog.getByText(changedDefinition.description, { exact: true }),
   ).toBeVisible();
-  await imageConsent.check();
   await formConsent.check();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
@@ -274,14 +302,13 @@ export async function websitePublicationJourney(
           ).length,
       ),
     ).toBeLessThanOrEqual(1);
-    await dialog.locator(".website-publication-body").evaluate((element) => {
+    await dialog.locator(".dialog-body").evaluate((element) => {
       element.scrollTop = 0;
     });
     await page.screenshot({
       path: `.local/website-publication-${width}.png`,
     });
   }
-  await websiteConsent.check();
   await publish.click();
   await expect(dialog).toHaveCount(0);
   expect((await current()).published?.branding.iconId).toBe(asset.id);
@@ -298,7 +325,7 @@ export async function websitePublicationJourney(
   ).toBeVisible();
   expect((await visitor.request.get(`/media/${asset.id}`)).status()).toBe(200);
 
-  // Existing public forms keep their live questions unless individually selected.
+  // A public form keeps its live questions unless its new ones are ticked.
   const optionalSave = await page.request.post(
     `/api/admin/forms/${form.id}/save`,
     {

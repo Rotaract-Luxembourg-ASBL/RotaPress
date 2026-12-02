@@ -77,6 +77,7 @@
 @import "./styles/setup.css";
 @import "./styles/projects-public.css";
 @import "./styles/admin-system.css";
+@import "./styles/admin-dialog.css";
 @import "./styles/gallery-presentation.css";
 @import "./styles/cms-workspace.css";
 @import "./styles/media-albums.css";

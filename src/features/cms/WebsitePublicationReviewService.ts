@@ -70,7 +70,7 @@ export class WebsitePublicationReviewService {
       for (const item of items) {
         if (!item.publishedRevisionId)
           problems.push({
-            message: `“${item.title}” is not published yet. Publish this page first, or choose Entire website.`,
+            message: `“${item.title}” is not published yet. Publish this page first, or publish the whole website.`,
             href: `/admin/website/${item.id}?locale=${locale}`,
           });
       }

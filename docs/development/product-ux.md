@@ -132,9 +132,26 @@ next action. Preserve the person's work. Loading must resolve to content or a
 recoverable error, not an indefinite spinner after a failed request.
 
 Routine reversible edits should proceed without extra confirmation. Archive,
-destructive changes and consequential publication reviews state exactly what
-changes, whether records are retained and whether undo is available. Reserve
-reauthentication for sensitive credential, account and permission changes.
+destructive changes and publication ask first. Reserve reauthentication for
+sensitive credential, account and permission changes.
+
+A dialog is as short as the decision. Use `Dialog`, `DialogActions` and
+`ConfirmDialog` from `src/ui/dialog.tsx`; never `window.confirm`:
+
+- The title is a short question: "Publish website?", "Delete this photo?".
+- Then the item's name, and its address when it has one.
+- At most one short line about what happens and what is kept.
+- Buttons on the right, the main action last: Preview / Cancel / Publish. A
+  deletion uses the destructive style and puts focus on Cancel.
+- No fact tiles, checklists, counters, "now / after" panels, paragraphs or "I
+  reviewed this" tick boxes. Things that go along with the action are single lines
+  the person can untick; anything else sits behind a quiet **Details**.
+- A typed confirmation stays only where it guards something that cannot be undone.
+- On a phone a confirmation rises from the bottom and other dialogs fill the
+  screen, with the buttons full width.
+
+The server still checks permissions and saved versions; a shorter dialog never
+publishes or deletes something it did not name.
 
 Server authorization remains mandatory. Friendly UX must never turn authentication
 into membership approval, expose private responses, or make a hidden button the

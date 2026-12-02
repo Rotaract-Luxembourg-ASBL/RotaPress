@@ -1,0 +1,203 @@
+/* One look for every administration dialog: title bar, content, buttons right. */
+.admin-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  overflow: hidden;
+}
+.admin-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.admin-dialog[data-size="small"] {
+  width: min(28rem, calc(100% - 2rem));
+}
+.admin-dialog[data-size="large"] {
+  width: min(56rem, calc(100% - 2rem));
+}
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.admin-dialog .dialog-heading h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.dialog-close {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dialog-close:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.dialog-close:focus-visible {
+  outline: 2px solid var(--club-accent);
+  outline-offset: 1px;
+}
+.dialog-body {
+  flex: 1;
+  min-height: 0;
+  padding: 1.25rem 1.5rem 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dialog-body > :first-child {
+  margin-top: 0;
+}
+.admin-dialog .dialog-actions,
+.admin-dialog .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin: 0;
+  padding-top: 1.25rem;
+}
+.admin-dialog > .dialog-actions {
+  flex-shrink: 0;
+  padding: 0 1.5rem 1.5rem;
+}
+.admin-dialog:has(> .dialog-actions) > .dialog-body {
+  padding-bottom: 1.25rem;
+}
+.dialog-actions-aside {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-right: auto;
+}
+.admin-dialog .dialog-actions .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-dialog .button-danger {
+  background: #a82d28;
+  border-color: #a82d28;
+  color: #fff;
+}
+.admin-dialog .button-danger:hover:not(:disabled) {
+  background: #84231f;
+}
+
+/* Confirmations: the item, then at most one line. */
+.dialog-confirm {
+  display: grid;
+  gap: 0.625rem;
+}
+.dialog-confirm > * {
+  margin: 0;
+}
+.dialog-subject {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.dialog-subject strong {
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.dialog-subject span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.dialog-items {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 12rem;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  font-weight: 600;
+}
+.dialog-line {
+  color: var(--muted);
+}
+.dialog-quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.dialog-quiet:hover:not(:disabled) {
+  color: var(--ink);
+}
+.dialog-quiet:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Phones: a sheet. Short confirmations rise from the bottom; the rest fill the screen. */
+@media (max-width: 35rem) {
+  .admin-dialog,
+  .admin-dialog[data-size] {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .admin-dialog[data-size="small"] {
+    top: auto;
+    bottom: 0;
+    height: auto;
+    max-height: 100dvh;
+    border-radius: 1rem 1rem 0 0;
+  }
+  .admin-dialog > .dialog-actions {
+    padding: 0 1rem 1rem;
+  }
+  .dialog-heading {
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+  }
+  .dialog-close {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .dialog-body {
+    padding: 1rem 1rem 1.25rem;
+  }
+  .admin-dialog .dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .admin-dialog .dialog-actions .button {
+    width: 100%;
+  }
+  .dialog-actions-aside {
+    justify-content: center;
+    margin: 0.25rem 0 0;
+  }
+}

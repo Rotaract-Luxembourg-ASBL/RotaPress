@@ -61,7 +61,9 @@ Adding a setting or changing a button's CSS alone does not resolve a confusing t
   headings and main text; they belong in a folded Technical details section.
 - Say when a state was last checked, and name buttons after what they do.
 - Routine reversible edits do not need repeated confirmations. Confirm actions
-  whose consequences need review, stating what changes and what can be recovered.
+  whose consequences need review with the shared `ConfirmDialog`: a short question
+  as the title, the item, at most one line, the buttons. No tiles, checklists or
+  paragraphs in a dialog; see the dialog rules in the product UX rules, section 7.
 - Keep administration styling independent of public branding, and preserve
   membership, publication, permission and private-data boundaries.
 - For administration collections, follow the [shared workspace pattern](../../docs/development/admin-workspaces.md)
