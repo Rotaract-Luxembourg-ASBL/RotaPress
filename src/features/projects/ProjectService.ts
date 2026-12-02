@@ -1,15 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
-  and,
-  count,
-  desc,
-  eq,
-  isNotNull,
-  isNull,
-  sql,
-} from "drizzle-orm";
-import { countWhere, ilike, insertReturning, jsonText, textOrder, updateReturning } from "@engine";
+  countWhere,
+  ilike,
+  insertReturning,
+  jsonText,
+  textOrder,
+  updateReturning,
+} from "@engine";
 import { z } from "zod";
 import { project } from "@schema/projects";
 import { AuditRepository } from "../../core/audit/AuditRepository";
@@ -24,6 +23,7 @@ import type { Database } from "../../infrastructure/database/client";
 import type { MediaService } from "../media/MediaService";
 import { collectionPage, searchPattern } from "@/core/collections";
 import { projectCollectionSchema } from "./project_collection";
+import { ProjectDetailPagePolicy } from "./ProjectDetailPagePolicy";
 import {
   projectActionSchema,
   projectContentSchema,
@@ -36,6 +36,7 @@ type ProjectAction = "save" | "publish" | "unpublish" | "archive" | "restore";
 
 export class ProjectService {
   private readonly audit = new AuditRepository();
+  private readonly detailPages = new ProjectDetailPagePolicy();
 
   constructor(
     private readonly db: Database,
@@ -79,12 +80,9 @@ export class ProjectService {
           .select({
             all: count(),
             active: countWhere(active),
-            published:
-              countWhere(predicates.published),
-            draft:
-              countWhere(predicates.draft),
-            archived:
-              countWhere(predicates.archived),
+            published: countWhere(predicates.published),
+            draft: countWhere(predicates.draft),
+            archived: countWhere(predicates.archived),
           })
           .from(project)
           .where(scope);
@@ -113,17 +111,30 @@ export class ProjectService {
     );
   }
 
-  async detail(actor: TrustedActor, id: string): Promise<ProjectDto> {
+  async detail(
+    actor: TrustedActor,
+    id: string,
+    executor: DatabaseExecutor = this.db,
+  ): Promise<ProjectDto> {
     z.uuid().parse(id);
     const { organizationId } = await this.authorization.require(
       actor,
       "cms.edit",
+      executor,
     );
-    await this.authorization.features.require(organizationId, "projects");
-    return this.dto(await this.row(organizationId, id, this.db));
+    await this.authorization.features.require(
+      organizationId,
+      "projects",
+      executor,
+    );
+    return this.dto(await this.row(organizationId, id, executor));
   }
 
-  async create(actor: TrustedActor, input: unknown, executor?: Transaction): Promise<ProjectDto> {
+  async create(
+    actor: TrustedActor,
+    input: unknown,
+    executor?: Transaction,
+  ): Promise<ProjectDto> {
     const content = projectContentSchema.parse(input);
     const apply = async (tx: Transaction) => {
       const { organizationId } = await this.authorization.lock(
@@ -132,6 +143,7 @@ export class ProjectService {
         tx,
       );
       await this.authorization.features.require(organizationId, "projects", tx);
+      await this.detailPages.require(organizationId, content.detailPageId, tx);
       const id = randomUUID();
       const stem =
         content.title
@@ -144,7 +156,12 @@ export class ProjectService {
           .replace(/-$/u, "") || "project";
       // The immutable identifier makes concurrent identical titles collision-safe.
       const slug = `${stem}-${id}`;
-      const [created] = await insertReturning(tx, project, { id, organizationId, slug, draft: content });
+      const [created] = await insertReturning(tx, project, {
+        id,
+        organizationId,
+        slug,
+        draft: content,
+      });
       await this.retain(created, tx);
       await this.record(actor, created, "created", tx);
       return this.dto(created);
@@ -198,10 +215,27 @@ export class ProjectService {
         version: row.version + 1,
         updatedAt: new Date(),
       };
-      if (operation === "save" && "content" in values)
+      if (operation === "save" && "content" in values) {
+        // An unchanged choice was checked when it was made; a page archived since
+        // then must not block unrelated edits. Publication checks it again.
+        if (
+          values.content.detailPageId !==
+          projectContentSchema.parse(row.draft).detailPageId
+        )
+          await this.detailPages.require(
+            organizationId,
+            values.content.detailPageId,
+            tx,
+          );
         changes.draft = values.content;
+      }
       if (operation === "publish") {
         const content = projectContentSchema.parse(row.draft);
+        await this.detailPages.require(
+          organizationId,
+          content.detailPageId,
+          tx,
+        );
         if (!content.summary)
           throw new DomainError(
             "PROJECT_SUMMARY_REQUIRED",
@@ -217,11 +251,16 @@ export class ProjectService {
         changes.archived = false;
         changes.published = null;
       }
-      const [updated] = await updateReturning(tx, project, changes, and(
-            eq(project.id, id),
-            eq(project.organizationId, organizationId),
-            eq(project.version, row.version),
-          ));
+      const [updated] = await updateReturning(
+        tx,
+        project,
+        changes,
+        and(
+          eq(project.id, id),
+          eq(project.organizationId, organizationId),
+          eq(project.version, row.version),
+        ),
+      );
       if (!updated)
         throw new DomainError(
           "PROJECT_CONFLICT",
@@ -277,7 +316,12 @@ export class ProjectService {
       await this.media.replaceUsage(
         `project:${row.id}:${slot}`,
         row.organizationId,
-        content?.coverImageId ? [content.coverImageId] : [],
+        content
+          ? [
+              ...(content.coverImageId ? [content.coverImageId] : []),
+              ...content.photos.map((photo) => photo.assetId),
+            ]
+          : [],
         tx,
         slot === "published",
       );

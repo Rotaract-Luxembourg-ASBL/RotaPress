@@ -27,7 +27,9 @@ image in a block never changes its saved visibility.
 
 Projects provides a simple showcase for volunteer actions and community
 initiatives, with private drafts, reviewed publication, reversible archival,
-public stories and a connected website block. It reuses website content
+public stories with photo galleries, an Every year status for recurring projects,
+an optional website page as a flagship project's detail page, and a connected
+website block. It reuses website content
 permissions and published club branding. Separate story translations, volunteer
 sign-ups and automatic impact calculations are outside this version. See
 [Projects](../guides/projects.md).

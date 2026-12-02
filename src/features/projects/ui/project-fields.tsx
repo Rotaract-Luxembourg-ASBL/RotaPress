@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MediaPicker } from "@/ui/media-picker";
 import type { ProjectContent } from "../project_schemas";
+import { ProjectPhotos } from "./project-photos";
 import { projectStatusLabels } from "./project-public";
 
 export function ProjectFields({
@@ -10,81 +12,92 @@ export function ProjectFields({
   change,
   disabled,
   canManageMedia,
+  detailPage,
 }: {
   draft: ProjectContent;
   change: (value: Partial<ProjectContent>) => void;
   disabled: boolean;
   canManageMedia: boolean;
+  /** The Detail page panel, which also talks to the website pages. */
+  detailPage: ReactNode;
 }) {
   return (
     <fieldset className="editor-fieldset project-fields" disabled={disabled}>
-      <section className="panel form-stack" aria-label="Project story">
-        <div>
-          <h2>Tell your story</h2>
-          <p className="field-help">
-            Help people understand what your club is doing and why it matters.
-          </p>
-        </div>
-        <label>
-          Project title
-          <input
-            required
-            maxLength={160}
-            value={draft.title}
-            onChange={(event) => change({ title: event.target.value })}
-          />
-        </label>
-        <label>
-          Short summary
-          <textarea
-            aria-label="Short summary"
-            maxLength={320}
-            rows={3}
-            value={draft.summary}
-            onChange={(event) => change({ summary: event.target.value })}
-          />
-          <span className="field-help">
-            A short introduction shown in project lists. Required before
-            publication.
-          </span>
-        </label>
-        <label>
-          Project story
-          <textarea
-            aria-label="Project story"
-            maxLength={12000}
-            rows={9}
-            value={draft.story}
-            onChange={(event) => change({ story: event.target.value })}
-            placeholder="What inspired the project? What are your volunteers doing?"
-          />
-          <span className="field-help">
-            Use blank lines to separate paragraphs.
-          </span>
-        </label>
-        <label>
-          Results and impact
-          <textarea
-            aria-label="Results and impact"
-            maxLength={4000}
-            rows={5}
-            value={draft.outcomes}
-            onChange={(event) => change({ outcomes: event.target.value })}
-            placeholder="Share what changed, what you learned or what comes next."
-          />
-          <span className="field-help">
-            Optional. Share real outcomes when you have them.
-          </span>
-        </label>
-      </section>
+      <div className="form-stack">
+        <section className="panel form-stack" aria-label="Project story">
+          <div>
+            <h2>Tell your story</h2>
+            <p className="field-help">
+              Help people understand what your club is doing and why it matters.
+            </p>
+          </div>
+          <label>
+            Project title
+            <input
+              required
+              maxLength={160}
+              value={draft.title}
+              onChange={(event) => change({ title: event.target.value })}
+            />
+          </label>
+          <label>
+            Short summary
+            <textarea
+              aria-label="Short summary"
+              maxLength={320}
+              rows={3}
+              value={draft.summary}
+              onChange={(event) => change({ summary: event.target.value })}
+            />
+            <span className="field-help">
+              A short introduction shown in project lists. Required before
+              publication.
+            </span>
+          </label>
+          <label>
+            Project story
+            <textarea
+              aria-label="Project story"
+              maxLength={12000}
+              rows={9}
+              value={draft.story}
+              onChange={(event) => change({ story: event.target.value })}
+              placeholder="What inspired the project? What are your volunteers doing?"
+            />
+            <span className="field-help">
+              Use blank lines to separate paragraphs.
+            </span>
+          </label>
+          <label>
+            Results and impact
+            <textarea
+              aria-label="Results and impact"
+              maxLength={4000}
+              rows={5}
+              value={draft.outcomes}
+              onChange={(event) => change({ outcomes: event.target.value })}
+              placeholder="Share what changed, what you learned or what comes next."
+            />
+            <span className="field-help">
+              Optional. Share real outcomes when you have them.
+            </span>
+          </label>
+        </section>
+        <ProjectPhotos
+          draft={draft}
+          change={change}
+          disabled={disabled}
+          canManageMedia={canManageMedia}
+        />
+      </div>
       <div className="form-stack">
         <section className="panel form-stack" aria-label="Project details">
           <h2>Project details</h2>
           <label>
             Progress
-          <select
-            aria-label="Progress"
-            value={draft.status}
+            <select
+              aria-label="Progress"
+              value={draft.status}
               onChange={(event) =>
                 change({
                   status: event.target.value as ProjectContent["status"],
@@ -191,6 +204,7 @@ export function ProjectFields({
             />
           </label>
         </section>
+        {detailPage}
       </div>
     </fieldset>
   );

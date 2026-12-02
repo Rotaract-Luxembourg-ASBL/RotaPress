@@ -17,6 +17,7 @@ import {
   type ProjectContent,
   type ProjectDto,
 } from "../project_schemas";
+import { ProjectDetailPage } from "./project-detail-page";
 import { ProjectFields } from "./project-fields";
 import { ProjectStory } from "./project-public";
 import {
@@ -152,6 +153,7 @@ function Editor({
           endDate: "End date",
           linkLabel: "Link label",
           linkUrl: "Link address",
+          photos: "Photos",
         };
         setError(
           valid.error.issues
@@ -190,6 +192,31 @@ function Editor({
           "Project restored as a private draft. Review it before publishing again.",
       };
       setMessage(messages[action]);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setStale(cause instanceof ApiError && cause.status === 409);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createPage() {
+    setError("");
+    setMessage("");
+    setBusy(true);
+    try {
+      const result = await request<{ project: ProjectDto; pageId: string }>(
+        `/api/admin/projects/${saved.id}/page`,
+        {
+          method: "POST",
+          body: JSON.stringify({ expectedVersion: saved.version }),
+        },
+      );
+      setSaved(result.project);
+      setDraft(result.project.draft);
+      setStale(false);
+      setMessage(
+        "Draft page created and chosen as the detail page. Open Edit page to add photos and figures, then publish it.",
+      );
     } catch (cause) {
       setError(errorMessage(cause));
       setStale(cause instanceof ApiError && cause.status === 409);
@@ -393,6 +420,17 @@ function Editor({
           change={change}
           disabled={disabled}
           canManageMedia={canManageMedia}
+          detailPage={
+            <ProjectDetailPage
+              key={saved.version}
+              value={draft.detailPageId}
+              onChange={(detailPageId) => change({ detailPageId })}
+              disabled={disabled}
+              canCreate={!dirty}
+              creating={busy}
+              onCreate={() => void createPage()}
+            />
+          }
         />
       ) : (
         <section

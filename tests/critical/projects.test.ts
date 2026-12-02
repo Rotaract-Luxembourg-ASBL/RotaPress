@@ -404,7 +404,12 @@ describe("C04 Projects cover images", () => {
     const publicProject = await reader.publicBySlug(row.slug);
     expect(publicProject?.coverAlt).toBe(imageValues.alt);
     expect(Object.keys(publicProject!).sort()).toEqual(
-      [...Object.keys(row.published!), "id", "slug", "coverAlt"].sort(),
+      [
+        ...Object.keys(row.published!).filter((key) => key !== "detailPageId"),
+        "id",
+        "slug",
+        "coverAlt",
+      ].sort(),
     );
     expect(JSON.stringify(publicProject)).not.toContain(image.originalName);
     expect(JSON.stringify(publicProject)).not.toContain(imageValues.title);

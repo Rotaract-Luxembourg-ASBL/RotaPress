@@ -9,7 +9,7 @@ import { cmsImageSource, templateImage } from "../kits/template_images";
 import { MediaGalleryDialog } from "@/ui/media-gallery-dialog";
 import { Icon } from "@/ui/icon";
 
-function GalleryField({
+export function GalleryField({
   value,
   onChange,
   readOnly,

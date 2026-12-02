@@ -12,11 +12,13 @@ import type { CmsRepository } from "./CmsRepository";
 import type { CmsScopePolicy } from "./CmsScopePolicy";
 import type { CmsRevisionWriter } from "./CmsRevisionWriter";
 import { createInput, duplicateInput } from "./cms_commands";
-import { isSitePart, emptyCmsData } from "./cms_schemas";
+import { isSitePart, emptyCmsData, type CmsData } from "./cms_schemas";
 import { validateContent } from "./cms_validation";
 import { sitePartStarter } from "./site_part_starter";
 import { copyPageTemplate } from "./page_templates";
 import { withDefaultEventDesign } from "../events/event_design";
+
+export type CmsPrefill = { data: CmsData; socialImageId: string | null };
 
 /** Shared creation transaction for the editor, setup and bounded content imports. */
 export class CmsCreationService {
@@ -83,8 +85,26 @@ export class CmsCreationService {
       targetId: parsed.id,
     });
   }
-  async create(actor: TrustedActor, input: unknown, tx: Transaction) {
+  /**
+   * `prefill` is for trusted server callers only (a project's starter page). It
+   * is validated like any saved draft and only starts a blank website page.
+   */
+  async create(
+    actor: TrustedActor,
+    input: unknown,
+    tx: Transaction,
+    prefill?: CmsPrefill,
+  ) {
     const parsed = createInput.parse(input);
+    if (
+      prefill &&
+      (parsed.kind !== "page" || parsed.event || parsed.templateId !== "blank")
+    )
+      throw new DomainError(
+        "PAGE_PREFILL_ONLY",
+        "Only a new website page can start with prepared content.",
+        422,
+      );
     if (
       parsed.event &&
       (parsed.kind !== "page" ||
@@ -109,11 +129,13 @@ export class CmsCreationService {
       );
     }
     const data = validateContent(
-      isSitePart(parsed.kind)
-        ? sitePartStarter(parsed.kind)
-        : parsed.event
-          ? withDefaultEventDesign(copyPageTemplate(parsed.templateId))
-          : copyPageTemplate(parsed.templateId),
+      prefill
+        ? prefill.data
+        : isSitePart(parsed.kind)
+          ? sitePartStarter(parsed.kind)
+          : parsed.event
+            ? withDefaultEventDesign(copyPageTemplate(parsed.templateId))
+            : copyPageTemplate(parsed.templateId),
       parsed.kind,
     );
     const { organizationId } = parsed.event
@@ -171,7 +193,13 @@ export class CmsCreationService {
       eventId: parsed.event?.id,
       moduleKey: parsed.event?.moduleKey,
     });
-    await this.scope.validate(content, data, null, tx, actor);
+    await this.scope.validate(
+      content,
+      data,
+      prefill?.socialImageId ?? null,
+      tx,
+      actor,
+    );
     await this.revisions.createVariant(
       tx,
       actor,
@@ -182,7 +210,7 @@ export class CmsCreationService {
         title: parsed.title,
         slug,
         description: "",
-        socialImageId: null,
+        socialImageId: prefill?.socialImageId ?? null,
         data,
       },
     );

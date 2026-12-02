@@ -112,3 +112,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.project-photo-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.project-detail-page-state,
+.project-detail-page-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.project-detail-page-create .field-help {
+  flex: 1 1 14rem;
+}

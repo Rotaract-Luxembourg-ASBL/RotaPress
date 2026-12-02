@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 import type { ProjectDto } from "../../src/features/projects/project_schemas";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
@@ -227,6 +228,7 @@ export async function projectsJourney(page: Page, publicPage: Page) {
       exact: true,
     }),
   ).toHaveAttribute("href", `/projects/${initial.slug}`);
+  await projectDetailPage(page, publicPage, initial.slug, showcasePath);
   await page
     .getByRole("textbox", { name: "Project title", exact: true })
     .fill("Private project title replacement");
@@ -334,6 +336,162 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     mask: [page.locator(".admin-account")],
   });
   await projectMenu(page, publicPage);
+}
+
+/** Every year status, the starter page and the draft/published detail page boundary. */
+async function projectDetailPage(
+  page: Page,
+  visitor: Page,
+  slug: string,
+  showcasePath: string,
+) {
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  const photos = [];
+  for (const [index, colour] of ["#25636b", "#b0413e", "#d9a441"].entries()) {
+    const upload = await page.request.post("/api/admin/media", {
+      headers: { origin: smokeOrigin },
+      multipart: {
+        title: `Synthetic riverside photo ${index + 1}`,
+        visibility: "public",
+        alt: `Synthetic riverside photo ${index + 1}`,
+        file: {
+          name: `riverside-${index + 1}.png`,
+          mimeType: "image/png",
+          buffer: await sharp({
+            create: { width: 900, height: 600, channels: 3, background: colour },
+          })
+            .png()
+            .toBuffer(),
+        },
+      },
+    });
+    expect(upload.status()).toBe(201);
+    const asset = (await upload.json()) as { id: string };
+    photos.push({ assetId: asset.id, alt: `Synthetic riverside photo ${index + 1}` });
+  }
+  const current = (await page.request
+    .get(`/api/admin/projects/${id}`)
+    .then((response) => response.json())) as ProjectDto;
+  const withPhotos = await page.request.patch(`/api/admin/projects/${id}`, {
+    headers: { origin: smokeOrigin },
+    data: {
+      expectedVersion: current.version,
+      content: { ...current.draft, photos },
+    },
+  });
+  expect(withPhotos.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByText("3 of 30 images.", { exact: false })).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Progress", exact: true })
+    .selectOption("recurring");
+  await expect(
+    page.getByText("Save your changes first. The page copies the saved project."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(
+    page.getByText("Draft saved. The public project has not changed."),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Create a page for this project", exact: true })
+    .click();
+  await expect(
+    page.getByText("Draft page created and chosen as the detail page.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("Page not published yet", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Publish saved draft", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Publish this project?", exact: true })
+    .getByRole("button", { name: "Publish", exact: true })
+    .click();
+  await expect(
+    page.getByText("Project published. Visitors can now see this saved story."),
+  ).toBeVisible();
+  // The detail page is still a draft: visitors keep the built-in story.
+  await visitor.goto(showcasePath);
+  const card = visitor.getByRole("link", {
+    name: "Riverside volunteer project",
+    exact: true,
+  });
+  await expect(card).toHaveAttribute("href", `/projects/${slug}`);
+  await expect(visitor.getByText("Every year", { exact: true })).toBeVisible();
+  const builtIn = await visitor.request.get(`/projects/${slug}`, {
+    maxRedirects: 0,
+  });
+  expect(builtIn.status()).toBe(200);
+  await visitor.goto(`/projects/${slug}`);
+  await expect(
+    visitor.getByRole("region", { name: "Project photos", exact: true }),
+  ).toBeVisible();
+  await expect(visitor.getByText("Every year", { exact: true })).toBeVisible();
+  for (const [width, name] of [
+    [1440, "desktop"],
+    [390, "phone"],
+  ] as const) {
+    await visitor.setViewportSize({ width, height: width > 400 ? 1000 : 844 });
+    expect(
+      await visitor.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await visitor.screenshot({
+      path: `.local/ux-review/projects/after-public-${name}.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width, height: width > 400 ? 1000 : 844 });
+    await page.screenshot({
+      path: `.local/ux-review/projects/after-editor-${name}.png`,
+      fullPage: true,
+      mask: [page.locator(".admin-account")],
+    });
+  }
+  await visitor.setViewportSize({ width: 1440, height: 1000 });
+  const saved = (await page.request
+    .get(`/api/admin/projects/${id}`)
+    .then((response) => response.json())) as ProjectDto;
+  const pageId = saved.published?.detailPageId;
+  expect(pageId).toBeTruthy();
+  const draftPage = (await page.request
+    .get(`/api/admin/cms/content/${pageId}?locale=en`)
+    .then((response) => response.json())) as CmsDetail;
+  expect(
+    (await visitor.request.get(`/pages/en/${draftPage.draft.slug}`)).status(),
+  ).toBe(404);
+  const published = await page.request.post(
+    `/api/admin/cms/content/${pageId}/publish`,
+    {
+      headers: { origin: smokeOrigin },
+      data: { locale: "en", expectedRevisionId: draftPage.draft.id },
+    },
+  );
+  expect(published.ok()).toBe(true);
+  const detailPath = `/pages/en/${draftPage.draft.slug}`;
+  await visitor.goto(showcasePath);
+  await expect(card).toHaveAttribute("href", detailPath);
+  const moved = await visitor.request.get(`/projects/${slug}`, {
+    maxRedirects: 0,
+  });
+  expect(moved.status()).toBe(307);
+  expect(moved.headers().location).toContain(detailPath);
+  await visitor.goto(`/projects/${slug}`);
+  await expect(visitor).toHaveURL(new URL(detailPath, smokeOrigin).href);
+  await visitor.screenshot({
+    path: ".local/ux-review/projects/after-detail-page-desktop.png",
+    fullPage: true,
+  });
+  await expect(
+    visitor.getByRole("heading", {
+      name: "Riverside volunteer project",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Page published", { exact: true })).toBeVisible();
+  await visitor.goto(showcasePath);
 }
 
 async function projectShowcase(page: Page) {

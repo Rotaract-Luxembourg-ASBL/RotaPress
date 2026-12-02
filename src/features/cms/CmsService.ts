@@ -27,7 +27,7 @@ import { EventService } from "../events/EventService";
 import { EventModuleService } from "../events/EventModuleService";
 import { CmsSiteService } from "./CmsSiteService";
 import { CmsReferencePolicy } from "./CmsReferencePolicy";
-import { CmsCreationService } from "./CmsCreationService";
+import { CmsCreationService, type CmsPrefill } from "./CmsCreationService";
 import { CmsPublicReader } from "./CmsPublicReader";
 import { CmsEventParticipationReader } from "./CmsEventParticipationReader";
 import { FormService } from "../forms/FormService";
@@ -212,13 +212,18 @@ export class CmsService {
     };
   }
 
-  createDraft(actor: TrustedActor, input: unknown, tx: Transaction) {
+  createDraft(
+    actor: TrustedActor,
+    input: unknown,
+    tx: Transaction,
+    prefill?: CmsPrefill,
+  ) {
     return new CmsCreationService(
       this.authorization,
       this.repository,
       this.scope,
       this.revisions,
-    ).create(actor, input, tx);
+    ).create(actor, input, tx, prefill);
   }
 
   requireMutation(
