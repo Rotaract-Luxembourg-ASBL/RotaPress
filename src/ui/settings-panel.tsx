@@ -13,7 +13,6 @@ import { type AdminSettings, errorMessage, request, useResource } from "./api";
 import {
   recentSignInHourChoices,
   recentSignInLabels,
-  recentSignInPeriod,
   type RecentSignInHours,
 } from "@/core/auth/recent_authentication";
 import { useCurrentUser } from "./admin-shell";
@@ -22,12 +21,7 @@ import { Icon } from "./icon";
 import { StaffLoginFields } from "./staff-login-fields";
 import { Loading, Notice, PageHeading } from "./primitives";
 import { SettingsHome } from "./settings-home";
-import {
-  CheckList,
-  ChoiceCards,
-  Disclosure,
-  SettingsBack,
-} from "./settings-widgets";
+import { ChoiceCards, SettingsBack } from "./settings-widgets";
 
 function SettingsForm({
   initial,
@@ -249,19 +243,10 @@ function RecentSignInChoice({
   );
 }
 
-function AccountProtection({ hours }: { hours: RecentSignInHours }) {
+function AccountProtection() {
   return (
     <section className="panel form-stack">
       <h2>Account protection</h2>
-      <CheckList
-        items={[
-          "Every private action is checked against your current sign-in, role and permissions.",
-          hours === 0
-            ? "Sensitive changes, such as passwords for connected apps or people's roles, use your current sign-in."
-            : `Sensitive changes, such as passwords for connected apps or people's roles, need a sign-in from the last ${recentSignInPeriod(hours)}.`,
-          "Other websites cannot use your signed-in session to read or change club data.",
-        ]}
-      />
       <div className="form-actions">
         <Link
           className="button button-outline"
@@ -269,18 +254,7 @@ function AccountProtection({ hours }: { hours: RecentSignInHours }) {
         >
           Confirm your identity now
         </Link>
-        <span className="small muted">
-          Useful before a sensitive change if you signed in a while ago.
-        </span>
       </div>
-      <Disclosure summary="Technical details">
-        <p>
-          Requests from other origins are refused (same-origin CORS). Using the
-          sign-in from a different browser, or a different network behind a
-          trusted proxy, asks again sooner, even with Never; browser updates do
-          not. Routine edits use your current session.
-        </p>
-      </Disclosure>
     </section>
   );
 }
@@ -360,9 +334,7 @@ export function SettingsPanel() {
         ) : (
           <Loading />
         ))}
-      {panel === "security" && (
-        <AccountProtection hours={settings?.recentSignInHours ?? 12} />
-      )}
+      {panel === "security" && <AccountProtection />}
     </div>
   );
 }

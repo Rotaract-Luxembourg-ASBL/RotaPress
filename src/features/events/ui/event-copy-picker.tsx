@@ -4,33 +4,43 @@ import { useResource } from "@/ui/api";
 import { CollectionPagination } from "@/ui/collection-pagination";
 import { Loading, Notice } from "@/ui/primitives";
 import type { EventCollection } from "../event_collection";
+import { EventDateTile } from "./event-date-tile";
+import { eventWhenLine } from "./event-when";
 
+/** Search and pick the event a new one starts from. */
 export function EventCopyPicker({
   value,
+  problem,
   onChange,
 }: {
   value: string;
+  problem?: string;
   onChange: (id: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<{ id: string; title: string }>();
   const { data, error, refresh } = useResource<EventCollection>(
-    `/api/admin/events?${new URLSearchParams({ status: "active", pageSize: "10", page: String(page), search })}`,
+    `/api/admin/events?${new URLSearchParams({ status: "active", sort: "latest", pageSize: "5", page: String(page), search })}`,
   );
   return (
-    <div className="form-stack">
-      <label>
-        Find an event to copy
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
-      </label>
+    <fieldset className="event-copy">
+      <legend>Event to copy</legend>
+      <input
+        type="search"
+        aria-label="Find an event to copy"
+        placeholder="Find an event to copy…"
+        data-field="copy"
+        value={search}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
+      />
+      {problem && (
+        <span className="event-create-problem" role="alert">
+          {problem}
+        </span>
+      )}
       {error && (
         <Notice>
           {error}{" "}
@@ -40,28 +50,30 @@ export function EventCopyPicker({
         </Notice>
       )}
       {!data && !error && <Loading />}
-      {selected && <p role="status">Selected: {selected.title}</p>}
-      <fieldset className="editor-fieldset form-stack">
-        <legend>Copy source</legend>
+      <div className="event-copy-options">
         {data?.events.map((event) => (
-          <label className="checkbox-label" key={event.id}>
+          <label key={event.id}>
             <input
               type="radio"
               name="event-copy-source"
+              aria-label={event.title}
               checked={value === event.id}
-              onChange={() => {
-                setSelected(event);
-                onChange(event.id);
-              }}
+              onChange={() => onChange(event.id)}
             />
-            {event.title}
+            <EventDateTile event={event} />
+            <span>
+              <strong>{event.title}</strong>
+              <small>{eventWhenLine(event)}</small>
+            </span>
           </label>
         ))}
-        {data?.total === 0 && <p>No events match this search.</p>}
-      </fieldset>
-      {data && (
+      </div>
+      {data?.total === 0 && (
+        <p className="field-help">No events match this search.</p>
+      )}
+      {data && data.total > data.pageSize && (
         <CollectionPagination {...data} noun="events" onPage={setPage} />
       )}
-    </div>
+    </fieldset>
   );
 }

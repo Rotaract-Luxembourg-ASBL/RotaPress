@@ -1,6 +1,5 @@
 import { createPublicKey, sign, verify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 /*
  * Signed release manifests for automatic updates. Each published release carries
@@ -9,6 +8,14 @@ import { fileURLToPath } from "node:url";
  * Node range and migrations. Installations trust only the public keys shipped in
  * their own release (update-keys.json); the private key never enters the
  * repository. A manifest is checked completely before anything is downloaded.
+ * No module-level paths: the website bundles it for Check for updates.
+ */
+
+/**
+ * A verified release manifest (validateManifest checks every field).
+ * @typedef {{ format: string, engine: string, channel: string, name: string, version: string, commit: string,
+ *   tag: string, archive: string, size: number, unpackedSize: number, sha256: string, node: string,
+ *   migrations: string[], publishedAt: string }} Manifest
  */
 
 export const feedAsset = "rotapress-mariadb-update.json";
@@ -18,13 +25,15 @@ const manifestFormat = "rotapress-update/1";
 const signedText = (manifest) => Buffer.from(`${manifestFormat}\n${manifest}`, "utf8");
 const versionPattern = /^(\d{1,4})\.(\d{1,4})\.(\d{1,6})(?:-([0-9A-Za-z.-]{1,40}))?$/u;
 const keyIdPattern = /^[a-z0-9][a-z0-9-]{2,62}$/u;
-export const defaultKeysFile = fileURLToPath(new URL("./update-keys.json", import.meta.url));
 
 /** An update that RotaPress refuses; the message is shown to the owner. */
 export class UpdateRefused extends Error {}
 
-/** @returns {Map<string, import("node:crypto").KeyObject>} trusted key id → Ed25519 public key */
-export function readTrustedKeys(file = defaultKeysFile) {
+/**
+ * @param {string} file the release's update-keys.json
+ * @returns {Map<string, import("node:crypto").KeyObject>} trusted key id → Ed25519 public key
+ */
+export function readTrustedKeys(file) {
   const keys = new Map();
   if (!existsSync(file)) return keys;
   for (const entry of JSON.parse(readFileSync(file, "utf8")).keys ?? []) {
@@ -46,7 +55,10 @@ export function signManifest(manifest, privateKey, keyId) {
   return `${JSON.stringify({ format: envelopeFormat, keyId, signature, manifest: text }, null, 2)}\n`;
 }
 
-/** Verifies a downloaded envelope against the trusted keys and returns its manifest. */
+/**
+ * Verifies a downloaded envelope against the trusted keys and returns its manifest.
+ * @returns {Manifest}
+ */
 export function verifyManifest(text, keys) {
   let envelope;
   try {

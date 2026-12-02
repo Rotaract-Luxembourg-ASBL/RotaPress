@@ -276,7 +276,7 @@ function DraftForm({
     : saved.cancelled
       ? "Cancelled"
       : saved.published
-        ? "Details published"
+        ? "Published"
         : "Draft";
   return (
     <EventStudioShell

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { clubEvent, eventManager } from "@schema/events";
 import { calendarSchedule } from "@schema/calendar";
@@ -36,7 +37,7 @@ export function operationalCollectionChecks(get: () => Context) {
     });
     expect(first).toMatchObject({
       total: 43,
-      counts: { active: 43, draft: 43, upcoming: 43 },
+      counts: { active: 43, draft: 43, upcoming: 43, past: 0 },
     });
     expect(last.events).toHaveLength(3);
     expect(
@@ -58,6 +59,27 @@ export function operationalCollectionChecks(get: () => Context) {
       "Event 042",
     ]);
     expect((await s.events.query(manager, { search: "%" })).total).toBe(0);
+    // Events that have started count as past and read latest first.
+    for (const [index, year] of [2001, 2002].entries())
+      await s.db
+        .update(clubEvent)
+        .set({ startsAt: new Date(`${year}-03-01T17:00:00Z`) })
+        .where(eq(clubEvent.id, rows[index]!.id));
+    const past = await s.events.query(owner, {
+      timing: "past",
+      sort: "latest",
+    });
+    expect(past).toMatchObject({
+      total: 2,
+      counts: { active: 43, upcoming: 41, past: 2 },
+    });
+    expect(past.events.map((row) => row.title)).toEqual([
+      "Event 001",
+      "Event 000",
+    ]);
+    expect(
+      (await s.events.query(manager, { timing: "past" })).counts.past,
+    ).toBe(1);
     await expect(
       s.events.query(await s.actor("unapproved"), {}),
     ).rejects.toThrow();
