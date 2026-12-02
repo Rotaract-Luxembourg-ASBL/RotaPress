@@ -265,9 +265,6 @@ export function ScheduledTasks({ now }: { now: number }) {
             >
               {busy ? "Adding…" : "Add these lines to Cron Jobs"}
             </button>
-            <span className="small muted">
-              You can see and delete them later in cPanel → Cron Jobs.
-            </span>
           </div>
         </div>
       )}
@@ -306,11 +303,7 @@ export function ScheduledTasks({ now }: { now: number }) {
           ) : null,
         )}
       {listed.length > 0 && data.canManage && (
-        <p className="field-help">
-          Cron Jobs lists {together(listed)}. If it has not run ten minutes
-          after it was added, check the line in cPanel → Cron Jobs; cPanel
-          emails errors to the Cron Email address at the top of that page.
-        </p>
+        <p className="field-help">Cron Jobs lists {together(listed)}.</p>
       )}
       {data.canManage && manual.length > 0 && (
         <Disclosure

@@ -7,8 +7,6 @@ import { StatusBadge } from "./collection";
 import { Icon } from "./icon";
 import { Loading, Notice } from "./primitives";
 import {
-  CheckList,
-  Disclosure,
   FactTiles,
   ProgressSteps,
   StatusHeader,
@@ -171,55 +169,6 @@ function BackupList({ data, onDownload }: { data: Workspace; onDownload: (id: st
   );
 }
 
-/** Background on keeping, downloading and restoring, closed until asked for. */
-function BackupHelp({ data }: { data: Workspace }) {
-  return (
-    <>
-      <Disclosure summary="How long backups are kept">
-        <CheckList
-          items={[
-            `RotaPress keeps up to ${data.limit} backups in the folder rotapress-data/backups.`,
-            "When there are more, it deletes the oldest ones taken before updates. It keeps the newest of those and any that a stopped update still needs.",
-            "It never deletes backups made with Back up now or in Terminal.",
-            "To remove a backup yourself, delete its folder in cPanel File Manager.",
-          ]}
-        />
-      </Disclosure>
-      {data.canManage && (
-        <>
-          <Disclosure summary="What is in a download">
-            <p>
-              A download is one .tar.gz file. Keep it private: anyone with the file can read your club&apos;s data.
-            </p>
-            <CheckList
-              items={[
-                "The database and every uploaded file.",
-                "Three keys a restored website cannot work without: the sign-in secret, the key for stored service passwords and the email sender's password.",
-                "Left out: everyone's sign-in sessions and codes, connection tokens, the installer account and the database passwords.",
-              ]}
-            />
-          </Disclosure>
-          <Disclosure summary="If a download is lost or shared by mistake">
-            <ol className="settings-steps">
-              <li>
-                Change the email sender&apos;s password with your email provider, then enter the new one under Settings
-                → Email sending.
-              </li>
-              <li>Reconnect your apps and AI assistants under Settings → Apps.</li>
-              <li>Ask your hosting support to replace the sign-in secret.</li>
-            </ol>
-          </Disclosure>
-          <Disclosure summary="Restoring a backup">
-            <p>
-              Restoring needs Terminal, SSH or your hosting support. See “Restore” in the shared-hosting guide.
-            </p>
-          </Disclosure>
-        </>
-      )}
-    </>
-  );
-}
-
 export function BackupSettings({
   data,
   error: loadError,
@@ -366,13 +315,14 @@ export function BackupSettings({
         )}
         {downloadProblem === "missing" && (
           <Notice>
-            This backup is no longer available: it was deleted to make room or in File Manager. The list below is up
-            to date.
+            This backup is no longer available. The list below is up to date.
           </Notice>
         )}
         {downloadError && <Notice>{downloadError}</Notice>}
         <BackupList data={data} onDownload={(id) => void download(id)} />
-        <BackupHelp data={data} />
+        {data.canManage && data.backups.length > 0 && (
+          <p className="field-help">A download holds all club data. Keep it private.</p>
+        )}
       </div>
     </section>
   );

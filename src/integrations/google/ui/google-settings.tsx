@@ -409,11 +409,7 @@ function GoogleSettingsEditor({
                   onChange={(event) => setHostedDomain(event.target.value)}
                 />
               </label>
-              <p>
-                Leave empty to accept any Google account, including Gmail. With
-                a domain, only Google Workspace accounts of that organisation
-                can sign in. New staff still need the owner&apos;s approval.
-              </p>
+              <p>Leave empty to accept any Google account, including Gmail.</p>
             </Disclosure>
             <div>
               <button className="button button-accent" disabled={!dirty}>
@@ -433,10 +429,7 @@ function GoogleSettingsEditor({
       >
         <div>
           <h2 id="google-turn-on-title">4. Turn on Google sign-in</h2>
-          <p>
-            The Google button appears on your sign-in pages. Membership still
-            needs approval as before.
-          </p>
+          <p>The Google button appears on your sign-in pages.</p>
         </div>
         {!saved.configured && (
           <p className="field-help">Save the Google keys first (step 3).</p>
@@ -467,10 +460,7 @@ function GoogleSettingsEditor({
           </button>
         </div>
         <Disclosure summary="Remove Google sign-in">
-          <p>
-            Removes the saved keys from RotaPress and stops Google sign-in.
-            Nothing is deleted in your Google account.
-          </p>
+          <p>Removes the saved keys and stops Google sign-in.</p>
           <button
             type="button"
             className="button button-outline"
@@ -493,10 +483,7 @@ function GoogleSettingsEditor({
       >
         <div>
           <h2 id="google-check-title">5. Check it works</h2>
-          <p>
-            Sign in with your own Google account once. When you come back, this
-            page shows the time of the check.
-          </p>
+          <p>Sign in with your own Google account once.</p>
         </div>
         <div>
           <button

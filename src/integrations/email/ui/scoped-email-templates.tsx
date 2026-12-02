@@ -97,10 +97,6 @@ export function ScopedEmailTemplates({
       <div className="email-section-heading">
         <div>
           <h2>Emails for {data.name}</h2>
-          <p>
-            Customize messages for this {target.kind}. How emails are sent is
-            set in Settings → Email sending.
-          </p>
         </div>
       </div>
       {data.templates.length > 1 && (
@@ -132,11 +128,6 @@ export function ScopedEmailTemplates({
               ? "Sending: custom template"
               : "Sending: shared template"}
           </strong>
-          <p>
-            {row.published
-              ? "Shared template edits do not change this published customization."
-              : "Updates to the shared template automatically apply here until you publish a customization."}
-          </p>
         </div>
         {row.published && (
           <button
