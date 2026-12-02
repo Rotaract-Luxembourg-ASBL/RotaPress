@@ -168,6 +168,19 @@ operations and scopes; no existing grant expands to include dependencies. See th
   implicit home page. These checks and archival share the CMS organization lock
   and transaction. Reuse CMS public-pointer/media-usage removal and audit behavior;
   retain history, with no direct unarchive or hard deletion.
+- Contract 2.3 closes gaps found by comparing every administration action with the
+  catalogue. `website_unpublish` takes one language of an ordinary club page
+  offline with the grants, organization lock, confirmation and revision check of
+  `website_archive`. Its reference rule (`website_unpublish_policy.ts`) runs in
+  the same transaction as the CMS unpublication and also refuses a page that is
+  not published. `events_unpublish` needs `events:publish` and `events:manage`
+  and reuses the event website service; the not-published check runs while
+  applying, never while authorizing, so a repeated request still finds its
+  receipt. `events_team` needs `events:read` and `members:read` and returns the
+  account ids the role operations take. `forms_duplicate` needs `forms:write` and
+  `forms:read`, so a write grant never reads a form. No scope was added: every
+  new change needs two existing grants together, and
+  `automation-coverage.json` names what stays manual for each feature and why.
 
 ## Drafts, images and event suggestions
 

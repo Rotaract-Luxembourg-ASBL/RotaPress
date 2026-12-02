@@ -79,6 +79,33 @@ export const formContentOperations = [
   ),
   receiptOperation(
     {
+      name: "forms_duplicate",
+      effect: "draft",
+      output: formOutput,
+      example: { id: exampleId, expectedRevision: 1 },
+      method: "POST",
+      path: "/forms/{id}/copies",
+      scope: "forms:write",
+      requiredScopes: ["forms:read"],
+      description:
+        "Copy a form's saved draft into a new private form of the same kind, for the same event if it has one, titled with \"(copy)\". Requires forms:write and forms:read and the form's current expectedRevision. Answers, recipients, retention, links to other apps and publication are not copied; the new form is unpublished.",
+      input: z.strictObject({
+        id: z.uuid(),
+        expectedRevision: z.int().positive(),
+      }),
+    },
+    ({ services: s, principal: p }, { id }, tx) =>
+      new FormScopePolicy(
+        s.automationRuntime.database,
+        s.authorization,
+      ).require(p.actor, id, "edit", tx),
+    async ({ services: s, principal: p }, { id, expectedRevision }, tx) =>
+      formContent(
+        await s.forms.duplicate(p.actor, id, { expectedRevision }, tx),
+      ),
+  ),
+  receiptOperation(
+    {
       name: "forms_save",
       effect: "draft",
       output: formOutput,

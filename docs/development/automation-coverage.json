@@ -15,7 +15,7 @@
       "calendar_schedule_publish",
       "calendar_page_publish"
     ],
-    "manual": "Calendar and activity drafts, recurrence and page design use explicit grants and current versions. Publishing requires calendar:publish and an explicit request. Archive/restore of published items, subscription and delivery settings, and external feeds require the calendar workspace; native publication can trigger subscriber updates."
+    "manual": "Calendar and activity drafts, recurrence and page design use explicit grants and current versions. Publishing requires calendar:publish and an explicit request. Archive/restore of published items, subscription and delivery settings, and external feeds require the calendar workspace; native publication can trigger subscriber updates, which is also why unpublishing a calendar, activity or the calendar page is not offered."
   },
   "features/cms": {
     "operations": [
@@ -37,6 +37,7 @@
       "website_publish",
       "website_settings_publish",
       "website_archive",
+      "website_unpublish",
       "website_composition_review",
       "website_composition_preview",
       "website_pages",
@@ -45,7 +46,7 @@
       "website_pages_restore",
       "website_pattern_create"
     ],
-    "manual": "Page copies, languages, revision restoration and draft menus/appearance require explicit management/settings grants. Publishing exact saved content or settings needs website:publish and an explicit request. Menu-only publication preserves published appearance; dependencies and images never publish automatically. The cookie-only website review coordinates existing services atomically with per-item form/file consent; delegated REST/MCP publication retains separate exact-target operations and scopes. Archiving one ordinary single-language club page requires website:manage plus website:publish, explicit removal intent, a current revision and no draft/published homepage/menu/Events references; history is retained, with no direct unarchive. Multilingual/shared/event archival, hard deletion, timed publication, template installation and executable code require staff workflows. New website:organize plus website:write permit draft hierarchy, independent slugs and reusable sections. Combined visual preview checks exact saved page, settings and shared draft revisions."
+    "manual": "Page copies, languages, revision restoration and draft menus/appearance require explicit management/settings grants. Publishing exact saved content or settings needs website:publish and an explicit request. Menu-only publication preserves published appearance; dependencies and images never publish automatically. The cookie-only website review coordinates existing services atomically with per-item form/file consent; delegated REST/MCP publication retains separate exact-target operations and scopes. Archiving one ordinary single-language club page requires website:manage plus website:publish, explicit removal intent, a current revision and no draft/published homepage/menu/Events references; history is retained, with no direct unarchive. Unpublishing one language of an ordinary club page needs the same two grants, an explicit request, the current revision and no saved or published homepage, menu or Events reference; the page, its draft and history stay and website_publish puts it back. Multilingual/shared/event archival, unpublishing shared sections, headers, footers or event pages, hard deletion, timed publication, template installation and executable code require staff workflows. New website:organize plus website:write permit draft hierarchy, independent slugs and reusable sections. Combined visual preview checks exact saved page, settings and shared draft revisions."
   },
   "features/events": {
     "operations": [
@@ -63,6 +64,7 @@
       "events_prizes",
       "events_prize_save",
       "events_publish",
+      "events_unpublish",
       "events_prize_publish",
       "registrations_list",
       "registrations_cancel",
@@ -72,16 +74,18 @@
       "events_cancellation_preview",
       "events_cancel",
       "events_archive",
+      "events_team",
       "events_team_set",
       "events_manager_set"
     ],
-    "manual": "New explicit operational, registration, guest and access grants support requested version-checked actions directly through existing services. Existing events:prepare grants stay draft-only. Provider setup, checkout activation, payments, entries and draws remain outside automation. V1 review proposals are retired in v2."
+    "manual": "New explicit operational, registration, guest and access grants support requested version-checked actions directly through existing services. Existing events:prepare grants stay draft-only. events_team lists an event's team and the approved members who can join it, with the account ids the role operations take; it needs events:read and members:read. events_packages also lists the event's booking sources. Taking a published event offline needs events:publish plus events:manage, an explicit request and the current version; registrations are kept and nobody is notified. Unpublishing a package or prize, publishing a package (it can turn on checkout), adding or changing a booking source, featuring an event, event history and restore, and the Events directory page design stay in the event workspace. Provider setup, checkout activation, payments, entries and draws remain outside automation. V1 review proposals are retired in v2."
   },
   "features/forms": {
     "operations": [
       "forms_list",
       "forms_get",
       "forms_create",
+      "forms_duplicate",
       "forms_save",
       "forms_publish",
       "responses_list",
@@ -94,14 +98,14 @@
       "responses_export",
       "responses_export_read",
       "forms_settings_get",
-   "forms_webhook_get",
-   "forms_club_webhook_get",
+      "forms_webhook_get",
+      "forms_club_webhook_get",
       "forms_settings_set",
       "forms_archive",
       "forms_deletion_preview",
       "forms_delete"
     ],
-    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Form settings also carry the thank-you email choice, which sends only the confirmation message to the address a visitor entered. Direct requests require current form/event authority and exact versions or selection fingerprints. Registration history cannot be deleted. A form's webhook and the club's webhook for every form can be read (destination, on or off, recent outcomes) but its address and signing secret are set in administration only."
+    "manual": "Form definitions retain separate grants from private responses, status updates, exports, deletion, recipients and retention. Form settings also carry the thank-you email choice, which sends only the confirmation message to the address a visitor entered. Direct requests require current form/event authority and exact versions or selection fingerprints. forms_duplicate copies a saved draft into a new private form and needs forms:write plus forms:read; answers, recipients, retention, webhooks and publication are never copied. Registration history cannot be deleted. Resending a failed webhook delivery stays in administration: it sends private answers to another service. A form's webhook and the club's webhook for every form can be read (destination, on or off, recent outcomes) but its address and signing secret are set in administration only."
   },
   "features/projects": {
     "operations": [
@@ -195,7 +199,7 @@
       "communications_template_publish",
       "communications_retry_response_alert"
     ],
-    "manual": "Explicit grants permit shared template draft/publication and retrying failed native form alerts to configured recipients. Queued is not delivered. Provider credentials, sender setup, arbitrary mail and campaigns remain outside automation."
+    "manual": "Explicit grants permit shared template draft/publication and retrying failed native form alerts to configured recipients. Queued is not delivered. Template wording that applies to one form or one calendar only is edited in that form's or calendar's own settings. Provider credentials, sender setup, arbitrary mail and campaigns remain outside automation."
   },
   "integrations/google": {
     "operations": [],
@@ -211,7 +215,7 @@
   },
   "core": {
     "operations": [],
-    "manual": "Identity is readable through website_context. Installation, owner setup links, owner recovery links, software updates, backups, domains, authentication policy and feature switches remain manual; owner recovery needs the owner's mailbox and a verified browser sign-in, which a connection cannot stand in for; a backup download holds every record and the website's keys, so it stays an owner-only Settings action with a recent sign-in. Explicit ownership scope can authorize requested membership owner changes through current native authority; it never permits self-escalation."
+    "manual": "Identity is readable through website_context; changing the club's name, logo and contact details shares a form with sign-in policy and stays in Settings. Installation, owner setup links, owner recovery links, software updates, backups, domains, authentication policy and feature switches remain manual; owner recovery needs the owner's mailbox and a verified browser sign-in, which a connection cannot stand in for; a backup download holds every record and the website's keys, so it stays an owner-only Settings action with a recent sign-in. Explicit ownership scope can authorize requested membership owner changes through current native authority; it never permits self-escalation."
   },
   "infrastructure": {
     "operations": [],

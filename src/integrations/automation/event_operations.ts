@@ -220,19 +220,34 @@ export const eventOperations = [
       method: "GET",
       scope: "events:read",
       description:
-        "Read scoped event package content and draft versions; no purchases or participant information.",
+        "Read scoped event package content and draft versions, and the event's booking sources whose id events_package_save takes as sourceId; no purchases or participant information.",
       input: idInput,
-      output: z.strictObject({ items: z.array(packageItemOutput) }),
+      output: z.strictObject({
+        items: z.array(packageItemOutput),
+        sources: z.array(
+          z.strictObject({
+            id: z.uuid(),
+            label: z.string(),
+            enabled: z.boolean(),
+          }),
+        ),
+      }),
       example: { id: exampleId },
     },
-    async ({ services: s, principal: p }, { id }) => ({
-      items: (await s.eventPackages.workspace(p.actor, id)).packages.map(
-        ({ published, ...item }) => ({
+    async ({ services: s, principal: p }, { id }) => {
+      const workspace = await s.eventPackages.workspace(p.actor, id);
+      return {
+        items: workspace.packages.map(({ published, ...item }) => ({
           ...item,
           published: Boolean(published),
-        }),
-      ),
-    }),
+        })),
+        sources: workspace.sources.map(({ id, label, enabled }) => ({
+          id,
+          label,
+          enabled,
+        })),
+      };
+    },
   ),
   receiptOperation(
     {

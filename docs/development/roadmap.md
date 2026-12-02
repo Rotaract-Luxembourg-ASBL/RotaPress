@@ -158,7 +158,9 @@ execute directly under granted permissions, with version checks and durable
 execution receipts. Separate grants allow explicitly requested publication of exact
 saved website, calendar, form, event-detail, project, directory and media targets. Server checks
 retain readiness, media visibility, current authority and revision/version guards;
-dependencies never publish automatically. The AI client must honor the user's
+dependencies never publish automatically. Contract 2.3.0 adds requested
+unpublication of one page language or one event, an event team read and form
+copies, each under two existing grants together. The AI client must honor the user's
 request and retain the client's tool-approval controls without repeatedly asking
 for the same authorized action. Every feature change requires an
 API/MCP contract review. See [AI & API](../guides/ai-and-api.md) and the

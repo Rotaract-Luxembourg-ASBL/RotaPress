@@ -24,7 +24,9 @@ import {
   websitePublishInput,
   websiteSettingsPublishInput,
   websiteArchiveInput,
+  websiteUnpublishInput,
 } from "./website_management_schemas";
+import { requireUnpublishableClubPage } from "./website_unpublish_policy";
 
 export function websiteManagementFor(context: AutomationContext) {
   return new WebsiteManagementService(
@@ -321,6 +323,43 @@ export class WebsiteManagementService {
       );
       this.requireOrganization(principal, organizationId);
       await this.cms.archiveClubPage(
+        principal.actor,
+        {
+          id: parsed.id,
+          locale: parsed.locale,
+          expectedRevisionId: parsed.expectedRevisionId,
+        },
+        tx,
+      );
+    };
+    if (executor) await apply(executor);
+    else await this.db.transaction(apply);
+    return this.cms.detail(principal.actor, parsed.id, parsed.locale, executor);
+  }
+
+  /** Takes one language of an ordinary club page off the website; nothing is deleted. */
+  async unpublish(
+    principal: AutomationPrincipal,
+    input: unknown,
+    executor?: Transaction,
+  ) {
+    this.requireGrant(principal, "website:manage");
+    this.requireGrant(principal, "website:publish");
+    const parsed = websiteUnpublishInput.parse(input);
+    const apply = async (tx: Transaction) => {
+      const { organizationId } = await this.authorization.lock(
+        principal.actor,
+        "cms.publish",
+        tx,
+      );
+      this.requireOrganization(principal, organizationId);
+      await requireUnpublishableClubPage(
+        new CmsRepository(this.db),
+        organizationId,
+        parsed,
+        tx,
+      );
+      await this.cms.unpublishRevision(
         principal.actor,
         {
           id: parsed.id,

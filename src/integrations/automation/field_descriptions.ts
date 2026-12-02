@@ -32,9 +32,9 @@ export const fieldDescriptions: Record<string, string> = {
     "The page's place among the pages under the same parent, counting from 0; pass the current position from website_pages to keep it.",
   sourceId: "The id of the source record this call links to.",
   userId:
-    "The account id of the approved club member whose event role changes; it is not a membershipId, so ask the user if you do not have it.",
+    "The account id (userId) of the approved club member whose event role changes, from events_team; it is not a membershipId.",
   managerUserId:
-    "The account id of the approved club member who becomes event manager; it is not a membershipId, so ask the user if you do not have it.",
+    "The account id (userId) of the approved club member who becomes event manager, from events_team; it is not a membershipId.",
   socialImageId:
     "The id of the image to show in link previews when the page is shared, from media_list; null for none.",
   coverImageId:
@@ -314,6 +314,11 @@ export const toolFieldDescriptions: Record<string, Record<string, string>> = {
   website_archive: {
     id: "The id of the ordinary club page to archive, from website_list or website_pages.",
   },
+  website_unpublish: {
+    id: "The id of the ordinary club page to take off the website, from website_list or website_pages.",
+    locale:
+      "The language of the page to unpublish; its other languages stay as they are.",
+  },
   website_publish: { id: ids.content },
   website_settings_save: {
     expectedVersion: versions.site,
@@ -433,6 +438,7 @@ export const toolFieldDescriptions: Record<string, Record<string, string>> = {
     templateId:
       "The form template to start from; it must suit the chosen kind.",
   },
+  forms_duplicate: { id: ids.form, expectedRevision: formRevision },
   forms_save: {
     id: ids.form,
     expectedRevision: formRevision,
@@ -502,6 +508,7 @@ export const toolFieldDescriptions: Record<string, Record<string, string>> = {
     visibility: eventVisibility,
   },
   events_publish: { id: ids.event, expectedVersion: versions.event },
+  events_unpublish: { id: ids.event, expectedVersion: versions.event },
   events_archive: { id: ids.event, expectedVersion: versions.event },
   events_cancel: {
     id: ids.event,
@@ -528,6 +535,7 @@ export const toolFieldDescriptions: Record<string, Record<string, string>> = {
     key: "The event feature to turn on or off; events_blueprints lists the features and what each depends on.",
     operation: "Whether to turn the feature on or off.",
   },
+  events_team: { id: ids.event },
   events_team_set: {
     id: ids.event,
     expectedVersion: versions.event,

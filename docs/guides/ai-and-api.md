@@ -187,6 +187,11 @@ while retaining the page and history. Direct unarchive is unavailable; an ordina
 archived page can be copied into a new private draft. It does not hard-delete pages
 or hide image files.
 
+To take a page offline without archiving it, ask for exactly that. `website_unpublish`
+removes one language of an ordinary club page from the public website with the same
+two grants and the same homepage, menu and Events rule. The page, its draft and its
+history stay, other languages are not changed, and `website_publish` puts it back.
+
 Compare saved RotaPress previews with the reference at the same desktop and phone
 widths, then correct visible differences. If source visuals or original assets
 are unavailable, report the missing evidence and remaining differences; a text
@@ -243,6 +248,13 @@ The assistant can edit packages and prizes and return readiness blockers.
 With the new events:operate grant, specifically requested registration and feature
 changes execute directly after current-version and domain checks. Publishing event details
 requires a separate grant and request; its page and forms publish separately.
+
+`events_team` lists who holds a role on an event and which approved members can be
+given one, so a requested role change names the right person; it needs `events:read`
+and `members:read`. `events_packages` also lists the event's booking sources.
+`forms_duplicate` copies a form's saved draft into a new private form and needs
+`forms:write` and `forms:read`; answers, recipients, retention and publication are
+never copied.
 
 ## Prepare project stories
 
@@ -350,7 +362,13 @@ content that uses them. The batch needs each current metadata revision and
 `confirmed: true`; it preserves metadata and rejects the entire batch if a target
 changed. Public image URLs are retrievable even without a page placement. See
 [reviewed image publication](automation-media.md#publish-reviewed-images-together).
-Use administration for unpublishing, hiding images or deletion.
+
+Taking something offline is requested just as explicitly. `website_unpublish` needs
+`website:publish` and `website:manage`; `events_unpublish` needs `events:publish` and
+`events:manage`. An unpublished event keeps its pages, forms and registrations, and
+nobody is notified. Projects, directory profiles and albums have their own
+unpublish tools under their management grants. Calendars, activities, packages and
+prizes are unpublished in administration.
 
 ## REST API
 
