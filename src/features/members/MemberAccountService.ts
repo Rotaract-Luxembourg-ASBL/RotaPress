@@ -1,11 +1,12 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { ilike, jsonText, upsert } from "@engine";
 import { user } from "@schema/auth";
 import { organization } from "@schema/club";
 import { memberProfile } from "@schema/member-profile";
-import { formSubmission, formVersion } from "@schema/forms";
+import { form, formSubmission, formVersion } from "@schema/forms";
 import { AuditRepository } from "../../core/audit/AuditRepository";
+import { FeatureAvailability } from "../../core/features/FeatureAvailability";
 import {
   DomainError,
   requireVerifiedActor,
@@ -25,13 +26,25 @@ import {
   type AccountWorkspace,
 } from "./profile_schemas";
 
+/** Whether someone may open administration: club staff or an event team. */
+export type StaffCheck = (actor: TrustedActor) => Promise<boolean>;
+
+/**
+ * A member's own portal records. Every read and write is refused while the club
+ * has the portal off, except that staff keep their own details for the admin
+ * account menu.
+ */
 export class MemberAccountService {
   private readonly memberships: MembershipRepository;
-  constructor(private readonly db: Database) {
+  constructor(
+    private readonly db: Database,
+    private readonly features = new FeatureAvailability(db),
+    private readonly staff: StaffCheck = async () => false,
+  ) {
     this.memberships = new MembershipRepository(db);
   }
 
-  private async scope(actor: TrustedActor) {
+  private async scope(actor: TrustedActor, ownDetails = false) {
     requireVerifiedActor(actor);
     const organizationId = await this.memberships.installedOrganization();
     if (!organizationId)
@@ -40,11 +53,52 @@ export class MemberAccountService {
         "The club is not ready yet.",
         409,
       );
+    const staffDetails =
+      ownDetails &&
+      !(await this.features.enabled(organizationId, "member_portal")) &&
+      (await this.staff(actor));
+    if (!staffDetails)
+      await this.features.require(organizationId, "member_portal");
     return organizationId;
   }
 
+  /** The signed-in person's own name for account menus; available with the portal off. */
+  async displayName(actor: TrustedActor): Promise<string | null> {
+    requireVerifiedActor(actor);
+    const organizationId = await this.memberships.installedOrganization();
+    const [saved] = organizationId
+      ? await this.db
+          .select({ profile: memberProfile.profile })
+          .from(memberProfile)
+          .where(
+            and(
+              eq(memberProfile.organizationId, organizationId),
+              eq(memberProfile.userId, actor.userId),
+            ),
+          )
+      : [];
+    const name = saved
+      ? profileSchema.parse(saved.profile).displayName.trim()
+      : "";
+    if (name) return name;
+    const [identity] = await this.db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.id, actor.userId));
+    return identity?.name.trim() || null;
+  }
+
+  /** Event booking forms are listed with bookings, not with the forms a member sent. */
+  private sentForms(organizationId: string) {
+    return and(
+      eq(form.id, formSubmission.formId),
+      eq(form.organizationId, organizationId),
+      ne(form.kind, "registration"),
+    );
+  }
+
   async workspace(actor: TrustedActor): Promise<AccountWorkspace> {
-    const organizationId = await this.scope(actor);
+    const organizationId = await this.scope(actor, true);
     const [saved] = await this.db
       .select()
       .from(memberProfile)
@@ -74,6 +128,7 @@ export class MemberAccountService {
           eq(formVersion.formId, formSubmission.formId),
         ),
       )
+      .innerJoin(form, this.sentForms(organizationId))
       .where(
         and(
           eq(formSubmission.organizationId, organizationId),
@@ -106,7 +161,7 @@ export class MemberAccountService {
 
   async save(actor: TrustedActor, input: unknown) {
     const values = saveProfileSchema.parse(input);
-    const organizationId = await this.scope(actor);
+    const organizationId = await this.scope(actor, true);
     await this.db.transaction(async (tx) => {
       await tx
         .select({ id: organization.id })
@@ -174,6 +229,7 @@ export class MemberAccountService {
           .select({ total: count() })
           .from(formSubmission)
           .innerJoin(formVersion, join)
+          .innerJoin(form, this.sentForms(organizationId))
           .where(where);
         const page = collectionPage(matched.total, input.page, input.pageSize);
         const rows = await tx
@@ -185,6 +241,7 @@ export class MemberAccountService {
           })
           .from(formSubmission)
           .innerJoin(formVersion, join)
+          .innerJoin(form, this.sentForms(organizationId))
           .where(where)
           .orderBy(desc(formSubmission.createdAt), formSubmission.id)
           .limit(input.pageSize)

@@ -3,6 +3,6 @@ import { handle, json } from "@/core/http";
 
 export async function GET() {
   return handle(async () =>
-    json({ form: await services.forms.publishedMembershipForm() }),
+    json({ form: await services.members.applicationForm() }),
   );
 }

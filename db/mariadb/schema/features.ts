@@ -19,7 +19,7 @@ export const clubFeature = mysqlTable(
       .references(() => organization.id),
     key: varchar("key", {
       length: 32,
-      enum: ["forms", "events", "calendar", "projects"],
+      enum: ["forms", "events", "calendar", "projects", "member_portal"],
     }).notNull(),
     enabled: boolean("enabled").notNull(),
     version: int("version").notNull(),
@@ -29,7 +29,7 @@ export const clubFeature = mysqlTable(
     primaryKey({ columns: [t.organizationId, t.key] }),
     check(
       "feature_key",
-      sql`${t.key} in ('forms', 'events', 'calendar', 'projects')`,
+      sql`${t.key} in ('forms', 'events', 'calendar', 'projects', 'member_portal')`,
     ),
     check("feature_version", sql`${t.version} > 0`),
     check(
