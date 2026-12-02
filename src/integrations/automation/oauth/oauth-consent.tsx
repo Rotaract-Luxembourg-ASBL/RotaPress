@@ -37,6 +37,8 @@ export function OAuthConsent({
   clubName: string;
   details: {
     name: string;
+    app: { local: boolean; firstTime: boolean } | null;
+    suggestedScopes: string[];
     scopes: string[];
     allowedScopes: string[];
     approvedScopes: string[];
@@ -47,7 +49,7 @@ export function OAuthConsent({
     permissionsRevision: string;
   };
 }) {
-  const [selected, setSelected] = useState(details.scopes);
+  const [selected, setSelected] = useState(details.suggestedScopes);
   const [pending, setPending] = useState<PendingAction>();
   const [error, setError] = useState<string>();
   const [signInRequired, setSignInRequired] = useState(false);
@@ -190,6 +192,13 @@ export function OAuthConsent({
           Choose what this app can do. Only the actions you select are granted.
         </p>
       </header>
+      {details.app && (
+        <Notice kind="info">
+          {details.app.local
+            ? "This request comes from an app on this computer. Continue only if you started it yourself just now."
+            : `Continue only if you started this in ${details.name} yourself just now.`}
+        </Notice>
+      )}
       <div className="oauth-consent-connection" aria-label="Connection details">
         <div>
           <span>AI app</span>

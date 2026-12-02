@@ -5,10 +5,11 @@ import {
   scopeDefinitions,
 } from "../scopes";
 import { storedSourceRulesSchema } from "../source_rules";
+import { loopbackCallback } from "./known_apps";
 
 export const oauthClientInput = z.strictObject({
   name: z.string().trim().min(2).max(80),
-  redirectUris: z.array(z.url().max(1000)).min(1).max(3),
+  redirectUris: z.array(z.url().max(1000)).min(1).max(5),
   scopes: z
     .array(automationScopeSchema)
     .min(1)
@@ -32,6 +33,17 @@ export const oauthClientMetadata = z.preprocess(
     organizationId: z.uuid(),
     sourceOrigins: storedSourceRulesSchema,
     permissionsRevision: z.uuid().optional(),
+    // A connection made for an app that named itself (app_identity.ts): the
+    // client ID that app presents. The row's own client ID stays internal.
+    app: z
+      .strictObject({
+        kind: z.enum(["document", "registered"]),
+        id: z.string().min(1).max(1200),
+      })
+      .optional(),
+    // Set while such a connection has never been approved. It is not listed,
+    // does not count towards the person's limit and is removed if abandoned.
+    pending: z.iso.datetime().optional(),
   }),
 );
 export const oauthPermissionsInput = z.strictObject({
@@ -59,24 +71,23 @@ export const oauthReviewInput = oauthConsentInput.pick({
   expectedRevision: true,
 });
 
-/** Exact callbacks only; loopback callbacks belong to local installations. */
-export function validOAuthRedirect(value: string, appUrl: string): boolean {
+/**
+ * Exact https callbacks, or an http callback on the person's own computer
+ * (RFC 8252): desktop and command-line apps listen there, on any free port.
+ */
+export function validOAuthRedirect(value: string): boolean {
   if (!URL.canParse(value) || value.includes("\\")) return false;
   const url = new URL(value);
-  const localApp = ["127.0.0.1", "localhost", "[::1]"].includes(
-    new URL(appUrl).hostname,
-  );
-  const loopback =
-    /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?\//.test(value);
   return (
     !url.username &&
     !url.password &&
     !url.hash &&
+    !value.includes("#") &&
     !url.search &&
     !url.hostname.includes("*") &&
     ((url.protocol === "https:" &&
       !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) ||
-      (localApp && loopback))
+      loopbackCallback(value))
   );
 }
 

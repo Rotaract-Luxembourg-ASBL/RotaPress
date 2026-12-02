@@ -6,11 +6,12 @@ import { removeOAuthConnection } from "./oauth-test-cleanup";
 /*
  * What the authorization server must refuse, checked against the real provider:
  * anything but S256 PKCE and the code flow, a callback that is not exactly the
- * registered one, self-registration, and a refresh token used twice.
+ * registered one, self-registration by an app it does not recognise, and a
+ * refresh token used twice. oauth-app-cases.ts covers the apps it does.
  */
 export function oauthRefusalChecks(context: () => RenewalContext) {
   describe("C14 the authorization server refuses what it does not offer", () => {
-    it("advertises only the code flow with S256 and no way to self-register", async () => {
+    it("advertises only the code flow with S256 and registers no unrecognised app", async () => {
       const { origin } = context();
       const { oauthServerMetadata } =
         await import("../../src/integrations/automation/oauth/http");
@@ -26,16 +27,40 @@ export function oauthRefusalChecks(context: () => RenewalContext) {
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
         authorization_response_iss_parameter_supported: true,
+        // How an app that names itself finds out it may ask.
+        client_id_metadata_document_supported: true,
+        registration_endpoint: `${origin}/api/auth/oauth2/register`,
+        token_endpoint_auth_methods_supported: [
+          "none",
+          "client_secret_post",
+          "client_secret_basic",
+        ],
       });
-      expect(metadata.registration_endpoint).toBeUndefined();
-      // The provider's other endpoints are not reachable over HTTP at all.
+      expect(metadata.scopes_supported).toContain("website:read");
       const routes = await import("../../src/app/api/auth/[...all]/route");
+      // Registration answers, and refuses a callback it does not recognise.
+      const registration = await routes.POST(
+        new Request(`${origin}/api/auth/oauth2/register`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            client_name: "Synthetic self-registration",
+            redirect_uris: ["https://client.example/callback"],
+          }),
+        }),
+      );
+      expect(registration.status).toBe(400);
+      expect(await registration.json()).toMatchObject({
+        error: "invalid_redirect_uri",
+      });
+      // The provider's other endpoints are not reachable over HTTP at all.
       for (const path of [
-        "/oauth2/register",
         "/oauth2/consent",
         "/oauth2/introspect",
+        "/oauth2/client",
         "/rotapress-oauth/caller",
         "/rotapress-oauth/validate",
+        "/rotapress-oauth/grant",
       ]) {
         const response = await routes.POST(
           new Request(`${origin}/api/auth${path}`, {
@@ -98,11 +123,18 @@ export function oauthRefusalChecks(context: () => RenewalContext) {
           { code_challenge: "short" },
           { response_type: "token" },
           { response_type: "code token" },
-          { resource: null },
           { resource: `${origin}/api/v1` },
+          { resource: "https://other.example.invalid/api/mcp" },
         ];
         for (const changes of invalid)
           expect((await request(changes)).status).toBe(400);
+        // This server has one resource: an app that leaves it out is asking
+        // for it, and the request is reviewed like any other.
+        const unnamed = await request({ resource: null });
+        expect(unnamed.status).toBe(302);
+        const review = new URL(unnamed.headers.get("location")!, origin);
+        expect(review.pathname).toBe("/oauth/consent");
+        expect(review.searchParams.get("resource")).toBe(resource);
         for (const redirect of [
           `${callback}/more`,
           `${callback}?next=1`,
@@ -134,8 +166,8 @@ export function oauthRefusalChecks(context: () => RenewalContext) {
       }
     });
 
-    // Loopback http callbacks exist for local installations only, which this
-    // suite is (oauth-policy.test.ts covers a public installation refusing them).
+    // Plain http is for apps on the person's own computer only
+    // (oauth-policy.test.ts lists what counts as one).
     it("registers only exact https callbacks", async () => {
       const { connections, actor, headers } = context();
       for (const redirect of [

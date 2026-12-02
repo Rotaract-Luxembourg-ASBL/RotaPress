@@ -247,6 +247,8 @@ export class StaffConnections {
     return and(
       sql`${jsonText(metadata, "purpose")} = 'rotapress-oauth-v1'`,
       sql`${jsonText(metadata, "organizationId")} = ${organizationId}`,
+      // An app's request nobody approved yet (oauth/app_connections.ts).
+      sql`${jsonText(metadata, "pending")} is null`,
     );
   }
 

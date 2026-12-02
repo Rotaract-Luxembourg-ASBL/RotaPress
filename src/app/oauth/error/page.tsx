@@ -24,6 +24,7 @@ export default async function OAuthErrorPage({
   const actor = await getActor(await headers());
   const club = await services.organization.publicIdentity();
   const invalidClient = code === "invalid_client" || code === "client_disabled";
+  const unknownApp = code === "unauthorized_client";
 
   return (
     <AuthShell
@@ -45,11 +46,18 @@ export default async function OAuthErrorPage({
           <p>This connection could not be started.</p>
         </header>
         <Notice>
-          {invalidClient
-            ? "Your AI app's connection details are missing or no longer valid."
-            : "This connection request is invalid, expired or no longer authorized. Start a new request from your AI app."}
+          {unknownApp
+            ? "This app is not one that can connect by itself."
+            : invalidClient
+              ? "Your AI app's connection details are missing or no longer valid."
+              : "This connection request is invalid, expired or no longer authorized. Start a new request from your AI app."}
         </Notice>
-        {invalidClient ? (
+        {unknownApp ? (
+          <p>
+            An administrator can add it by hand: create a connection for it in
+            MCP settings and enter the client ID in the app.
+          </p>
+        ) : invalidClient ? (
           <p>
             Open MCP settings and check the connection. If its registration was
             removed, create a new OAuth connection and update the client ID and
