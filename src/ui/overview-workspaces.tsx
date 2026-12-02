@@ -404,9 +404,7 @@ export function OverviewSchedule({ data }: { data: OverviewData }) {
                         {event.venue ? ` · ${event.venue}` : ""}
                       </small>
                       <span className="dashboard-event-status">
-                        {event.published
-                          ? "Details published"
-                          : "Private draft"}
+                        {event.published ? "Published" : "Draft"}
                       </span>
                     </span>
                     <Arrow />

@@ -28,40 +28,23 @@ export async function eventLumaJourney(
   await owner.goto("/admin/events");
   await owner.getByRole("button", { name: "New event", exact: true }).click();
   const create = owner.getByRole("dialog", {
-    name: "New event draft",
+    name: "New event",
     exact: true,
   });
   await create
     .getByRole("textbox", { name: "Event name", exact: true })
     .fill("Synthetic Luma gathering");
   await create
-    .getByRole("combobox", { name: "Visibility when published", exact: true })
-    .selectOption("public");
+    .getByLabel("Start time", { exact: true })
+    .fill(futureDateTime(50));
+  await create.getByRole("radio", { name: /^Simple event/ }).check();
+  await create.getByText(/^More options/).click();
+  await create.getByRole("radio", { name: /^On the website/ }).check();
   await create
     .getByRole("combobox", { name: "Responsible manager", exact: true })
     .selectOption({ label: managerEmail });
-  await create.getByRole("button", { name: "Next", exact: true }).click();
   await create
-    .getByLabel("Start time", { exact: true })
-    .fill(futureDateTime(50));
-  await create.getByRole("button", { name: "Next", exact: true }).click();
-  await create
-    .getByRole("combobox", { name: "Starting setup", exact: true })
-    .selectOption("simple");
-  await create
-    .getByRole("button", { name: "Review event setup", exact: true })
-    .click();
-  await create
-    .getByRole("checkbox", {
-      name: "Enable the listed features and create this private draft.",
-      exact: true,
-    })
-    .check();
-  await create
-    .getByRole("button", {
-      name: "Confirm features and create draft",
-      exact: true,
-    })
+    .getByRole("button", { name: "Create event", exact: true })
     .click();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
   const id = new URL(owner.url()).pathname.split("/").at(-1)!;
