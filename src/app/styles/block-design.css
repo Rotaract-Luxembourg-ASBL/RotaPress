@@ -65,15 +65,18 @@
   margin-inline: 0;
 }
 .cms-design[data-tone="paper"] {
-  background: var(--paper);
+  --cms-band: var(--paper);
+  background: var(--cms-band);
   color: var(--ink);
 }
 .cms-design[data-tone="soft"] {
-  background: var(--cms-soft, #e8ecdf);
+  --cms-band: var(--cms-soft, #e8ecdf);
+  background: var(--cms-band);
   color: var(--ink);
 }
 .cms-design[data-tone="dark"] {
-  background: var(--ink);
+  --cms-band: var(--ink);
+  background: var(--cms-band);
   color: white;
 }
 .cms-design[data-tone="dark"]

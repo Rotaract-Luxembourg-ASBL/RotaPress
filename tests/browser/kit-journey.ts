@@ -3,6 +3,35 @@ import type { CmsDetail, SiteDraft } from "../../src/features/cms/cms_schemas";
 import type { FormDto } from "../../src/features/forms/form_types";
 import { websiteWorkspaceJourney } from "./website-workspace-journey";
 
+/** Header and footer bars span the screen and line up with a page column that widens on large screens. */
+async function expectScreenWideTemplate(visitor: Page) {
+  const viewport = visitor.viewportSize();
+  for (const width of [1920, 390]) {
+    await visitor.setViewportSize({ width, height: 1000 });
+    const geometry = await visitor.locator(".cms-public").evaluate((root) => {
+      const header = root.querySelector(":scope > header")!;
+      const main = root.querySelector("main")!.getBoundingClientRect();
+      return {
+        site: root.getBoundingClientRect().width,
+        header: header.getBoundingClientRect().width,
+        footer: root.querySelector("#site-footer")!.getBoundingClientRect()
+          .width,
+        headerInset: parseFloat(getComputedStyle(header).paddingLeft),
+        mainLeft: main.left,
+        main: main.width,
+      };
+    });
+    expect(geometry.header).toBeCloseTo(geometry.site, 0);
+    expect(geometry.footer).toBeCloseTo(geometry.site, 0);
+    expect(Math.abs(geometry.headerInset - geometry.mainLeft)).toBeLessThan(1);
+    if (width === 1920) {
+      expect(geometry.main).toBeGreaterThan(1300);
+      expect(geometry.main).toBeLessThanOrEqual(1400);
+    }
+  }
+  if (viewport) await visitor.setViewportSize(viewport);
+}
+
 export async function kitJourney(
   page: Page,
   visitor: Page,
@@ -134,6 +163,7 @@ export async function kitJourney(
         exact: true,
       }),
     ).toBeVisible();
+    await expectScreenWideTemplate(visitor);
     if (kitId === "rotary-service") {
       const contactId = result.items.find(
         (item) => item.recipe === "contact",

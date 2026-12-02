@@ -5,7 +5,7 @@
 }
 .cms-event-page .content-width {
   width: calc(100% - 64px);
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
 }
 .cms-event-page .cms-content {
   padding-block: 28px 80px;

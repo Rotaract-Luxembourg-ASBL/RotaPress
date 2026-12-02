@@ -13,7 +13,7 @@
 }
 .event-reference-page .cms-block {
   width: calc(100% - 48px);
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
   margin: var(--cms-block-gap) auto;
 }
 .event-reference-page .cms-section-heading {
@@ -338,7 +338,7 @@
   margin-top: var(--cms-block-gap);
 }
 .event-footer-inner {
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
   margin: auto;
 }
 .event-footer-heading {
