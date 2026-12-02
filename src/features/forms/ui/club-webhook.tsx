@@ -18,14 +18,9 @@ export function ClubWebhook() {
         <Icon name="back" />
         All forms
       </Link>
-      <PageHeading
-        title="Connect another app"
-        description="Let a spreadsheet, chat tool or other app know when any form gets a response."
-      />
+      <PageHeading title="Connect another app" />
       {allowed ? (
-        <div className="form-settings-layout">
-          <WebhookSettingsPanel />
-        </div>
+        <WebhookSettingsPanel />
       ) : (
         <Notice>
           Only owners and administrators can connect another app to every form.

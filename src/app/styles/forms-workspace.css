@@ -209,8 +209,7 @@
 .form-preview-submit {
   margin: 1.5rem 0 1rem;
 }
-.form-share-layout,
-.form-settings-layout {
+.form-share-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
@@ -223,8 +222,7 @@
   align-self: flex-start;
 }
 @media (max-width: 900px) {
-  .form-share-layout,
-  .form-settings-layout {
+  .form-share-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -270,4 +268,74 @@
   margin: 0.25rem 0 0;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* Settings, Emails and Developer tabs: one full-width panel each. */
+.form-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.form-options h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.form-options p {
+  margin: 0;
+}
+.form-option-number {
+  max-width: 14rem;
+}
+.form-options hr {
+  width: 100%;
+  margin: 0.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.form-option-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.form-option-row > div {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.form-option-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.form-email-preview iframe {
+  width: 100%;
+  min-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+.form-webhook-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.form-webhook-facts dt {
+  color: var(--muted);
+}
+.form-webhook-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .form-webhook-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-webhook-facts dd {
+    margin-bottom: 0.4rem;
+  }
 }
