@@ -6,7 +6,7 @@
     "app/api": "ee621f91e36d970030cd66eb87419fb86a6c2fd3b602fd630d7fa4f0fae4b517",
     "app/automation-preview": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876",
     "composition": "190a278ed7ba4485169aeac49d45f0ab0e1b8828351bcdb66fb10a1bbd61546f",
-    "core": "6aff9d225f191b2f8ddd6c6e9aa878b7740ae8cc94bdb84ade11a99be5ea9c5d",
+    "core": "d33079eb7ce177376651bb40a0fd98894d1f8105f1cac4de5b0c8f6abfc4a7f4",
     "features/calendar": "2a649dff3e5724e7eec956a7279149985f211ff817d053ff2a706b9dd720a9b0",
     "features/cms": "ff75e08138f24f1a03e3c56b2a74e8aac0fdc55fca99a355cbed1c359853563d",
     "features/events": "6880c71494c98f45afc4629fed12d349096994ba2e56e3750db8b704323cb75c",
@@ -21,6 +21,6 @@
     "integrations/email": "81bb4bc391825964a8e8dc43e6d6b1f51a526bf7212fd71088433dfe39a613cd",
     "integrations/google": "c5a9d2e67e5521302cad42943d2f250b275c1f69d70b67e9f591b01204bc3fe5",
     "integrations/luma": "f9b884cc62300eeff5ff1810a92de847001862491861634ea8b56679b0262c02",
-    "integrations/ui": "d27f1fd409c0c303a43099b378013c3b84085f7f38cb5a3bc17a584052b92cc5"
+    "integrations/ui": "b2324d05ecb1b51ff58721450f9088c03e902f583a32cdbc30ece694f9bcee45"
   }
 }

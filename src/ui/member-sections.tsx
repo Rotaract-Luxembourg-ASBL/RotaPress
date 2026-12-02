@@ -93,11 +93,6 @@ export function MemberForms() {
         <div className="member-empty">
           <Icon name="forms" />
           <h3>{search ? "No forms match" : "No forms sent yet"}</h3>
-          <p>
-            {search
-              ? "Try another word."
-              : "Forms you send while signed in show up here."}
-          </p>
         </div>
       )}
       {data && data.total > data.pageSize && (

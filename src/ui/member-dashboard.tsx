@@ -217,7 +217,6 @@ export function MemberDashboard({
           <section className="member-card member-empty">
             <Icon name="archive" />
             <h2>This area is turned off</h2>
-            <p>The club has paused it. Your saved records are kept.</p>
             <Link className="button button-outline button-small" href="/membership">
               Back to Overview
             </Link>

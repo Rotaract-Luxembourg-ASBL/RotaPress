@@ -66,9 +66,6 @@ export function MembershipPage({ club }: { club?: PublicOrganization | null }) {
         <Link href="/sign-in?next=/membership" className="button button-accent">
           Sign in <Arrow />
         </Link>
-        <p className="member-entry-note">
-          New here? Sign in with your email, then apply to join.
-        </p>
       </Entry>
     );
   return (

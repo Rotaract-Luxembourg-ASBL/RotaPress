@@ -245,15 +245,14 @@ export function SignInForm({
               ? "Your account is ready. Continue when you're ready."
               : memberPortal
                 ? "You're signed in. Club staff must be approved before opening the workspace."
-                : "This account has no staff access to the club's administration."}
+                : "This account has no staff access."}
           </p>
         </header>
         {error && <Notice>{error}</Notice>}
-        {!hasDestinationAccess && (
+        {!hasDestinationAccess && memberPortal && (
           <Notice kind="info">
-            {memberPortal
-              ? "Contact your club owner for staff access. Sign out to use another account, or continue to your member account."
-              : "Contact your club owner for staff access, or sign out to use another account."}
+            Contact your club owner for staff access. Sign out to use another
+            account, or continue to your member account.
           </Notice>
         )}
         <div className="auth-actions">

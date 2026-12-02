@@ -219,9 +219,6 @@
   background: var(--cms-soft);
   color: var(--club-accent);
 }
-.member-portal .member-entry-note {
-  font-size: 13px;
-}
 
 @media (max-width: 899px) {
   .member-overview-grid {
