@@ -106,6 +106,14 @@ regressions, dependency checks and evidence needed for an assessment.
   the `uapi` stand-in (`node scripts/pnpm.mjs mariadb:prepare`, then
   `node scripts/pnpm.mjs test:installer`); screenshots stay in `test-results/`.
 
+Confirmations are the application's own dialog, not the browser's confirm box, so
+`page.on("dialog")` no longer sees them. Use `tests/browser/app-confirm.ts`:
+`answerConfirm(page)` (or `"dismiss"`) answers the one the last click opened and
+returns its question; B02 calls `acceptConfirms(page)` once and steps that need
+to read or dismiss one wrap themselves in `stopAcceptingConfirms` /
+`acceptConfirms`. The browser's own "leave this page" warning on reload is
+still a browser dialog.
+
 Helpers extend these journeys rather than creating a browser matrix. Check
 changed workflows at desktop and phone widths, including keyboard navigation,
 errors, persisted values and draft/public boundaries. Screenshots use synthetic

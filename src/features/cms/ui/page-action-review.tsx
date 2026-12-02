@@ -51,6 +51,11 @@ export function PageActionReview({
           : `${label} ${items.length} ${noun}?`
       }
       item={single?.title}
+      items={
+        single
+          ? undefined
+          : items.map((row) => `${row.title} · ${row.locale.toUpperCase()}`)
+      }
       detail={address}
       line={consequence[action]}
       confirmLabel={label}
@@ -79,16 +84,6 @@ export function PageActionReview({
       }
       onCancel={onCancel}
       onConfirm={onConfirm}
-    >
-      {!single && (
-        <ul className="dialog-items">
-          {items.map((row) => (
-            <li key={row.id}>
-              {row.title} · {row.locale.toUpperCase()}
-            </li>
-          ))}
-        </ul>
-      )}
-    </ConfirmDialog>
+    />
   );
 }

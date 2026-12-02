@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { typeDuringHeldRefresh } from "./held-refresh";
+import { answerConfirm } from "./app-confirm";
 
 /** B01's existing Luma event: local package publication never visits a provider. */
 export async function eventPackagesJourney(
@@ -105,12 +106,10 @@ export async function eventPackagesJourney(
   await expect(
     visitor.getByRole("heading", { name: title, exact: true }),
   ).toHaveCount(0);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    editor
-      .getByRole("button", { name: "Publish package", exact: true })
-      .click(),
-  ]);
+  await editor
+    .getByRole("button", { name: "Publish package", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Package published.", { exact: true }),
   ).toBeVisible();
@@ -191,12 +190,10 @@ export async function eventPackagesJourney(
   await expect(
     visitor.getByRole("heading", { name: title, exact: true }),
   ).toHaveCount(0);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page.", {
       exact: true,
@@ -271,10 +268,10 @@ export async function eventPackagesJourney(
   await source
     .getByRole("checkbox", { name: "Enabled source", exact: true })
     .uncheck();
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    source.getByRole("button", { name: "Save source", exact: true }).click(),
-  ]);
+  await source
+    .getByRole("button", { name: "Save source", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("External source updated.", { exact: true }),
   ).toBeVisible();

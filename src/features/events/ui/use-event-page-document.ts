@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, mayDiscard } from "@/ui/confirm";
 
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, request } from "@/ui/api";
@@ -67,20 +68,19 @@ export function useEventPageDocument(
           : null;
       if (
         reviewedEvent &&
-        !window.confirm(
-          [
-            "Publish this event and page?",
-            reviewedEvent.title,
+        !(await confirmDialog({
+          title: "Publish this event and page?",
+          item: reviewedEvent.title,
+          detail: [
             new Date(reviewedEvent.startsAt).toLocaleString(detail.locale, {
               timeZone: reviewedEvent.timezone,
             }),
-            `Venue: ${reviewedEvent.venue || "Not set"}`,
-            `Visibility: ${reviewedEvent.visibility}`,
-            reviewedEvent.description,
-            `Page: ${draft.title} (${detail.locale.toUpperCase()})`,
-            "Your current page changes and these saved event details will become visible to guests. Other page drafts stay private.",
-          ].join("\n\n"),
-        )
+            reviewedEvent.venue || "No venue set",
+            reviewedEvent.visibility,
+          ].join(" · "),
+          line: `Guests see this page (${draft.title}) and the saved event details. Other page drafts stay private.`,
+          confirmLabel: "Publish",
+        }))
       )
         return;
       let saved = detail;
@@ -143,7 +143,6 @@ export function useEventPageDocument(
     base,
     save: () => commit(false),
     publish: () => commit(true),
-    canLeave: () =>
-      !dirty || window.confirm("Leave without saving your page changes?"),
+    canLeave: () => mayDiscard(dirty),
   };
 }

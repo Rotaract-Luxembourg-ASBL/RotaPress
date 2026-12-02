@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { useState } from "react";
 import { errorMessage, request } from "@/ui/api";
@@ -174,9 +175,11 @@ export function EventFeatureCatalogue({
     disabled || busy || event.archived || event.cancelled || !canManage;
   async function add(key: EventModuleKey) {
     if (
-      !window.confirm(
-        `Add ${eventFeaturePresentation[key].label} to this event? Required features are included. Retained published content becomes available again if the event is published.`,
-      )
+      !(await confirmDialog({
+        title: `Add ${eventFeaturePresentation[key].label} to this event?`,
+        line: "Features it needs are added too.",
+        confirmLabel: "Add",
+      }))
     )
       return;
     setBusy(true);

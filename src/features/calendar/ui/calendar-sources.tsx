@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import { useState } from "react";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { Dialog } from "@/ui/dialog";
@@ -92,9 +93,13 @@ export function CalendarSources({ calendar }: { calendar: CalendarRecord }) {
   async function action(source: CalendarSourceSummary, operation: string) {
     if (
       operation === "remove" &&
-      !confirm(
-        "Remove this import and its published activities? Manually created schedules are kept. You can import the original file again.",
-      )
+      !(await confirmDialog({
+        title: "Remove this import?",
+        item: source.name,
+        line: "Its activities leave the calendar. Activities you added by hand are kept.",
+        confirmLabel: "Remove",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);

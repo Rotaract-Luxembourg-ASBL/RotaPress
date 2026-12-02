@@ -1,4 +1,5 @@
 ﻿"use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import {
   useEffect,
@@ -81,8 +82,8 @@ export function CalendarDialog({
     setDirty(true);
     setValue((before) => ({ ...before, [key]: next }));
   }
-  function close() {
-    if (!busy && (!dirty || confirm("Discard these unsaved calendar changes?")))
+  async function close() {
+    if (!busy && (!dirty || (await confirmDiscard("Close without saving?"))))
       onClose();
   }
   function changeStep(next: number) {

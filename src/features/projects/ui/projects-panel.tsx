@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -272,12 +273,13 @@ function NewProject({ close }: { close: () => void }) {
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const canClose = () =>
+  const canClose = async () =>
     !busy &&
     (!(title.trim() || summary.trim()) ||
-      window.confirm(
-        "Discard this unsaved project? Nothing has been created yet.",
-      ));
+      (await confirmDiscard(
+        "Close without saving?",
+        "Nothing has been created yet.",
+      )));
   async function create() {
     setBusy(true);
     setError("");
@@ -338,8 +340,8 @@ function NewProject({ close }: { close: () => void }) {
             type="button"
             className="button button-outline"
             disabled={busy}
-            onClick={() => {
-              if (canClose()) close();
+            onClick={async () => {
+              if (await canClose()) close();
             }}
           >
             Cancel

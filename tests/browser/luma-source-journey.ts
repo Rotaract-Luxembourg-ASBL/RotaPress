@@ -34,20 +34,11 @@ export async function lumaSourceJourney(manager: Page, eventId: string) {
     .getByRole("button", { name: "Review API event link", exact: true })
     .click();
   const review = manager.getByRole("dialog", {
-    name: "Review Luma API event action",
-    exact: true,
+    name: /^(Link this Luma event|Bring in guests from Luma|(Stop|Allow) guest updates from Luma)\?$/,
   });
   await expect(review.getByText(source.url, { exact: true })).toBeVisible();
   const confirm = async () => {
-    await review
-      .getByRole("checkbox", {
-        name: "I confirm this event's API action.",
-        exact: true,
-      })
-      .check();
-    await review
-      .getByRole("button", { name: "Confirm event API action", exact: true })
-      .click();
+    await review.locator(".dialog-actions > .button").last().click();
     await expect(review).toHaveCount(0);
   };
   const linkRequest = manager.waitForRequest(

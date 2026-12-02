@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import {
   useCallback,
@@ -250,19 +251,35 @@ export function useEditorDocument(initial: CmsDetail) {
       setError("Save your changes first, then try again.");
       return;
     }
-    const prompts = {
-      archive:
-        "Archive this content in every language and remove it from the public website?",
-      unpublish:
-        "Remove this language from the public website? Saved revisions will be kept.",
-      restore:
-        "Create a new draft from this revision? The live version will stay unchanged.",
-    };
-    const prompt =
-      isSitePart(detail.kind) && name !== "restore"
-        ? `Remove this shared ${detail.kind}${name === "archive" ? " in every language" : ` in ${detail.locale.toUpperCase()}`}? Affected pages will use the original default layout. Saved revisions will be kept.`
-        : prompts[name];
-    if (!window.confirm(prompt)) return;
+    const part = isSitePart(detail.kind) && name !== "restore";
+    const confirmed = await confirmDialog(
+      name === "restore"
+        ? {
+            title: "Restore this version?",
+            item: detail.draft.title,
+            line: "It becomes a new draft. The live version stays as it is.",
+            confirmLabel: "Restore",
+          }
+        : {
+            title: part
+              ? `Remove this shared ${detail.kind}?`
+              : name === "archive"
+                ? "Archive this page?"
+                : "Unpublish this page?",
+            item: detail.draft.title,
+            line: part
+              ? `Pages go back to the default ${detail.kind}${name === "archive" ? " in every language" : ` in ${detail.locale.toUpperCase()}`}. Saved versions are kept.`
+              : name === "archive"
+                ? "It leaves the website in every language. You can restore it from Archived."
+                : "Visitors no longer see this language. Your draft is kept.",
+            confirmLabel: part
+              ? "Remove"
+              : name === "archive"
+                ? "Archive"
+                : "Unpublish",
+          },
+    );
+    if (!confirmed) return;
     inFlight.current = true;
     setBusy(true);
     setError(undefined);

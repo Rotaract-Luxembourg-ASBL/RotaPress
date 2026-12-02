@@ -114,7 +114,7 @@ export async function websiteWorkspaceJourney(page: Page, visitor: Page) {
     .getByRole("button", { name: "Use Rotary Template", exact: true })
     .click();
   const setup = page.getByRole("dialog", {
-    name: "Use Rotary Template",
+    name: "Use Rotary Template?",
     exact: true,
   });
   await setup

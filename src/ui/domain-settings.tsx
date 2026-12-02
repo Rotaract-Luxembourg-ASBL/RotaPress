@@ -1,9 +1,6 @@
 "use client";
-import {
-  ChoiceCards,
-  Disclosure,
-  StatusHeader,
-} from "./settings-widgets";
+import { confirmDialog } from "@/ui/confirm";
+import { ChoiceCards, Disclosure, StatusHeader } from "./settings-widgets";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import type { DomainWorkspace } from "@/core/organization/domain_schemas";
@@ -78,8 +75,8 @@ export function DomainSettings() {
             </dl>
             <p>
               The active address comes from the server’s APP_URL setting.
-              Checking a domain here does not change sign-in, canonical links
-              or CORS.
+              Checking a domain here does not change sign-in, canonical links or
+              CORS.
             </p>
           </Disclosure>
         </>
@@ -98,8 +95,8 @@ export function DomainSettings() {
               setEventId(
                 value === "club"
                   ? ""
-                  : (events.data?.events.find((event) => !event.archived)
-                      ?.id ?? "select"),
+                  : (events.data?.events.find((event) => !event.archived)?.id ??
+                      "select"),
               )
             }
             options={[
@@ -198,12 +195,12 @@ export function DomainSettings() {
           ) : (
             <ol className="settings-steps">
               <li>
-                Where you bought the domain, open its DNS settings and add a
-                TXT record with the name and value below.
+                Where you bought the domain, open its DNS settings and add a TXT
+                record with the name and value below.
               </li>
               <li>
-                Come back and choose Check the record. It can take an hour to
-                be visible.
+                Come back and choose Check the record. It can take an hour to be
+                visible.
               </li>
               <li>Keep the record: RotaPress checks it again later.</li>
             </ol>
@@ -246,11 +243,15 @@ export function DomainSettings() {
                   <button
                     className="inline-button"
                     disabled={busy}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          `Remove ${domain.hostname} from this list? Nothing changes at your domain provider.`,
-                        )
+                        await confirmDialog({
+                          title: "Remove this web address?",
+                          item: domain.hostname,
+                          line: "Nothing changes at your domain provider.",
+                          confirmLabel: "Remove",
+                          tone: "danger",
+                        })
                       )
                         void mutate(
                           { id: domain.id, operation: "remove" },

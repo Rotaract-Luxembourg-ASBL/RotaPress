@@ -25,16 +25,10 @@ export async function googleAuthJourney(
   });
   const secret = owner.locator('input[type="password"]');
   async function confirm(name: string) {
-    const dialog = owner.getByRole("dialog", { name, exact: true });
-    const button = dialog.getByRole("button", { name, exact: true });
-    await expect(button).toBeDisabled();
-    await dialog
-      .getByRole("checkbox", {
-        name: "I understand the change and its effect on Google sessions.",
-        exact: true,
-      })
-      .check();
-    await button.click();
+    const dialog = owner.getByRole("dialog", { name: `${name}?`, exact: true });
+    // One short line says what happens to Google sessions.
+    await expect(dialog.getByText(/signed in with Google|turn it on/)).toBeVisible();
+    await dialog.locator(".dialog-actions > .button").last().click();
     await expect(dialog).toHaveCount(0);
   }
   async function settings(configured: boolean, enabled: boolean) {

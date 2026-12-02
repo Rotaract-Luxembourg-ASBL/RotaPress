@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/ui/dialog";
 import { Notice } from "@/ui/primitives";
@@ -41,9 +42,9 @@ export function DrawDecisionDialog({
       ? [{ prizeId: award.prizeId, unit: award.unit, displayName }]
       : [];
   });
-  const canClose = () =>
+  const canClose = async () =>
     !mutation.busy &&
-    (!dirty || window.confirm("Discard this unsaved draw decision?"));
+    (!dirty || (await confirmDiscard("Close without saving?")));
   function close() {
     onDirtyChange(false);
     onClose();
@@ -198,8 +199,8 @@ export function DrawDecisionDialog({
             className="button button-outline"
             type="button"
             disabled={mutation.busy}
-            onClick={() => {
-              if (canClose()) close();
+            onClick={async () => {
+              if (await canClose()) close();
             }}
           >
             Cancel

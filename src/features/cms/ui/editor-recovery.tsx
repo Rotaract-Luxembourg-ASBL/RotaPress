@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState } from "react";
 import type { EditorDocument } from "./use-editor-document";
 import type { CmsDetail } from "../cms_schemas";
@@ -37,12 +38,14 @@ export function EditorRecovery({
           <button
             className="button button-outline button-small"
             disabled={doc.busy}
-            onClick={() => {
+            onClick={async () => {
               if (
                 !doc.dirty ||
-                window.confirm(
-                  "Replace your current unsaved input with the recovery copy?",
-                )
+                (await confirmDiscard(
+                  "Use the recovery copy?",
+                  "It replaces what you have entered since.",
+                  "Use recovery copy",
+                ))
               )
                 doc.recoverCheckpoint();
             }}

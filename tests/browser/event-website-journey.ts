@@ -4,6 +4,7 @@ import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { eventPreviewJourney } from "./event-preview-journey";
 import { eventAlbumJourney } from "./event-album-journey";
+import { answerConfirm, appConfirm } from "./app-confirm";
 
 /** Continues B01 with its real, currently assigned manager session. */
 export async function eventWebsiteJourney(
@@ -35,17 +36,17 @@ export async function eventWebsiteJourney(
   ).toBeVisible();
   // Canceling the explicit activation prompt leaves the feature off.
   await manager.goto(`/admin/events/${eventId}?tab=website`);
-  manager.once("dialog", (dialog) => dialog.dismiss());
   await panel
     .getByRole("button", { name: "Enable Website", exact: true })
     .click();
+  await answerConfirm(manager, "dismiss");
   await expect(
     panel.getByRole("button", { name: "Enable Website", exact: true }),
   ).toBeVisible();
-  manager.once("dialog", (dialog) => dialog.accept());
   await panel
     .getByRole("button", { name: "Enable Website", exact: true })
     .click();
+  await answerConfirm(manager);
   const website = panel.getByRole("article", {
     name: "Website feature",
     exact: true,
@@ -115,19 +116,15 @@ export async function eventWebsiteJourney(
   await eventPreviewJourney(manager, visitor, id);
   await visitor.goto(`${origin}/admin/website/${id}/preview?locale=en`);
   await expect(visitor).toHaveURL(/\/sign-in/);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.dismiss()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager, "dismiss");
   expect((await visitor.request.get(url)).status()).toBe(404);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page."),
   ).toBeVisible();
@@ -190,10 +187,10 @@ export async function eventWebsiteJourney(
       })
     ).ok(),
   ).toBe(true);
-  manager.once("dialog", (dialog) => dialog.accept());
   await panel
     .getByRole("button", { name: "Enable Gallery", exact: true })
     .click();
+  await answerConfirm(manager);
   const gallery = panel.getByRole("article", {
     name: "Gallery feature",
     exact: true,
@@ -237,12 +234,10 @@ export async function eventWebsiteJourney(
   await expect(
     manager.getByText("Draft saved. Your public page has not changed."),
   ).toBeVisible();
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page."),
   ).toBeVisible();
@@ -274,23 +269,23 @@ export async function eventWebsiteJourney(
     ),
   ).toBe(true);
   await panel.screenshot({ path: ".local/event-features-phone.png" });
-  manager.once("dialog", async (dialog) => {
-    expect(dialog.message()).toContain("suspended");
-    await dialog.accept();
-  });
   await panel
     .getByRole("button", { name: "Disable Website", exact: true })
     .click();
+  await expect(
+    appConfirm(manager).getByText(/Features that depend on it pause too\./),
+  ).toBeVisible();
+  await answerConfirm(manager);
   await expect(
     panel.getByRole("button", { name: "Enable Website", exact: true }),
   ).toBeVisible();
   expect(
     (await visitor.request.get(url.replace("website", "gallery"))).status(),
   ).toBe(404);
-  manager.once("dialog", (dialog) => dialog.accept());
   await panel
     .getByRole("button", { name: "Enable Website", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panel.getByRole("button", { name: "Disable Website", exact: true }),
   ).toBeVisible();
@@ -298,10 +293,10 @@ export async function eventWebsiteJourney(
   await expect(
     navigation.getByRole("link", { name: "Gallery", exact: true }),
   ).toHaveCount(0);
-  manager.once("dialog", (dialog) => dialog.accept());
   await panel
     .getByRole("button", { name: "Enable Gallery", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panel.getByRole("button", { name: "Disable Gallery", exact: true }),
   ).toBeVisible();

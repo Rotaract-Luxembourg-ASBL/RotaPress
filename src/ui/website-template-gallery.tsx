@@ -5,7 +5,7 @@ import { useState } from "react";
 import { kits, kitRecipes, type KitId } from "@/features/cms/kits/catalogue";
 import type { CmsLocale } from "@/features/cms/cms_schemas";
 import type { WebsiteWorkspace } from "@/features/cms/website_setup_schemas";
-import { Dialog } from "./dialog";
+import { ConfirmDialog } from "./dialog";
 import { Notice } from "./primitives";
 import { errorMessage, request } from "./api";
 
@@ -105,49 +105,34 @@ export function WebsiteTemplateGallery({
         ))}
       </div>
       {selected && (
-        <Dialog
-          title={`Use ${kits[selected].name}`}
-          onClose={() => setSelected(undefined)}
-          canClose={() => !busy}
+        <ConfirmDialog
+          title={`Use ${kits[selected].name}?`}
+          line="It becomes your draft website. Your public website stays as it is until you publish."
+          confirmLabel="Set up my website"
+          busyLabel="Setting up website…"
+          busy={busy}
+          problem={error || undefined}
+          onCancel={() => setSelected(undefined)}
+          onConfirm={() => void install()}
         >
-          <div className="form-stack">
-            {error && <Notice>{error}</Notice>}
-            <p>
-              Set up this template as your draft website. You can edit every
-              page before publishing.
-            </p>
-            <div className="website-included">
-              {kits[selected].websiteRecipes.map((id) => (
-                <span key={id}>
-                  {kitRecipes.find((recipe) => recipe.id === id)?.name}
-                </span>
-              ))}
-            </div>
-            <p>
-              The homepage, menu, header, footer and appearance will be selected
-              together. Your current public website stays unchanged until you
-              publish.
-            </p>
-            <p className="field-help">
-              Existing pages remain in All saved pages. If you used this
-              template before, your edited copies are kept.
-            </p>
-            <p className="field-help">
-              A fresh setup includes the latest page layouts. Review and publish
-              the contact form in Forms. Add activities in Calendar, publish
-              events in Events, and publish team and partner profiles in
-              Directory. These blocks use your own content; setup does not
-              create activities or people.
-            </p>
-            <button
-              className="button button-accent"
-              disabled={busy}
-              onClick={() => void install()}
-            >
-              {busy ? "Setting up website…" : "Set up my website"}
-            </button>
+          <div className="website-included">
+            {kits[selected].websiteRecipes.map((id) => (
+              <span key={id}>
+                {kitRecipes.find((recipe) => recipe.id === id)?.name}
+              </span>
+            ))}
           </div>
-        </Dialog>
+          <details className="dialog-details">
+            <summary>Details</summary>
+            <p>
+              The homepage, menu, header, footer and appearance are chosen
+              together. Pages you already have stay under All saved pages, and
+              copies you edited earlier are kept. Publish the contact form in
+              Forms; calendar, events and directory blocks show your own content
+              once you add it.
+            </p>
+          </details>
+        </ConfirmDialog>
       )}
     </section>
   );

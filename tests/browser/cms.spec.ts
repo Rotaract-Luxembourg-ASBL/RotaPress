@@ -45,6 +45,7 @@ import {
   userIdFor,
   type BrowserDatabase,
 } from "./test-database";
+import { acceptConfirms } from "./app-confirm";
 
 const ownerEmail = `cms-owner-${randomUUID()}@example.test`;
 const claim = randomBytes(32).toString("base64url");
@@ -113,6 +114,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
 }) => {
   test.setTimeout(240_000);
   page.on("dialog", (dialog) => dialog.accept());
+  await acceptConfirms(page);
   await signInOwner(page);
   const anonymousContext = await browser.newContext();
   const publicPage = await anonymousContext.newPage();

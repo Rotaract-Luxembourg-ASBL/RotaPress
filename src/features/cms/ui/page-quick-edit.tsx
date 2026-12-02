@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/ui/dialog";
 import { Notice } from "@/ui/primitives";
@@ -34,8 +35,8 @@ export function PageQuickEdit({
     slug !== baseline.slug ||
     parentId !== (baseline.parentId ?? "") ||
     position !== baseline.position;
-  const canClose = () =>
-    !busy && (!dirty || window.confirm("Discard these unsaved page details?"));
+  const canClose = async () =>
+    !busy && (!dirty || (await confirmDiscard("Close without saving?")));
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || conflicted) return;
@@ -298,8 +299,8 @@ export function PageQuickEdit({
             type="button"
             className="button button-outline"
             disabled={busy}
-            onClick={() => {
-              if (canClose()) close();
+            onClick={async () => {
+              if (await canClose()) close();
             }}
           >
             Cancel

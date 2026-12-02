@@ -4,6 +4,7 @@ import { futureDateTime } from "./future-date";
 import { lumaConnectionJourney } from "./luma-connection-journey";
 import { eventPackagesJourney } from "./event-packages-journey";
 import type { SignInGuest } from "./guest-access-journey";
+import { answerConfirm } from "./app-confirm";
 
 /** B01 continuation. Synthetic destination links are never followed. */
 export async function eventLumaJourney(
@@ -71,10 +72,10 @@ export async function eventLumaJourney(
     name: "Event forms and registration",
     exact: true,
   });
-  manager.once("dialog", (d) => d.accept());
   await participation
     .getByRole("button", { name: "Enable Registration", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     participation.getByRole("button", { name: "Enable Forms", exact: true }),
   ).toBeVisible();
@@ -104,16 +105,10 @@ export async function eventLumaJourney(
   await availability
     .getByRole("button", { name: "Turn on Luma", exact: true })
     .click();
-  const review = owner.getByRole("dialog", {
-    name: "Turn Luma on or off",
-    exact: true,
-  });
+  const review = owner.getByRole("dialog", { name: /^Turn (on|off) Luma\?$/ });
   await expect(
-    review.getByRole("button", {
-      name: "Turn on Luma",
-      exact: true,
-    }),
-  ).toBeDisabled();
+    review.getByRole("button", { name: "Turn on", exact: true }),
+  ).toBeVisible();
   // Opening the enable review alone never changes server availability.
   expect(
     (
@@ -131,18 +126,8 @@ export async function eventLumaJourney(
   await availability
     .getByRole("button", { name: "Turn on Luma", exact: true })
     .click();
-  await review
-    .getByRole("checkbox", {
-      name: "I confirm this availability change for the club.",
-      exact: true,
-    })
-    .check();
-  await review
-    .getByRole("button", { name: "Turn on Luma", exact: true })
-    .click();
-  await expect(
-    availability.getByText("On", { exact: true }),
-  ).toBeVisible();
+  await review.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(availability.getByText("On", { exact: true })).toBeVisible();
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
@@ -199,15 +184,12 @@ export async function eventLumaJourney(
     .getByRole("button", { name: "Review Luma link publication", exact: true })
     .click();
   const publication = manager.getByRole("dialog", {
-    name: "Review Luma link publication",
+    name: "Publish this Luma link?",
     exact: true,
   });
   await expect(
-    publication.getByRole("button", {
-      name: "Confirm Luma link change",
-      exact: true,
-    }),
-  ).toBeDisabled();
+    publication.getByRole("button", { name: "Publish", exact: true }),
+  ).toBeVisible();
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
@@ -218,13 +200,7 @@ export async function eventLumaJourney(
     });
   }
   await publication
-    .getByRole("checkbox", {
-      name: "I confirm this change to the event's Luma registration link.",
-      exact: true,
-    })
-    .check();
-  await publication
-    .getByRole("button", { name: "Confirm Luma link change", exact: true })
+    .getByRole("button", { name: "Publish", exact: true })
     .click();
   await expect(publication).toHaveCount(0);
   await expect(
@@ -238,12 +214,10 @@ export async function eventLumaJourney(
   await manager
     .getByRole("button", { name: "Event page", exact: true })
     .click();
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page.", {
       exact: true,
@@ -312,18 +286,8 @@ export async function eventLumaJourney(
   await availability
     .getByRole("button", { name: "Turn off Luma", exact: true })
     .click();
-  await review
-    .getByRole("checkbox", {
-      name: "I confirm this availability change for the club.",
-      exact: true,
-    })
-    .check();
-  await review
-    .getByRole("button", { name: "Turn off Luma", exact: true })
-    .click();
-  await expect(
-    availability.getByText("Off", { exact: true }),
-  ).toBeVisible();
+  await review.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(availability.getByText("Off", { exact: true })).toBeVisible();
   await owner.reload();
   await expect(
     availability.getByRole("button", { name: "Turn on Luma", exact: true }),
@@ -332,7 +296,9 @@ export async function eventLumaJourney(
   await expect(
     link.getByRole("textbox", { name: "Luma event URL", exact: true }),
   ).not.toBeVisible();
-  await link.getByText("Saved Luma link (Luma is turned off)", { exact: true }).click();
+  await link
+    .getByText("Saved Luma link (Luma is turned off)", { exact: true })
+    .click();
   await expect(
     link.getByRole("textbox", { name: "Luma event URL", exact: true }),
   ).toHaveValue("https://lu.ma/rotapress-synthetic-private-draft");
