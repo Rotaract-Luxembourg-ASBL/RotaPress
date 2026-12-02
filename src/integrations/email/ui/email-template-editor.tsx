@@ -104,8 +104,8 @@ export function EmailTemplateEditor({
               />
             </label>
             <p className="muted">
-              Use <code>{"{{club_name}}"}</code> for your community name. Write
-              plain text; spacing and paragraphs appear in the preview.
+              <code>{"{{club_name}}"}</code> is replaced by your club&apos;s
+              name.
             </p>
             {row.key !== "verification" && (
               <label>
@@ -154,10 +154,7 @@ export function EmailTemplateEditor({
               Plain text
             </button>
           </div>
-          <p className="muted">
-            Sample content. Preview links do not send messages or change
-            preferences.
-          </p>
+          <p className="muted">Sample content.</p>
           {rendered ? (
             <>
               <p className="email-subject">

@@ -234,8 +234,7 @@ function Detail({
               </button>
             </div>
             <p className="field-help">
-              The response is saved even when an email cannot be sent. Sent
-              means your mail server accepted it.
+              Sent means your mail server accepted it.
             </p>
             {submission.delivery.length === 0 ? (
               <p>

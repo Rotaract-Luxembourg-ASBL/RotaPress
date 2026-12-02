@@ -322,9 +322,7 @@ export function ContactsInbox() {
             <section className="panel">
               <h2>People in this view</h2>
               <p className="field-help">
-                Grouped by supplied email from this result page. Open a contact
-                to search their messages across all forms. Membership and guest
-                access are managed separately.
+                Grouped by email, from this result page.
               </p>
               {!contacts.size && <p>No contacts match these filters.</p>}
               <div className="inbox-contacts">
