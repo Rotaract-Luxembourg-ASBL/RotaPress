@@ -61,9 +61,7 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
         </ol>
         {stage === "template" ? (
           <>
-            <p className="muted">
-              What would you like to collect? Every template can be edited.
-            </p>
+            <p className="muted">What would you like to collect?</p>
             <input
               type="search"
               aria-label="Search form templates"
@@ -172,10 +170,7 @@ export function FormCreatePanel({ onClose }: { onClose: () => void }) {
               </ol>
             </div>
             {template.note && <Notice kind="info">{template.note}</Notice>}
-            <p className="field-help">
-              Your form starts as a private draft. Next, edit the questions and
-              try it before publishing.
-            </p>
+            <p className="field-help">Your form starts as a private draft.</p>
             {error && <Notice>{error}</Notice>}
             <div className="form-create-footer">
               <button

@@ -1,48 +1,68 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { formSettingsSchema } from "../form_schemas";
-import { SwitchRow } from "@/ui/settings-widgets";
 import type { FormSettingsDto, RetentionPreview } from "../form_types";
-import { useCurrentUser } from "@/ui/admin-shell";
-import { errorMessage, request, useResource } from "@/ui/api";
-import { Loading, Notice } from "@/ui/primitives";
-import { WebhookSettingsPanel } from "./webhook-settings";
+import { errorMessage, request } from "@/ui/api";
+import { confirmDialog } from "@/ui/confirm";
+import { StatusBadge } from "@/ui/collection";
+import { Notice } from "@/ui/primitives";
 
-function RetentionActions({
+/** Saves the form's settings; the Emails and Settings tabs share one copy. */
+export async function saveFormSettings(
+  formId: string,
+  next: FormSettingsDto,
+): Promise<FormSettingsDto> {
+  const result = formSettingsSchema.safeParse(next);
+  if (!result.success)
+    throw new Error(
+      result.error.issues.map((issue) => issue.message).join(" "),
+    );
+  return request<FormSettingsDto>(`/api/admin/forms/${formId}/settings`, {
+    method: "POST",
+    body: JSON.stringify(result.data),
+  });
+}
+
+/** Deletes responses older than the saved period, after one confirmation. */
+function DeleteOldResponses({
   formId,
+  title,
   retentionDays,
+  unsaved,
 }: {
   formId: string;
-  retentionDays: number | null;
+  title: string;
+  retentionDays: number;
+  unsaved: boolean;
 }) {
-  const [preview, setPreview] = useState<RetentionPreview>();
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
 
-  async function review() {
+  async function run() {
     setBusy(true);
     setError(undefined);
     setMessage(undefined);
-    setConfirmed(false);
     try {
-      setPreview(
-        await request<RetentionPreview>(`/api/admin/forms/${formId}/retention`),
+      const preview = await request<RetentionPreview>(
+        `/api/admin/forms/${formId}/retention`,
       );
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!preview || !confirmed) return;
-    setBusy(true);
-    setError(undefined);
-    try {
+      if (!preview.count) {
+        setMessage(
+          `No responses are older than ${preview.retentionDays} days.`,
+        );
+        return;
+      }
+      const confirmed = await confirmDialog({
+        title: `Delete ${preview.count} old ${preview.count === 1 ? "response" : "responses"}?`,
+        item: title,
+        detail: `Received before ${new Date(preview.cutoff).toLocaleDateString()}`,
+        line: "This cannot be undone.",
+        confirmLabel: "Delete permanently",
+        tone: "danger",
+      });
+      if (!confirmed) return;
       await request(`/api/admin/forms/${formId}/retention`, {
         method: "POST",
         body: JSON.stringify({
@@ -51,9 +71,9 @@ function RetentionActions({
           confirm: true,
         }),
       });
-      setMessage("The submissions in this retention preview were deleted.");
-      setPreview(undefined);
-      setConfirmed(false);
+      setMessage(
+        `Deleted ${preview.count} ${preview.count === 1 ? "response" : "responses"}.`,
+      );
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -62,121 +82,67 @@ function RetentionActions({
   }
 
   return (
-    <div className="form-stack">
-      <p className="field-help">
-        Retention deletion is deliberate. Review the matching submissions before
-        confirming permanent deletion. Each preview selects at most 1,000
-        submissions; review another batch if needed.
-      </p>
-      {error && <Notice>{error}</Notice>}
-      {message && <Notice kind="success">{message}</Notice>}
+    <div className="form-option-row">
+      <div>
+        <strong>Older than {retentionDays} days</strong>
+        {error && <Notice>{error}</Notice>}
+        {message && <Notice kind="success">{message}</Notice>}
+      </div>
       <button
         type="button"
         className="button button-outline"
-        disabled={busy || retentionDays === null}
-        onClick={review}
+        disabled={busy || unsaved}
+        title={unsaved ? "Save your changes first" : undefined}
+        onClick={run}
       >
-        Preview retention deletion
+        {busy ? "Checking…" : "Delete old responses"}
       </button>
-      {preview && (
-        <div className="forms-retention-preview form-stack">
-          <strong>{preview.count} submissions match</strong>
-          <p>
-            Received before {new Date(preview.cutoff).toLocaleString()}, using
-            the saved {preview.retentionDays}-day retention period.
-          </p>
-          {preview.count > 0 && (
-            <>
-              <label className="forms-check">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={busy}
-                  onChange={(event) => setConfirmed(event.target.checked)}
-                />
-                <span>
-                  Permanently delete these submissions and their notification
-                  records.
-                </span>
-              </label>
-              <button
-                type="button"
-                className="button button-outline"
-                disabled={!confirmed || busy}
-                onClick={remove}
-              >
-                {busy ? "Deleting…" : `Delete ${preview.count} submissions`}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="inline-button"
-            disabled={busy}
-            onClick={() => {
-              setPreview(undefined);
-              setConfirmed(false);
-            }}
-          >
-            Close preview
-          </button>
-        </div>
-      )}
     </div>
   );
 }
 
-function SettingsForm({
-  initial,
+/** The Settings tab: spam protection and how long responses are kept. */
+export function FormSettingsPanel({
   formId,
+  title,
+  settings,
   archived,
   registration = false,
-  canReview,
+  canDelete,
+  onSaved,
+  onDirtyChange,
 }: {
-  initial: FormSettingsDto;
   formId: string;
+  title: string;
+  settings: FormSettingsDto;
   archived: boolean;
   registration?: boolean;
-  canReview?: boolean;
+  canDelete: boolean;
+  onSaved: (next: FormSettingsDto) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
-  const user = useCurrentUser();
-  const [saved, setSaved] = useState(initial);
-  const [recipients, setRecipients] = useState(initial.recipients.join("\n"));
-  const [retention, setRetention] = useState(
-    initial.retentionDays?.toString() ?? "",
-  );
-  const [thankYou, setThankYou] = useState(initial.thankYou);
-  const [error, setError] = useState<string>();
-  const [message, setMessage] = useState<string>();
+  const help = useId();
+  const savedDays = settings.retentionDays?.toString() ?? "";
+  const [days, setDays] = useState(savedDays);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  const dirty = days.trim() !== savedDays;
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(undefined);
-    setMessage(undefined);
-    const result = formSettingsSchema.safeParse({
-      recipients: recipients
-        .split(/\n|,/)
-        .map((value) => value.trim())
-        .filter(Boolean),
-      retentionDays: retention.trim() ? Number(retention) : null,
-      thankYou,
-    });
-    if (!result.success) {
-      setError(result.error.issues.map((issue) => issue.message).join(" "));
-      return;
-    }
+    setSaved(false);
     setBusy(true);
     try {
-      const next = await request<FormSettingsDto>(
-        `/api/admin/forms/${formId}/settings`,
-        { method: "POST", body: JSON.stringify(result.data) },
-      );
-      setSaved(next);
-      setRecipients(next.recipients.join("\n"));
-      setRetention(next.retentionDays?.toString() ?? "");
-      setThankYou(next.thankYou);
-      setMessage("Notification and retention settings saved.");
+      const next = await saveFormSettings(formId, {
+        ...settings,
+        retentionDays: days.trim() ? Number(days) : null,
+      });
+      onSaved(next);
+      setDays(next.retentionDays?.toString() ?? "");
+      setSaved(true);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -185,101 +151,61 @@ function SettingsForm({
   }
 
   return (
-    <section className="panel forms-settings">
-      <div>
-        <h2>Notifications & retention</h2>
-        <p className="muted">These settings are private to the club team.</p>
-        <p className="muted">Spam protection: on</p>
+    <section className="panel form-options" aria-label="Form settings">
+      <div className="form-option-row">
+        <strong>Spam protection</strong>
+        <StatusBadge tone="success">On</StatusBadge>
       </div>
-      {error && <Notice>{error}</Notice>}
-      {message && <Notice kind="success">{message}</Notice>}
       <form onSubmit={save}>
         <fieldset
           className="form-stack forms-fieldset"
           disabled={busy || archived}
         >
           <label>
-            Notification recipients
-            <textarea
-              rows={3}
-              value={recipients}
-              onChange={(event) => setRecipients(event.target.value)}
-              placeholder="team@example.org"
-            />
-            <span className="field-help">
-              One email per line, up to 10. Leave empty to receive no email
-              notifications. Submissions are still saved.
-            </span>
-          </label>
-          <SwitchRow
-            label="Email a thank-you to the visitor"
-            description="Sends your confirmation message to the email address they entered. Their answers are not included. The form needs an Email question."
-            checked={thankYou}
-            onChange={setThankYou}
-          />
-          <label>
-            Keep submissions for this many days
+            Keep responses for (days)
             <input
+              className="form-option-number"
+              aria-describedby={help}
               disabled={registration}
               type="number"
+              inputMode="numeric"
               min={1}
               max={36500}
               step={1}
-              value={retention}
-              onChange={(event) => setRetention(event.target.value)}
-              placeholder="No retention limit"
+              value={days}
+              onChange={(event) => {
+                setDays(event.target.value);
+                setSaved(false);
+              }}
+              placeholder="No limit"
             />
-            <span className="field-help">
-              {registration
-                ? "Registration responses are retained with booking history. Cancel a registration to release its place."
-                : "Leave empty to keep submissions until manually deleted. Setting a period does not automatically delete records."}
-            </span>
           </label>
-          <button className="button button-outline">
-            {busy ? "Saving…" : "Save settings"}
-          </button>
+          <p id={help} className="field-help">
+            {registration
+              ? "Registrations are kept with the event's bookings."
+              : "Nothing is deleted until you choose Delete old responses."}
+          </p>
+          {error && <Notice>{error}</Notice>}
+          {!registration && (
+            <div className="form-option-save">
+              <button className="button button-accent" disabled={!dirty}>
+                {busy ? "Saving…" : "Save"}
+              </button>
+              <span role="status" className="muted">
+                {dirty ? "Unsaved changes" : saved ? "Saved" : ""}
+              </span>
+            </div>
+          )}
         </fieldset>
       </form>
-      {!registration &&
-        (canReview ?? user.capabilities.includes("submissions.manage")) && (
-          <RetentionActions
-            key={saved.retentionDays ?? "unlimited"}
-            formId={formId}
-            retentionDays={saved.retentionDays}
-          />
-        )}
+      {!registration && canDelete && settings.retentionDays !== null && (
+        <DeleteOldResponses
+          formId={formId}
+          title={title}
+          retentionDays={settings.retentionDays}
+          unsaved={dirty}
+        />
+      )}
     </section>
-  );
-}
-
-export function FormSettingsPanel({
-  formId,
-  archived,
-  registration = false,
-  canReview,
-}: {
-  formId: string;
-  archived: boolean;
-  registration?: boolean;
-  canReview?: boolean;
-}) {
-  const { data, error } = useResource<FormSettingsDto>(
-    `/api/admin/forms/${formId}/settings`,
-  );
-  return error ? (
-    <Notice>{error}</Notice>
-  ) : data ? (
-    <>
-      <SettingsForm
-        initial={data}
-        formId={formId}
-        archived={archived}
-        registration={registration}
-        canReview={canReview}
-      />
-      <WebhookSettingsPanel formId={formId} archived={archived} />
-    </>
-  ) : (
-    <Loading />
   );
 }

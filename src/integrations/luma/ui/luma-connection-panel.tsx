@@ -1,5 +1,4 @@
 "use client";
-import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { useEffect, useState } from "react";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { ConfirmDialog } from "@/ui/dialog";
@@ -66,16 +65,10 @@ export function LumaConnectionPanel() {
     }
   }
   return (
-    <section
-      className="panel form-stack"
-      aria-labelledby="luma-guests-title"
-    >
+    <section className="panel form-stack" aria-labelledby="luma-guests-title">
       <div>
         <h2 id="luma-guests-title">Guests from Luma (optional)</h2>
-        <p>
-          Save your Luma calendar&apos;s API key so event managers can bring
-          guests from Luma into an event. Registration links work without it.
-        </p>
+        <p>Lets event managers bring guests from Luma into an event.</p>
       </div>
       {error && <Notice>{error}</Notice>}
       {!data ? (
@@ -96,8 +89,8 @@ export function LumaConnectionPanel() {
           )}
           {!data.encryptionReady && (
             <Notice kind="info">
-              The key cannot be saved yet. Whoever installed RotaPress needs
-              to finish its setup first.
+              The key cannot be saved yet. Whoever installed RotaPress needs to
+              finish its setup first.
             </Notice>
           )}
           {data.message && <Notice>{data.message}</Notice>}
@@ -105,11 +98,7 @@ export function LumaConnectionPanel() {
           <dl className="forms-two-fields">
             <div>
               <dt>API key</dt>
-              <dd>
-                {data.hasCredential
-                  ? "Saved, never shown"
-                  : "Not saved"}
-              </dd>
+              <dd>{data.hasCredential ? "Saved, never shown" : "Not saved"}</dd>
             </div>
             {data.calendarId && (
               <div>
@@ -133,15 +122,6 @@ export function LumaConnectionPanel() {
               </div>
             )}
           </dl>
-          <Disclosure summary="How the key is used">
-            <CheckList
-              items={[
-                "Saving a key contacts nobody and turns nothing on.",
-                "The first successful check chooses your Luma calendar. A later key must belong to the same calendar.",
-                "Guests arrive only when an event manager links an event and asks for them.",
-              ]}
-            />
-          </Disclosure>
           <label className="field">
             <span>
               {data.hasCredential ? "Replacement API key" : "Calendar API key"}
