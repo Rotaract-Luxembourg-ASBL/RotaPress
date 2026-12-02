@@ -10,6 +10,14 @@ import {
   stopAcceptingConfirms,
 } from "./app-confirm";
 
+/** Project editor tabs keep unsaved edits while switching. */
+async function openProjectTab(page: Page, name: string) {
+  await page
+    .getByRole("navigation", { name: "Project workspace", exact: true })
+    .getByRole("button", { name, exact: true })
+    .click();
+}
+
 /** B02: the complete project story flow, saved/public boundaries and phone layout. */
 export async function projectsJourney(page: Page, publicPage: Page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -97,6 +105,7 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     .fill(
       "We brought neighbours together to care for the riverside.\n\nThis story is still private.",
     );
+  await openProjectTab(page, "Details");
   await page
     .getByRole("combobox", { name: "Progress", exact: true })
     .selectOption("completed");
@@ -105,12 +114,11 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     .fill("Riverside park");
   await page.getByLabel("Start date", { exact: true }).fill("2026-09-20");
   await page.getByLabel("End date", { exact: true }).fill("2026-09-20");
+  await openProjectTab(page, "Story");
   await page
     .getByRole("textbox", { name: "Results and impact", exact: true })
     .fill("The paths are ready for the community to enjoy.");
-  await page
-    .getByRole("button", { name: "Preview project", exact: true })
-    .click();
+  await openProjectTab(page, "Preview");
   const preview = page.getByRole("region", {
     name: "Private project preview",
     exact: true,
@@ -129,7 +137,7 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     "data-width",
     "phone",
   );
-  await page.getByRole("button", { name: "Edit story", exact: true }).click();
+  await openProjectTab(page, "Details");
   await stopAcceptingConfirms(page);
   await page
     .getByRole("link", { name: "Back to projects", exact: true })
@@ -150,6 +158,7 @@ export async function projectsJourney(page: Page, publicPage: Page) {
       "Your unsaved project edits were recovered in this tab. Review and save them before leaving.",
     ),
   ).toBeVisible();
+  await openProjectTab(page, "Details");
   await expect(
     page.getByRole("textbox", { name: "Location", exact: true }),
   ).toHaveValue("Riverside park");
@@ -229,6 +238,7 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     }),
   ).toHaveAttribute("href", `/projects/${initial.slug}`);
   await projectDetailPage(page, publicPage, initial.slug, showcasePath);
+  await openProjectTab(page, "Story");
   await page
     .getByRole("textbox", { name: "Project title", exact: true })
     .fill("Private project title replacement");
@@ -381,10 +391,13 @@ async function projectDetailPage(
   });
   expect(withPhotos.ok()).toBe(true);
   await page.reload();
+  await openProjectTab(page, "Photos");
   await expect(page.getByText("3 of 30 images.", { exact: false })).toBeVisible();
+  await openProjectTab(page, "Details");
   await page
     .getByRole("combobox", { name: "Progress", exact: true })
     .selectOption("recurring");
+  await openProjectTab(page, "Website page");
   await expect(
     page.getByText("Save your changes first.", { exact: true }),
   ).toBeVisible();
@@ -443,11 +456,24 @@ async function projectDetailPage(
       fullPage: true,
     });
     await page.setViewportSize({ width, height: width > 400 ? 1000 : 844 });
-    await page.screenshot({
-      path: `.local/ux-review/projects/after-editor-${name}.png`,
-      fullPage: true,
-      mask: [page.locator(".admin-account")],
-    });
+    for (const [tab, file] of [
+      ["Story", "story"],
+      ["Details", "details"],
+      ["Photos", "photos"],
+      ["Website page", "page"],
+    ] as const) {
+      await openProjectTab(page, tab);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: `.local/ux-review/projects/after-editor-${file}-${name}.png`,
+        fullPage: true,
+        mask: [page.locator(".admin-account")],
+      });
+    }
   }
   await visitor.setViewportSize({ width: 1440, height: 1000 });
   const saved = (await page.request

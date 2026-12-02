@@ -12,13 +12,15 @@ Search, status and page stay in the URL, including when returning from an editor
 
 1. Open **Projects → New project**, enter a title and short summary, then choose
    **Create draft**.
-2. Add the story: what you are doing, why it matters and who it helps.
-3. Choose **Planned**, **In progress**, **Every year** or **Completed**. Use
+2. The project opens in tabs: **Story**, **Details**, **Photos**, **Website page**
+   and **Preview**. Switching tabs keeps unsaved edits.
+3. Under **Story**, say what you are doing, why it matters and who it helps.
+4. Under **Details**, choose **Planned**, **In progress**, **Every year** or **Completed**. Use
    **Every year** for a project the club runs again each year, such as a Saint
    Nicholas visit. Dates, location, a cover image, photos, outcomes and a link
    for visitors are optional.
-4. **Save draft**, then **Preview project** to review the story.
-5. **Publish saved draft** when the saved content is ready for everyone to see.
+5. **Save draft**, then open **Preview** to review the story.
+6. **Publish saved draft** when the saved content is ready for everyone to see.
    A short confirmation names the project; choose **Confirm publication**.
 
 New projects are private. A summary is required before publication. Use the
@@ -32,7 +34,7 @@ requirements and keeps your saved draft intact.
 
 ## Photos
 
-Under **Photos**, choose **Create gallery** to pick several images from the media
+In the **Photos** tab, choose a cover image and **Create gallery** to pick several images from the media
 library, put them in order and add captions. With two or more photos, choose
 **Gallery** or **Slider**. The photos appear on the built-in project page between
 the story and the results. Like the cover, they must be public before you publish.
@@ -40,7 +42,7 @@ the story and the results. Like the cover, they must be public before you publis
 ## A full page for a flagship project
 
 A large project can have its own website page, with galleries, figures and history
-built from the usual page blocks. Under **Detail page**, choose one of your
+built from the usual page blocks. In the **Website page** tab, choose one of your
 website pages. While the project uses **Built-in project page**, nothing changes.
 
 - **Create a page for this project** starts a private draft website page with the
