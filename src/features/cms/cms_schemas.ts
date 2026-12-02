@@ -17,6 +17,7 @@ import {
   featureIcon,
 } from "./block_fields";
 import { sectionBlockSchemas } from "./section_schemas";
+import { donateBlockSchema } from "./donation";
 import { captionLanguageSchema, videoCaptionCuesSchema } from "./video_captions";
 import { eventContentBlockSchemas } from "../events/event_content";
 import { websiteTemplateSetupSchema } from "./website_setup_schemas";
@@ -80,6 +81,7 @@ const leafBlockSchemas = [
       }, "Choose a valid time zone."),
   }),
   ...sectionBlockSchemas,
+  donateBlockSchema,
   ...eventContentBlockSchemas,
   block("Hero", {
     title: shortText,

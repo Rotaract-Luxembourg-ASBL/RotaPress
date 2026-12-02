@@ -194,15 +194,28 @@ export function CallToActionBlock(props: BlockProps<"CallToAction">) {
   );
 }
 
-export function FaqBlock(props: BlockProps<"FAQ">) {
+/** A question without an answer stays off the website until the club writes one. */
+export function FaqBlock({
+  editing = false,
+  ...props
+}: BlockProps<"FAQ"> & { editing?: boolean }) {
   return (
     <section className="cms-block cms-faq">
-      {props.items.map((item, index) => (
-        <details key={index}>
-          <summary>{item.question}</summary>
-          <p>{item.answer}</p>
-        </details>
-      ))}
+      {props.items.map((item, index) =>
+        item.answer.trim() ? (
+          <details key={index}>
+            <summary>{item.question}</summary>
+            <p>{item.answer}</p>
+          </details>
+        ) : editing ? (
+          <details key={index} open>
+            <summary>{item.question}</summary>
+            <p className="field-help">
+              Hidden on the website until you add an answer.
+            </p>
+          </details>
+        ) : null,
+      )}
     </section>
   );
 }

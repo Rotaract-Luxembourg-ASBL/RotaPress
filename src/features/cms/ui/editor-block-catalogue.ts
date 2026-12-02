@@ -167,6 +167,11 @@ const blockDetails: Record<keyof PuckBlocks, BlockDetails> = {
     description: "Lead with a heading, introduction and optional image.",
     icon: "website",
   },
+  Donate: {
+    description:
+      "Show bank details, an online donation link or a QR code. No payments pass through the website.",
+    icon: "heart",
+  },
   Form: {
     description: "Add a contact, volunteer, membership or other reusable form.",
     icon: "forms",

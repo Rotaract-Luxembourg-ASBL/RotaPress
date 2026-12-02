@@ -19,6 +19,7 @@ export const recipeIdSchema = z.enum([
   "contact",
   "gallery",
   "partners",
+  "support",
   "news",
   "story",
   "legal",
@@ -105,6 +106,12 @@ export const kitRecipes: {
     id: "partners",
     name: "Partners",
     description: "Managed partner profiles and a sponsorship invitation.",
+  },
+  {
+    id: "support",
+    name: "Support us",
+    description:
+      "Ways to help: donate, volunteer, partner and share, with bank details the club adds.",
   },
   {
     id: "news",

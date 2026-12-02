@@ -57,6 +57,7 @@ import {
   SpacerBlock,
 } from "./basic-block-renderers";
 import { ImageSliderBlock } from "./image-slider";
+import { DonateBlock } from "./donate-block";
 import { PublicForm } from "@/features/forms/ui/public-form";
 import { FormEditorPreview } from "./form-block";
 import { EventRegistrationPreview } from "./event-registration-block";
@@ -370,6 +371,8 @@ export async function RenderContent({
                 return <VideoBlock key={key} {...block.props} />;
               case "Cards":
                 return <CardsBlock key={key} {...block.props} />;
+              case "Donate":
+                return <DonateBlock key={key} {...block.props} />;
               case "Statistics":
                 return <StatisticsBlock key={key} {...block.props} />;
               case "CallToAction":

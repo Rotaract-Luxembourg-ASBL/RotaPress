@@ -91,13 +91,18 @@ export function PublicSiteShell({
           {!standalone &&
             (site.footer ? (
               <footer
+                id="site-footer"
                 className="cms-site-part site-footer content-width"
                 lang={locale}
               >
                 <RenderContent data={site.footer} preview={preview} />
               </footer>
             ) : (
-              <footer className="public-footer content-width" lang={locale}>
+              <footer
+                id="site-footer"
+                className="public-footer content-width"
+                lang={locale}
+              >
                 <span>{site.footerText || club?.name || "RotaPress"}</span>
                 <span className="footer-links">
                   {site.socialLinks.map((item, index) => (
