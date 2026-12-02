@@ -1,6 +1,6 @@
 "use client";
 import { confirmDialog } from "@/ui/confirm";
-import { ChoiceCards, Disclosure, StatusHeader } from "./settings-widgets";
+import { ChoiceCards, StatusHeader } from "./settings-widgets";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import type { DomainWorkspace } from "@/core/organization/domain_schemas";
@@ -62,23 +62,6 @@ export function DomainSettings() {
             detail="Visitors, sign-in and links in emails all use this address."
             badge="In use"
           />
-          <Disclosure summary="Technical details">
-            <dl className="settings-facts">
-              <div>
-                <dt>Active application address</dt>
-                <dd>{data.origin}</dd>
-              </div>
-              <div>
-                <dt>Google callback</dt>
-                <dd>{data.callbackUrl}</dd>
-              </div>
-            </dl>
-            <p>
-              The active address comes from the server’s APP_URL setting.
-              Checking a domain here does not change sign-in, canonical links or
-              CORS.
-            </p>
-          </Disclosure>
         </>
       )}
       {error && <Notice>{error}</Notice>}
@@ -267,24 +250,6 @@ export function DomainSettings() {
           )}
         </article>
       ))}
-      <Disclosure summary="Switching the website to a new domain">
-        <p>
-          The last part is done at your hosting, usually by whoever installed
-          RotaPress:
-        </p>
-        <ol className="settings-steps">
-          <li>Point the domain to your hosting and turn on HTTPS.</li>
-          <li>
-            Set the website address (APP_URL) to the new HTTPS address and
-            restart the application.
-          </li>
-          <li>
-            If you use Google sign-in, add the new address in Google and check
-            sign-in again.
-          </li>
-          <li>Forward the old domain to the new one at your hosting.</li>
-        </ol>
-      </Disclosure>
     </section>
   );
 }
