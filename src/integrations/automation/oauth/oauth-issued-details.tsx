@@ -112,6 +112,7 @@ export function OAuthIssuedDetails({
       )}
       <p>
         Finish in your AI app, then sign in to RotaPress and approve access.
+        Creating these details does not connect the app yet.
       </p>
       <button type="button" className="button button-outline" onClick={onDone}>
         I saved the OAuth details

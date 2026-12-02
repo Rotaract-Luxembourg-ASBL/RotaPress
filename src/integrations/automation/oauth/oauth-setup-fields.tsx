@@ -63,9 +63,9 @@ export function OAuthSetupFields({
       </div>
       <p id={helpId} className="oauth-setup-hint" role="status">
         {custom
-          ? "Enter your app's exact callback under Advanced."
+          ? "Use Advanced below to enter your app's exact callback. Settings vary between apps and accounts."
           : overridden
-            ? "Using your custom connection settings."
+            ? "Using your custom connection settings. You can restore the app's defaults in Advanced."
             : `${preset.label} settings are filled in automatically. Choose what it can do below.`}
       </p>
       <details
@@ -97,7 +97,10 @@ export function OAuthSetupFields({
             />
           </label>
           <p id={`${helpId}-callback`} className="small muted">
-            One exact HTTPS URL per line, up to three.
+            Where your app receives the sign-in result. Use one exact HTTPS URL
+            per line, up to three. If your app shows an account-specific
+            callback, use that value. Local RotaPress installations also accept
+            loopback HTTP callbacks for testing.
             {preset.reference && (
               <>
                 {" "}

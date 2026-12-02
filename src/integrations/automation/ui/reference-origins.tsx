@@ -104,8 +104,10 @@ export function ReferenceOrigins({
         aria-describedby={`${help}${problem ? ` ${validation}` : ""}`}
       />
       <p id={help} className="small muted">
-        Up to five, one per line. A domain such as rotaract.lu includes www and
-        all subdomains.
+        Add up to five entries, one per line. A domain such as rotaract.lu
+        includes its HTTPS website, www and all subdomains. Saved HTTPS origins
+        allow only that exact host. Use the domain option below to combine
+        related entries and include all subdomains.
       </p>
       {problem && (
         <p id={validation} className="small reference-input-problem">

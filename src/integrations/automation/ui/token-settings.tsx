@@ -132,7 +132,10 @@ export function TokenSettings({
   }
   return (
     <div className="automation-settings">
-      <section className="panel" aria-labelledby="create-access-key-title">
+      <section
+        className="panel"
+        aria-labelledby="create-access-key-title"
+      >
         <h2 id="create-access-key-title">Create an access key</h2>
         <p>
           {rest
@@ -153,7 +156,9 @@ export function TokenSettings({
             className="credential-issued form-stack"
             aria-labelledby="credential-issued-title"
           >
-            <h3 id="credential-issued-title">Save your access key</h3>
+            <h3 id="credential-issued-title">
+              Save your access key
+            </h3>
             <p>
               Shown once. Store it in protected client settings, outside prompts
               and shared documents.
@@ -231,15 +236,23 @@ export function TokenSettings({
                 className="button button-accent"
                 disabled={busy || scopes.length === 0}
               >
-                {busy ? "Creating…" : "Create access key"}
+                {busy
+                  ? "Creating…"
+                  : "Create access key"}
               </button>
             </div>
           </form>
         )}
       </section>
-      <section className="panel" aria-labelledby="your-access-keys-title">
+      <section
+        className="panel"
+        aria-labelledby="your-access-keys-title"
+      >
         <h2 id="your-access-keys-title">Your access keys</h2>
-        <p className="small muted">Revoking a key stops it at once.</p>
+        <p className="small muted">
+          Created by your account. Revoking a key stops it at once; create a
+          new one to reconnect.
+        </p>
         <Collection
           label="Access key results"
           noun={credential}

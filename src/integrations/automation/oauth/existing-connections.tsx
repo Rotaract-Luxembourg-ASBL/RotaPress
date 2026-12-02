@@ -234,7 +234,8 @@ export function ExistingConnections({ onCreate }: { onCreate: () => void }) {
         )}
       </Collection>
       <p className="small muted">
-        Access also needs AI assistants turned on and your staff permissions.
+        Consent saved means you approved access. Actual access also requires MCP
+        to be enabled and your sign-in and staff permissions to remain valid.
       </p>
       {selected && (
         <ConnectionEditor
