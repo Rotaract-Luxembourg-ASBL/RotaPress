@@ -143,7 +143,7 @@ Anonymous attachments are not supported.
 
 Every public form, including membership applications and event registration, is
 protected against bots without a puzzle for visitors. There is nothing to set up:
-a form's **Settings** shows **Spam protection: on**. Three invisible checks run
+a form's **Settings** tab shows **Spam protection** as **On**. Three invisible checks run
 on the server for each response:
 
 - **A hidden field.** The form contains one field that people never meet: it is
@@ -216,12 +216,19 @@ change the member's account or membership.
 
 ## Notifications
 
-Owners and administrators can configure up to ten notification recipients per
-form. Leave the list empty to save responses without sending notifications.
-Recipient addresses are private settings and never come from public answers.
+A form's **Emails** tab holds every email the form sends, with one **Save**:
 
-A form can also **email a thank-you to the visitor**. Turn it on under the form's
-**Settings**. Each new response then sends the form's confirmation message, with
+- **Email to the team → Send to**: up to ten addresses, one per line. Leave it
+  empty to save responses without sending notifications. Recipient addresses are
+  private settings and never come from public answers.
+- **Wording** shows **Club default** (the shared template from
+  [Email settings](email.md)) or **Custom**. **Customize** opens the subject,
+  heading, message and button text for this form, with **Preview email**; **Save**
+  makes the wording live. **Use club default** goes back to the shared template and
+  keeps the custom wording for next time.
+- **Email to the visitor → Send a thank-you email**.
+
+When the thank-you email is on, each new response sends the form's confirmation message, with
 the form's title, to the first email address the visitor entered in an Email
 question. The email never contains their answers, because the address is not
 verified and could belong to someone else. A response without an email address
@@ -273,14 +280,15 @@ capture inbox never sends messages to real recipients.
 
 ## Tell another app
 
-Under the form's **Settings**, **Tell another app about new responses** sends a
+Staff who can manage connected apps see a **Developer** tab, the form editor's
+last. Its **Webhook** sends a
 short notice to an address another app gives you (its webhook URL), for example
 a spreadsheet or chat tool. The notice holds the response's reference and a
 private link to it. It never holds answers, names or email addresses, so the
 other app reads the details through a signed-in link or the API.
 
-- **Send a notification for each new response** turns it on.
-- **Also when a response is marked In progress or Closed** adds a notice for each
+- **Send new responses** turns it on.
+- **Send status changes** adds a notice for each
   status change, with the new status. It is off unless you choose it, and a
   status saved again without changing sends nothing.
 - A notice is tried up to five times. Changing the address, the secret or either
@@ -290,7 +298,7 @@ other app reads the details through a signed-in link or the API.
   slow down the others. Check the address and save to start again.
 
 **One address for every form.** Owners and administrators can open **Forms →
-Connect another app** and set one address that hears about new responses to every
+Connect another app** (**Webhook for every form**) and set one address that hears about new responses to every
 form, event forms included, with the same two choices. Saving it asks for a
 recent sign-in, like other connections to outside apps. A form's own address keeps
 working beside it, so a response can notify both. Each has its own secret and its
@@ -324,15 +332,16 @@ treat that address like a password.
 
 ## Retention
 
-Recipients and retention settings are saved separately from published form
-content. A blank retention period means keep responses until deliberate
-deletion. Setting a number of days does not automatically delete anything.
+The form's **Settings** tab shows **Spam protection** as **On** and holds
+**Keep responses for (days)**. These settings are saved separately from published
+form content. A blank period keeps responses until deliberate deletion; setting a
+number of days does not automatically delete anything.
 
-**Preview retention deletion** selects up to 1,000 responses older than the
-saved period and shows the cutoff and selected count. A separate confirmation
-is required before deletion. The server checks the preview against the current
-period and exact selected records. If that selection changes, generate another
-preview. Additional batches require their own preview and confirmation.
+Once a period is saved, **Delete old responses** selects up to 1,000 responses
+older than it and asks **Delete N old responses?**, naming the form and the cutoff
+date. **Delete permanently** removes them. The server checks the selection against
+the current period and the exact selected records; if it changed, start again.
+Each further batch needs its own confirmation.
 
 Deleting retained responses also removes their notification records. Club
 owners must choose collection wording and retention settings suitable for

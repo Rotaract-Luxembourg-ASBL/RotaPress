@@ -67,8 +67,7 @@
   color: #405439;
 }
 
-.forms-builder-main,
-.forms-settings {
+.forms-builder-main {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -268,13 +267,6 @@
   padding: 15px;
   margin-top: 20px;
   font-size: 13px;
-}
-
-.forms-retention-preview {
-  border: 1px solid #e1c1b8;
-  background: #fff6f2;
-  border-radius: 6px;
-  padding: 18px;
 }
 
 .forms-fieldset {
