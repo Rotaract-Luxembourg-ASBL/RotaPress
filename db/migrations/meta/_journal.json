@@ -379,6 +379,13 @@
       "when": 1796236730734,
       "tag": "0053_story_first_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796245371450,
+      "tag": "0054_member_portal_feature",
+      "breakpoints": true
     }
   ]
 }

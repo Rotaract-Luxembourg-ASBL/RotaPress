@@ -24,18 +24,6 @@
     grid-template-columns: 1fr;
   }
 
-  .membership-layout {
-    gap: 35px;
-  }
-
-  .membership-intro h1 {
-    font-size: 48px;
-  }
-
-  .membership-panel {
-    padding: 26px;
-  }
-
   .page-heading h1 {
     font-size: 42px;
   }
@@ -130,29 +118,6 @@
   .color-field .small {
     margin-left: 0;
     font-size: 11px;
-  }
-
-  .membership-layout {
-    grid-template-columns: 1fr;
-    gap: 26px;
-    padding-block: 35px;
-  }
-
-  .membership-intro h1 {
-    font-size: 49px;
-    margin-block: 18px;
-  }
-
-  .membership-intro p:not(.eyebrow) {
-    font-size: 15px;
-  }
-
-  .membership-intro .large-asterisk {
-    display: none;
-  }
-
-  .membership-panel h2 {
-    font-size: 31px;
   }
 
   .form-actions {
