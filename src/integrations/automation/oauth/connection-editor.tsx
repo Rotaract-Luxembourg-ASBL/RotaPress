@@ -301,8 +301,8 @@ export function ConnectionEditor({
             )}
             <div className="oauth-save-bar">
               <p className="small">
-                Saving stops this app's current access and requires fresh
-                consent. Your client ID, secret and callback stay the same.
+                Saving stops this app's current access until it is approved
+                again.
               </p>
               <div className="actions">
                 <button
@@ -338,9 +338,7 @@ export function ConnectionEditor({
             <div>
               <h3>Recent activity</h3>
               <p className="small muted">
-                Latest 30 recorded events for this connection. Tool history
-                starts with this version; prompts and content are never stored
-                here.
+                Latest 30 events. Prompts and content are never stored.
               </p>
             </div>
             <button
@@ -430,8 +428,7 @@ export function ConnectionEditor({
             </div>
           </dl>
           <p className="small muted">
-            The secret is shown only when the connection is created. To change
-            callbacks or replace a lost secret, create a new connection.
+            To replace a lost secret, create a new connection.
           </p>
         </section>
       </div>

@@ -133,11 +133,8 @@ export function ScopePicker({
     >
       <legend>{legend}</legend>
       <p id={helpId} className="small muted">
-        Choose what this connection can do. Reads may include private drafts.
-        Private participant records require their own selected permissions.
-        Requested actions execute directly within these grants, including
-        publication, access changes and deletion. Existing connections keep
-        their current grants.
+        Reads may include private drafts. Chosen actions run directly, including
+        publishing and deletion.
       </p>
       <div className="scope-picker-toolbar">
         <strong aria-live="polite">
@@ -191,9 +188,7 @@ export function ScopePicker({
       <div className="scope-picker-task">
         <strong>Recreate an existing website</strong>
         <p className="small muted">
-          Prepare pages, menus, appearance, images and project stories when
-          Projects is enabled, then compare private previews. Add the reference
-          domain below once to include its HTTPS website, www and subdomains.
+          Prepare pages, menus, appearance and images as private drafts.
         </p>
         <div className="actions">
           <button
@@ -223,9 +218,7 @@ export function ScopePicker({
           )}
         </div>
         <p className="small muted">
-          This preset prepares private drafts. Uploads stay private until
-          specific reviewed images are explicitly published. Image publication
-          is an optional permission; publishing pages needs its own permission.
+          Publishing images or pages needs its own permission.
         </p>
       </div>
       <div className="scope-picker-groups">

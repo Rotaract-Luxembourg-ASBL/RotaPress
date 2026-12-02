@@ -330,12 +330,7 @@ export function AccessKeyList({
           </button>
         )}
       </header>
-      {rest && (
-        <p className="small muted">
-          Created by your account. Revoking a key stops it at once; create a new
-          one to reconnect.
-        </p>
-      )}
+      {rest && <p className="small muted">Revoking a key stops it at once.</p>}
       <KeyNotice keys={keys} by="list" />
       {data && !error && !query && data.total === 0 ? (
         // Nothing to search or page through yet: one line says so.
