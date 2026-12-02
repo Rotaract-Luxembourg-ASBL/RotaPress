@@ -3,10 +3,6 @@
   font-family: var(--cms-font);
 }
 
-.public-utility-page .membership-intro .large-asterisk {
-  color: var(--club-accent);
-}
-
 .public-utility-page .forms-public-page {
   max-width: 880px;
 }

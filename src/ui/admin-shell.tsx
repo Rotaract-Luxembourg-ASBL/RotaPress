@@ -86,10 +86,20 @@ export function AdminShell({
           <h1>{en.admin.accessTitle}</h1>
           <p>{en.admin.accessDescription}</p>
           <Link
-            href={me.actor ? "/membership" : "/sign-in?next=/admin"}
+            href={
+              !me.actor
+                ? "/sign-in?next=/admin"
+                : me.features.member_portal
+                  ? "/membership"
+                  : "/"
+            }
             className="button button-accent"
           >
-            {me.actor ? "View membership" : "Sign in"}
+            {!me.actor
+              ? "Sign in"
+              : me.features.member_portal
+                ? "View membership"
+                : "Back to website"}
             <Arrow />
           </Link>
         </section>
@@ -189,9 +199,11 @@ export function AdminShell({
         )}
       </nav>
       <div className="sidebar-footer">
-        <Link href="/membership" className="text-link">
-          <Icon name="members" /> Member portal
-        </Link>
+        {me.features.member_portal && (
+          <Link href="/membership" className="text-link">
+            <Icon name="members" /> Member portal
+          </Link>
+        )}
         <span className="small muted">Powered by RotaPress</span>
       </div>
     </>

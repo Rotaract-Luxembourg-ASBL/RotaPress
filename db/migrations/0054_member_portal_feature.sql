@@ -1,0 +1,2 @@
+ALTER TABLE "club"."feature" DROP CONSTRAINT "feature_key";--> statement-breakpoint
+ALTER TABLE "club"."feature" ADD CONSTRAINT "feature_key" CHECK ("club"."feature"."key" in ('forms', 'events', 'calendar', 'projects', 'member_portal'));

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ScheduleWorkspace } from "@/core/installation/ScheduledTaskService";
 import type { ScheduleResult } from "@/infrastructure/hosting/hosting_schedule";
 import { errorMessage, request, useResource } from "./api";
@@ -19,19 +19,30 @@ import { ago } from "./time-ago";
 type Workspace = Extract<ScheduleWorkspace, { supported: true }>;
 type Task = Workspace["tasks"][number];
 
+// Schedules as in scripts/release/crontab.mjs, named as cPanel's Common Settings.
 const names: Record<
   Task["id"],
-  { title: string; purpose: string; field: string }
+  {
+    title: string;
+    purpose: string;
+    field: string;
+    every: string;
+    setting: string;
+  }
 > = {
   jobs: {
     title: "Website jobs",
     purpose: "Sends emails, imports calendars and publishes scheduled pages.",
     field: "Website jobs command",
+    every: "every five minutes",
+    setting: "Once Per Five Minutes (*/5 * * * *)",
   },
   update: {
     title: "Updates and backups",
     purpose: "Installs new versions and makes the backups you ask for.",
     field: "Update task command",
+    every: "every minute",
+    setting: "Once Per Minute (* * * * *)",
   },
 };
 
@@ -39,7 +50,7 @@ function taskStatus(task: Task, now: number) {
   if (task.state === "ok")
     return `Last ran ${ago(task.lastRunAt ?? new Date(now).toISOString(), now)}.`;
   if (task.state === "late")
-    return `Last ran ${ago(task.lastRunAt ?? new Date(now).toISOString(), now)}; it should run every five minutes.`;
+    return `Last ran ${ago(task.lastRunAt ?? new Date(now).toISOString(), now)}; it should run ${names[task.id].every}.`;
   if (task.state === "failing")
     return "The last run did not finish. cPanel emails the details to the Cron Email address on its Cron Jobs page.";
   if (task.crontab === "listed")
@@ -68,13 +79,23 @@ function taskBadge(task: Task): {
 const together = (tasks: Task[]) =>
   tasks.map((task) => names[task.id].title).join(" and ");
 
-function CommandField({ label, command }: { label: string; command: string }) {
+function CommandField({
+  label,
+  command,
+  setting,
+}: {
+  label: string;
+  command: string;
+  setting?: string;
+}) {
   const [copied, setCopied] = useState(false);
+  const hint = useId();
   return (
     <div className="form-stack">
       <label>
         {label}
         <textarea
+          aria-describedby={setting ? hint : undefined}
           className="settings-command"
           readOnly
           rows={3}
@@ -82,6 +103,11 @@ function CommandField({ label, command }: { label: string; command: string }) {
           onFocus={(event) => event.target.select()}
         />
       </label>
+      {setting && (
+        <p className="field-help" id={hint}>
+          Common setting: {setting}
+        </p>
+      )}
       <div className="form-actions">
         <button
           type="button"
@@ -169,7 +195,7 @@ export function ScheduledTasks({ now }: { now: number }) {
       </h2>
       <p>
         {data.tasks.length > 1
-          ? "RotaPress needs two tasks in your hosting account's Cron Jobs. Each runs every five minutes, separately from the website:"
+          ? "RotaPress needs two tasks in your hosting account's Cron Jobs. They run on their own, separately from the website:"
           : "RotaPress needs a task in your hosting account's Cron Jobs that runs every five minutes, separately from the website:"}
       </p>
       <ul className="settings-task-list">
@@ -287,8 +313,8 @@ export function ScheduledTasks({ now }: { now: number }) {
           <ol className="settings-steps">
             <li>In cPanel, open Cron Jobs.</li>
             <li>
-              Under Add New Cron Job, choose Once Per Five Minutes (*/5 * * *
-              *).
+              Under Add New Cron Job, choose the common setting shown with the
+              command.
             </li>
             <li>
               Paste the command and choose Add New Cron Job
@@ -303,6 +329,7 @@ export function ScheduledTasks({ now }: { now: number }) {
               key={task.id}
               label={names[task.id].field}
               command={task.command ?? ""}
+              setting={names[task.id].setting}
             />
           ))}
           <p className="small muted">

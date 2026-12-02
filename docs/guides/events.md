@@ -4,19 +4,24 @@ Open **Events** in administration to create and manage an event. Each event has
 one workspace for details, its page, participation, packages, guests, prizes and
 team access. A feature appears when it is available and deliberately enabled.
 
-Search, status, date and sort filters in Events are saved in the URL. Counts and
-result pages include every event your current role can access. Opening an event
-and using **Back to events** retains that collection context. The copy chooser
-searches and pages through existing events; a source does not need to appear on
-the current Events page. Revision history also has page controls.
+Events opens on **Upcoming**, soonest first. **Past**, **Drafts**, **Cancelled**,
+**Archived** and **All** sit beside it, each with its count. A row shows the date,
+time and place, how soon the event starts and whether it is a draft or published.
+The view and search are saved in the URL; counts and result pages include every
+event your current role can access. The list refreshes when you return to the tab,
+and **Back to events** from an event keeps the view you came from. The copy
+chooser searches existing events; a source does not need to appear in the current
+view. Revision history also has page controls.
 
 ## Create and configure
 
-Create an event with a name, schedule, time zone, visibility and responsible
-manager. Review a starting preset or a copy of an accessible event. Only selected
-features and their required dependencies are enabled. Starting content is private;
-copying excludes participants, credentials, source links and operational history.
-See [starting copies](event-presets.md).
+**New event** is one screen: the name, when it starts and where. Choose a starting
+point (a simple event, networking, a fundraiser or a copy of an event you can
+edit) and switch its tools on or off. **More options** holds the description, who
+can see the event once published, the responsible manager and the time zone. Only
+selected tools and their required dependencies are enabled. **Create event** makes
+a private draft; copying excludes participants, credentials, source links and
+operational history. See [starting copies](event-presets.md).
 
 Club staff capabilities and assignments determine access. An assigned event editor
 works only within that event; membership alone grants no editing permission.
