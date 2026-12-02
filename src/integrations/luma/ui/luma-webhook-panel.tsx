@@ -1,5 +1,4 @@
 "use client";
-import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
@@ -34,15 +33,10 @@ export function LumaWebhookPanel() {
       window.removeEventListener("luma-availability-updated", refresh);
   }, [refresh]);
   return (
-    <section
-      className="panel form-stack"
-      aria-labelledby="luma-updates-title"
-    >
+    <section className="panel form-stack" aria-labelledby="luma-updates-title">
       <div>
         <h2 id="luma-updates-title">Updates from Luma (optional)</h2>
-        <p>
-          Luma can tell RotaPress when an event or a registration changes.
-        </p>
+        <p>Luma can tell RotaPress when an event or a registration changes.</p>
       </div>
       {error && (
         <Notice>
@@ -119,19 +113,9 @@ function WebhookSettings({
       </p>
       {data.localOnly && (
         <Notice kind="info">
-          Local testing only. Luma cannot deliver to this loopback address. Live
-          setup needs an authorized public HTTPS installation.
+          Local testing only: Luma cannot reach this address.
         </Notice>
       )}
-      <Disclosure summary="What updates do">
-        <CheckList
-          items={[
-            "Updates are listed below so you can see what changed in Luma.",
-            "They never bring in guests, publish events or change bookings by themselves.",
-            "To refresh an event's guests, use the Luma controls inside that event.",
-          ]}
-        />
-      </Disclosure>
       {!data.callbackUrl ? (
         <div>
           <button
@@ -159,7 +143,9 @@ function WebhookSettings({
                   await navigator.clipboard.writeText(data.callbackUrl!);
                   setCopied(true);
                 } catch {
-                  setProblem("Select the address in the field above and copy it.");
+                  setProblem(
+                    "Select the address in the field above and copy it.",
+                  );
                 }
               }}
             >
@@ -173,12 +159,10 @@ function WebhookSettings({
               Luma Plus is required.
             </li>
             <li>
-              Create a webhook there with the address above and the same
-              kinds of update you tick below.
+              Create a webhook there with the address above and the same kinds
+              of update you tick below.
             </li>
-            <li>
-              Copy Luma’s signing secret into the field below, then save.
-            </li>
+            <li>Copy Luma’s signing secret into the field below, then save.</li>
           </ol>
           <p>
             <a
@@ -238,8 +222,8 @@ function WebhookSettings({
           )}
           {!data.encryptionReady && (
             <Notice>
-              The secret cannot be saved yet. Whoever installed RotaPress
-              needs to finish its setup first.
+              The secret cannot be saved yet. Whoever installed RotaPress needs
+              to finish its setup first.
             </Notice>
           )}
           <div className="webhook-actions">
@@ -285,10 +269,7 @@ function WebhookSettings({
             Refresh
           </button>
         </div>
-        <p className="muted">
-          The latest 10 from the last 30 days. Guest details and payment
-          data are not kept here.
-        </p>
+        <p className="muted">The latest 10 from the last 30 days.</p>
         {data.receipts.length ? (
           <ul className="webhook-receipts">
             {data.receipts.map((receipt) => (

@@ -118,6 +118,7 @@ export class EventRepository {
           cancelled: and(active, isNotNull(clubEvent.cancelledAt)),
           archived: isNotNull(clubEvent.archivedAt),
           upcoming: and(active, notCancelled, gte(clubEvent.startsAt, now)),
+          past: and(active, lt(clubEvent.startsAt, now)),
         };
         const where = and(
           scope,
@@ -144,6 +145,7 @@ export class EventRepository {
             cancelled: countWhere(predicates.cancelled),
             archived: countWhere(predicates.archived),
             upcoming: countWhere(predicates.upcoming),
+            past: countWhere(predicates.past),
           })
           .from(clubEvent)
           .where(scope);
@@ -166,7 +168,9 @@ export class EventRepository {
               ? textOrder(clubEvent.title)
               : input.sort === "starts"
                 ? clubEvent.startsAt
-                : desc(clubEvent.createdAt),
+                : input.sort === "latest"
+                  ? desc(clubEvent.startsAt)
+                  : desc(clubEvent.createdAt),
             clubEvent.id,
           )
           .limit(input.pageSize)

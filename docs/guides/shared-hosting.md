@@ -117,7 +117,7 @@ your account prefix. Nothing is created until you choose **Create and install**:
 **Scheduled tasks.** When RotaPress can read your hosting account's scheduled
 tasks from the application, the same page (and **Connect your database**) shows
 the exact lines it would add to cPanel's **Cron Jobs**: the website's scheduled
-work and the update task, each every five minutes, in a block marked
+work every five minutes and the update task every minute, in a block marked
 `# BEGIN RotaPress scheduled tasks …` / `# END …`. Tick **Add these lines to Cron
 Jobs** to let the installer add them at the end. It appends only those lines and
 changes nothing else there; it never adds a task that Cron Jobs already lists, in
@@ -278,7 +278,7 @@ The owner makes backups in **Settings → Backups**, without Terminal. They run
 from the update task ([Add the update task](automatic-updates.md#add-the-update-task)),
 so add it first; administrators see the same page without its buttons.
 
-1. Choose **Back up now**. Within five minutes the update task checks the free
+1. Choose **Back up now**. Within a minute or two the update task checks the free
    disk space and saves the database, the uploaded files and the website's keys
    from one moment to `rotapress-data/backups`. The page shows its progress; you
    can leave it. The website keeps working.
@@ -322,6 +322,18 @@ never cached; nothing is placed under `public_html`.
 
 Docker installations do not show Backups; they use the
 [hosting guide's backup and restore](hosting.md#updates-and-backups).
+
+## Move to a new domain
+
+**Settings → Web address** checks a new domain. Switching the website to it is done
+at your hosting, usually by whoever installed RotaPress:
+
+1. Point the domain to your hosting and turn on HTTPS.
+2. Set the website address (`APP_URL`) to the new HTTPS address and restart the
+   application. Checking a domain in Settings does not change sign-in, canonical
+   links or CORS; only `APP_URL` does.
+3. If you use Google sign-in, add the new address in Google and check sign-in again.
+4. Forward the old domain to the new one at your hosting.
 
 ## Recover owner access
 

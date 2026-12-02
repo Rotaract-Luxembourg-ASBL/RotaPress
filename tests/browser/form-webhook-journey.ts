@@ -3,11 +3,8 @@ import { expect, type Page } from "@playwright/test";
 import type { WebhookSettings } from "../../src/features/forms/webhook_schemas";
 
 const panel = (page: Page) =>
-  page.locator("section.forms-settings").filter({
-    has: page.getByRole("heading", {
-      name: "Tell another app about new responses",
-      exact: true,
-    }),
+  page.locator("section.form-options").filter({
+    has: page.getByRole("heading", { name: "Webhook", exact: true }),
   });
 
 async function readSettings(page: Page, formId: string) {
@@ -36,7 +33,7 @@ export async function configureFormWebhook(page: Page, formId: string) {
   await readSettings(page, formId);
   const settings = panel(page);
   await settings
-    .getByLabel("Address of the other app", { exact: true })
+    .getByLabel("Webhook URL", { exact: true })
     .fill("https://hooks.example.org/responses");
   const secret = settings.getByLabel("Signing secret", { exact: true });
   await expect(secret).toHaveAttribute("type", "password");
@@ -52,21 +49,21 @@ export async function configureFormWebhook(page: Page, formId: string) {
   }, randomBytes(32).toString("hex"));
   await settings
     .getByRole("checkbox", {
-      name: "Send a notification for each new response",
+      name: "Send new responses",
       exact: true,
     })
     .check();
   await settings
     .getByRole("checkbox", {
-      name: "Also when a response is marked In progress or Closed",
+      name: "Send status changes",
       exact: true,
     })
     .check();
   await settings
-    .getByRole("button", { name: "Save notification settings", exact: true })
+    .getByRole("button", { name: "Save webhook", exact: true })
     .click();
   await expect(
-    settings.getByText(/^Saved\. Notifications that were waiting/),
+    settings.getByText("Webhook saved.", { exact: true }),
   ).toBeVisible();
   await expect(
     settings.getByLabel("Replace signing secret (optional)", { exact: true }),
@@ -91,7 +88,7 @@ export async function reviewFormWebhook(
   expect(saved.deliveries[0].status).toBe("pending");
   expect(saved.deliveries[0].attempts).toBe(0);
   await page.goto(`/admin/forms/${formId}`);
-  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Developer", exact: true }).click();
   const settings = panel(page);
   await expect(
     settings.getByLabel("Replace signing secret (optional)", { exact: true }),
@@ -103,9 +100,9 @@ export async function reviewFormWebhook(
     `/admin/forms/${formId}/submissions/${submissionId}`,
   );
   await expect(
-    settings.getByText(
-      /Sending to other apps is turned off on this installation/,
-    ),
+    settings.getByText("Webhooks are turned off on this installation.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await settings.screenshot({ path: ".local/forms-webhook-settings.png" });
 }
@@ -138,7 +135,7 @@ export async function reviewClubWebhook(page: Page, visitor: Page) {
     .click();
   await expect(
     page.getByRole("heading", {
-      name: "Tell another app about every form's responses",
+      name: "Webhook for every form",
       exact: true,
     }),
   ).toBeVisible();

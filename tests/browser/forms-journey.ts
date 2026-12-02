@@ -332,28 +332,21 @@ export async function formsJourney({
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Emails", exact: true }).click();
+  const emails = page.getByRole("region", { name: /^Emails for / });
   const recipient = `form-reviewer-${randomUUID()}@example.test`;
-  await page
-    .getByLabel("Notification recipients", { exact: false })
-    .fill(recipient);
-  await page
-    .getByRole("switch", {
-      name: "Email a thank-you to the visitor",
-      exact: true,
-    })
+  await emails.getByLabel("Send to", { exact: true }).fill(recipient);
+  await emails
+    .getByRole("switch", { name: "Send a thank-you email", exact: true })
     .check();
-  await page
-    .getByRole("button", { name: "Save settings", exact: true })
-    .click();
-  await expect(
-    page.getByText("Notification and retention settings saved.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await emails.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(emails.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Developer", exact: true }).click();
   await configureFormWebhook(page, form.id);
-  await publishForm(page);
+  // Publish sits with the questions; the Settings, Emails and Developer tabs
+  // each have their own Save.
   await page.getByRole("tab", { name: "Questions", exact: true }).click();
+  await publishForm(page);
   await page.screenshot({
     path: ".local/forms-builder-desktop.png",
     fullPage: true,

@@ -88,7 +88,7 @@ mkdirSync(join(out, "tmp"));
 for (const file of ["settings", "installer", "installer_http", "installer_pages", "installer_status_pages", "install_steps",
   "install_job", "hosting_checks", "owner_email", "credential_envelope", "email_accounts", "email_import", "cpanel", "crontab", "provisioning", "gate", "backup", "backup_archive", "backup_task",
   "owner_recovery", "owner_recovery_task", "cli", "deploy",
-  "layout", "updater", "update_manifest", "update_feed", "update_state", "update_steps", "update_notify"])
+  "layout", "private_file", "updater", "update_check", "update_manifest", "update_feed", "update_state", "update_steps", "update_notify"])
   copy(`scripts/release/${file}.mjs`);
 copy("scripts/release/update-keys.json");
 copy("scripts/release/bootstrap");

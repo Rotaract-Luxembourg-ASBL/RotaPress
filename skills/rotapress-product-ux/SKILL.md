@@ -54,11 +54,14 @@ Adding a setting or changing a button's CSS alone does not resolve a confusing t
   at most two short sentences together in the main flow. Show state with the
   shared components in `src/ui/settings-widgets.tsx`: status header, fact tiles,
   switch, choice cards, step progress, rows with chips and their own button.
-  Fold background into a labelled disclosure, as short points or numbered steps.
+  No FAQ-style explainers: no "What is sent" / "How it works" / "Technical
+  details" disclosures, no tick-lists describing behaviour, no multi-sentence
+  notes under fields. Background goes in `docs/guides`.
 - Write for a club volunteer. Use the glossary in the wording guide: Settings,
   Features, connected app, AI assistant, access key, permissions, turn on/off.
   Keep engineering terms (API, MCP, OAuth, webhook, SMTP, token, scope) out of
-  headings and main text; they belong in a folded Technical details section.
+  headings and main text; developer settings get their own Developer tab or page
+  for staff who manage connected apps.
 - Say when a state was last checked, and name buttons after what they do.
 - Routine reversible edits do not need repeated confirmations. Confirm actions
   whose consequences need review with the shared `ConfirmDialog`: a short question

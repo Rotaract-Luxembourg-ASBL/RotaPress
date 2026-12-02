@@ -47,6 +47,12 @@ describe("Portable hosted configuration", () => {
     ])
       expect(() => runtimeConfiguration({ ...hosted, ...change })).toThrow();
   });
+  it("accepts only a loopback stand-in update feed, and treats an empty one as unset", () => {
+    expect(runtimeConfiguration({ ...hosted, ROTAPRESS_UPDATE_FEED: "" }).ROTAPRESS_UPDATE_FEED).toBeUndefined();
+    expect(runtimeConfiguration({ ...local, ROTAPRESS_UPDATE_FEED: "http://127.0.0.1:3400/feed" }).ROTAPRESS_UPDATE_FEED)
+      .toBe("http://127.0.0.1:3400/feed");
+    expect(() => runtimeConfiguration({ ...local, ROTAPRESS_UPDATE_FEED: "https://updates.example.org" })).toThrow();
+  });
   it("keeps bootstrap secrets out of child processes and derives stable independent credentials", () => {
     const keys = hostingKeys("a".repeat(64));
     expect(new Set(Object.values(keys)).size).toBe(4);
