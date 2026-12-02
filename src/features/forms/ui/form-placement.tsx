@@ -55,10 +55,7 @@ function PlacementPicker({
   return (
     <Dialog title="Add form to a page" onClose={close}>
       <div className="form-stack">
-        <p>
-          Choose a page, then insert the form in its editor. You can move the
-          block, save a draft and publish when ready.
-        </p>
+        <p>Choose a page, then insert the form in its editor.</p>
         <label>
           Find a page
           <input
@@ -118,10 +115,7 @@ function PlacementPicker({
         {data && (
           <CollectionPagination {...data} onPage={setPage} noun="pages" />
         )}
-        <p className="field-help">
-          This opens the editor. Nothing is inserted, saved or published until
-          you choose the corresponding action.
-        </p>
+        <p className="field-help">Nothing is inserted or published yet.</p>
       </div>
     </Dialog>
   );

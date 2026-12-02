@@ -60,8 +60,17 @@ settings, retention and sharing in one long competing column of controls.
 A screen is an interface, not a document. Do not drop paragraphs onto a page:
 
 - In the main flow, at most two short sentences stand together, and a control
-  has at most one help line. Anything longer is folded behind a labelled
-  disclosure and written as short points or numbered steps.
+  has at most one short help line, only where the field would otherwise be
+  ambiguous.
+- No FAQ-style explainers. No "What is sent", "How it works", "Good to know" or
+  "Technical details" disclosures, no tick-lists describing behaviour and no
+  multi-sentence notes under fields. If a screen needs explaining, change the
+  screen. Keep what a person needs to act: labels, one short hint, real errors
+  and warnings that change a decision. Background belongs in the guides in
+  `docs/guides`.
+- Developer-only configuration (webhooks, request formats) lives on its own
+  Developer tab or page shown only to staff who manage connected apps, as plain
+  labelled fields and a compact list of facts.
 - Show state with components, not sentences: a status header (icon, one-line
   state, badge, the next button), fact tiles for versions, counts and results,
   a switch for on/off, choice cards for one of two to four options (not a

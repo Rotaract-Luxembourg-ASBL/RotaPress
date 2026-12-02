@@ -70,18 +70,20 @@ with a reload instruction. Bulk email campaigns are not supported.
 ## Customize a calendar or form
 
 Open **Calendar → Emails**, choose a calendar, then choose its update or reminder
-email. Open a form and choose **Emails** to customize its response alert. Both
-editors offer the same content controls, preview, save and publish workflow.
+email. Each starts with the shared template. Choose **Customize for this calendar**
+to make a separate draft. Saving it does not change sent messages; publishing
+applies only to that calendar and email type.
 
-Each starts with the shared template. Choose **Customize for this calendar** or
-**Customize for this form** to make a separate draft. Saving it does not change
-sent messages. Publishing applies only to that calendar and email type, or that
-form. Another calendar or form keeps its own settings.
+Open a form and choose **Emails** for its response alert, beside its recipients and
+thank-you email. **Customize** opens the wording; the tab's one **Save** makes it
+live for that form only. See [Forms → Notifications](forms.md#notifications).
+Another calendar or form keeps its own settings.
 
 Delivery uses the published customization first, then the shared published
 template, then the built-in default. Changes to a shared template automatically
-reach calendars and forms that still use it. **Use shared template** resumes that
-inheritance immediately and retains your saved custom draft for later use.
+reach calendars and forms that still use it. **Use shared template** (on a form,
+**Use club default** and **Save**) resumes that inheritance and retains your custom
+wording for later use.
 Archived calendars and forms are read-only until restored.
 
 Calendar management permission controls calendar templates. Form templates use
