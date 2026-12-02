@@ -1,64 +1,161 @@
-# Connect ChatGPT, Claude, Codex and AI APIs
+# Connect Claude, ChatGPT and other AI apps
 
-RotaPress exposes one stateless Streamable HTTP MCP server at `/api/mcp`. Its
-tools use the same operations, scopes, input schemas and validated output schemas
-as REST. An assistant can read permitted content and prepare drafts automatically.
-It can also import approved source images or upload private images, inspect permitted pixels, preview saved pages,
-manage calendar drafts and prepare project stories and event content. Separate
-grants allow publication of specific saved content when you explicitly request it.
-There is no AI model or model-provider key in RotaPress.
+RotaPress has one MCP server at `/api/mcp` (stateless Streamable HTTP). Its tools
+use the same operations, permissions and validated schemas as the REST API. An
+assistant can read permitted content and prepare private drafts; separate
+permissions allow publishing specific saved content when you ask for it. There is
+no AI model or model-provider key in RotaPress.
 
-## Start in the application
+## Connect an app
 
-1. Sign in as an approved owner/administrator. Open **Settings → Apps →
-   AI assistants (MCP)** and choose **Turn on AI assistants**. This page lives at
-   `/admin/integrations/mcp`.
-2. For ChatGPT or Claude web clients, follow the [OAuth connection guide](automation-oauth.md).
-   Choose the AI app in RotaPress to fill its callback automatically, create the
-   connection, then copy its details into the client and approve access.
-   Other apps and account-specific callbacks use **Advanced connection settings**.
-3. For clients using bearer credentials, select **Connections → Access key**
-   and generate a scoped key. For reference content, choose **Website recreation**
-   under **Recreate an existing website** and grant each reference domain.
-   Domain rules cover HTTPS on the root, `www` and subdomains; saved HTTPS origins
-   remain exact unless you explicitly broaden them. The preset prepares private
-   pages, settings, images and Projects when enabled. Add **Publish
-   reviewed images** only if you want requested image publication through the client;
-   page publication needs its own permission.
-4. Open **Setup guide** for client examples and **Tools and test** for
-   schemas and real tool requests. **Use in connection test** transfers a newly
-   generated key directly to the tester. Keep credentials in protected settings.
-5. Give the assistant your source URL, required pages and verified club facts,
-   then review the returned private drafts and previews.
+1. Sign in as an owner or administrator, open **Settings → Apps → AI assistants
+   (MCP)** and choose **Turn on AI assistants**.
+2. Copy the address under **Connect an app** (`https://your-club.example/api/mcp`).
+3. Add it in your AI app. The page shows the steps for Claude, ChatGPT, VS Code,
+   Cursor and Claude Code; the table below covers the rest.
+4. The app sends you to RotaPress. Sign in and choose what the app may do. The
+   first selection is read-only; tick more only when you want the app to write
+   or publish.
+5. Ask the assistant what it can do in RotaPress. It should call
+   `automation_capabilities` and list exactly what you allowed.
 
-**REST API** and **MCP** are independent integrations, both disabled by default.
-Enable REST API separately for direct HTTP requests or its tester. Disabling one
-blocks its new requests even with valid credentials and leaves the other unchanged.
-Existing unexpired connections can resume when re-enabled; revoke unwanted ones.
+A well-known app needs no client ID: RotaPress recognises it by the address it
+asks the sign-in result to be sent to, and the connection it creates belongs to
+the administrator who approved it. That person sees it under **Connected apps**
+with **Permissions**, **Activity**, **Revoke access** and **Remove connection**;
+an owner also sees, and can revoke, other people's connections and keys.
 
-MCP access keys and OAuth tokens work only with MCP. Existing shared keys from
-the old AI & API screen retain REST access only; create an MCP access key or
-register an OAuth connection to reconnect. The stdio bridge still accepts the
-legacy environment-variable name, but its credential must be an MCP key.
+Every such request shows the approval screen, even for an app you approved
+before, and RotaPress never approves one silently. Continue only when you started
+the connection yourself: the app's name on that screen is what the app says about
+itself.
 
-The bearer examples below target Claude Code, Claude Desktop via stdio, Codex,
-OpenAI Responses and Anthropic Messages. Hosted clients need a reachable HTTPS
-endpoint; local clients can reach loopback. Connection methods and model access
-depend on the chosen client's account and settings.
+### Which apps connect by themselves
 
-New actions require new grants. Existing connections do not gain `website:manage`,
-`website:settings`, `calendar:write`, `calendar:design`, project actions, `media:publish` or other publication
-grants after an upgrade. Edit OAuth permissions under **MCP → Existing connections**
-and complete fresh consent, or issue a new MCP access key. When an OAuth request omits `scope`, it uses the actions
-registered for that connection, subject to consent and current staff permissions.
-Explicit requested subsets stay narrow: a client requesting only `website:read`
-will not receive write access even when the registered connection allows it.
+Checked against each vendor's documentation on 2 December 2026 and with local
+protocol tests. No live vendor account was used; see
+[checking a new installation](#check-a-new-installation-with-claude-and-chatgpt).
 
-After granting additional actions, refresh the AI app's imported tool list and
-start a new conversation. A live `automation_capabilities` response can include
-write operations while the app still exposes its old read-only tools. For ChatGPT,
-open the RotaPress connection in **Plugins**, select **Refresh**, verify the needed
-tools appear, then open the new conversation. See
+| App                           | Connects by itself              | Add it with                                                                                    | Limits to know                                                                                                                        |
+| ----------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude (web, desktop, mobile) | Yes                             | **Customize → Connectors → Add custom connector**, paste the address, **Add**, **Connect**     | Free plan: one custom connector. Team and Enterprise: an owner adds it, members then connect                                          |
+| Claude Code                   | Yes                             | `claude mcp add --transport http rotapress <address>`, then `/mcp`                             | Signs in through a browser on the same computer                                                                                       |
+| ChatGPT (web)                 | Yes, see the note below         | **Plugins → + → Add custom MCP server**, paste the address, keep OAuth, **Create as a plugin** | Web only. Full use needs Business, Enterprise or Edu; Pro is limited to reading                                                       |
+| VS Code (GitHub Copilot)      | Yes                             | **MCP: Add Server → HTTP**, paste the address                                                  | 128 tools per request in VS Code's local mode: allow fewer areas, or let VS Code group tools                                          |
+| Cursor                        | Yes                             | `{"mcpServers": {"rotapress": {"url": "<address>"}}}` in `~/.cursor/mcp.json`                  |                                                                                                                                       |
+| Gemini CLI                    | Yes                             | `gemini mcp add --transport http rotapress <address>`                                          | Browser sign-in does not work over SSH or in a container: use an access key header there                                              |
+| Perplexity                    | Yes                             | Add a custom connector with the address                                                        |                                                                                                                                       |
+| Microsoft Copilot Studio      | Yes, with **Dynamic discovery** | Add an MCP server to the agent with the address                                                | Does not show `website_save` and `website_pattern_create` (their inputs use `$ref`). Manual mode needs a client ID from **Developer** |
+| Gemini Enterprise             | No                              | Create a client ID under **Developer → Client ID** with the callback Gemini shows              | At most 100 enabled tools: allow fewer areas                                                                                          |
+| Mistral Vibe                  | Only with a client ID           | Create a client ID under **Developer → Client ID** with the callback Mistral shows             | Its callback address is not documented, so it is not recognised                                                                       |
+| OpenAI and Anthropic APIs     | No sign-in                      | An access key from **Developer → Access key** as the bearer token                              | Keys last at most eight hours                                                                                                         |
+| Any other app                 | If it runs on your own computer | Add a remote MCP server with the address; choose OAuth                                         | An app elsewhere that is not listed needs a client ID from **Developer**                                                              |
+
+ChatGPT note: ChatGPT prefers to identify itself with a published client document
+and may sign that request with its own key (`private_key_jwt`). RotaPress accepts
+the document only when it asks for no client secret. If ChatGPT cannot finish the
+sign-in by itself, choose dynamic registration in the plugin's authentication
+settings, or create a client ID under **Developer → Client ID** (ChatGPT is
+pre-filled) and paste it into the plugin's OAuth settings.
+
+Tool counts: a connection sees only the tools its permissions allow. The
+read-only first selection stays under 100 tools; every permission together gives 151.
+
+### What "connects by itself" means
+
+- The app registers itself (OAuth dynamic client registration) or names itself
+  with a published `https://` client document (client ID metadata document).
+  RotaPress stores nothing for a registration, and reads a client document only
+  from a public HTTPS address, once every few minutes.
+- The request is accepted only when the sign-in result goes to a recognised
+  callback: one of the vendor addresses below, or an `http://` address on your
+  own computer (`127.0.0.1`, `localhost` or `[::1]`, any port).
+- Only a signed-in owner or administrator can approve. The connection is theirs:
+  it follows their sign-in and staff permissions and ends when they revoke it.
+- Sign-in uses the authorization-code flow with S256 PKCE. A missing `resource`
+  means this installation's MCP server; any other resource is refused. Scopes an
+  app asks for beyond what the connection allows are dropped, never granted.
+
+Recognised callbacks, each taken from the vendor's own documentation:
+
+| App                      | Callback                                                                                                                        | Source                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Claude                   | `https://claude.ai/api/mcp/auth_callback`                                                                                       | [Claude connector authentication](https://claude.com/docs/connectors/building/authentication.md)                  |
+| ChatGPT                  | `https://chatgpt.com/connector_platform_oauth_redirect`, `https://chatgpt.com/connector/oauth/{id}`                             | [OpenAI plugin authentication](https://developers.openai.com/plugins/build/auth#redirect-url)                     |
+| VS Code                  | `https://vscode.dev/redirect` (and loopback)                                                                                    | [VS Code MCP developer guide](https://code.visualstudio.com/api/extension-guides/ai/mcp)                          |
+| Cursor                   | `https://www.cursor.com/agents/mcp/oauth/callback` (and loopback)                                                               | [Cursor MCP](https://cursor.com/docs/context/mcp)                                                                 |
+| Perplexity               | `https://www.perplexity.ai/rest/connections/oauth_callback`, `https://enterprise.perplexity.ai/rest/connections/oauth_callback` | Perplexity connector settings                                                                                     |
+| Microsoft Copilot Studio | `https://global.consent.azure-apim.net/redirect/{id}`                                                                           | [Copilot Studio MCP](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) |
+
+To add an app to this list, change `src/integrations/automation/oauth/known_apps.ts`
+from the vendor's documentation only.
+
+### Check a new installation with Claude and ChatGPT
+
+Hosted apps reach your site from the vendor's servers, so this needs the public
+HTTPS address, not a local one.
+
+1. **Settings → Apps → AI assistants (MCP)**: turn on AI assistants and copy the address.
+2. In a private browser window, open `https://your-club.example/.well-known/oauth-protected-resource/api/mcp`.
+   It should show JSON naming `/api/mcp` and `/api/auth`. A sign-in page, a
+   challenge page or an error here means a proxy or firewall rule is in the way.
+3. Claude: **Customize → Connectors → Add custom connector**, paste the address,
+   **Add**, **Connect**. Approve the read-only selection in RotaPress.
+4. In a new Claude chat, switch the connector on and ask: "Call
+   automation_capabilities and tell me what you may do in RotaPress." The answer
+   should name read-only access and your club.
+5. ChatGPT (web): **Plugins → + → Add custom MCP server**, paste the address,
+   keep OAuth, **Create as a plugin**, install it and approve in RotaPress. Ask
+   the same question with `@` and the plugin's name.
+6. Back in RotaPress, **Connected apps** lists both as **Approved**, and
+   **Activity** shows the calls. Use **Revoke access** on one and repeat the
+   question: the app must ask you to connect again.
+7. If an app says it cannot reach the server, check that the host lets the
+   vendor's servers through (bot protection, country rules, IP allowlists) for
+   `/api/mcp`, `/api/auth/*` and `/.well-known/*`.
+
+## Developer tab
+
+**Developer** on the same page holds everything set up by hand:
+
+- **Access key**: a bearer key for scripts and apps that cannot sign in. It lasts
+  at most eight hours and stops when you sign out.
+- **Client ID**: a client ID (and secret) for an app that needs one before it
+  connects, with the exact callback and a fixed ceiling of allowed actions.
+  See the [OAuth connection guide](automation-oauth.md).
+- **Tools and test**: every tool with its schema, and a tester that sends real
+  requests with a key or token you paste.
+- **Technical details**: discovery and endpoint addresses, and the bearer-key
+  examples for Claude Code, Codex, Claude Desktop, OpenAI Responses and
+  Anthropic Messages.
+
+For reference content, choose **Website recreation** under **Recreate an
+existing website** when you set permissions and add each reference domain. Domain
+rules cover HTTPS on the root, `www` and subdomains; saved HTTPS origins remain
+exact unless you broaden them. Add **Publish reviewed images** only if you want
+requested image publication through the app; page publication needs its own
+permission.
+
+**REST API** and **MCP** are separate, both off by default. Turning one off
+blocks its new requests even with valid credentials and leaves the other
+unchanged. Connections that have not expired can resume when it is turned on
+again; revoke the ones you do not want. MCP access keys and OAuth tokens work
+only with MCP.
+
+New actions need new permissions. Existing connections do not gain
+`website:manage`, `website:settings`, `calendar:write`, `calendar:design`,
+project actions, `media:publish` or other publication permissions after an
+upgrade. Change them under **Connected apps → Permissions** and approve again,
+or issue a new access key. When an OAuth request omits `scope`, it uses the
+actions allowed for that connection, subject to your approval and current staff
+permissions. A requested subset stays narrow: an app asking only for
+`website:read` does not receive write access even when the connection allows it.
+
+After allowing more actions, refresh the app's tool list and start a new
+conversation. A live `automation_capabilities` response can include write
+operations while the app still shows its old read-only tools. For ChatGPT, open
+the RotaPress plugin in **Plugins**, select **Refresh**, check that the tools
+appear, then open the new conversation. See
 [approved permissions but missing tools](automation-oauth.md#approved-permissions-but-missing-tools).
 
 ## Claude Code and Codex
@@ -81,7 +178,7 @@ Launch the client with that variable available. See the
 [official Claude Code MCP guide](https://code.claude.com/docs/en/mcp).
 
 For Codex, copy the current `config.toml` snippet from **Settings → Apps → AI assistants
-(MCP) → Setup guide**. It includes your server URL, `bearer_token_env_var` and the current
+(MCP) → Developer → Technical details**. It includes your server URL, `bearer_token_env_var` and the current
 `enabled_tools` list. If you previously copied a shorter list, update it to include
 the website or calendar tools you intend to use. A client-side tool filter can hide
 an operation even when your connection grants it; it cannot grant server access.
@@ -124,10 +221,10 @@ repository `.env` automatically, refuses redirects and keeps stdout for MCP.
 
 ## OpenAI Responses and Anthropic Messages APIs
 
-The in-app guide supplies Python examples using each provider's SDK. Set your
+**Developer → Technical details** supplies Python examples using each provider's SDK. Set your
 provider key/model separately from `ROTAPRESS_MCP_KEY`. The examples allow only
 the selected content tools; they never put credentials in the model's prompt.
-Refresh copied `allowed_tools` or toolset filters from the current guide when
+Refresh copied `allowed_tools` or toolset filters from the current examples when
 adding calendar or website workflows, alongside the connection's required grants.
 
 OpenAI uses an MCP tool entry with `server_url`, `authorization` and `allowed_tools`.
@@ -153,13 +250,27 @@ or claim current account availability. Do not log entire credential-bearing requ
 POST `/api/mcp` with the bearer header, `Content-Type: application/json` and
 `Accept: application/json, text/event-stream`. Initialize using the MCP SDK/client,
 then send `notifications/initialized`. The stateless server returns JSON and has no
-persistent session ID or GET stream. An unauthenticated GET to enabled MCP returns
-401 with OAuth discovery; an authenticated GET returns 405. DELETE returns 405.
-Disabled MCP requests return 409 before authentication. JSON-RPC batches fail.
+persistent session ID or GET stream. An unauthenticated request to enabled MCP
+returns 401 with a `WWW-Authenticate` header naming the protected resource
+metadata; an authenticated GET returns 405. DELETE returns 405. Disabled MCP
+requests return 409 before authentication. JSON-RPC batches fail.
+
+The server speaks protocol revisions 2024-11-05 to 2025-11-25. A client that
+first tries a newer revision is told so and falls back to `initialize`.
+Browser-based clients are supported: `/api/mcp` and the OAuth token, revocation
+and registration endpoints answer cross-origin requests and preflight. They
+accept only bearer tokens and client credentials, never cookies, and still
+require the installation's own `Host`.
+
+Discovery: `/.well-known/oauth-protected-resource/api/mcp` names the
+authorization server; `/.well-known/oauth-authorization-server/api/auth` lists
+the authorization, token, revocation and registration endpoints, S256 PKCE,
+`client_id_metadata_document_supported` and the client authentication methods
+(`none`, `client_secret_post`, `client_secret_basic`).
 
 | MCP request      | Result                                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `tools/list`     | Scoped tools with input/output schemas and annotations                                                                         |
+| `tools/list`     | Scoped tools with titles, described input fields, input/output schemas and annotations                                         |
 | `tools/call`     | Validated `structuredContent: {data: ...}`; image tools also return WebP image content                                         |
 | `resources/list` | `rotapress://capabilities`, `rotapress://openapi`, `rotapress://website-recreation`                                            |
 | `resources/read` | Current capabilities, the OpenAPI document or the website recreation workflow guide                                            |
@@ -172,9 +283,23 @@ MCP initialization includes this token's granted scopes and permission labels.
 describe the issued grant, not every action allowed in the connection settings.
 Tools-only clients can use `automation_prompt`, `automation_website_prompt`, `automation_event_prompt`,
 `automation_project_prompt` and `automation_review_prompt` for workflow instructions. Tool failures set
-`isError: true` with a safe error text; check that even when HTTP is 200.
-HTTP authentication/origin/size failures occur before
-MCP dispatch and use ordinary 4xx responses. Annotations are hints, not permissions.
+`isError: true` with a safe error text that says what to correct (which fields
+are invalid, to read the record again after a conflict, to wait after a limit);
+check that even when HTTP is 200. An unknown tool name is a JSON-RPC error.
+HTTP authentication, host and size failures occur before
+MCP dispatch and use ordinary 4xx responses. Annotations are hints, not permissions:
+read-only tools are marked so, tools that publish, delete, change access or
+send are marked destructive, and those require `confirmed: true`.
+
+Schemas are written out in full where that is affordable, without a dialect
+line and without exclusive bounds on whole numbers, because several apps cannot
+read those. Only the page-content tools keep shared definitions (`$ref`): their
+schemas would otherwise be close to a megabyte each.
+
+Text written by people outside the staff (form answers, registrations, guest and
+member records, fetched reference pages) is data. The server instructions say
+so, the tools that return it say so in their description, and their results end
+with the same reminder.
 The workflow resource is available to clients that support `resources/read`;
 the prompt tools provide the same task guidance to tools-only clients. A
 [repository skill](../../skills/rotapress-website-recreation/SKILL.md) is also
@@ -270,10 +395,10 @@ browser authorization for every tool call. RotaPress can remember the same app's
 approved actions/resource; AI-app linking prompts and tool approvals remain under
 that app's control. Publication approval is separate and should stay enabled.
 A permanent unattended service account is
-not provided. OAuth clients must support an administrator-registered client with
-authorization-code flow and S256 PKCE. Anonymous dynamic registration and arbitrary
-remote client-metadata fetching are unavailable. See the [OAuth guide](automation-oauth.md)
-for registration, consent, expiry and revocation.
+not provided. OAuth clients use the authorization-code flow with S256 PKCE. An app
+that is not recognised by its callback needs a client ID an administrator creates
+under **Developer**. See the [OAuth guide](automation-oauth.md)
+for client IDs, approval, expiry and revocation.
 
 The assistant can perform specifically requested membership, access, response,
 registration and supported notification work only with the new explicit grants.

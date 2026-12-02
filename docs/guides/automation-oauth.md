@@ -1,11 +1,14 @@
 # Connect an AI assistant with OAuth
 
 RotaPress can be added through an AI client's MCP, connectors or plugins screen.
-You do not need to write a program to connect a web client that supports a
-predefined OAuth client. Start in **Settings → Apps → AI assistants (MCP)** and choose **Turn on AI
-assistants**. In **Connections**, choose **Sign in and approve · recommended**
-(OAuth). AI assistants
-start turned off.
+Start in **Settings → Apps → AI assistants (MCP)** and choose **Turn on AI
+assistants**; they start turned off.
+
+Claude, ChatGPT, VS Code, Cursor and apps on your own computer connect by
+themselves: paste the address from **Connect an app** into the app, sign in and
+approve. See [connecting an app](mcp-clients.md#connect-an-app). This guide
+covers what happens at approval, how to manage a connection, and how to create a
+client ID by hand for an app that needs one.
 
 OAuth lets the assistant open RotaPress for sign-in and consent. It receives a
 short-lived access token after you choose its actions. It never receives your
@@ -13,9 +16,13 @@ RotaPress session cookie, email verification code or Google token. Its operation
 use the same permissions, private drafts and deliberate publication rules as the
 [API and MCP tools](ai-and-api.md).
 
-## Connect ChatGPT, Claude or another MCP client
+## Create a client ID for an app that asks for one
 
-1. In RotaPress, open **Settings → Apps → AI assistants (MCP) → Connections → OAuth**.
+Use this for an app that is not recognised by itself, an app whose account shows
+its own callback, or when you want a fixed ceiling on what an app can ever be
+allowed.
+
+1. In RotaPress, open **Settings → Apps → AI assistants (MCP) → Developer → Client ID**.
    Choose your **AI app**: **ChatGPT** or **Claude (web or desktop connector)**.
    RotaPress fills in a connection name, the documented callback and client
    authentication. You can rename the connection without changing those settings.
@@ -40,7 +47,7 @@ use the same permissions, private drafts and deliberate publication rules as the
    action. Choosing it combines those related entries into one domain; unrelated
    websites remain. Until you choose it, distinct HTTPS hosts keep their exact
    access. Repeated identical entries count once toward the five-entry limit.
-4. Select **Create OAuth connection**. Follow **Finish connecting** to copy the
+4. Select **Create client ID**. Follow **Finish connecting** to copy the
    server URL, client ID and one-time secret into the assistant. In ChatGPT,
    create an MCP app, choose OAuth and enter the credentials under **Advanced OAuth
    settings**. In Claude, add a custom connector and use **Advanced settings**.
@@ -63,7 +70,8 @@ use the same permissions, private drafts and deliberate publication rules as the
    bounded request, such as preparing one private event and its page. Review the
    returned drafts and visual previews before publication.
 
-Each administrator registers their own connection. Registration does not approve
+Each administrator has their own connections, whether an app connected by itself
+or with a client ID made here. A connection does not approve
 another member or give the assistant capabilities that the administrator lacks.
 Creating a connection, approving it for the first time or approving broader grants
 requires identity confirmation within the club's re-confirmation window (12 hours unless the owner changes it in Settings → Sign-in options) in the same browser and
@@ -110,14 +118,15 @@ URL on your computer is not reachable from ChatGPT's or Claude's hosted service.
 Configure public HTTPS and any proxy according to the [hosting guide](hosting.md),
 then verify the connection with the actual client and account you intend to use.
 
-## Manage existing connections
+## Manage connected apps
 
-Open **Settings → Apps → AI assistants (MCP) → Existing connections**. Search all OAuth connections
-registered by your account by name, callback website or client ID. Results use
+Open **Settings → Apps → AI assistants (MCP)**: **Connected apps** lists the apps
+connected by your account. Search them by name, callback website or client ID. Results use
 server pagination with an accurate matching total, including older revoked
 connections; search and page survive reloading. Each row shows allowed actions, approved actions, consent status and the
-last recorded tool call. **Consent saved** means you approved access; it does not
+last recorded tool call. **Approved** means you approved access; it does not
 prove the assistant is currently connected or that its staff session is valid.
+An app that asked to connect and was never approved is not listed.
 
 - **Permissions** shows the saved allowed actions and the actions approved during
   consent. Change the grouped action selection and approved reference websites,
@@ -139,17 +148,19 @@ prove the assistant is currently connected or that its staff session is valid.
   Reconnect from your AI app and review access again. Existing tokens and pending
   authorization codes cannot resume the old grant.
 - Use **More options → Remove connection** only when you want to remove the
-  registration permanently. Its client ID and secret stop working; create a new
-  OAuth connection and update the details in your AI app before reconnecting.
+  connection permanently. An app that connects by itself can connect again and
+  be approved afresh. A client ID made in RotaPress and its secret stop working;
+  create a new one and update the details in your AI app before reconnecting.
   Both actions require recent identity confirmation and preserve club content.
 
 Unsaved permissions survive switching between the connection's sections. Closing
 asks whether to discard changes. Failed saves keep your edits. If another tab
 saves first, reload the current permissions before trying again.
 
-MCP access keys remain under **Connections → Access key**; their permissions
-are replaced by issuing a new key. Only the account that registered an OAuth
-connection can view its activity, edit it or revoke it.
+MCP access keys are listed under **Access keys** and made under **Developer →
+Access key**; their permissions are replaced by issuing a new key. Only the
+account a connection belongs to can view its activity or edit it; that account
+and the owner can revoke it.
 
 ## Permissions, expiry and revocation
 
@@ -173,7 +184,7 @@ retry, sign in again or reload changed permissions.
   Reference origins appear only with `sources:read`. Allowed actions in settings
   are a permission limit; only approved actions in the issued token reach the AI.
 - Existing connections retain their original allowed actions. Add or remove
-  actions in **Existing connections → Permissions**, save and reconnect the
+  actions in **Connected apps → Permissions**, save and reconnect the
   assistant with fresh consent. Check `automation_capabilities` afterward.
 - Access tokens expire after five minutes. With **Keep connected**, the client
   renews them using rotating refresh tokens instead of asking you to connect
@@ -196,9 +207,10 @@ retry, sign in again or reload changed permissions.
 - Owners see **Other people's connections** on this page and can revoke any
   colleague's key or AI app there. The person can connect again if their role
   still allows it.
-- **Revoke access** in **Existing connections** keeps the registration and requires
-  fresh consent. **Remove connection** also removes the registration and requires
-  new connection details in the assistant.
+- **Revoke access** under **Connected apps** keeps the connection and requires
+  fresh approval. **Remove connection** also removes it: an app that connects by
+  itself can simply connect again, an app with a client ID made here needs a new
+  one.
 - Disabling **MCP** blocks authorization, consent, token exchange and renewal, as
   well as MCP operations. Administrators can still configure and revoke clients.
   Existing credentials do not override the disabled state.
@@ -243,30 +255,54 @@ For an installation at `https://your-club.example`:
 | Authorization endpoint        | `/api/auth/oauth2/authorize`                       |
 | Token endpoint                | `/api/auth/oauth2/token`                           |
 | Token revocation endpoint     | `/api/auth/oauth2/revoke`                          |
+| Registration endpoint         | `/api/auth/oauth2/register`                        |
 | Human consent                 | `/oauth/consent`                                   |
 
 The authorization request includes `response_type=code`, `client_id`, the exact
-registered `redirect_uri`, nonempty `state`, `resource`, `code_challenge`, and
-`code_challenge_method=S256`. The optional space-separated `scope` selects a subset
-of the registered actions; omitting it uses the registered defaults. RotaPress
+registered `redirect_uri`, nonempty `state`, `code_challenge`, and
+`code_challenge_method=S256`. `resource` may be omitted and then means this
+installation's MCP endpoint; any other value is refused. An `http://` callback
+on the person's own computer matches whatever port the app chose. The optional
+space-separated `scope` selects a subset of the connection's actions; omitting
+it uses the connection's defaults, and scopes the connection does not allow are
+dropped from the request, never granted. RotaPress
 offers `offline_access` for the visible **Keep connected** choice without expanding
 application actions. The same-origin human **Review all allowed actions** action
 verifies the signed request and owned registration, then restarts provider consent
 with those allowed scopes. It preserves the client, callback, resource, state and
 PKCE challenge, and requires a new approval before issuing the broader grant.
-Better Auth can reuse remembered consent for the same client,
-actions and resource; RotaPress does not force `prompt=consent`. The client must
-validate returned state and issuer.
+Better Auth can reuse remembered consent for the same client ID made in
+RotaPress, actions and resource. An app that named itself (below) always gets
+the approval screen, and `prompt=none` from it returns `consent_required`. The
+client must validate returned state and issuer.
+
+An app may name itself instead of using a client ID made in RotaPress:
+
+- with a client ID metadata document: `client_id` is the `https://` address of a
+  JSON document that names the same address as its `client_id`, lists its
+  `redirect_uris` and uses `token_endpoint_auth_method: "none"`;
+- with dynamic client registration (RFC 7591): a JSON POST to the registration
+  endpoint with `redirect_uris`, and optionally `client_name` and
+  `token_endpoint_auth_method` (`none`, `client_secret_post` or
+  `client_secret_basic`). The answer is a signed client ID (and secret) that
+  RotaPress can check later without storing anything.
+
+Either way every callback must be a
+[recognised one](mcp-clients.md#what-connects-by-itself-means). At approval the
+request becomes a connection that belongs to the signed-in administrator; the
+code and tokens then work only for the app identity that asked.
 
 The token endpoint accepts a bounded form request with `grant_type`, `client_id`,
-`resource`, and the appropriate code/verifier/callback or refresh token. A
-confidential client supplies `client_secret` using its registered secret-post
-method. JSON requests are also normalized to the same form validation. Initial
-authorization and code exchange require the explicit canonical resource. A refresh
-request may omit `resource`; it defaults only to this installation's fixed MCP
-endpoint. An explicit wrong or repeated resource is rejected. PKCE is required for public and
-confidential authorization-code clients. Machine grants, implicit flow, client
-assertions and arbitrary client metadata URLs are unavailable.
+and the appropriate code/verifier/callback or refresh token. A confidential
+client supplies its secret in the form (`client_secret_post`) or in a Basic
+`Authorization` header (`client_secret_basic`), never both. JSON requests are
+also normalized to the same form validation. A request may omit `resource`; it
+defaults only to this installation's fixed MCP endpoint. An explicit wrong or
+repeated resource is rejected. PKCE is required for public and confidential
+authorization-code clients. Machine grants, implicit flow and client assertions
+(`private_key_jwt`) are unavailable. The token, revocation and registration
+endpoints answer cross-origin requests; they take client credentials and
+tokens, never cookies.
 
 Keep the replacement refresh token returned by each successful renewal. The
 provider allows a ten-second retry grace for the same client, scopes and resource
@@ -331,7 +367,7 @@ may also need its own scope selection updated.
 
 An assistant can have a valid token with write permissions while still using a
 tool list imported when the connection was read-only. Reconnecting and approving
-more actions does not prove the AI app refreshed that list. **Consent saved** in
+more actions does not prove the AI app refreshed that list. **Approved** in
 RotaPress records your approval; RotaPress cannot inspect the tools loaded into
 another app's conversation.
 
@@ -363,10 +399,11 @@ live grant is already correct; saving permissions revokes its current tokens.
 ### Other connection problems
 
 An **AI connection unavailable** page means the connection request could not
-continue. Open MCP settings from that page. If you removed the registration,
-create a new OAuth connection and replace its client ID and secret in the AI app;
-then start connecting from that app again. Signing in cannot restore removed
-credentials. Older versions could report `client_id is required` even when the
+continue. Open AI assistants from that page. If you removed the connection,
+connect the app again; an app with a client ID made in RotaPress needs a new one
+from **Developer → Client ID**, entered in the AI app. Signing in cannot restore
+removed credentials. "This app is not one that can connect by itself" means its
+callback is not a recognised one: create a client ID for it. Older versions could report `client_id is required` even when the
 app supplied an ID for a registration that had already been removed.
 
 Connection failures are separate from Google sign-in errors. A valid pending

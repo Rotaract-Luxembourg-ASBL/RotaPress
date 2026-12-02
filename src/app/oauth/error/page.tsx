@@ -54,19 +54,19 @@ export default async function OAuthErrorPage({
         </Notice>
         {unknownApp ? (
           <p>
-            An administrator can add it by hand: create a connection for it in
-            MCP settings and enter the client ID in the app.
+            An administrator can add it by hand: create a client ID for it under
+            Settings → AI assistants → Developer and enter it in the app.
           </p>
         ) : invalidClient ? (
           <p>
-            Open MCP settings and check the connection. If its registration was
-            removed, create a new OAuth connection and update the client ID and
-            secret in your AI app. Then connect again from that app.
+            Open AI assistants in Settings and check the connection. If it was
+            removed, connect the app again. An app with its own client ID needs
+            a new one from the Developer tab.
           </p>
         ) : (
           <p>
-            Check the connection in MCP settings if the problem continues. Your
-            club content is kept.
+            Check the connection under Settings → AI assistants if the problem
+            continues. Your club content is kept.
           </p>
         )}
         <div className="auth-actions">
@@ -78,7 +78,8 @@ export default async function OAuthErrorPage({
                 : "/sign-in?next=%2Fadmin%2Fintegrations%2Fmcp"
             }
           >
-            {actor ? "Open MCP settings" : "Sign in to MCP settings"} <Arrow />
+            {actor ? "Open AI assistants" : "Sign in to AI assistants"}{" "}
+            <Arrow />
           </Link>
         </div>
         <p className="auth-policy">

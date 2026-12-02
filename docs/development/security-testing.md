@@ -26,7 +26,7 @@ positive control; repeat it with an unrelated identity and forged authority fiel
 | Setup and recovery  | Verified nominated identity, expiring one-use claim, replay/races, recent sign-in, per-identity attempt isolation; recovery links only to the recorded owner email with one answer for every address, nothing revoked without the opened link and a verified sign-in, claims issued by the scheduled task only: `membership.test.ts` (`recovery-link-cases.ts`), `recovery-link-endpoint.test.ts`, `hosting.test.ts`, `owner-endpoint-boundary.test.ts`, M10 |
 | Authentication      | Better Auth route allowlist, real session lookup, current Google session policy, callback claims, origin checks, revocation, per-target sign-in limits and the owner's recent sign-in window: `auth_boundary.test.ts`, `google-auth.test.ts`, `recent-authentication.test.ts`, `visitor-limits.test.ts`, `shared-hosting-limits.test.ts`, B01 |
 | Private API         | Server authorization on every path, organization/event/record scope, strict input, bounded bodies, no-store responses and generic internal errors: B01 `api-security-journey.ts`, owning domain tests                                             |
-| REST and MCP        | Shared scopes/services, unknown-tool denial, closed outputs, session/key revocation, exact-target publication, explicit participant grants, current resource scope and connection-bound execution/export receipts: C14 and B01 automation helpers |
+| REST and MCP        | Shared scopes/services, unknown-tool denial, closed outputs, session/key revocation, exact-target publication, explicit participant grants, current resource scope and connection-bound execution/export receipts; apps that name themselves only for recognised callbacks, approved by a person every time and leaving nothing behind when declined; cross-origin answers on the protocol paths only: C14 (`oauth-app-cases.ts`, `oauth-app-identity.test.ts`, `mcp-protocol.test.ts`) and B01 automation helpers |
 | CMS and files       | Private revisions/previews/media, nested sanitization, validated media references, safe upload types, bounded decoding and storage paths: `cms.test.ts`, `media.test.ts`, `media_boundary.test.ts`, B02                                           |
 | Custom HTML/JS      | Opaque frame origin, parent/cookie/storage isolation, top-navigation denial and blocked network probes in authenticated draft preview and public desktop/phone pages: B02 `custom-code-security.ts`                                               |
 | Untrusted content   | Obfuscated XSS, forged authority/prototype keys, private/mixed DNS targets and spreadsheet formula prefixes: `adversarial-content.test.ts`                                                                                                        |
@@ -48,8 +48,8 @@ For OAuth renewal, distinguish five-minute access expiry from a real need to sig
 in again. Cover remembered same/narrower consent, recent authentication for first
 or expanded grants, opting out of renewal, current-session revocation and the
 ten-second same-client/scope/resource refresh retry grace. Grace must not widen
-scope or accept a different resource. Refresh may omit only the fixed MCP resource;
-initial authorization/code exchange must still name it explicitly.
+scope or accept a different resource. A request may omit the resource, which then
+means only the fixed MCP resource; any other value must be refused at every step.
 
 For the recent sign-in that sensitive changes need, prove on the server that each
 owner choice (every 12 hours by default, once a day, once a week) is enforced at its

@@ -129,9 +129,10 @@ export async function automationEventJourney(
     });
     expect(prize.isError).toBe(false);
     expect(prize.structuredContent.data.published).toBe(false);
+    // A name that is no tool is a protocol error: there is no result at all.
     expect(
-      (await rpc("events_apply_settings", { confirmed: true })).isError,
-    ).toBe(true);
+      await rpc("events_apply_settings", { confirmed: true }),
+    ).toBeUndefined();
     const operationalInput = {
       eventId: event.event.id,
       requestId: randomUUID(),

@@ -69,6 +69,7 @@ export function createMcpServer(context: AutomationContext) {
     const result: Record<string, unknown> = await response.json();
     if (response.ok)
       return {
+        isError: false,
         structuredContent: result,
         content: toolResult(operation, result),
       };

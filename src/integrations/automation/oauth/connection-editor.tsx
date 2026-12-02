@@ -154,7 +154,7 @@ export function ConnectionEditor({
   }
   return (
     <Dialog
-      title={client.name ?? "OAuth connection"}
+      title={client.name ?? "AI app"}
       onClose={onClose}
       canClose={() => {
         if (busy) return false;

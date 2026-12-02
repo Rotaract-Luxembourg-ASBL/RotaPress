@@ -97,10 +97,10 @@ async function captureConnectionError(page: Page, signedIn: boolean) {
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(
     "AI connection unavailable",
   );
-  await expect(main).toContainText("create a new OAuth connection");
+  await expect(main).toContainText("connect the app again");
   await expect(
     main.getByRole("link", {
-      name: signedIn ? "Open MCP settings" : "Sign in to MCP settings",
+      name: signedIn ? "Open AI assistants" : "Sign in to AI assistants",
       exact: true,
     }),
   ).toHaveAttribute(

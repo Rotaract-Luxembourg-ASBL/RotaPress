@@ -110,6 +110,8 @@ text: at most two short sentences together in the main flow.
 | Access key                            | Token, bearer token, API key (for RotaPress keys) |
 | Permissions                           | Scopes, grants                                   |
 | Sign in and approve                   | OAuth, consent flow                              |
+| Connected app, Approved               | OAuth connection, consent saved                  |
+| Client ID (Developer tab only)        | OAuth client, registration                       |
 | Web address                           | Domain, hostname (in headings)                   |
 | How emails are sent                   | Delivery connection, transport, SMTP (headings)  |
 | Turn on / Turn off                    | Enable / Disable                                 |

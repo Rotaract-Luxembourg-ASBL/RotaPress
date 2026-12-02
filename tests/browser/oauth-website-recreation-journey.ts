@@ -7,7 +7,7 @@ import { removeOAuthConnection } from "./oauth-connections-journey";
 export async function oauthWebsiteRecreationJourney(owner: Page) {
   const endpoint = "/api/admin/integrations/automation/oauth";
   const name = "Synthetic website recreation";
-  const panel = owner.getByRole("region", { name: "Connect an AI app" });
+  const panel = owner.getByRole("region", { name: "Create a client ID" });
   const picker = panel.getByRole("group", {
     name: "OAuth allowed actions",
     exact: true,
@@ -86,7 +86,7 @@ export async function oauthWebsiteRecreationJourney(owner: Page) {
       response.request().method() === "POST",
   );
   await panel
-    .getByRole("button", { name: "Create OAuth connection", exact: true })
+    .getByRole("button", { name: "Create client ID", exact: true })
     .click();
   expect((await created).status()).toBe(200);
   await panel
@@ -119,7 +119,7 @@ export async function oauthWebsiteRecreationJourney(owner: Page) {
   );
   expect(connection?.sourceOrigins).toEqual(["rotaract.lu"]);
   await removeOAuthConnection(owner, name);
-  await owner.getByRole("tab", { name: "Connections", exact: true }).click();
+  await owner.getByRole("tab", { name: "Developer", exact: true }).click();
   // Return to the manual callback setup used by the principal consent journey.
   await panel
     .getByRole("combobox", { name: "AI app", exact: true })

@@ -213,11 +213,12 @@ describe("C14 the MCP endpoint speaks to every app generation", () => {
       arguments: {},
     });
     const result = ok.body?.result as {
-      isError?: boolean;
+      isError: boolean;
       structuredContent: { data: { prompt: string } };
       content: { type: string; text: string }[];
     };
-    expect(result.isError).toBeUndefined();
+    // Said outright: apps written against earlier releases compare with false.
+    expect(result.isError).toBe(false);
     expect(result.structuredContent.data.prompt.length).toBeGreaterThan(100);
     // The same JSON as text, for apps that do not read structured results.
     expect(JSON.parse(result.content[0]!.text)).toEqual(

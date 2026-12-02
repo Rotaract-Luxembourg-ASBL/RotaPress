@@ -98,8 +98,10 @@ flowchart LR
 
 Use the maintained Better Auth OAuth provider with authorization-code/refresh
 flows and exact client registration. Do not hand-roll a token issuer or accept
-tokens minted for another service. Register clients through administration.
-Anonymous dynamic registration and remote client-metadata fetching are disabled.
+tokens minted for another service. Clients are made in administration, or an
+app names itself for a recognised callback and a signed-in administrator
+approves it; see
+[apps that name themselves](automation-security.md#apps-that-name-themselves).
 
 Publish resource and authorization-server metadata. Validate canonical resource,
 redirect URI, PKCE, grant type and requested scopes. Display the client identity,
