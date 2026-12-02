@@ -216,13 +216,7 @@ export function OperationResult({ result }: { result: TesterResult }) {
       </p>
       {error && <p role="alert">{error}</p>}
       {label && <h3>{label}</h3>}
-      {connection && (
-        <p>
-          The in-app MCP check completed initialization, discovery and a
-          capabilities call. To verify your AI app separately, ask it to read
-          RotaPress capabilities.
-        </p>
-      )}
+      {connection && <p>The connection check passed.</p>}
       {scopes && (
         <div>
           <h3>Granted actions</h3>

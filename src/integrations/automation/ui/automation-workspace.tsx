@@ -2,7 +2,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useResource } from "@/ui/api";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
-import { CheckList, Disclosure, SettingsBack } from "@/ui/settings-widgets";
+import { SettingsBack } from "@/ui/settings-widgets";
 import type { operationCatalogue } from "../catalogue";
 import type {
   AutomationAvailabilityState,
@@ -112,24 +112,14 @@ export function AutomationWorkspace({
               Create a connection below and choose what the assistant may do.
             </li>
             <li>
-              In your AI app, add RotaPress with the address below, then sign
-              in and approve.
+              In your AI app, add RotaPress with the address below, then sign in
+              and approve.
             </li>
             <li>
               Ask the assistant what it can do in RotaPress and compare that
               with what you chose.
             </li>
           </ol>
-          <Disclosure summary="Good to know">
-            <CheckList
-              items={[
-                "The assistant acts straight away, within the permissions you chose.",
-                "Private data, files and club operations stay off unless you tick them.",
-                "Connections you made earlier keep the permissions they had.",
-                "Saving a connection here does not prove the app connected. Step 3 does.",
-              ]}
-            />
-          </Disclosure>
         </section>
       )}
       <div className="panel integration-endpoint">
@@ -201,8 +191,8 @@ export function AutomationWorkspace({
               <span>
                 <strong>Sign in and approve · recommended</strong>
                 <span>
-                  You approve the assistant in RotaPress. Works with ChatGPT
-                  and Claude (OAuth).
+                  You approve the assistant in RotaPress. Works with ChatGPT and
+                  Claude (OAuth).
                 </span>
               </span>
             </label>

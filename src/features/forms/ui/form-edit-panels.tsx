@@ -210,10 +210,7 @@ export function FormSharePanel({
           </Notice>
         )}
         {dirty && published && (
-          <p className="field-help">
-            This link shows the published version. Save and publish your changes
-            to update it.
-          </p>
+          <p className="field-help">This link shows the published version.</p>
         )}
       </section>
       <section className="panel form-stack">

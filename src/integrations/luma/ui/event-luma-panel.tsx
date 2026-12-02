@@ -54,10 +54,7 @@ export function EventLumaPanel({
       <div>
         <p className="eyebrow">External registration</p>
         <h2>Luma registration link</h2>
-        <p>
-          Prepare a link to your event on Luma. Saving a draft leaves the public
-          website unchanged.
-        </p>
+        <p>Saving a draft leaves the public website unchanged.</p>
       </div>
       {resource.error && <Notice>{resource.error}</Notice>}
       {resource.data ? (
@@ -188,9 +185,7 @@ function LinkEditor({
           />
         </label>
         <p className="field-help">
-          Use the event's link on luma.com or lu.ma, without query parameters.
-          This checks its format; verify the destination in Luma before
-          publishing.
+          The event's link on luma.com or lu.ma, without query parameters.
         </p>
         <div className="form-actions">
           <button className="button button-outline" disabled={locked || !dirty}>
@@ -299,7 +294,9 @@ function LinkEditor({
               ? "Visitors register on Luma. Bookings and payments are managed there."
               : "It leaves your website straight away. Bookings in Luma are not changed."
           }
-          confirmLabel={review.operation === "publish" ? "Publish" : "Remove link"}
+          confirmLabel={
+            review.operation === "publish" ? "Publish" : "Remove link"
+          }
           busy={busy}
           problem={problem}
           onCancel={() => setReview(undefined)}

@@ -143,10 +143,7 @@ export function AdminShell({
           <main id="main-content" className="content-width standalone-state">
             <section className="panel empty-state">
               <h1>Events is turned off</h1>
-              <p>
-                Saved content and history are kept. An administrator can turn
-                Events on in Settings → Features.
-              </p>
+              <p>Saved content is kept. Turn it on in Settings → Features.</p>
               <Link href="/admin/events" className="button button-outline">
                 Back to events
               </Link>
@@ -230,10 +227,7 @@ export function AdminShell({
             {unavailable ? (
               <section className="panel empty-state">
                 <h1>{featureCatalogue[unavailable].name} is turned off</h1>
-                <p>
-                  Saved content and history are kept. An administrator can
-                  turn this feature on in Settings → Features.
-                </p>
+                <p>Saved content is kept. Turn it on in Settings → Features.</p>
                 {me.capabilities.includes("integrations.manage") && (
                   <Link
                     href="/admin/settings/features"
