@@ -200,6 +200,7 @@ export class CmsRepository {
         moduleKey: cmsContent.moduleKey,
         variantId: cmsVariant.id,
         locale: cmsVariant.locale,
+        firstPublishedAt: cmsVariant.firstPublishedAt,
         revision: cmsRevision,
       })
       .from(cmsContent)

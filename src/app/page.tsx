@@ -2,6 +2,7 @@ import { PublicHome } from "@/ui/public-home";
 import { services } from "@/composition/services";
 import type { Metadata } from "next";
 import { CmsPublicPage } from "@/ui/cms-public-page";
+import { listPageNumber } from "@/features/cms/news";
 import { cmsLocaleSchema } from "@/features/cms/cms_schemas";
 import { notFound } from "next/navigation";
 import { publicMetadata } from "@/features/cms/public_metadata";
@@ -28,7 +29,11 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const club = await services.organization.publicIdentity();
   if (club) {
     const locale = cmsLocaleSchema.parse(club.locale);
@@ -39,6 +44,7 @@ export default async function HomePage() {
           page={home.page}
           site={await services.cms.publicSite(locale)}
           club={club}
+          listPage={listPageNumber((await searchParams).page)}
         />
       );
     if (home.configured) notFound();

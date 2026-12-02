@@ -25,6 +25,7 @@ export function CmsPublicPage({
   eventId,
   eventShareUrl,
   eventDetails,
+  listPage,
 }: {
   page: PublicPage;
   site: PublicSite;
@@ -38,6 +39,7 @@ export function CmsPublicPage({
   eventId?: string;
   eventShareUrl?: string;
   eventDetails?: EventFields;
+  listPage?: number;
 }) {
   const eventDesign = eventId ? page.data.root.props.eventDesign : undefined;
   const data = eventId ? visibleEventContent(page.data) : page.data;
@@ -114,6 +116,8 @@ export function CmsPublicPage({
           eventId={eventId}
           eventDetails={eventDetails}
           eventShareUrl={preview ? undefined : eventShareUrl}
+          listPage={listPage}
+          publishedOn={page.publishedOn}
         />
       </main>
     </PublicSiteShell>

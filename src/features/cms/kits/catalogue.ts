@@ -116,13 +116,13 @@ export const kitRecipes: {
   {
     id: "news",
     name: "News",
-    description: "Curated published stories from the same CMS.",
+    description: "Every published story, newest first, with dates and pages.",
     optional: true,
   },
   {
     id: "story",
     name: "Story",
-    description: "A readable article, lead image and related stories.",
+    description: "A dated article with a lead image; it appears in News.",
     optional: true,
   },
   {
