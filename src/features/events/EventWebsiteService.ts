@@ -69,14 +69,17 @@ export class EventWebsiteService {
           eq(registrationSettings.eventId, id),
         ),
       );
+    const published = row.published
+      ? eventFieldsSchema.parse(row.published)
+      : null;
     return {
       modules: await this.modules.states(organizationId, id),
       registrationAuthority: registration?.authority ?? "none",
       pages: await this.cms.eventPages(actor, id),
       publishedAt: row.publishedAt?.toISOString() ?? null,
-      publishedVisibility: row.published
-        ? eventFieldsSchema.parse(row.published).visibility
-        : null,
+      publishedVisibility: published?.visibility ?? null,
+      /** What visitors see now, so staff can tell saved changes from published ones. */
+      publishedDetails: published,
     };
   }
 

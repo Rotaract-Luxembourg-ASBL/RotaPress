@@ -45,6 +45,26 @@ export async function eventDraftJourney(
   await createDetailsOnly();
   await expect(owner).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
   const eventA = new URL(owner.url()).pathname.split("/").at(-1)!;
+  // A new event opens on its overview as a private draft; details are one press away.
+  await expect(
+    owner.getByRole("heading", {
+      name: "Synthetic Event A",
+      level: 1,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    owner.getByText(
+      "Only your team can see it. Add an event page to publish it.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    owner.getByRole("button", { name: "Publish", exact: true }),
+  ).toHaveCount(0);
+  await owner
+    .getByRole("button", { name: "Edit details", exact: true })
+    .click();
   await expect(owner.getByLabel("Event name", { exact: true })).toHaveValue(
     "Synthetic Event A",
   );
@@ -115,6 +135,9 @@ export async function eventDraftJourney(
   }
   await manager.setViewportSize({ width: 1440, height: 1000 });
   await manager.getByRole("link", { name: "Open event", exact: true }).click();
+  await manager
+    .getByRole("button", { name: "Edit details", exact: true })
+    .click();
   const beforeSectionNavigation = await manager.request
     .get(`/api/admin/events/${eventA}`)
     .then((response) => response.json());
@@ -218,7 +241,7 @@ export async function eventDraftJourney(
     mask: [owner.locator(".admin-account")],
   });
   await owner.setViewportSize({ width: 1440, height: 1000 });
-  await manager.goto(`/admin/events/${eventB}`);
+  await manager.goto(`/admin/events/${eventB}?tab=details`);
   await expect(
     manager.getByRole("button", { name: "Archive event", exact: true }),
   ).toHaveCount(0);
@@ -266,8 +289,8 @@ export async function eventDraftJourney(
   await expect(owner.getByLabel("Venue", { exact: true })).toHaveValue(
     "Edited by the assigned event editor",
   );
-  await manager.goto(`/admin/events/${eventA}`);
-  await owner.goto(`/admin/events/${eventA}`);
+  await manager.goto(`/admin/events/${eventA}?tab=details`);
+  await owner.goto(`/admin/events/${eventA}?tab=details`);
   for (const email of [identities.ownerEmail, identities.managerEmail]) {
     await owner
       .getByRole("button", { name: "Change manager", exact: true })
@@ -407,6 +430,17 @@ export async function eventDraftJourney(
     .then((response) => response.json());
   expect(retained.forms).toHaveLength(2);
   await eventRow.getByRole("link", { name: "View event", exact: true }).click();
+  await expect(
+    manager.getByText("Kept for your records. Visitors cannot open it.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    manager.getByRole("button", { name: "Edit details", exact: true }),
+  ).toHaveCount(0);
+  await manager
+    .getByRole("button", { name: "Event details", exact: true })
+    .click();
   await expect(manager.getByLabel("Venue", { exact: true })).toBeDisabled();
   await owner.goto("/admin/members");
   return eventA;

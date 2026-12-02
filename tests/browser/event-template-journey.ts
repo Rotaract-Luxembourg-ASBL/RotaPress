@@ -4,6 +4,11 @@ import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import { futureDateTime } from "./future-date";
 import { withSubmissionCheck } from "./submission-check";
 import { eventLayoutJourney } from "./event-layout-journey";
+import {
+  eventFirstPublishJourney,
+  eventOverviewJourney,
+  eventPublishRefusalJourney,
+} from "./event-overview-journey";
 
 /** B01 continuation using its existing real OTP sessions and synthetic records. */
 export async function eventTemplateJourney(
@@ -187,14 +192,28 @@ export async function eventTemplateJourney(
     true,
   );
   await eventLayoutJourney(owner, visitor, presetId);
+  await eventOverviewJourney(
+    owner,
+    visitor,
+    presetId,
+    "Synthetic networking starting copy",
+  );
   expect(
     (await manager.request.get(`/api/admin/events/${presetId}`)).status(),
   ).toBe(404);
-  await create(
+  const copiedId = await create(
     "Synthetic copied community event",
     `copy:${sourceId}`,
     false,
     2,
+  );
+  // The copy's page shows forms that are still drafts, so Publish is refused.
+  await eventPublishRefusalJourney(owner, visitor, copiedId);
+  await eventFirstPublishJourney(
+    owner,
+    visitor,
+    "Synthetic team-only gathering",
+    eventStart,
   );
   expect(
     (
@@ -211,7 +230,7 @@ export async function eventTemplateJourney(
   await expect(
     owner.getByText("Your place is confirmed.", { exact: true }),
   ).toBeVisible();
-  await manager.goto(`/admin/events/${sourceId}`);
+  await manager.goto(`/admin/events/${sourceId}?tab=details`);
   await manager.getByLabel("Event actions", { exact: true }).click();
   await manager
     .getByRole("button", { name: "Cancel event", exact: true })

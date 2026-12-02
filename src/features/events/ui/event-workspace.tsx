@@ -6,8 +6,7 @@ import { errorMessage, request, useResource } from "@/ui/api";
 import { Icon, type IconName } from "@/ui/icon";
 import { Loading, Notice } from "@/ui/primitives";
 import { useCurrentUser } from "@/ui/admin-shell";
-import type { CmsSummary, CmsLocale } from "../../cms/cms_schemas";
-import type { EventModuleState } from "../event_modules";
+import type { CmsLocale } from "../../cms/cms_schemas";
 import type { EventDraft, EventFields as Fields } from "../event_schemas";
 import { EventFields } from "./event-fields";
 import { EventManagerDialog } from "./event-manager-dialog";
@@ -23,7 +22,13 @@ import { EventFeatureCatalogue } from "./event-feature-catalogue";
 import { EventArchiveAction } from "./event-archive-action";
 import { EventActionsMenu } from "./event-actions-menu";
 import { useEventReadiness } from "./use-event-readiness";
-import { EventReadinessSummary } from "./event-readiness-summary";
+import { EventOverview } from "./event-overview";
+import {
+  confirmPublish,
+  eventPublishPlan,
+  publishEvent,
+  type EventWorkspaceData,
+} from "./event-publish";
 import { EventPackagesPanel } from "./event-packages-panel";
 import { EventPrizesPanel } from "./event-prizes-workspace";
 
@@ -33,6 +38,12 @@ const sections: {
   description: string;
   icon: IconName;
 }[] = [
+  {
+    key: "overview",
+    label: "Overview",
+    description: "",
+    icon: "overview",
+  },
   {
     key: "details",
     label: "Event details",
@@ -125,7 +136,7 @@ function StudioPanel({
         <h2 id={`event-${section}-heading`} tabIndex={-1}>
           {item.label}
         </h2>
-        <p>{item.description}</p>
+        {item.description && <p>{item.description}</p>}
       </div>
       {children}
     </section>
@@ -161,13 +172,11 @@ function DraftForm({
       (!["packages", "prizes"].includes(initialTab) ||
         initial.capabilities.includes("events.edit"))
       ? initialTab
-      : "details",
+      : "overview",
   );
-  const workspace = useResource<{
-    modules: EventModuleState[];
-    pages: CmsSummary[];
-    registrationAuthority: "none" | "native" | "luma";
-  }>(`/api/admin/events/${saved.id}/website`);
+  const workspace = useResource<EventWorkspaceData>(
+    `/api/admin/events/${saved.id}/website`,
+  );
   const readiness = useEventReadiness(saved.id, saved.version);
   const refreshWorkspace = workspace.refresh;
   useEffect(() => {
@@ -260,7 +269,11 @@ function DraftForm({
       );
       acceptSaved(updated);
       setValue(fields(updated));
-      setMessage("Event draft saved. It remains private.");
+      setMessage(
+        updated.published
+          ? "Saved. Publish the changes to update what visitors see."
+          : "Event draft saved. It remains private.",
+      );
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -271,8 +284,27 @@ function DraftForm({
     event.preventDefault();
     void mutate();
   }
+  const plan = eventPublishPlan(saved, workspace.data);
+  async function publish() {
+    setError(undefined);
+    setMessage("");
+    if (!(await confirmPublish(saved, plan))) return;
+    setBusy(true);
+    try {
+      acceptSaved(await publishEvent(saved, plan));
+      setMessage(
+        saved.visibility === "private"
+          ? "Published for your team."
+          : "Published. Visitors now see this event.",
+      );
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   const status = saved.archived
-    ? "Removed · archived"
+    ? "Archived"
     : saved.cancelled
       ? "Cancelled"
       : saved.published
@@ -320,6 +352,17 @@ function DraftForm({
               </button>
             </>
           ) : undefined}
+          {plan.canPublish &&
+            ["overview", "details"].includes(activeSection) && (
+              <button
+                type="button"
+                className="button button-accent"
+                disabled={busy || dirty || contentDirty}
+                onClick={() => void publish()}
+              >
+                {plan.first ? "Publish" : "Publish changes"}
+              </button>
+            )}
           {!saved.archived &&
             (saved.capabilities.includes("events.archive") ||
               (!saved.cancelled &&
@@ -353,7 +396,10 @@ function DraftForm({
       navigation={
         <nav className="event-studio-nav" aria-label="Event editor sections">
           {[
-            { label: "Event & website", keys: ["details", "website"] },
+            {
+              label: "Event & website",
+              keys: ["overview", "details", "website"],
+            },
             {
               label: "Participation",
               keys: ["packages", "prizes", "participation", "guests"],
@@ -402,14 +448,18 @@ function DraftForm({
           before changing features or publishing.
         </Notice>
       )}
-      <StudioPanel section="details" active={activeSection}>
-        <EventReadinessSummary
+      <StudioPanel section="overview" active={activeSection}>
+        <EventOverview
+          event={saved}
+          workspace={workspace.data}
           readiness={readiness.data}
-          error={readiness.error}
+          readinessError={readiness.error}
+          plan={plan}
+          active={activeSection === "overview"}
           onOpen={openSection}
-          canManageGuests={saved.capabilities.includes("events.guests.manage")}
-          canEditEvent={saved.capabilities.includes("events.edit")}
         />
+      </StudioPanel>
+      <StudioPanel section="details" active={activeSection}>
         <form
           id="event-details-form"
           className="panel form-stack event-details-form"
@@ -572,7 +622,7 @@ function DraftForm({
 
 export function EventWorkspace({
   id,
-  initialTab = "details",
+  initialTab = "overview",
   initialPageId,
   initialLocale,
 }: {

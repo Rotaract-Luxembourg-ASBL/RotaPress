@@ -21,7 +21,7 @@ export async function eventWebsiteJourney(
     exact: true,
   });
   await manager.setViewportSize({ width: 1440, height: 1000 });
-  await manager.goto(`/admin/events/${eventId}`);
+  await manager.goto(`/admin/events/${eventId}?tab=details`);
   await manager
     .getByRole("combobox", { name: "Visibility when published" })
     .selectOption("public");

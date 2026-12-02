@@ -3,7 +3,8 @@ import { Icon, type IconName } from "./icon";
 
 type SummaryItem = {
   label: string;
-  value: number;
+  /** A count, or one short word such as "Open". */
+  value: number | string;
   hint: string;
   icon?: IconName;
   onClick?: () => void;

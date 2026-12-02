@@ -4,6 +4,12 @@ Open **Events** in administration to create and manage an event. Each event has
 one workspace for details, its page, participation, packages, guests, prizes and
 team access. A feature appears when it is available and deliberately enabled.
 
+An event opens on **Overview**: when and where it is, whether visitors can see
+it, the booking numbers and what is still to set up. Each number and each item
+opens the section it belongs to, and the numbers refresh when you return to the
+tab. How many people are registered is shown only to those who may manage the
+event's responses.
+
 Events opens on **Upcoming**, soonest first. **Past**, **Drafts**, **Cancelled**,
 **Archived** and **All** sit beside it, each with its count. A row shows the date,
 time and place, how soon the event starts and whether it is a draft or published.
@@ -39,6 +45,12 @@ revision services as the website, with independent event appearance. Choose a
 layout, edit sections and preview current input privately. Save a draft before
 leaving; saving alone changes nothing public.
 
+**Publish** at the top of the event asks one question, then makes the saved
+details and the event's main page visible together. An event needs an event page
+before it can be published. Afterwards, saved details stay private until you
+choose **Publish changes**, and Overview says when saved details are waiting. A
+changed page is still published from the page editor.
+
 Publication reviews the exact event/page versions. Restoring history creates a
 private draft. Page language and availability, event visibility and feature state
 all affect whether visitors can see it:
@@ -51,7 +63,7 @@ The canonical event page is `/events/<event-slug>/<language>/website`; earlier
 UUID-based links remain supported. `/events` lists eligible published events.
 The built-in directory designer belongs under **Events > Directory design**.
 
-Guest experience/readiness distinguishes saved placement, published placement and
+Event readiness distinguishes saved placement, published placement and
 actual visitor availability. A section in a draft is not a live registration page.
 Contact, flyer and sharing sections use saved configuration and deliberately public
 media. Sharing actions use the published canonical URL.
