@@ -90,9 +90,7 @@ export function EventEditorialPanel({
                   : "No featured event selected."}
               </p>
               <p className="field-help">
-                The homepage’s Published events block can show the featured
-                event. Only a public, published event with Website enabled is
-                eligible. Other events stay published.
+                Only a public, published event with a page can be featured.
               </p>
               <div>
                 <button
@@ -128,9 +126,7 @@ export function EventEditorialPanel({
             </div>
           )}
           <p className="field-help">
-            Restoring copies event details and the recorded CMS pages into new
-            drafts. Later pages, navigation, features, bookings and guests are
-            retained. Publication is a separate action.
+            Restoring makes new private drafts of the details and pages.
           </p>
           <div className="event-revision-list">
             {data.revisions.map((revision) => (

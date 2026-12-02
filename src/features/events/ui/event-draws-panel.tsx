@@ -100,8 +100,7 @@ function DrawDetail({
         <section aria-label="Private draw results" className="draw-results">
           <h4>Saved result</h4>
           <p className="field-help">
-            These participant names are private. Public names are reviewed
-            separately.
+            These names are private until you approve them.
           </p>
           <ul className="draw-candidate-list">
             {draw.result.awards.map((award) => {
@@ -150,7 +149,7 @@ function DrawDetail({
           >
             Event page
           </Link>{" "}
-          and publish the page. A private or unpublished event stays private.
+          and publish the page.
         </p>
       )}
       <details className="draw-evidence">
@@ -160,10 +159,6 @@ function DrawDetail({
             ? "Participants can win more than one prize. Each entry can win once."
             : "One prize per participant in this draw."}{" "}
           All entries have equal chance.
-        </p>
-        <p>
-          Saved bookings group by guest identity; each manual reference is a
-          separate test participant.
         </p>
         <ul className="draw-candidate-list">
           {snapshot.candidates.map((entry) => (
@@ -210,10 +205,7 @@ function DrawDetail({
             ))}
           </ol>
         ) : (
-          <p>
-            No publication or void decisions yet. The frozen record and saved
-            result remain private.
-          </p>
+          <p>No decisions yet.</p>
         )}
       </details>
     </article>
@@ -322,20 +314,6 @@ export function EventDrawsPanel({
                 </button>
               )}
             </header>
-            <ol className="draw-workflow">
-              <li>
-                <strong>1. Prepare</strong>
-                <span>Review the rules, eligible entries and prizes.</span>
-              </li>
-              <li>
-                <strong>2. Run</strong>
-                <span>Save one result from the frozen pool.</span>
-              </li>
-              <li>
-                <strong>3. Share</strong>
-                <span>Approve public names separately.</span>
-              </li>
-            </ol>
             {!ready && (
               <div className="draw-setup-note">
                 <p>
@@ -400,10 +378,7 @@ export function EventDrawsPanel({
               ) : (
                 <div className="entry-empty">
                   <h4>Your first demonstration draw</h4>
-                  <p>
-                    Prepare a draw when the entries and prizes are ready.
-                    Nothing is selected or published during setup.
-                  </p>
+                  <p>Prepare a draw when the entries and prizes are ready.</p>
                 </div>
               )}
             </div>

@@ -98,7 +98,7 @@ const sections: {
   {
     key: "features",
     label: "Add features",
-    description: "Choose the tools this event needs. You can add more later.",
+    description: "Choose the tools this event needs.",
     icon: "plus",
   },
 ];
@@ -383,9 +383,7 @@ function DraftForm({
                     disabled={busy || dirty || contentDirty}
                     onArchived={(updated) => {
                       acceptSaved(updated);
-                      setMessage(
-                        "Event removed from active events. Its content and records are retained in Removed / archived.",
-                      );
+                      setMessage("Event archived. It is kept under Archived.");
                     }}
                   />
                 )}
@@ -571,9 +569,7 @@ function DraftForm({
           disabled={busy || dirty}
           onSaved={(updated) => {
             acceptSaved(updated);
-            setMessage(
-              "Event team updated. Event details and club permissions are unchanged.",
-            );
+            setMessage("Event team updated.");
           }}
         />
       </StudioPanel>
@@ -610,9 +606,7 @@ function DraftForm({
           onSaved={(updated) => {
             acceptSaved(updated);
             setChangingManager(false);
-            setMessage(
-              "Event manager updated. Existing event details are preserved.",
-            );
+            setMessage("Event manager updated.");
           }}
         />
       )}

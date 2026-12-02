@@ -197,10 +197,7 @@ export function EventPrizeForm({
               ))}
             </select>
           </label>
-          <p className="field-help">
-            Choose an existing published profile. Its name, logo and website
-            stay connected to the club's Partners &amp; Sponsors library.
-          </p>
+          <p className="field-help">Choose an existing published profile.</p>
           {partners.error && <Notice>{partners.error}</Notice>}
           <div className="event-inline-actions">
             <button
@@ -225,10 +222,7 @@ export function EventPrizeForm({
           className="event-prize-preview"
           aria-label="Private prize preview"
         >
-          <p className="field-help">
-            Private preview of current input. Saving and publication are
-            separate actions.
-          </p>
+          <p className="field-help">Private preview of current input.</p>
           <EventPrizeGallery
             items={[
               {

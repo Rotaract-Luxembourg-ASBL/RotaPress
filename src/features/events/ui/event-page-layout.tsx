@@ -47,10 +47,7 @@ export function EventPageLayout({
       <header>
         <p className="eyebrow">Design</p>
         <h2>Page layout</h2>
-        <p>
-          Arrange your landing page. Hidden sections keep their content so you
-          can bring them back later.
-        </p>
+        <p>Hidden sections keep their content.</p>
       </header>
       <div className="event-layout-list">
         {data.content.map((block, index) => {
@@ -136,19 +133,13 @@ export function EventPageLayout({
           );
         })}
       </div>
-      {!data.content.length && (
-        <p>
-          Your page is empty. Add an introduction, programme or another section
-          below.
-        </p>
-      )}
+      {!data.content.length && <p>Your page is empty. Add a section below.</p>}
       <button type="button" className="button button-accent" onClick={add}>
         <Icon name="plus" />
         Add section
       </button>
       <p className="field-help">
-        Section visibility changes the page only. Registration availability is
-        managed in Registration &amp; forms.
+        Registration is opened and closed in Registration &amp; forms.
       </p>
     </section>
   );
@@ -166,10 +157,6 @@ export function EventPageAppearance({
       <header>
         <p className="eyebrow">Design</p>
         <h2>Theme &amp; appearance</h2>
-        <p>
-          These settings belong to this event. Save a draft to keep your work,
-          then publish to update the page guests see.
-        </p>
       </header>
       <div className="event-palette-options">
         {Object.entries(eventPalettes).map(([key, palette]) => (

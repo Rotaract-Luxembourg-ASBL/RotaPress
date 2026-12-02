@@ -161,10 +161,8 @@ function PackageManager({
       </p>
       {!workspace.checkoutAvailable && (
         <Notice kind="info">
-          External checkout is unavailable. Enable Luma and Registration, then
-          publish and open this event's Luma registration in Registration &amp;
-          forms. Reload packages after changing those settings. Package
-          descriptions can be prepared and published independently.
+          External checkout is unavailable until this event's Luma registration
+          is published in Registration &amp; forms.
         </Notice>
       )}
       <button
@@ -211,9 +209,7 @@ function PackageManager({
               </button>
             ))
           ) : (
-            <p>
-              No packages yet. Start with one offer and publish it when ready.
-            </p>
+            <p>No packages yet.</p>
           )}
           {workspace.canEdit && (
             <button

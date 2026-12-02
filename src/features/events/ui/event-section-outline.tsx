@@ -24,7 +24,7 @@ export function EventSectionOutline({
         <strong>Page sections</strong>
         <span>{data.content.length}</span>
       </div>
-      <p>Edit a section. Use the arrows to change its position.</p>
+      <p>Use the arrows to change the order.</p>
       <ol>
         {data.content.map((block, index) => (
           <li

@@ -80,8 +80,7 @@ export function EventEntriesPanel({
         )}
       </header>
       <p className="entry-demo-note">
-        Real paid entries and prize awards are disabled. Each count is chosen by
-        a manager; purchases never create entries automatically.
+        Real paid entries and prize awards are disabled.
       </p>
       {error && (
         <Notice>
@@ -150,10 +149,7 @@ export function EventEntriesPanel({
             {!entries.length ? (
               <div className="entry-empty">
                 <h4>No entries yet</h4>
-                <p>
-                  Add a test participant to try the workflow. You can also use a
-                  saved test purchase to check how refund holds work.
-                </p>
+                <p>Add a test participant to try the workflow.</p>
               </div>
             ) : !visible.length ? (
               <div className="entry-empty">

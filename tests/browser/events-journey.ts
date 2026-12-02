@@ -201,10 +201,7 @@ export async function eventDraftJourney(
     .getByRole("button", { name: "Event details", exact: true })
     .click();
   await expect(
-    owner.getByText(
-      "Event team updated. Event details and club permissions are unchanged.",
-      { exact: true },
-    ),
+    owner.getByText("Event team updated.", { exact: true }),
   ).toBeVisible();
   await owner.setViewportSize({ width: 1440, height: 1000 });
   await owner.getByRole("button", { name: "Team", exact: true }).click();
@@ -317,10 +314,7 @@ export async function eventDraftJourney(
       .click();
     await expect(assignment).toHaveCount(0);
     await expect(
-      owner.getByText(
-        "Event manager updated. Existing event details are preserved.",
-        { exact: true },
-      ),
+      owner.getByText("Event manager updated.", { exact: true }),
     ).toBeVisible();
     expect(
       (await manager.request.get(`/api/admin/events/${eventA}`)).status(),

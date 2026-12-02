@@ -214,9 +214,6 @@ function EventPageForm({
                       ? "Matches published page"
                       : "Draft saved"}
                 </strong>
-                <span>
-                  Save keeps your work private. Publish updates the event page.
-                </span>
               </div>
               <div className="event-inline-actions">
                 <button
@@ -374,27 +371,23 @@ function EventPageForm({
                         </div>
                       </header>
                       {hidden.includes(selected.props.id) && (
-                        <Notice>
-                          This section is hidden from visitors. Its content is
-                          kept.
-                        </Notice>
+                        <Notice>This section is hidden from visitors.</Notice>
                       )}
                       {selected.type === "EventHero" && (
                         <p className="field-help">
                           The name, description, date and venue come from Event
-                          details. Style the invitation here.
+                          details.
                         </p>
                       )}
                       {selected.type === "EventPractical" && (
                         <p className="field-help">
-                          Date and venue stay in sync with Event details. Add
-                          travel and access information below.
+                          Date and venue come from Event details.
                         </p>
                       )}
                       {selected.type === "EventImpact" && (
                         <p className="field-help">
-                          These are your published project descriptions. Figures
-                          are entered by you; no payment totals are calculated.
+                          Figures are entered by you. No payment totals are
+                          calculated.
                         </p>
                       )}
                       {[

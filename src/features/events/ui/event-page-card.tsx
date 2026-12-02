@@ -77,7 +77,7 @@ export function EventPageCard({
       {requiresWebsite && <p className="field-help">Enable Website first.</p>}
       {module.state === "suspended" && websiteEnabled && (
         <p className="field-help">
-          Content is saved. Enable this page to make it available again.
+          Enable this page to make it available again.
         </p>
       )}
       <div className="event-page-actions">

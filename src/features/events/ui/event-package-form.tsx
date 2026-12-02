@@ -218,9 +218,7 @@ export function EventPackageForm({
             Enable external checkout
           </label>
           <p className="field-help">
-            Checkout opens the chosen Luma destination. Set its tickets and
-            final price on Luma. Local display prices do not configure a Luma
-            ticket.
+            Tickets and the final price are set on Luma.
           </p>
           <label>
             Display order
