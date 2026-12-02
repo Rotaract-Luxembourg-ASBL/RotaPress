@@ -31,7 +31,15 @@ import { basename, delimiter, isAbsolute, join } from "node:path";
  *   detail?: string | null }} AddResult
  */
 
-export const schedule = "*/5 * * * *";
+/**
+ * Each task's schedule, as cPanel's Common Settings name them. The update task
+ * runs every minute so Update now, backups and owner recovery start promptly;
+ * a run with nothing to do ends at once, and its lock keeps runs from overlapping.
+ */
+export const schedules = {
+  jobs: { when: "*/5 * * * *", label: "Once Per Five Minutes", every: "every five minutes" },
+  update: { when: "* * * * *", label: "Once Per Minute", every: "every minute" },
+};
 export const taskIds = ["jobs", "update"];
 const timeoutMs = 10_000;
 export const maximumBytes = 512 * 1024;
@@ -43,8 +51,8 @@ const endMarker = "# END RotaPress scheduled tasks";
 export const jobsCommand = (dataDirectory) =>
   `curl --silent --show-error --fail --max-time 240 --config "${join(/* turbopackIgnore: true */ dataDirectory, "cron.curl")}"`;
 
-/** A task's line in the crontab: every five minutes, as cPanel's "Once Per Five Minutes". */
-export const cronLine = (task) => `${schedule} ${task.command}`;
+/** A task's line in the crontab, on its own schedule. */
+export const cronLine = (task) => `${schedules[task.id].when} ${task.command}`;
 
 /**
  * What the owner agrees to: the tasks and a digest of their exact lines and of the
@@ -112,7 +120,7 @@ export function classify(text, tasks, dataDirectory) {
     for (const line of lines) {
       if (!line || isMarker(line) || !runsTask(line, task, dataDirectory)) continue;
       const parsed = line.startsWith("#") ? null : fields(line);
-      if (parsed?.when === schedule && parsed.command === task.command) {
+      if (parsed?.when === schedules[task.id].when && parsed.command === task.command) {
         state = "listed";
         break;
       }

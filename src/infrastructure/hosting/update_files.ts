@@ -126,11 +126,11 @@ export class UpdateFiles {
     return parsed.success ? parsed.data : null;
   }
 
-  /** The updater takes the request on its next run (within five minutes). */
-  async request(action: "update" | "check", userId: string, now = new Date()) {
+  /** "Update now": the update task takes the request on its next run, within a minute. */
+  async request(userId: string, now = new Date()) {
     await this.write("update-request.json", {
       id: randomUUID(),
-      action,
+      action: "update",
       requestedAt: now.toISOString(),
       requestedBy: userId,
     });

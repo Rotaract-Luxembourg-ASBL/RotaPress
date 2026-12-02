@@ -22,47 +22,62 @@ export async function memberWorkspaceJourney(member: Page) {
   await member.goto("/membership");
   await expect(member.locator(".cms-public .member-portal")).toBeVisible();
   await expect(member.locator(".cms-public > header")).toHaveCount(1);
-  await expect(member.getByRole("heading", { name: /Welcome/ })).toBeVisible();
   await expect(
-    member.getByRole("link", { name: "Open administration", exact: true }),
+    member.getByRole("heading", { level: 1, name: /^Hello/ }),
+  ).toBeVisible();
+  await expect(
+    member.getByRole("link", { name: "Administration", exact: true }),
   ).toHaveCount(0);
   const navigation = member.getByRole("navigation", {
     name: "Member account",
     exact: true,
   });
+  await expect(navigation.getByRole("link")).toHaveText([
+    "Overview",
+    "Bookings",
+    "Forms",
+    "My details",
+  ]);
   await expect(
-    navigation.getByRole("link", { name: "Home", exact: true }),
+    navigation.getByRole("link", { name: "Overview", exact: true }),
   ).toHaveAttribute("aria-current", "page");
+  // An approved member sees no membership card or status check on the overview.
   await expect(
-    member.getByRole("button", {
-      name: "Refresh membership status",
-      exact: true,
-    }),
+    member.getByRole("region", { name: "Your membership", exact: true }),
   ).toHaveCount(0);
-  const profileLink = navigation.getByRole("link", {
-    name: "My profile",
+  await expect(
+    member.getByRole("button", { name: "Check again", exact: true }),
+  ).toHaveCount(0);
+  const detailsLink = navigation.getByRole("link", {
+    name: "My details",
     exact: true,
   });
-  await profileLink.focus();
-  await profileLink.press("Enter");
-  await expect(profileLink).toHaveAttribute("aria-current", "page");
+  await detailsLink.focus();
+  await detailsLink.press("Enter");
+  await expect(detailsLink).toHaveAttribute("aria-current", "page");
   await expect(
-    member.getByRole("heading", { name: "My profile", exact: true }),
+    member.getByRole("heading", { level: 1, name: "My details", exact: true }),
   ).toBeFocused();
+  await expect(
+    member.getByRole("region", { name: "Your membership", exact: true }),
+  ).toContainText("Active member");
   await member
-    .getByLabel("Display name", { exact: true })
+    .getByLabel("Name", { exact: true })
     .fill("Synthetic community member");
   await member
     .getByRole("textbox", { name: "Interests and skills", exact: true })
     .fill("Community gardening");
-  await navigation.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(
+    member.getByText("Unsaved changes", { exact: true }),
+  ).toBeVisible();
+  await navigation.getByRole("link", { name: "Overview", exact: true }).click();
   expect(await answerConfirm(member, "dismiss")).toBe("Leave without saving?");
   await expect(
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
   ).toHaveValue("Community gardening");
   await member.locator(".cms-public > header a[href='/']").first().click();
   await answerConfirm(member, "dismiss");
-  await expect(member).toHaveURL(/\/membership\?tab=profile$/);
+  await expect(member).toHaveURL(/\/membership\?tab=details$/);
   await expect(
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
   ).toHaveValue("Community gardening");
@@ -95,30 +110,26 @@ export async function memberWorkspaceJourney(member: Page) {
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
   ).toHaveValue("Community gardening");
   await member
-    .getByRole("button", { name: "Save profile", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(
-    member.getByText("Profile saved.", { exact: true }),
+    member.getByText("Your details are saved.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    member.getByText("All changes saved", { exact: true }),
   ).toBeVisible();
   await member.reload();
-  await expect(member.getByLabel("Display name", { exact: true })).toHaveValue(
+  await expect(member.getByLabel("Name", { exact: true })).toHaveValue(
     "Synthetic community member",
   );
-  await navigation.getByRole("link", { name: "Home", exact: true }).click();
+  await navigation.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(
     member.getByRole("heading", {
-      name: "Welcome, Synthetic community member.",
+      level: 1,
+      name: "Hello, Synthetic",
       exact: true,
     }),
   ).toBeVisible();
-  const menu = member.getByRole("button", {
-    name: "Open member menu",
-    exact: true,
-  });
-  const memberMenu = member.getByRole("dialog", {
-    name: "Member menu",
-    exact: true,
-  });
   for (const width of [1440, 800, 320, 390]) {
     await member.setViewportSize({ width, height: 1000 });
     expect(
@@ -126,49 +137,35 @@ export async function memberWorkspaceJourney(member: Page) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    if (width < 800) {
-      await expect(menu).toContainText("Home");
-      await expect(menu).toHaveAttribute("aria-expanded", "false");
-      await menu.focus();
-      await menu.press("Enter");
-      await expect(memberMenu).toBeVisible();
-      await expect(menu).toHaveAttribute("aria-expanded", "true");
+    // The four areas stay one tap away on a phone; there is no hidden menu.
+    for (const name of ["Overview", "Bookings", "Forms", "My details"])
       await expect(
-        memberMenu.getByRole("link", { name: "Home", exact: true }),
-      ).toHaveAttribute("aria-current", "page");
-      await memberMenu.getByRole("link", { name: "Home", exact: true }).click();
-      await expect(memberMenu).toHaveCount(0);
-      await expect(menu).toBeFocused();
-      await menu.press("Enter");
-      await expect(memberMenu).toBeVisible();
-      await member.keyboard.press("Escape");
-      await expect(memberMenu).toHaveCount(0);
-      await expect(menu).toBeFocused();
-    }
+        navigation.getByRole("link", { name, exact: true }),
+      ).toBeInViewport();
     await member.screenshot({
       path: `.local/member-space-${width}.png`,
       fullPage: true,
-      mask: [member.locator(".account-email")],
+      mask: [member.locator("[data-private]")],
     });
   }
-  await menu.click();
-  const bookingsLink = memberMenu.getByRole("link", {
-    name: "My bookings",
+  const bookingsLink = navigation.getByRole("link", {
+    name: "Bookings",
     exact: true,
   });
   await bookingsLink.focus();
   await bookingsLink.press("Enter");
-  await expect(memberMenu).toHaveCount(0);
-  await expect(menu).toContainText("My bookings");
+  await expect(bookingsLink).toHaveAttribute("aria-current", "page");
   await expect(
-    member.getByRole("heading", { name: "My registrations", exact: true }),
+    member.getByRole("region", { name: "Your bookings", exact: true }),
   ).toBeVisible();
-  await member
-    .getByRole("link", { name: "Event invitations", exact: true })
-    .click();
   await expect(
-    member.getByText(/No available invitations for this account/),
+    member.getByRole("group", { name: "Show bookings", exact: true }),
   ).toBeVisible();
+  // Without invitations there is no empty invitations card to read past.
+  await expect(
+    member.getByRole("region", { name: "Invitations", exact: true }),
+  ).toHaveCount(0);
+  await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/membership?tab=calendar");
   await expect(
     member.getByRole("region", { name: "Community calendar", exact: true }),
@@ -185,7 +182,8 @@ export async function memberWorkspaceJourney(member: Page) {
       json: { error: "Account temporarily unavailable." },
     }),
   );
-  await member.goto("/membership?tab=responses");
+  // Older links keep working: tab=profile opens My details.
+  await member.goto("/membership?tab=profile");
   await expect(
     member
       .getByText("Account temporarily unavailable.", { exact: false })
@@ -193,8 +191,23 @@ export async function memberWorkspaceJourney(member: Page) {
   ).toBeVisible();
   await member.unroute("**/api/account");
   await member.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(member.getByLabel("Name", { exact: true })).toHaveValue(
+    "Synthetic community member",
+  );
+  await member.route("**/api/account/responses**", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: "Forms temporarily unavailable." },
+    }),
+  );
+  await member.goto("/membership?tab=responses");
   await expect(
-    member.getByRole("heading", { name: "No responses yet", exact: true }),
+    member.getByText("Your forms could not be loaded.", { exact: false }),
+  ).toBeVisible();
+  await member.unroute("**/api/account/responses**");
+  await member.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    member.getByRole("heading", { name: "No forms sent yet", exact: true }),
   ).toBeVisible();
   await member.goto("/");
   await expect(

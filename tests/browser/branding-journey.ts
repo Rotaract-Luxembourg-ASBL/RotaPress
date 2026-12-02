@@ -214,16 +214,16 @@ export async function brandingJourney(
       if (path === "/membership") {
         await expect(
           visitor.getByRole("heading", {
-            name: "Your club, closer.",
+            name: "Your club account",
             exact: true,
           }),
         ).toBeVisible();
         await expect(
-          visitor.getByRole("link", {
-            name: "Sign in to continue",
+          visitor.getByRole("main").getByRole("link", {
+            name: "Sign in",
             exact: true,
           }),
-        ).toBeVisible();
+        ).toHaveAttribute("href", "/sign-in?next=/membership");
       }
       await visitor.screenshot({
         path: `.local/branding-${path === "/" ? "website" : path === "/sign-in" ? "sign-in" : path === "/membership" ? "membership" : "form"}-${width}.png`,
@@ -253,6 +253,12 @@ export async function brandingJourney(
       .getByRole("img", { name: logoAlt, exact: true }),
   ).toBeVisible();
   await expect(portal).toBeVisible();
+  // Wait for the signed-in portal, not its loading card.
+  const portalAreas = memberPortal.getByRole("navigation", {
+    name: "Member account",
+    exact: true,
+  });
+  await expect(portalAreas).toBeVisible();
   await expect(memberPortal.locator(".cms-public")).toHaveAttribute(
     "data-theme",
     "rotary-service",
@@ -268,8 +274,8 @@ export async function brandingJourney(
       .evaluate((heading) => getComputedStyle(heading).fontFamily),
   ).toContain("Georgia");
   await expect(
-    portal.getByRole("link", { name: "Explore events", exact: true }),
-  ).toHaveCSS("background-color", "rgb(54, 90, 105)");
+    portalAreas.getByRole("link", { name: "Overview", exact: true }),
+  ).toHaveCSS("border-bottom-color", "rgb(54, 90, 105)");
   for (const width of [1440, 390, 320]) {
     await memberPortal.setViewportSize({ width, height: 1000 });
     expect(
@@ -277,25 +283,17 @@ export async function brandingJourney(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    if (width < 1440) {
-      const menu = memberPortal.getByRole("button", {
-        name: "Open member menu",
-        exact: true,
-      });
-      await menu.click();
-      const dialog = memberPortal.getByRole("dialog", {
-        name: "Member menu",
-        exact: true,
-      });
-      await expect(dialog).toBeVisible();
-      expect(
-        await dialog.evaluate((root) =>
-          getComputedStyle(root).getPropertyValue("--club-accent"),
-        ),
-      ).toBe("#365a69");
-      await memberPortal.keyboard.press("Escape");
-      await expect(menu).toBeFocused();
-    }
+    // The portal's areas use the club's theme, not administration styling.
+    const current = memberPortal
+      .getByRole("navigation", { name: "Member account", exact: true })
+      .locator("a[aria-current='page']");
+    await expect(current).toBeInViewport();
+    expect(
+      await current.evaluate((link) =>
+        getComputedStyle(link).getPropertyValue("--club-accent"),
+      ),
+    ).toBe("#365a69");
+    await expect(current).toHaveCSS("color", "rgb(54, 90, 105)");
     await memberPortal.screenshot({
       path: `.local/branding-member-portal-${width}.png`,
       fullPage: true,
@@ -305,7 +303,7 @@ export async function brandingJourney(
   await memberPortal.setViewportSize({ width: 1440, height: 1000 });
   await memberPortal.goto("/membership?tab=profile");
   await memberPortal
-    .getByLabel("Display name", { exact: true })
+    .getByLabel("Name", { exact: true })
     .fill("Unsaved native navigation");
   const nativeLink = memberPortal
     .locator(".site-menu-wide a[href^='/']")
@@ -328,7 +326,7 @@ export async function brandingJourney(
   expect(leaveDialogs).toEqual([]);
   await memberPortal.goto("/membership?tab=profile");
   await expect(
-    memberPortal.getByLabel("Display name", { exact: true }),
+    memberPortal.getByLabel("Name", { exact: true }),
   ).not.toHaveValue("Unsaved native navigation");
   await memberPortal.close();
   await expect(page.locator(".admin-layout")).toBeVisible();

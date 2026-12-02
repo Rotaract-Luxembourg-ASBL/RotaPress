@@ -72,7 +72,7 @@ describe("M11 scheduled tasks in the hosting account's crontab", () => {
     expect(view).toMatchObject({ available: true, states: { jobs: "missing", update: "missing" } });
     if (!view.available) throw new Error("expected the stand-in");
     expect(view.lines).toEqual([`# BEGIN RotaPress scheduled tasks for ${data}`, `*/5 * * * * ${tasks[0]!.command}`,
-      `*/5 * * * * ${tasks[1]!.command}`, `# END RotaPress scheduled tasks for ${data}`]);
+      `* * * * * ${tasks[1]!.command}`, `# END RotaPress scheduled tasks for ${data}`]);
     expect(view.consent).toEqual(agree());
     const result = await add(view.consent);
     expect(result).toMatchObject({ outcome: "added", added: ["jobs", "update"] });
@@ -111,6 +111,11 @@ describe("M11 scheduled tasks in the hosting account's crontab", () => {
     const existing = `MAILTO=""\n${cronLine(tasks[0]!)}\n*/15 * * * * ${tasks[1]!.command}\n`;
     writeFileSync(fake.file, existing);
     expect(await inspect()).toMatchObject({ states: { jobs: "listed", update: "other" }, lines: [], consent: null });
+    // An update task added earlier every five minutes is left as it is.
+    writeFileSync(fake.file, `${cronLine(tasks[0]!)}
+*/5 * * * * ${tasks[1]!.command}
+`);
+    expect(await inspect()).toMatchObject({ states: { jobs: "listed", update: "other" }, consent: null });
     // A commented-out line or another command for this folder also counts as another form.
     writeFileSync(fake.file, `# ${cronLine(tasks[0]!)}\n*/5 * * * * /usr/bin/node /x/rotapress.mjs update --scheduled --data "${data}"\n`);
     expect(await inspect()).toMatchObject({ states: { jobs: "other", update: "other" }, consent: null });
