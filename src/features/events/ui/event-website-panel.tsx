@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, mayDiscard } from "@/ui/confirm";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { request, errorMessage, useResource } from "@/ui/api";
@@ -79,8 +80,8 @@ export function EventWebsitePanel({
   const pageState = data?.modules.find(
     (module) => module.key === page?.moduleKey,
   )?.state;
-  const canLeave = () =>
-    !pageDirty || window.confirm("Leave without saving your page changes?");
+  const canLeave = (retry?: () => void) =>
+    mayDiscard(pageDirty, "Leave without saving?", retry);
 
   useEffect(() => {
     if (!active || !selectedPageId) return;
@@ -116,11 +117,13 @@ export function EventWebsitePanel({
         (item) => item.key !== "website" && item.state === "enabled",
       );
     if (
-      !window.confirm(
-        enable
-          ? `Enable ${eventModules[key].label} for this event? Retained published content becomes available again if the event is published.`
-          : `Disable ${eventModules[key].label}? ${dependents ? "All active dependent features will also be suspended. " : ""}Public access stops immediately. Content and history are retained.`,
-      )
+      !(await confirmDialog({
+        title: `${enable ? "Turn on" : "Turn off"} ${eventModules[key].label}?`,
+        line: enable
+          ? "What was published before shows again once the event is published."
+          : `${dependents ? "Features that depend on it pause too. " : ""}Visitors lose access straight away. Content is kept.`,
+        confirmLabel: enable ? "Turn on" : "Turn off",
+      }))
     )
       return;
     await mutate("modules", {
@@ -231,10 +234,12 @@ export function EventWebsitePanel({
           <select
             value={locale}
             onChange={(e) => {
-              if (canLeave()) {
+              const next = e.target.value as CmsLocale;
+              const change = () => {
                 setPageId(undefined);
-                setLocale(e.target.value as CmsLocale);
-              }
+                setLocale(next);
+              };
+              if (canLeave(change)) change();
             }}
           >
             <option value="en">English</option>
@@ -248,7 +253,8 @@ export function EventWebsitePanel({
             <select
               value={page?.id ?? ""}
               onChange={(e) => {
-                if (canLeave()) setPageId(e.target.value);
+                const next = e.target.value;
+                if (canLeave(() => setPageId(next))) setPageId(next);
               }}
             >
               {pages.map((item) => (
@@ -352,11 +358,13 @@ export function EventWebsitePanel({
                   type="button"
                   className="button button-outline"
                   disabled={locked || pageDirty}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        "Unpublish this event? All public event pages will stop being available. Content is retained.",
-                      )
+                      await confirmDialog({
+                        title: "Unpublish this event?",
+                        line: "Its public pages stop being available. Content is kept.",
+                        confirmLabel: "Unpublish",
+                      })
                     )
                       void mutate("publication", {
                         operation: "unpublish",

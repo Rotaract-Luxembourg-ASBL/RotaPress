@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -166,8 +167,8 @@ export function EventCreateDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       title="New event draft"
       onClose={onClose}
-      canClose={() =>
-        !busy && (!dirty || window.confirm("Discard this unsaved event?"))
+      canClose={async () =>
+        !busy && (!dirty || (await confirmDiscard("Close without saving?")))
       }
     >
       <div className="event-create-flow" aria-busy={busy}>

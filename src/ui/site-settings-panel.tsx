@@ -1,4 +1,5 @@
 "use client";
+import { mayDiscard } from "@/ui/confirm";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
@@ -94,10 +95,7 @@ export function WebsiteSettings({
     setMessage(undefined);
   }
   function canLeave() {
-    return (
-      !busy &&
-      (!dirty || window.confirm("Leave without saving your website settings?"))
-    );
+    return !busy && mayDiscard(dirty);
   }
   async function save(action: "save" | "restore" = "save") {
     if (

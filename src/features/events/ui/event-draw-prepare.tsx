@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/ui/dialog";
 import { Notice } from "@/ui/primitives";
@@ -39,9 +40,9 @@ export function PrepareDrawDialog({
   );
   const validPrizes =
     total > 0 && total <= 20 && total <= (repeat ? entries : people);
-  const canClose = () =>
+  const canClose = async () =>
     !mutation.busy &&
-    (!dirty || window.confirm("Discard this unsaved draw setup?"));
+    (!dirty || (await confirmDiscard("Close without saving?")));
   function close() {
     onDirtyChange(false);
     onClose();
@@ -202,7 +203,8 @@ export function PrepareDrawDialog({
               </ul>
               <p>
                 <strong>
-                {entries} entries from {people} {people === 1 ? "participant" : "participants"}
+                  {entries} entries from {people}{" "}
+                  {people === 1 ? "participant" : "participants"}
                 </strong>{" "}
                 will be frozen. {preparation.excludedRecords} held or voided
                 records are excluded.
@@ -241,8 +243,8 @@ export function PrepareDrawDialog({
             type="button"
             className="button button-outline"
             disabled={mutation.busy}
-            onClick={() => {
-              if (canClose()) close();
+            onClick={async () => {
+              if (await canClose()) close();
             }}
           >
             Cancel

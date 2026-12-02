@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { answerConfirm, appConfirm } from "./app-confirm";
 
 /** Uses B01's actual email-OTP member session, without staff privileges. */
 export async function memberWorkspaceJourney(member: Page) {
@@ -54,13 +55,13 @@ export async function memberWorkspaceJourney(member: Page) {
   await member
     .getByRole("textbox", { name: "Interests and skills", exact: true })
     .fill("Community gardening");
-  member.once("dialog", (dialog) => dialog.dismiss());
   await navigation.getByRole("link", { name: "Home", exact: true }).click();
+  expect(await answerConfirm(member, "dismiss")).toBe("Leave without saving?");
   await expect(
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
   ).toHaveValue("Community gardening");
-  member.once("dialog", (dialog) => dialog.dismiss());
   await member.locator(".cms-public > header a[href='/']").first().click();
+  await answerConfirm(member, "dismiss");
   await expect(member).toHaveURL(/\/membership\?tab=profile$/);
   await expect(
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
@@ -89,6 +90,7 @@ export async function memberWorkspaceJourney(member: Page) {
   await expect(member).toHaveURL(/#main-content$/);
   member.off("dialog", rejectSkip);
   expect(skipDialogs).toEqual([]);
+  await expect(appConfirm(member)).toHaveCount(0);
   await expect(
     member.getByRole("textbox", { name: "Interests and skills", exact: true }),
   ).toHaveValue("Community gardening");

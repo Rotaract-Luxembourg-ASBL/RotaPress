@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import { useState, type FormEvent } from "react";
 import {
@@ -105,9 +106,8 @@ function MemberAccess({
     <Dialog
       title="Manage access"
       onClose={onClose}
-      canClose={() =>
-        !busy &&
-        (!changed || window.confirm("Discard this unsaved access change?"))
+      canClose={async () =>
+        !busy && (!changed || (await confirmDiscard("Close without saving?")))
       }
     >
       <form className="form-stack" onSubmit={save} aria-busy={busy}>

@@ -16,7 +16,8 @@ export function MediaAttachmentDialog({
   title: string;
   children: ReactNode;
   onClose: () => void;
-  canClose: () => boolean;
+  /** May ask first; it then calls `retry` once the person agrees. */
+  canClose: (retry: () => void) => boolean;
   onPrevious?: () => void;
   onNext?: () => void;
   position?: string;
@@ -37,7 +38,7 @@ export function MediaAttachmentDialog({
     };
   }, []);
   function dismiss() {
-    if (canClose()) onClose();
+    if (canClose(dismiss)) onClose();
   }
   return (
     <dialog

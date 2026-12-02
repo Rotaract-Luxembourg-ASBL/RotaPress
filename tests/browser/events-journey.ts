@@ -172,17 +172,16 @@ export async function eventDraftJourney(
     .getByRole("button", { name: "Review editor access", exact: true })
     .click();
   const teamReview = owner.getByRole("dialog", {
-    name: "Review event editor access",
-    exact: true,
+    name: /^(Give|Remove) access to this event\?$/,
   });
   await expect(
-    teamReview.getByText(/does not grant team management/),
+    teamReview.getByText(/Publishing and other events stay closed to them/),
   ).toBeVisible();
   expect(
     (await manager.request.get(`/api/admin/events/${eventB}`)).status(),
   ).toBe(404);
   await teamReview
-    .getByRole("button", { name: "Confirm event editor access", exact: true })
+    .getByRole("button", { name: "Give access", exact: true })
     .click();
   await expect(teamReview).toHaveCount(0);
   await owner
@@ -262,7 +261,7 @@ export async function eventDraftJourney(
     .getByRole("button", { name: "Remove editor", exact: true })
     .click();
   await teamReview
-    .getByRole("button", { name: "Confirm event editor access", exact: true })
+    .getByRole("button", { name: "Remove access", exact: true })
     .click();
   await expect(teamReview).toHaveCount(0);
   expect(
@@ -371,13 +370,11 @@ export async function eventDraftJourney(
     .getByRole("button", { name: "Archive event", exact: true })
     .click();
   const removal = manager.getByRole("dialog", {
-    name: "Archive event",
+    name: "Archive this event?",
     exact: true,
   });
-  await expect(removal.getByText(/cannot currently be restored/)).toBeVisible();
-  await removal
-    .getByRole("button", { name: "Keep event", exact: true })
-    .click();
+  await expect(removal.getByText(/cannot be restored/)).toBeVisible();
+  await removal.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(
     (
       await manager.request
@@ -399,9 +396,7 @@ export async function eventDraftJourney(
     .getByRole("button", { name: "Archive event", exact: true })
     .click();
   await removal.screenshot({ path: ".local/event-removal-review.png" });
-  await removal
-    .getByRole("button", { name: "Archive event", exact: true })
-    .click();
+  await removal.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(removal).toHaveCount(0);
   await expect(eventRow).toHaveCount(0);
   await manager

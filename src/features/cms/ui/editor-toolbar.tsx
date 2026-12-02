@@ -1,4 +1,5 @@
 "use client";
+import { mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -125,11 +126,7 @@ export function EditorToolbar({
           aria-label="Back to Website"
           title="Back to Website"
           onClick={(event) => {
-            if (
-              doc.dirty &&
-              !window.confirm("Leave this editor and discard unsaved changes?")
-            )
-              event.preventDefault();
+            if (!mayDiscard(doc.dirty)) event.preventDefault();
           }}
         >
           <EditorIcon name="back" />

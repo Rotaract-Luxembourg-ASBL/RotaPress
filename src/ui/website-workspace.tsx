@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -55,9 +56,7 @@ function WebsiteLocale({ locale, tab }: { locale: CmsLocale; tab: string }) {
     router.push("/admin/website?tab=" + id + "&locale=" + locale);
   }
   function canLeave() {
-    return (
-      !dirty || window.confirm("Leave without saving your website settings?")
-    );
+    return mayDiscard(dirty);
   }
   const publishItems = data ? websitePublicationItems(data) : [];
   const published = Boolean(data?.site.published);
@@ -130,17 +129,11 @@ function WebsiteLocale({ locale, tab }: { locale: CmsLocale; tab: string }) {
             Website language
             <select
               value={locale}
-              onChange={(e) => {
-                if (
-                  dirty &&
-                  !window.confirm(
-                    "Switch language and leave unsaved website settings?",
-                  )
-                )
+              onChange={async (e) => {
+                const next = e.target.value;
+                if (dirty && !(await confirmDiscard("Switch without saving?")))
                   return;
-                router.push(
-                  "/admin/website?tab=" + tab + "&locale=" + e.target.value,
-                );
+                router.push("/admin/website?tab=" + tab + "&locale=" + next);
               }}
             >
               <option value="en">English</option>

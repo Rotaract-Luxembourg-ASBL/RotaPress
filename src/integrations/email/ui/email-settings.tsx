@@ -1,10 +1,11 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useRef, useState, type MouseEvent } from "react";
 import { PageHeading, Notice, Loading } from "@/ui/primitives";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { ActionsMenu } from "@/ui/actions-menu";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
 import {
   CheckList,
@@ -208,14 +209,14 @@ export function EmailSettings() {
         )}
         {!data.remoteEnabled && (
           <p className="email-local-note">
-            You can save email accounts now. Sending through them is turned
-            off on this server.
+            You can save email accounts now. Sending through them is turned off
+            on this server.
           </p>
         )}
         {!data.canManageConnections && (
           <Notice kind="info">
-            Only the club&apos;s owner can change email accounts, because
-            they also send sign-in codes. You can edit email designs.
+            Only the club&apos;s owner can change email accounts, because they
+            also send sign-in codes. You can edit email designs.
           </Notice>
         )}
         <div className="email-connection-list">
@@ -323,14 +324,10 @@ export function EmailSettings() {
           <select
             value={template}
             disabled={busy}
-            onChange={(e) => {
-              if (
-                !dirty ||
-                window.confirm(
-                  "Discard the unsaved changes to this email design?",
-                )
-              )
-                setTemplate(e.target.value as EmailTemplateKey);
+            onChange={async (e) => {
+              const next = e.target.value as EmailTemplateKey;
+              if (!dirty || (await confirmDiscard("Switch without saving?")))
+                setTemplate(next);
             }}
           >
             {data.templates.map((t) => (
@@ -359,35 +356,21 @@ export function EmailSettings() {
         />
       )}
       {deletion && (
-        <Dialog
+        <ConfirmDialog
           title="Delete this email account?"
-          onClose={() => setDeletion(undefined)}
-          canClose={() => !busy}
-        >
-          <p>
-            {deletion.name} and its saved password or key are removed. Your
-            email designs and past notifications are kept.
-          </p>
-          <div className="email-actions">
-            <button
-              className="button button-outline"
-              disabled={busy}
-              onClick={() => setDeletion(undefined)}
-            >
-              Cancel
-            </button>
-            <button
-              className="button button-accent"
-              disabled={busy}
-              onClick={async () => {
-                if (await act("deleteConnection", actionValues(deletion)))
-                  setDeletion(undefined);
-              }}
-            >
-              Delete email account
-            </button>
-          </div>
-        </Dialog>
+          item={deletion.name}
+          line="Its saved password or key is removed. Your email designs are kept."
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
+          tone="danger"
+          busy={busy}
+          problem={error}
+          onCancel={() => setDeletion(undefined)}
+          onConfirm={async () => {
+            if (await act("deleteConnection", actionValues(deletion)))
+              setDeletion(undefined);
+          }}
+        />
       )}
     </div>
   );

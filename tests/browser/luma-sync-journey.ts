@@ -20,25 +20,10 @@ export async function lumaSyncJourney(manager: Page, visitor: Page) {
     .getByRole("button", { name: "Review API event link", exact: true })
     .click();
   const dialog = manager.getByRole("dialog", {
-    name: "Review Luma API event action",
-    exact: true,
+    name: /^(Link this Luma event|Bring in guests from Luma|(Stop|Allow) guest updates from Luma)\?$/,
   });
   async function confirm() {
-    await expect(
-      dialog.getByRole("button", {
-        name: "Confirm event API action",
-        exact: true,
-      }),
-    ).toBeDisabled();
-    await dialog
-      .getByRole("checkbox", {
-        name: "I confirm this event's API action.",
-        exact: true,
-      })
-      .check();
-    await dialog
-      .getByRole("button", { name: "Confirm event API action", exact: true })
-      .click();
+    await dialog.locator(".dialog-actions > .button").last().click();
     await expect(dialog).toHaveCount(0);
   }
   await confirm();
@@ -84,18 +69,14 @@ export async function lumaSyncJourney(manager: Page, visitor: Page) {
     });
   }
   await queue
-    .getByRole("button", { name: "Review cancelling request", exact: true })
+    .getByRole("button", { name: "Cancel request", exact: true })
     .click();
   const cancel = manager.getByRole("dialog", {
-    name: "Cancel queued reconciliation",
+    name: "Cancel this request?",
     exact: true,
   });
-  await expect(
-    cancel.getByRole("button", { name: "Confirm cancellation", exact: true }),
-  ).toBeDisabled();
-  await cancel.getByRole("checkbox").check();
   await cancel
-    .getByRole("button", { name: "Confirm cancellation", exact: true })
+    .getByRole("button", { name: "Cancel request", exact: true })
     .click();
   await expect(cancel).toHaveCount(0);
   await expect(queue.getByText("Cancelled", { exact: true })).toBeVisible();

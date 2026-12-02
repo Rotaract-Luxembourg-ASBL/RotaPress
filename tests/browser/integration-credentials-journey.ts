@@ -163,7 +163,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     .click();
   await owner
     .getByRole("dialog", { name: "Turn on AI assistants?", exact: true })
-    .getByRole("button", { name: "Turn on AI assistants", exact: true })
+    .getByRole("button", { name: "Turn on", exact: true })
     .click();
   await expect(
     owner.getByRole("button", { name: "Turn off AI assistants", exact: true }),

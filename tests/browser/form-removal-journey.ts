@@ -31,19 +31,19 @@ export async function formRemovalJourney(
   await row.getByLabel(`Actions for ${title}`, { exact: true }).click();
   await row.getByRole("button", { name: "Archive form", exact: true }).click();
   const removal = manager.getByRole("dialog", {
-    name: "Archive form",
+    name: "Archive this form?",
     exact: true,
   });
-  await expect(removal.getByText(/does not permanently delete/)).toBeVisible();
-  await removal.getByRole("button", { name: "Keep form", exact: true }).click();
+  await expect(
+    removal.getByText(/Everything is kept under Archived/),
+  ).toBeVisible();
+  await removal.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await visitor.request.get(`/api/forms/${formId}`)).status()).toBe(
     200,
   );
   await row.getByRole("button", { name: "Archive form", exact: true }).click();
   await removal.screenshot({ path: ".local/form-removal-review.png" });
-  await removal
-    .getByRole("button", { name: "Archive form", exact: true })
-    .click();
+  await removal.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(removal).toHaveCount(0);
   await expect(row).toHaveCount(0);
   expect((await visitor.request.get(`/api/forms/${formId}`)).status()).toBe(
@@ -56,11 +56,11 @@ export async function formRemovalJourney(
   await row.getByLabel(`Actions for ${title}`, { exact: true }).click();
   await row.getByRole("button", { name: "Restore form", exact: true }).click();
   const restoration = manager.getByRole("dialog", {
-    name: "Restore form",
+    name: "Restore this form?",
     exact: true,
   });
   await restoration
-    .getByRole("button", { name: "Restore form", exact: true })
+    .getByRole("button", { name: "Restore", exact: true })
     .click();
   await expect(restoration).toHaveCount(0);
   await expect(row).toHaveCount(0);

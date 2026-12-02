@@ -8,7 +8,7 @@ import {
 } from "@/core/features/feature_catalogue";
 import { request, errorMessage, useResource } from "@/ui/api";
 import { StatusBadge } from "@/ui/collection";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Icon, type IconName } from "@/ui/icon";
 import { Loading, Notice } from "@/ui/primitives";
 
@@ -29,10 +29,31 @@ function FeatureRow({
   const feature = featureCatalogue[state.key];
   const titleId = useId();
   const [review, setReview] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const action = `Turn ${state.enabled ? "off" : "on"} ${feature.name}`;
+  async function apply() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await request("/api/admin/integrations/features", {
+        method: "POST",
+        body: JSON.stringify({
+          key: state.key,
+          enabled: !state.enabled,
+          expectedVersion: state.version,
+          confirmed: true,
+        }),
+      });
+      setReview(false);
+      refresh();
+      window.dispatchEvent(new Event("club-features-updated"));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <article className="feature-row" aria-labelledby={titleId}>
       <span className="settings-link-icon" aria-hidden="true">
@@ -64,7 +85,6 @@ function FeatureRow({
           aria-label={action}
           onClick={() => {
             setReview(true);
-            setConfirmed(false);
             setError(undefined);
           }}
         >
@@ -72,23 +92,19 @@ function FeatureRow({
         </button>
       </div>
       {review && (
-        <Dialog
+        <ConfirmDialog
           title={`${action}?`}
-          onClose={() => setReview(false)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              {state.enabled ? feature.disableImpact : feature.enableImpact}
-            </p>
-            <p>
-              This applies to the whole club. Your content, permissions and
-              settings are kept. Notifications and scheduled event work that
-              were waiting are not sent later; review them after turning the
-              feature on again.
-            </p>
-            {error && (
-              <Notice>
+          line={
+            state.enabled
+              ? `${feature.name} pauses for the whole club. Everything saved is kept.`
+              : `${feature.name} comes back for the whole club with what was saved.`
+          }
+          confirmLabel={state.enabled ? "Turn off" : "Turn on"}
+          busyLabel="Saving…"
+          busy={busy}
+          problem={
+            error && (
+              <>
                 {error}{" "}
                 <button
                   className="inline-button"
@@ -100,47 +116,19 @@ function FeatureRow({
                 >
                   Reload features
                 </button>
-              </Notice>
-            )}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              I understand this changes {feature.name} for the whole club.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={async () => {
-                setBusy(true);
-                setError(undefined);
-                try {
-                  await request("/api/admin/integrations/features", {
-                    method: "POST",
-                    body: JSON.stringify({
-                      key: state.key,
-                      enabled: !state.enabled,
-                      expectedVersion: state.version,
-                      confirmed: true,
-                    }),
-                  });
-                  setReview(false);
-                  refresh();
-                  window.dispatchEvent(new Event("club-features-updated"));
-                } catch (cause) {
-                  setError(errorMessage(cause));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Saving…" : action}
-            </button>
-          </div>
-        </Dialog>
+              </>
+            )
+          }
+          onCancel={() => setReview(false)}
+          onConfirm={() => void apply()}
+        >
+          <details className="dialog-details">
+            <summary>Details</summary>
+            <p>
+              {state.enabled ? feature.disableImpact : feature.enableImpact}
+            </p>
+          </details>
+        </ConfirmDialog>
       )}
     </article>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
@@ -108,9 +109,10 @@ export function ScopedEmailTemplates({
           <select
             value={selected}
             disabled={busy}
-            onChange={(e) => {
-              if (!dirty || window.confirm("Discard unsaved email changes?")) {
-                setSelected(e.target.value as EmailTemplateKey);
+            onChange={async (e) => {
+              const next = e.target.value as EmailTemplateKey;
+              if (!dirty || (await confirmDiscard("Switch without saving?"))) {
+                setSelected(next);
                 setCustomizing(false);
               }
             }}
@@ -140,12 +142,14 @@ export function ScopedEmailTemplates({
           <button
             className="button button-outline"
             disabled={busy || data.readOnly}
-            onClick={() => {
+            onClick={async () => {
               if (
                 !dirty ||
-                window.confirm(
-                  "Discard unsaved changes and use the shared template?",
-                )
+                (await confirmDiscard(
+                  "Use the shared template?",
+                  "Your unsaved changes are lost.",
+                  "Use shared template",
+                ))
               )
                 void change("useDefault", {
                   key: row.key,

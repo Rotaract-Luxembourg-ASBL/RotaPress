@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import type { EventDraft, EventTeam } from "../event_schemas";
@@ -173,38 +173,27 @@ export function EventTeamPanel({
         </>
       )}
       {review && (
-        <Dialog
-          title="Review event editor access"
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              {review.operation === "grant" ? "Grant" : "Remove"}{" "}
-              <strong>{review.name}</strong>'s {review.role} access to{" "}
-              <strong>{event.title}</strong>.
-            </p>
-            <p>
-              {review.operation === "grant"
-                ? review.role === "registration-manager"
-                  ? "This permits private form response review, export and registration cancellation for this event only. It does not permit website editing, publication or changing registration settings."
-                  : "This permits editing only this event's private draft details. It does not grant team management, archival, global website editing or access to other events."
-                : "This assignment stops permitting access immediately. Independent club permissions, if any, continue to apply."}
-            </p>
-            <p className="small muted">
-              Recent sign-in is required. Event details and feature settings
-              stay unchanged.
-            </p>
-            {error && <Notice>{error}</Notice>}
-            <button
-              className="button button-accent"
-              disabled={busy}
-              onClick={() => void confirm()}
-            >
-              Confirm event editor access
-            </button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={
+            review.operation === "grant"
+              ? "Give access to this event?"
+              : "Remove access to this event?"
+          }
+          item={review.name}
+          detail={`${review.role === "registration-manager" ? "Registration manager" : "Event editor"} · ${event.title}`}
+          line={
+            review.operation === "grant"
+              ? review.role === "registration-manager"
+                ? "They can read responses, export them and cancel registrations for this event only."
+                : "They can edit this event’s draft only. Publishing and other events stay closed to them."
+              : "It stops straight away. Any access they have through the club stays."
+          }
+          confirmLabel={review.operation === "grant" ? "Give access" : "Remove access"}
+          busy={busy}
+          problem={error || undefined}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void confirm()}
+        />
       )}
     </section>
   );

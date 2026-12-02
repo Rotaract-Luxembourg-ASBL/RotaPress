@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, mayDiscard } from "@/ui/confirm";
 
 import { useState } from "react";
 import type { AlbumData, AlbumDetail } from "@/features/media/album_schemas";
@@ -45,16 +46,21 @@ export function MediaAlbumEditor({
     if (busy) return;
     if (
       action === "delete" &&
-      !window.confirm(
-        "Delete this album permanently? The photographs remain in your media library.",
-      )
+      !(await confirmDialog({
+        title: "Delete this album for good?",
+        line: "The photos stay in your media library.",
+        confirmLabel: "Delete permanently",
+        tone: "danger",
+      }))
     )
       return;
     if (
       action === "unpublish" &&
-      !window.confirm(
-        "Unpublish this album? Albums still linked from published content cannot be unpublished.",
-      )
+      !(await confirmDialog({
+        title: "Unpublish this album?",
+        line: "An album still used on a published page cannot be unpublished.",
+        confirmLabel: "Unpublish",
+      }))
     )
       return;
     setBusy(true);
@@ -116,9 +122,8 @@ export function MediaAlbumEditor({
     <MediaAttachmentDialog
       title={detail ? "Edit photo album" : "Create photo album"}
       onClose={onClose}
-      canClose={() =>
-        !busy &&
-        (!dirty || window.confirm("Discard your unsaved album changes?"))
+      canClose={(retry) =>
+        !busy && mayDiscard(dirty, "Close without saving?", retry)
       }
       busy={busy}
     >

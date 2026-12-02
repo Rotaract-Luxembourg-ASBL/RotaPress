@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import { useId, useState, type FormEvent } from "react";
 import { Dialog } from "./dialog";
@@ -44,7 +45,9 @@ export function MediaBulkEditor({
     <Dialog
       title="Edit selected files"
       onClose={onClose}
-      canClose={() => !busy && canDiscard(dirty)}
+      canClose={async () =>
+        !busy && (!dirty || (await confirmDiscard("Close without saving?")))
+      }
     >
       <form
         className="form-stack media-bulk-editor"

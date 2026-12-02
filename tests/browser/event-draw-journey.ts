@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { DrawWorkspace } from "../../src/features/events/draw_schemas";
 import { typeDuringHeldRefresh } from "./held-refresh";
+import { answerConfirm } from "./app-confirm";
 
 /** B01 extends the existing real staff session and reviewed synthetic purchase entries. */
 export async function eventDrawJourney(
@@ -58,10 +59,10 @@ export async function eventDrawJourney(
       { exact: true },
     ),
   ).toBeVisible();
-  manager.once("dialog", (dialog) => dialog.accept());
   await prize
     .getByRole("button", { name: "Publish prize", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Prize published.", { exact: true }),
   ).toBeVisible();
@@ -235,10 +236,10 @@ export async function eventDrawJourney(
       exact: true,
     }),
   ).toHaveCount(0);
-  manager.once("dialog", (dialog) => dialog.accept());
   await manager
     .getByRole("button", { name: "Publish changes", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page.", {
       exact: true,
@@ -284,9 +285,7 @@ export async function eventDrawJourney(
     ),
   ).toBe(true);
   await panel.screenshot({ path: ".local/event-draw-result-phone.png" });
-  await panel
-    .getByLabel("Draw actions", { exact: true })
-    .click();
+  await panel.getByLabel("Draw actions", { exact: true }).click();
   await panel
     .getByRole("button", { name: "Withdraw public winners", exact: true })
     .click();

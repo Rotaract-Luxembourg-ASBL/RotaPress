@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/ui/dialog";
 import { TimeZonePicker } from "@/ui/time-zone-picker";
@@ -85,8 +86,8 @@ export function ScheduleDialog({
       setBusy(false);
     }
   }
-  function canClose() {
-    return !busy && (!dirty || confirm("Discard this unsaved activity?"));
+  async function canClose() {
+    return !busy && (!dirty || (await confirmDiscard("Close without saving?")));
   }
   return (
     <Dialog
@@ -401,8 +402,8 @@ export function ScheduleDialog({
               type="button"
               className="button button-outline"
               disabled={busy}
-              onClick={() => {
-                if (canClose()) onClose();
+              onClick={async () => {
+                if (await canClose()) onClose();
               }}
             >
               Cancel

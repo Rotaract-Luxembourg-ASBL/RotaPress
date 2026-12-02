@@ -15,7 +15,7 @@ import {
   StatusBadge,
 } from "@/ui/collection";
 import { ActionsMenu } from "@/ui/actions-menu";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { ConnectionEditor } from "./connection-editor";
 import {
   oauthEndpoint,
@@ -247,65 +247,56 @@ export function ExistingConnections({ onCreate }: { onCreate: () => void }) {
         />
       )}
       {change && (
-        <Dialog
-          title={`${change.action === "revoke" ? "Revoke access for" : "Remove"} ${change.client.name ?? "OAuth connection"}?`}
-          onClose={() => setChange(undefined)}
-          canClose={() => !busy}
-        >
-          <p>
-            {change.action === "revoke"
-              ? "This stops the assistant's current access and clears its saved consent. Its client ID, secret and callback stay the same. Reconnect from your AI app and review access again. Your club content is kept."
-              : "This stops the assistant's access and permanently removes its registration. Its client ID and secret will no longer work. To connect again, create a new OAuth connection and update the details in your AI app. Your club content is kept."}
-          </p>
-          {problem && (
-            <Notice>
-              {problem}
-              {problemStatus === 401 && (
-                <Link
-                  href="/sign-in?reauth=1&next=%2Fadmin%2Fintegrations%2Fmcp"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Sign in again in a new tab, then retry
-                </Link>
-              )}
-              {problemStatus === 409 && (
-                <button
-                  className="button button-outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setChange(undefined);
-                    refresh();
-                  }}
-                >
-                  Reload connections
-                </button>
-              )}
-            </Notice>
-          )}
-          <div className="actions">
-            <button
-              className="button button-outline"
-              disabled={busy}
-              onClick={() => setChange(undefined)}
-            >
-              Keep connection
-            </button>
-            <button
-              className="button button-danger"
-              disabled={busy}
-              onClick={() => void applyChange()}
-            >
-              {busy
-                ? change.action === "revoke"
-                  ? "Revoking…"
-                  : "Removing…"
-                : change.action === "revoke"
-                  ? "Revoke access"
-                  : "Remove connection"}
-            </button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={
+            change.action === "revoke"
+              ? "Stop this assistant’s access?"
+              : "Remove this connection?"
+          }
+          item={change.client.name ?? "Connection"}
+          line={
+            change.action === "revoke"
+              ? "It has to connect and be approved again. Your club content is kept."
+              : "Its connection details stop working for good. Your club content is kept."
+          }
+          confirmLabel={
+            change.action === "revoke" ? "Revoke access" : "Remove connection"
+          }
+          cancelLabel="Keep connection"
+          busyLabel={change.action === "revoke" ? "Revoking…" : "Removing…"}
+          tone="danger"
+          busy={busy}
+          problem={
+            problem && (
+              <>
+                {problem}{" "}
+                {problemStatus === 401 && (
+                  <Link
+                    href="/sign-in?reauth=1&next=%2Fadmin%2Fintegrations%2Fmcp"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Sign in again in a new tab, then retry
+                  </Link>
+                )}
+                {problemStatus === 409 && (
+                  <button
+                    className="inline-button"
+                    disabled={busy}
+                    onClick={() => {
+                      setChange(undefined);
+                      refresh();
+                    }}
+                  >
+                    Reload connections
+                  </button>
+                )}
+              </>
+            )
+          }
+          onCancel={() => setChange(undefined)}
+          onConfirm={() => void applyChange()}
+        />
       )}
     </section>
   );

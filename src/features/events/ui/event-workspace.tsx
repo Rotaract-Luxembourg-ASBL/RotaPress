@@ -1,4 +1,5 @@
 "use client";
+import { mayDiscard } from "@/ui/confirm";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
@@ -216,11 +217,7 @@ function DraftForm({
     setActiveSection(key);
     const next = new URL(window.location.href);
     next.searchParams.set("tab", key);
-    window.history.replaceState(
-      null,
-      "",
-      `${next.pathname}${next.search}`,
-    );
+    window.history.replaceState(null, "", `${next.pathname}${next.search}`);
     requestAnimationFrame(() => {
       document.querySelector(".event-studio-content")?.scrollTo({ top: 0 });
       document
@@ -298,14 +295,8 @@ function DraftForm({
           </span>
         </>
       }
-      onBack={() =>
-        (!dirty && !contentDirty) ||
-        window.confirm("Leave this event and discard unsaved changes?")
-      }
-      onBeforeNavigate={() =>
-        (!dirty && !contentDirty) ||
-        window.confirm("Leave this event and discard unsaved content changes?")
-      }
+      onBack={() => mayDiscard(dirty || contentDirty)}
+      onBeforeNavigate={() => mayDiscard(dirty || contentDirty)}
       actions={
         <>
           {canEdit && activeSection === "details" ? (

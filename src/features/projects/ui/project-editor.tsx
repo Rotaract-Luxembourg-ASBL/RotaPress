@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { useCurrentUser } from "@/ui/admin-shell";
 import { ActionsMenu } from "@/ui/actions-menu";
 import { ApiError, errorMessage, request, useResource } from "@/ui/api";
 import { StatusBadge } from "@/ui/collection";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
 import { Loading, Notice, PageHeading } from "@/ui/primitives";
 import { useCollectionReturn } from "@/ui/collection-return";
@@ -118,10 +119,7 @@ function Editor({
         event.altKey
       )
         return;
-      if (
-        busy ||
-        !window.confirm("Leave this project and discard unsaved changes?")
-      ) {
+      if (busy || !mayDiscard(true)) {
         event.preventDefault();
         event.stopPropagation();
       } else {
@@ -202,9 +200,11 @@ function Editor({
   async function reload() {
     if (
       dirty &&
-      !window.confirm(
-        "Replace your unsaved changes with the latest saved project?",
-      )
+      !(await confirmDiscard(
+        "Reload and lose your changes?",
+        "What you entered is replaced by the saved version.",
+        "Reload",
+      ))
     )
       return;
     setBusy(true);
@@ -439,77 +439,49 @@ function Editor({
         </section>
       )}
       {review && (
-        <Dialog
+        <ConfirmDialog
           title={
             review === "publish"
-              ? "Publish project"
+              ? "Publish this project?"
               : review === "unpublish"
-                ? "Unpublish project"
-                : "Archive project"
+                ? "Unpublish this project?"
+                : "Archive this project?"
           }
-          onClose={() => setReview(null)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              {review === "publish"
-                ? `Publish “${saved.draft.title}”? The saved story will appear on your Projects page and in website blocks that include it.`
-                : review === "unpublish"
-                  ? `Unpublish “${saved.draft.title}”? It will disappear from your public Projects page and project blocks. Your saved draft is kept and can be published again.`
-                  : `Archive “${saved.draft.title}”? It will be removed from the public website and active project list. Its content is kept, and restoring it creates a private draft.`}
-            </p>
-            {review === "publish" && (
+          item={saved.draft.title}
+          line={
+            review === "publish"
+              ? "It shows on your Projects page and in project blocks."
+              : review === "unpublish"
+                ? "It leaves your website. The draft is kept."
+                : "It leaves your website and the project list. You can restore it as a draft."
+          }
+          confirmLabel={
+            review === "publish"
+              ? "Publish"
+              : review === "unpublish"
+                ? "Unpublish"
+                : "Archive"
+          }
+          busy={busy}
+          disabled={review === "publish" && !saved.draft.summary.trim()}
+          problem={
+            error ? (
               <>
-                <p className="field-help">
-                  Only this saved project is published. A cover image must
-                  already be public in Media.
-                </p>
-                {!saved.draft.summary.trim() && (
-                  <Notice>
-                    Add a short summary before publishing. Return to Edit story,
-                    enter the summary and save your draft.
-                  </Notice>
+                {error}
+                {stale && " Close this to load the latest saved project."}{" "}
+                {review === "publish" && canManageMedia && (
+                  <Link href="/admin/media" target="_blank">
+                    Check the image in Media
+                  </Link>
                 )}
               </>
-            )}
-            {error && (
-              <Notice>
-                {error}
-                {stale &&
-                  " Close this review to load the latest saved project."}
-              </Notice>
-            )}
-            {error && review === "publish" && canManageMedia && (
-              <Link href="/admin/media" target="_blank" className="text-link">
-                Review image visibility in Media <Icon name="external" />
-              </Link>
-            )}
-            <div className="cms-actions">
-              <button
-                className="button button-accent"
-                disabled={
-                  busy || (review === "publish" && !saved.draft.summary.trim())
-                }
-                onClick={() => void operate(review)}
-              >
-                {busy
-                  ? "Working…"
-                  : review === "publish"
-                    ? "Confirm publication"
-                    : review === "unpublish"
-                      ? "Confirm unpublication"
-                      : "Confirm archive"}
-              </button>
-              <button
-                className="button button-outline"
-                disabled={busy}
-                onClick={() => setReview(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Dialog>
+            ) : review === "publish" && !saved.draft.summary.trim() ? (
+              "Add a short summary in Edit story and save before publishing."
+            ) : undefined
+          }
+          onCancel={() => setReview(null)}
+          onConfirm={() => void operate(review)}
+        />
       )}
     </div>
   );

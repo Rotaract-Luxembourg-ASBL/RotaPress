@@ -5,6 +5,7 @@ import {
   publishWebsite,
   saveWebsiteSettings,
 } from "./website-workspace-journey";
+import { answerConfirm } from "./app-confirm";
 
 /** Shared branding extends B02 after its complete-template setup. */
 export async function brandingJourney(
@@ -318,11 +319,13 @@ export async function brandingJourney(
   };
   memberPortal.on("dialog", acceptLeave);
   await nativeLink.click();
+  expect(await answerConfirm(memberPortal)).toBe("Leave without saving?");
   await expect(memberPortal).toHaveURL(
     new URL(destination!, memberPortal.url()).href,
   );
   memberPortal.off("dialog", acceptLeave);
-  expect(leaveDialogs).toEqual(["confirm"]);
+  // The agreement covers the navigation itself: no browser warning follows.
+  expect(leaveDialogs).toEqual([]);
   await memberPortal.goto("/membership?tab=profile");
   await expect(
     memberPortal.getByLabel("Display name", { exact: true }),

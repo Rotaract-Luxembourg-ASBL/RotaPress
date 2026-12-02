@@ -50,31 +50,14 @@ export async function lumaConnectionJourney(
   ).toBeVisible();
   await panel.getByLabel("Calendar API key", { exact: true }).fill(key);
   await panel
-    .getByRole("button", { name: "Review saving API key", exact: true })
+    .getByRole("button", { name: "Save key", exact: true })
     .click();
-  async function confirm(title: string) {
+  async function confirm(title: string, action: string) {
     const dialog = owner.getByRole("dialog", { name: title, exact: true });
-    await expect(
-      dialog.getByRole("button", {
-        name: "Confirm API connection action",
-        exact: true,
-      }),
-    ).toBeDisabled();
-    await dialog
-      .getByRole("checkbox", {
-        name: "I confirm this API connection action.",
-        exact: true,
-      })
-      .check();
-    await dialog
-      .getByRole("button", {
-        name: "Confirm API connection action",
-        exact: true,
-      })
-      .click();
+    await dialog.getByRole("button", { name: action, exact: true }).click();
     await expect(dialog).toHaveCount(0);
   }
-  await confirm("Review API key storage");
+  await confirm("Save this Luma key?", "Save key");
   await expect(
     panel.getByText("Saved · not checked", { exact: true }),
   ).toBeVisible();
@@ -100,9 +83,9 @@ export async function lumaConnectionJourney(
     ).status(),
   ).toBe(403);
   await panel
-    .getByRole("button", { name: "Review connection check", exact: true })
+    .getByRole("button", { name: "Check connection", exact: true })
     .click();
-  await confirm("Review API connection check");
+  await confirm("Check the connection to Luma?", "Check now");
   await expect(
     panel.getByText("Calendar access checked", { exact: true }),
   ).toBeVisible();
@@ -159,9 +142,9 @@ export async function lumaConnectionJourney(
     .getByLabel("Replacement API key", { exact: true })
     .fill(secondKey);
   await panel
-    .getByRole("button", { name: "Review key replacement", exact: true })
+    .getByRole("button", { name: "Replace key", exact: true })
     .click();
-  await confirm("Review API key storage");
+  await confirm("Replace the Luma key?", "Save key");
   await expect(
     panel.getByText("Saved · not checked", { exact: true }),
   ).toBeVisible();
@@ -169,10 +152,10 @@ export async function lumaConnectionJourney(
     panel.getByText("cal-synthetic-browser", { exact: true }),
   ).toBeVisible();
   await panel
-    .getByRole("button", { name: "Review disconnect", exact: true })
+    .getByRole("button", { name: "Remove key", exact: true })
     .click();
   const disconnect = owner.getByRole("dialog", {
-    name: "Review API disconnect",
+    name: "Remove the Luma key?",
     exact: true,
   });
   for (const [device, width] of [
@@ -184,12 +167,12 @@ export async function lumaConnectionJourney(
       path: `.local/luma-disconnect-${device}.png`,
     });
   }
-  await confirm("Review API disconnect");
+  await confirm("Remove the Luma key?", "Remove key");
   await expect(
     panel.getByText("No API key saved", { exact: true }),
   ).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Review connection check", exact: true }),
+    panel.getByRole("button", { name: "Check connection", exact: true }),
   ).toBeDisabled();
   const disconnected = await owner.request.get(endpoint);
   const body = await disconnected.text();

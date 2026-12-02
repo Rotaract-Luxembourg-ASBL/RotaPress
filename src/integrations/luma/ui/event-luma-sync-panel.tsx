@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { request, errorMessage } from "@/ui/api";
 import { useRequestResource } from "@/ui/request-resource";
 import { CollectionPagination } from "@/ui/collection-pagination";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Loading, Notice } from "@/ui/primitives";
 import type { LumaSyncDto } from "../sync_schemas";
 import { ReconciliationJobs } from "./reconciliation-jobs";
@@ -73,8 +73,7 @@ function SourceLumaSyncPanel({
     sourceLabel: string;
     sourceUrl: string;
   }>();
-  const [confirmed, setConfirmed] = useState(false),
-    [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const activeJob = data?.jobs?.some(
     (job) => job.status === "pending" || job.status === "processing",
@@ -97,8 +96,32 @@ function SourceLumaSyncPanel({
       sourceLabel: selectedSource.label,
       sourceUrl: selectedSource.url,
     });
-    setConfirmed(false);
     setProblem(undefined);
+  }
+  async function apply(current: NonNullable<typeof review>, enabled: boolean) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await request(`${endpoint}/${current.action}`, {
+        method: "POST",
+        body: JSON.stringify({
+          expectedVersion: current.version,
+          sourceId: current.sourceId,
+          confirmed: true,
+          ...(current.action === "link"
+            ? { providerEventId: providerId }
+            : current.action === "configure"
+              ? { enabled: !enabled }
+              : { requestId: current.requestId }),
+        }),
+      });
+      setReview(undefined);
+      refresh();
+    } catch (cause) {
+      setProblem(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
   }
   const panel = (
     <section
@@ -327,40 +350,40 @@ function SourceLumaSyncPanel({
         </div>
       )}
       {data && review && (
-        <Dialog
-          title="Review Luma API event action"
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              Booking source: <strong>{review.sourceLabel}</strong>
-            </p>
-            <p className="break-words">{review.sourceUrl}</p>
-            <p>
-              {review.action === "link"
-                ? `Link ${providerId} and enable deliberate guest reconciliation for this booking source. RotaPress checks management access, calendar and the selected source URL. This identity cannot be silently replaced later.`
-                : review.action === "configure"
-                  ? `${data.enabled ? "Disable" : "Enable"} reconciliation for this booking source. Its existing provider records and published checkout links are retained. Enabling does not start an import.`
-                  : "Queue one reconciliation of this booking source's provider guest pages. Its private projection updates only after all pages succeed. Local content, registrations and other booking sources remain unchanged."}
-            </p>
-            <p>
-              {data.mode === "fixture"
-                ? "This installation uses a synthetic loopback provider."
-                : "This action uses the club's checked server-side API connection."}
-            </p>
-            {review.action === "reconcile" && (
-              <p>
-                Up to 1,000 guests across 20 pages, with at most three attempts.
-                Temporary failures retry after a minute. The request survives a
-                local worker restart and requires your current login and event
-                access. Changing event, registration or connection settings
-                cancels the reviewed request. You can cancel it before
-                completion.
-              </p>
-            )}
-            {problem && (
-              <Notice>
+        <ConfirmDialog
+          title={
+            review.action === "link"
+              ? "Link this Luma event?"
+              : review.action === "configure"
+                ? data.enabled
+                  ? "Stop guest updates from Luma?"
+                  : "Allow guest updates from Luma?"
+                : "Bring in guests from Luma?"
+          }
+          item={review.sourceLabel}
+          detail={review.sourceUrl}
+          line={
+            review.action === "link"
+              ? "RotaPress checks that you manage it in Luma. It cannot be swapped for another event later."
+              : review.action === "configure"
+                ? data.enabled
+                  ? "Guests already brought in and your checkout links are kept."
+                  : "Nothing is brought in until you ask for it."
+                : "Up to 1,000 guests are read from Luma. Your own registrations are not changed."
+          }
+          confirmLabel={
+            review.action === "link"
+              ? "Link event"
+              : review.action === "configure"
+                ? data.enabled
+                  ? "Turn off"
+                  : "Turn on"
+                : "Bring in guests"
+          }
+          busy={busy}
+          problem={
+            problem && (
+              <>
                 {problem}{" "}
                 <button
                   className="inline-button"
@@ -371,50 +394,25 @@ function SourceLumaSyncPanel({
                 >
                   Reload current state
                 </button>
-              </Notice>
-            )}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I confirm this event's API action.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={async () => {
-                setBusy(true);
-                setProblem(undefined);
-                try {
-                  await request(`${endpoint}/${review.action}`, {
-                    method: "POST",
-                    body: JSON.stringify({
-                      expectedVersion: review.version,
-                      sourceId: review.sourceId,
-                      confirmed: true,
-                      ...(review.action === "link"
-                        ? { providerEventId: providerId }
-                        : review.action === "configure"
-                          ? { enabled: !data.enabled }
-                          : { requestId: review.requestId }),
-                    }),
-                  });
-                  setReview(undefined);
-                  refresh();
-                } catch (cause) {
-                  setProblem(errorMessage(cause));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Working…" : "Confirm event API action"}
-            </button>
-          </div>
-        </Dialog>
+              </>
+            )
+          }
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void apply(review, data.enabled)}
+        >
+          {review.action === "reconcile" && (
+            <details className="dialog-details">
+              <summary>Details</summary>
+              <p>
+                It runs in the background and tries again for a short while if
+                Luma is busy. You can cancel it before it finishes. Changing
+                the event, registration or Luma settings cancels it.
+                {data.mode === "fixture" &&
+                  " This installation uses a local test server, not Luma."}
+              </p>
+            </details>
+          )}
+        </ConfirmDialog>
       )}
     </section>
   );

@@ -2,7 +2,7 @@
 import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import { useEffect, useState } from "react";
 import { request, useResource, errorMessage } from "@/ui/api";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Notice, Loading } from "@/ui/primitives";
 import {
   connectionStateLabels,
@@ -14,7 +14,6 @@ export function LumaConnectionPanel() {
   const { data, error, refresh } = useResource<LumaConnectionDto>(endpoint);
   const [apiKey, setApiKey] = useState("");
   const [review, setReview] = useState<"save" | "check" | "disconnect">();
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [receipt, setReceipt] = useState<string>();
@@ -25,9 +24,46 @@ export function LumaConnectionPanel() {
   }, [refresh]);
   function open(operation: NonNullable<typeof review>) {
     setReview(operation);
-    setConfirmed(false);
     setProblem(undefined);
     setReceipt(undefined);
+  }
+  async function apply(
+    current: LumaConnectionDto,
+    operation: NonNullable<typeof review>,
+  ) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      const result = await request<LumaConnectionDto>(endpoint, {
+        method: "POST",
+        body: JSON.stringify({
+          operation,
+          values: {
+            expectedVersion: current.version,
+            confirmed: true,
+            ...(operation === "save" ? { apiKey } : {}),
+          },
+        }),
+      });
+      if (operation === "save" || operation === "disconnect") setApiKey("");
+      setReceipt(
+        operation === "save"
+          ? "API key saved securely. No provider request was made."
+          : operation === "disconnect"
+            ? "API key removed. Published registration links are unchanged."
+            : result.state === "verified"
+              ? result.mode === "fixture"
+                ? "Synthetic connection check passed."
+                : "Calendar access checked."
+              : undefined,
+      );
+      setReview(undefined);
+      refresh();
+    } catch (cause) {
+      setProblem(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <section
@@ -127,9 +163,7 @@ export function LumaConnectionPanel() {
               }
               onClick={() => open("save")}
             >
-              {data.hasCredential
-                ? "Review key replacement"
-                : "Review saving API key"}
+              {data.hasCredential ? "Replace key" : "Save key"}
             </button>
             <button
               className="button button-outline"
@@ -141,7 +175,7 @@ export function LumaConnectionPanel() {
               }
               onClick={() => open("check")}
             >
-              Review connection check
+              Check connection
             </button>
             {data.hasCredential && (
               <button
@@ -149,7 +183,7 @@ export function LumaConnectionPanel() {
                 disabled={busy}
                 onClick={() => open("disconnect")}
               >
-                Review disconnect
+                Remove key
               </button>
             )}
           </div>
@@ -159,35 +193,37 @@ export function LumaConnectionPanel() {
             </p>
           )}
           {review && (
-            <Dialog
+            <ConfirmDialog
               title={
                 review === "save"
-                  ? "Review API key storage"
+                  ? data.hasCredential
+                    ? "Replace the Luma key?"
+                    : "Save this Luma key?"
                   : review === "check"
-                    ? "Review API connection check"
-                    : "Review API disconnect"
+                    ? "Check the connection to Luma?"
+                    : "Remove the Luma key?"
               }
-              onClose={() => setReview(undefined)}
-              canClose={() => !busy}
-            >
-              <div className="form-stack">
-                <p>
-                  {review === "save"
-                    ? "Save this key encrypted for the club. Any current key is replaced and its verification is reset. The selected calendar and published registration links are retained."
-                    : review === "disconnect"
-                      ? "Remove the stored API key immediately and invalidate any unfinished check. The calendar identity, audit history and published registration links remain. This does not revoke the key at Luma."
-                      : data.mode === "fixture"
-                        ? "Send the saved synthetic key to the local test server and verify its calendar response. No request goes to Luma."
-                        : "Send the saved key to Luma to check calendar access. This read-only request does not import guests or change provider events."}
-                </p>
-                {review === "check" && (
-                  <p>
-                    Checks are limited to one per minute. A result applies only
-                    to the current saved key.
-                  </p>
-                )}
-                {problem && (
-                  <Notice>
+              line={
+                review === "save"
+                  ? "It is stored encrypted and checked later. Your Luma links are kept."
+                  : review === "disconnect"
+                    ? "Your Luma links stay on the website. The key itself is not cancelled at Luma."
+                    : data.mode === "fixture"
+                      ? "The key goes to the local test server only. Nothing is sent to Luma."
+                      : "RotaPress asks Luma for your calendar. No guests are imported and nothing changes there."
+              }
+              confirmLabel={
+                review === "save"
+                  ? "Save key"
+                  : review === "check"
+                    ? "Check now"
+                    : "Remove key"
+              }
+              tone={review === "disconnect" ? "danger" : "default"}
+              busy={busy}
+              problem={
+                problem && (
+                  <>
                     {problem}{" "}
                     <button
                       className="inline-button"
@@ -198,64 +234,12 @@ export function LumaConnectionPanel() {
                     >
                       Reload connection
                     </button>
-                  </Notice>
-                )}
-                <label className="forms-check">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    disabled={busy}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />
-                  I confirm this API connection action.
-                </label>
-                <button
-                  className="button button-accent"
-                  disabled={busy || !confirmed}
-                  onClick={async () => {
-                    setBusy(true);
-                    setProblem(undefined);
-                    try {
-                      const result = await request<LumaConnectionDto>(
-                        endpoint,
-                        {
-                          method: "POST",
-                          body: JSON.stringify({
-                            operation: review,
-                            values: {
-                              expectedVersion: data.version,
-                              confirmed: true,
-                              ...(review === "save" ? { apiKey } : {}),
-                            },
-                          }),
-                        },
-                      );
-                      if (review === "save" || review === "disconnect")
-                        setApiKey("");
-                      setReceipt(
-                        review === "save"
-                          ? "API key saved securely. No provider request was made."
-                          : review === "disconnect"
-                            ? "API key removed. Published registration links are unchanged."
-                            : result.state === "verified"
-                              ? result.mode === "fixture"
-                                ? "Synthetic connection check passed."
-                                : "Calendar access checked."
-                              : undefined,
-                      );
-                      setReview(undefined);
-                      refresh();
-                    } catch (cause) {
-                      setProblem(errorMessage(cause));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  {busy ? "Working…" : "Confirm API connection action"}
-                </button>
-              </div>
-            </Dialog>
+                  </>
+                )
+              }
+              onCancel={() => setReview(undefined)}
+              onConfirm={() => void apply(data, review)}
+            />
           )}
         </>
       )}
