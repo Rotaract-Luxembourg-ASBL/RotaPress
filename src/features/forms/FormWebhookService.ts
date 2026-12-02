@@ -36,21 +36,24 @@ export class FormWebhookService {
   }
 
   /**
-   * The club the caller may configure this webhook for. The club's webhook
-   * hears about every form, event forms included, so it takes the permissions
-   * for both connected apps and form settings.
+   * The club the caller may configure this webhook for. A webhook sends
+   * notices to another app, so every webhook takes the connected-apps
+   * permission: an event manager who may change an event form's settings may
+   * not see or change where its notices go. A form's webhook also takes that
+   * form's settings scope; the club's webhook hears about every form, event
+   * forms included, so it takes the club-wide form settings permission.
    */
   private async permitted(
     actor: TrustedActor,
     formId: Target,
     executor: DatabaseExecutor = this.db,
   ): Promise<string> {
+    await this.authorization.require(actor, "integrations.manage", executor);
     if (formId) {
       z.uuid().parse(formId);
       return (await this.scope.require(actor, formId, "settings", executor))
         .organizationId;
     }
-    await this.authorization.require(actor, "integrations.manage", executor);
     return (await this.authorization.require(actor, "forms.settings", executor))
       .organizationId;
   }
@@ -120,6 +123,7 @@ export class FormWebhookService {
       let organizationId: string;
       if (formId) {
         z.uuid().parse(formId);
+        await this.authorization.require(actor, "integrations.manage", tx);
         const locked = await this.scope.lock(actor, formId, "settings", tx);
         if (locked.current.archived)
           throw new DomainError(
@@ -210,6 +214,7 @@ export class FormWebhookService {
       let organizationId: string;
       if (formId) {
         z.uuid().parse(formId);
+        await this.authorization.require(actor, "integrations.manage", tx);
         organizationId = (await this.scope.lock(actor, formId, "settings", tx))
           .organizationId;
       } else {

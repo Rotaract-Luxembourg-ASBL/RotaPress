@@ -99,9 +99,11 @@ export const formManagementOperations = [
       method: "GET",
       path: "/forms/{id}/webhook",
       scope: "forms:settings",
+      // A webhook is a connected app: the connection needs that grant too.
+      requiredScopes: ["integrations:read"],
       effect: "read",
       description:
-        "Read whether the authorized form notifies another app (its webhook): the destination's site with its path masked, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: the address and signing secret are set in administration only; neither the full address, which can carry a token, nor the secret is ever returned.",
+        "Read whether the authorized form notifies another app (its webhook): the destination's site with its path masked, whether it is on, whether status changes are sent, and the outcome of the last 20 notices. Read-only: the address and signing secret are set in administration only; neither the full address, which can carry a token, nor the secret is ever returned. Needs both the form-settings and the connected-apps permission.",
       input: z.strictObject({ id: z.uuid() }),
       output: webhook,
       example: { id: exampleId },

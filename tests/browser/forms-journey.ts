@@ -332,6 +332,14 @@ export async function formsJourney({
       exact: true,
     }),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  const options = page.getByRole("region", { name: "Form settings" });
+  const keepFor = options.getByLabel("Keep responses for (days)", {
+    exact: true,
+  });
+  await keepFor.fill("45");
+  await options.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(options.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Emails", exact: true }).click();
   const emails = page.getByRole("region", { name: /^Emails for / });
   const recipient = `form-reviewer-${randomUUID()}@example.test`;
@@ -341,6 +349,16 @@ export async function formsJourney({
     .check();
   await emails.getByRole("button", { name: "Save", exact: true }).click();
   await expect(emails.getByText("Saved", { exact: true })).toBeVisible();
+  // Saving the Emails tab keeps what the Settings tab saved, on the server and
+  // on screen.
+  const stored = await page.request.get(`/api/admin/forms/${form.id}/settings`);
+  expect(await stored.json()).toMatchObject({
+    recipients: [recipient],
+    retentionDays: 45,
+    thankYou: true,
+  });
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  await expect(keepFor).toHaveValue("45");
   await page.getByRole("tab", { name: "Developer", exact: true }).click();
   await configureFormWebhook(page, form.id);
   // Publish sits with the questions; the Settings, Emails and Developer tabs
