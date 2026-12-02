@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { impactRows, type ImpactRow } from "../impact";
 import type { BlockProps } from "./block-renderers";
 
@@ -16,9 +17,19 @@ function Slot({ children }: { children: string }) {
   return <span className="cms-impact-slot">{children}</span>;
 }
 
+/** A range such as 2023/2024 wraps after its separator, not inside a number. */
+function YearText({ value }: { value: string }) {
+  return value.split(/(?<=\d[/–-])(?=\d)/u).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 function Timeline({ rows, labels, titled }: Look & { titled: boolean }) {
   // Years sit one level under the block heading, or take its place.
-  const Year = titled ? "h3" : "h2";
+  const Heading = titled ? "h3" : "h2";
   return (
     <ol className="cms-impact-timeline-list">
       {rows.map((row, index) => {
@@ -26,7 +37,9 @@ function Timeline({ rows, labels, titled }: Look & { titled: boolean }) {
         return (
           <li key={index}>
             {row.year.trim() && (
-              <Year className="cms-impact-year">{row.year}</Year>
+              <Heading className="cms-impact-year">
+                <YearText value={row.year} />
+              </Heading>
             )}
             <div className="cms-impact-body">
               {(row.figure.trim() || slot) && (
@@ -86,7 +99,7 @@ function Table({ rows, labels, headingId }: Look & { headingId?: string }) {
                   role="rowheader"
                   className="cms-impact-year-cell"
                 >
-                  {row.year}
+                  <YearText value={row.year} />
                 </th>
               ) : (
                 <td role="cell" className="cms-impact-year-cell" />

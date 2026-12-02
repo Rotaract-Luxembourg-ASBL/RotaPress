@@ -181,7 +181,7 @@
 }
 
 .cms-public .cms-impact-year-cell {
-  width: 9rem;
+  width: 10rem;
   color: var(--kit-strong, var(--club-accent));
   font-size: 1.35rem;
   font-weight: 700;
@@ -343,7 +343,7 @@
     border: 0;
   }
 
-  .cms-public .cms-impact-figure-cell {
+  .cms-public .cms-impact-table .cms-impact-figure-cell {
     display: grid;
     justify-items: end;
     text-align: right;

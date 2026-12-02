@@ -153,6 +153,12 @@ describe("C04 Impact by year block input", () => {
     );
     expect(table.match(/role="rowheader"/gu)).toHaveLength(2);
     expect(table).not.toMatch(/<th[^>]*><\/th>/u);
+    // A year range wraps after its separator rather than inside a number.
+    const range = impact({
+      items: [{ year: "2023/2024", figure: "€1", text: "" }],
+    }).props;
+    for (const layout of ["timeline", "table"] as const)
+      expect(render({ ...range, layout })).toContain("2023/<wbr/>2024");
   });
 
   it("renders a labelled table with row headers and a timeline in the saved order", () => {
