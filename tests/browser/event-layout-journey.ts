@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { eventLayouts } from "../../src/features/events/event_layouts";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
+import { answerConfirm } from "./app-confirm";
 
 /** B01 uses the existing private preset and real owner; no extra identities or live hosting. */
 export async function eventLayoutJourney(
@@ -146,10 +147,10 @@ export async function eventLayoutJourney(
       exact: true,
     }),
   ).toHaveAttribute("href", `/admin/settings?tab=domains&event=${eventId}`);
-  editor.once("dialog", (dialog) => dialog.accept());
   await editor
     .getByRole("button", { name: "Publish changes", exact: true })
     .click();
+  await answerConfirm(editor);
   await expect(
     editor.getByText("Published. Guests now see this event and page."),
   ).toBeVisible();

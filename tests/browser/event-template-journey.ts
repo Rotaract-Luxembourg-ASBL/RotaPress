@@ -198,27 +198,25 @@ export async function eventTemplateJourney(
   await manager.goto(`/admin/events/${sourceId}`);
   await manager.getByLabel("Event actions", { exact: true }).click();
   await manager
-    .getByRole("button", { name: "Review event cancellation", exact: true })
+    .getByRole("button", { name: "Cancel event", exact: true })
     .click();
   const cancellation = manager.getByRole("dialog", {
-    name: "Review event cancellation",
+    name: "Cancel this event?",
     exact: true,
   });
   await expect(
-    cancellation.getByText("1 confirmed registration", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    cancellation.getByRole("button", {
-      name: "Confirm event cancellation",
+    cancellation.getByText("1 confirmed registration is cancelled too", {
       exact: true,
     }),
+  ).toBeVisible();
+  await expect(
+    cancellation.getByRole("button", { name: "Cancel event", exact: true }),
   ).toBeDisabled();
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
   ] as const) {
     await manager.setViewportSize({ width, height: 844 });
-    await cancellation.evaluate((el) => el.scrollTo(0, 0));
     expect(
       await cancellation.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
@@ -228,12 +226,12 @@ export async function eventTemplateJourney(
   }
   await cancellation
     .getByRole("checkbox", {
-      name: "I confirm the event and listed registrations should be cancelled.",
+      name: "I understand this cannot be undone.",
       exact: true,
     })
     .check();
   await cancellation
-    .getByRole("button", { name: "Confirm event cancellation", exact: true })
+    .getByRole("button", { name: "Cancel event", exact: true })
     .click();
   await expect(cancellation).toHaveCount(0);
   await expect(

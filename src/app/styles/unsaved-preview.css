@@ -15,7 +15,8 @@
   flex-direction: column;
 }
 .unsaved-preview-dialog::backdrop {
-  background: #15253c99;
+  background: #10182880;
+  backdrop-filter: blur(2px);
 }
 .unsaved-preview-toolbar {
   display: flex;

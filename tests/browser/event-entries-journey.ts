@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { answerConfirm } from "./app-confirm";
 
 /** B01's real event manager, synthetic participants and local purchase fixture. */
 export async function eventEntriesJourney(
@@ -11,10 +12,10 @@ export async function eventEntriesJourney(
   const endpoint = `/api/admin/events/${eventId}/entries`;
   expect((await visitor.request.get(endpoint)).status()).toBe(401);
   await manager.goto(`/admin/events/${eventId}?tab=features`);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager.getByRole("button", { name: "Add Prizes", exact: true }).click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Add Prizes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await manager.goto(url);
   const panel = manager.getByRole("region", {
     name: "Entries and review",
@@ -147,10 +148,8 @@ export async function eventEntriesJourney(
       exact: true,
     }),
   ).toHaveValue("Preserve this explanation if purchase details change.");
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    review.getByRole("button", { name: "Cancel", exact: true }).click(),
-  ]);
+  await review.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerConfirm(manager);
   await panel
     .getByRole("button", { name: "Refresh entries", exact: true })
     .click();

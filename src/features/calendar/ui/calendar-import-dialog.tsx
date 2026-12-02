@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { TimeZonePicker } from "@/ui/time-zone-picker";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/ui/dialog";
@@ -89,10 +90,10 @@ export function CalendarImportDialog({
     <Dialog
       title="Import or connect a calendar"
       onClose={onClose}
-      canClose={() =>
+      canClose={async () =>
         !busy &&
         ((!name && !document && !endpoint) ||
-          confirm("Discard this unsaved import?"))
+          (await confirmDiscard("Close without saving?")))
       }
     >
       <div className="calendar-form">

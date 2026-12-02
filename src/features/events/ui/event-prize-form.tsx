@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { useState, type FormEvent } from "react";
 import { useResource } from "@/ui/api";
@@ -74,11 +75,22 @@ export function EventPrizeForm({
   async function publish(operation: "publish" | "unpublish") {
     if (!record) return;
     if (
-      !window.confirm(
+      !(await confirmDialog(
         operation === "publish"
-          ? `Publish “${record.draft.title}” to this event's prize gallery?\n\nQuantity: ${record.draft.quantity}${partner ? `\nDonor or sponsor: ${partner.name}` : ""}\n\nIt appears wherever Published prizes is placed on the event's published page. This does not run a draw or select a winner.`
-          : `Remove “${record.published?.title ?? record.draft.title}” from the published prize gallery? Its saved draft and history are retained.`,
-      )
+          ? {
+              title: "Publish this prize?",
+              item: record.draft.title,
+              detail: `Quantity ${record.draft.quantity}${partner ? ` · ${partner.name}` : ""}`,
+              line: "It shows in the event’s prize gallery. No draw is run.",
+              confirmLabel: "Publish",
+            }
+          : {
+              title: "Unpublish this prize?",
+              item: record.published?.title ?? record.draft.title,
+              line: "It leaves the prize gallery. The draft is kept.",
+              confirmLabel: "Unpublish",
+            },
+      ))
     )
       return;
     await mutate(

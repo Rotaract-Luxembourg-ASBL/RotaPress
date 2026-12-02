@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import { useState } from "react";
 import type { EventDraft } from "../event_schemas";
 import type { CmsLocale } from "../../cms/cms_schemas";
@@ -98,13 +99,20 @@ export function EventEditorialPanel({
                   type="button"
                   className="button button-outline"
                   disabled={locked || !event.published}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        event.featured
-                          ? "Remove this homepage selection? The event stays published."
-                          : `Feature this event${data.featured ? ` instead of ${data.featured.title}` : ""}? Other events stay published.`,
-                      )
+                      await confirmDialog({
+                        title: event.featured
+                          ? "Remove from the homepage?"
+                          : "Feature this event on the homepage?",
+                        item: event.title,
+                        line: event.featured
+                          ? "The event stays published."
+                          : data.featured
+                            ? `It replaces ${data.featured.title} there.`
+                            : "Other events stay published.",
+                        confirmLabel: event.featured ? "Remove" : "Feature",
+                      })
                     )
                       void mutate("featured", {
                         featured: !event.featured,
@@ -140,7 +148,7 @@ export function EventEditorialPanel({
                     type="button"
                     className="button button-outline button-small"
                     disabled={locked}
-                    onClick={() => {
+                    onClick={async () => {
                       const pages = revision.pages.map((page) => {
                         const current = data.pages.find(
                           (item) =>
@@ -159,9 +167,12 @@ export function EventEditorialPanel({
                         return;
                       }
                       if (
-                        window.confirm(
-                          `Restore ${revision.title} and ${revision.pages.length} recorded page drafts? The public event will not change.`,
-                        )
+                        await confirmDialog({
+                          title: "Restore this version?",
+                          item: revision.title,
+                          line: `${revision.pages.length} page drafts come back. The public event does not change.`,
+                          confirmLabel: "Restore",
+                        })
                       )
                         void mutate("restore", {
                           revisionId: revision.id,

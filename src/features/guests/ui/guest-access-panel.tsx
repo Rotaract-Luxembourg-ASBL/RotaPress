@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import { useState } from "react";
 import Link from "next/link";
 import { request, useResource, errorMessage } from "@/ui/api";
@@ -47,11 +48,15 @@ function Workspace({
   const locked = busy || disabled;
   async function changeModule() {
     if (
-      !window.confirm(
-        enabled
-          ? "Disable the guest portal? All guest access stops; invitations and bookings are retained."
-          : "Enable the guest portal for this event? Only explicitly invited, verified guests can access it.",
-      )
+      !(await confirmDialog({
+        title: enabled
+          ? "Turn off the guest portal?"
+          : "Turn on the guest portal?",
+        line: enabled
+          ? "All guest access stops. Invitations and bookings are kept."
+          : "Only guests you invite can get in.",
+        confirmLabel: enabled ? "Turn off" : "Turn on",
+      }))
     )
       return;
     setBusy(true);
@@ -80,9 +85,13 @@ function Workspace({
     );
     if (
       !candidate ||
-      !window.confirm(
-        `Grant ${candidate.name} access to their own booking${candidate.sourceLabel ? ` from ${candidate.sourceLabel}` : ""} and the published details of ${event.title}? They must sign in with ${candidate.email}.`,
-      )
+      !(await confirmDialog({
+        title: "Give this guest access?",
+        item: candidate.name,
+        detail: candidate.email,
+        line: `They see their own booking${candidate.sourceLabel ? ` from ${candidate.sourceLabel}` : ""} and the published details of ${event.title}.`,
+        confirmLabel: "Give access",
+      }))
     )
       return;
     setBusy(true);
@@ -111,9 +120,13 @@ function Workspace({
   }
   async function revoke(row: GuestWorkspace["grants"][number]) {
     if (
-      !window.confirm(
-        `Revoke portal access for ${row.name}? Their booking is retained.`,
-      )
+      !(await confirmDialog({
+        title: "Remove this guest’s access?",
+        item: row.name,
+        line: "Their booking is kept.",
+        confirmLabel: "Remove access",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);

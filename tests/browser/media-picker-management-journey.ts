@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import type { AdminMediaAssetDto } from "../../src/features/media/media_schemas";
+import {
+  acceptConfirms,
+  answerConfirm,
+  stopAcceptingConfirms,
+} from "./app-confirm";
 
 /** B02: manage a selected batch without losing the image being inserted. */
 export async function mediaPickerManagementJourney(page: Page, visitor: Page) {
@@ -216,13 +221,12 @@ export async function mediaPickerManagementJourney(page: Page, visitor: Page) {
     ),
   ).toBe(true);
   await picker.screenshot({ path: ".local/media-picker-bulk-phone.png" });
-  const [confirmation] = await Promise.all([
-    page.waitForEvent("dialog"),
-    picker
-      .getByRole("button", { name: "Delete permanently", exact: true })
-      .click(),
-  ]);
-  expect(confirmation.message()).toContain("2 selected files permanently");
+  await stopAcceptingConfirms(page);
+  await picker
+    .getByRole("button", { name: "Delete permanently", exact: true })
+    .click();
+  expect(await answerConfirm(page)).toBe("Delete 2 files for good?");
+  await acceptConfirms(page);
   await expect.poll(async () => (await readAssets()).length).toBe(0);
   for (const asset of assets)
     expect((await visitor.request.get(`/media/${asset.id}`)).status()).toBe(

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import type { Block, CmsData } from "@/features/cms/cms_schemas";
 import { Icon } from "@/ui/icon";
@@ -102,11 +103,14 @@ export function EventPageLayout({
                   type="button"
                   className="text-link"
                   aria-label={`Remove ${label}`}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      !window.confirm(
-                        `Remove ${label} and its content from this draft? To keep the content, hide it instead.`,
-                      )
+                      !(await confirmDialog({
+                        title: `Remove ${label}?`,
+                        line: "Its content leaves this draft. To keep it, hide it instead.",
+                        confirmLabel: "Remove",
+                        tone: "danger",
+                      }))
                     )
                       return;
                     change({

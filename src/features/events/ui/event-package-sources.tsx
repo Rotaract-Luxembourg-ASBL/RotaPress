@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { PackageSource } from "../package_schemas";
@@ -25,9 +26,17 @@ function SourceForm({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
-      !window.confirm(
-        `${enabled ? "Enable" : "Disable"} external source “${label}”?\n\n${source.url}\n\nDisabling hides its checkout links immediately. Enabling makes published package checkout links available when event registration permits them.`,
-      )
+      !(await confirmDialog({
+        title: enabled
+          ? "Turn on this ticket source?"
+          : "Turn off this ticket source?",
+        item: label,
+        detail: source.url,
+        line: enabled
+          ? "Its checkout links show when registration allows."
+          : "Its checkout links are hidden straight away.",
+        confirmLabel: enabled ? "Turn on" : "Turn off",
+      }))
     )
       return;
     await mutate(

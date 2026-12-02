@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
 import { request, errorMessage } from "@/ui/api";
-import { Dialog } from "@/ui/dialog";
-import { Notice } from "@/ui/primitives";
+import { ConfirmDialog } from "@/ui/dialog";
 import type { ReconciliationJobDto } from "../job_schemas";
 
 const labels = {
@@ -25,9 +24,24 @@ export function ReconciliationJobs({
   sourceId: string;
 }) {
   const [review, setReview] = useState<string>();
-  const [busy, setBusy] = useState(false),
-    [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  async function cancel(id: string) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await request(`${endpoint}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ id, sourceId, confirmed: true }),
+      });
+      setReview(undefined);
+      refresh();
+    } catch (cause) {
+      setProblem(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   if (!jobs.length) return null;
   return (
     <div className="form-stack" aria-label="Queued reconciliations">
@@ -60,66 +74,27 @@ export function ReconciliationJobs({
                 className="button button-outline"
                 onClick={() => {
                   setReview(job.id);
-                  setConfirmed(false);
                   setProblem(undefined);
                 }}
               >
-                Review cancelling request
+                Cancel request
               </button>
             )}
           </li>
         ))}
       </ul>
       {review && (
-        <Dialog
-          title="Cancel queued reconciliation"
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              Cancel this request, including any retry. The last complete guest
-              projection stays available. An import that has already committed
-              cannot be undone here.
-            </p>
-            {problem && <Notice>{problem}</Notice>}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I confirm cancellation of this request.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={async () => {
-                setBusy(true);
-                setProblem(undefined);
-                try {
-                  await request(`${endpoint}/cancel`, {
-                    method: "POST",
-                    body: JSON.stringify({
-                      id: review,
-                      sourceId,
-                      confirmed: true,
-                    }),
-                  });
-                  setReview(undefined);
-                  refresh();
-                } catch (cause) {
-                  setProblem(errorMessage(cause));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Cancelling…" : "Confirm cancellation"}
-            </button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title="Cancel this request?"
+          line="It will not run or retry. Guests already imported are kept."
+          confirmLabel="Cancel request"
+          cancelLabel="Keep it"
+          busyLabel="Cancelling…"
+          busy={busy}
+          problem={problem}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void cancel(review)}
+        />
       )}
     </div>
   );

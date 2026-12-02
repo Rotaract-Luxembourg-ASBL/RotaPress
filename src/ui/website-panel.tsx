@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import type { KitId } from "@/features/cms/kits/catalogue";
 
 import { useState, type FormEvent } from "react";
@@ -62,8 +63,8 @@ function NewContent({
     <Dialog
       title={kind === "page" ? "New page" : "New reusable section"}
       onClose={onClose}
-      canClose={() =>
-        !busy && (!dirty || window.confirm("Discard this unsaved content?"))
+      canClose={async () =>
+        !busy && (!dirty || (await confirmDiscard("Close without saving?")))
       }
     >
       <form

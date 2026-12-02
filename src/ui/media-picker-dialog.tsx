@@ -119,7 +119,8 @@ export function MediaPickerDialog({
   const filtered = filterAssets(assets, query, eventId ? "public" : visibility);
   const currentPage = data?.page ?? page;
   function changeBulkMode(next: boolean) {
-    if (busy || (next && !canDiscard(detailsDirty))) return;
+    if (busy || (next && !canDiscard(detailsDirty, () => changeBulkMode(next))))
+      return;
     if (next) {
       setDetailsDirty(false);
       setEditorId(undefined);
@@ -148,13 +149,18 @@ export function MediaPickerDialog({
   }, [tab, busy]);
 
   function dismiss() {
-    if (busy || !canDiscard(detailsDirty || uploadDirty)) return;
+    if (busy || !canDiscard(detailsDirty || uploadDirty, dismiss)) return;
     dialog.current?.close();
     onDismiss();
   }
 
   function choose(asset: MediaAssetDto) {
-    if (busy || loading || asset.id === selectedId || !canDiscard(detailsDirty))
+    if (
+      busy ||
+      loading ||
+      asset.id === selectedId ||
+      !canDiscard(detailsDirty, () => choose(asset))
+    )
       return;
     setSelectedId(asset.id);
     setUpdatedAsset(asset);
@@ -164,7 +170,11 @@ export function MediaPickerDialog({
   }
 
   function changeTab(next: "library" | "upload") {
-    if (busy || (next === "upload" && !canDiscard(detailsDirty))) return false;
+    if (
+      busy ||
+      (next === "upload" && !canDiscard(detailsDirty, () => changeTab(next)))
+    )
+      return false;
     if (next !== tab && bulkMode) {
       bulk.clear();
       setBulkMode(false);

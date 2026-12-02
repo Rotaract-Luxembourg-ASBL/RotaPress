@@ -1,4 +1,5 @@
 "use client";
+import { mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -120,7 +121,7 @@ export function MemberDashboard({
         return;
       }
       if (dirty) {
-        if (!window.confirm("Leave without saving your profile?")) {
+        if (!mayDiscard(true)) {
           event.preventDefault();
           event.stopPropagation();
           return;

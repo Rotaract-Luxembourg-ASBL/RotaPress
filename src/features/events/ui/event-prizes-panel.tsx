@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, confirmDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -133,10 +134,10 @@ function PrizeManager({
       setBusy(false);
     }
   };
-  function select(id: string) {
+  async function select(id: string) {
     if (
       id === selectedId ||
-      (dirty && !window.confirm("Discard unsaved prize changes?"))
+      (dirty && !(await confirmDiscard("Switch without saving?")))
     )
       return;
     reportDirty(false);
@@ -144,11 +145,13 @@ function PrizeManager({
   }
   async function toggle() {
     if (
-      !window.confirm(
-        enabled
-          ? "Disable Prizes? Its public gallery will be hidden. Saved prizes and publication history are retained."
-          : "Enable Prizes for this event? Previously published prizes can appear again on its published page.",
-      )
+      !(await confirmDialog({
+        title: enabled ? "Turn off Prizes?" : "Turn on Prizes?",
+        line: enabled
+          ? "The public gallery is hidden. Saved prizes are kept."
+          : "Prizes published earlier can show again.",
+        confirmLabel: enabled ? "Turn off" : "Turn on",
+      }))
     )
       return;
     operating.current = true;
@@ -208,10 +211,14 @@ function PrizeManager({
             type="button"
             className="inline-button"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (
                 dirty &&
-                !window.confirm("Reload prizes and discard unsaved changes?")
+                !(await confirmDiscard(
+                  "Reload and lose your changes?",
+                  "What you entered is replaced by the saved version.",
+                  "Reload",
+                ))
               )
                 return;
               void discardAndReload();

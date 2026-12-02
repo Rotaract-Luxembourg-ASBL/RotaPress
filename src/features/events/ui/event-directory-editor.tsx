@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { CmsLocale } from "../../cms/cms_schemas";
@@ -32,15 +33,11 @@ export function EventDirectoryEditor() {
         Page language
         <select
           value={locale}
-          onChange={(event) => {
-            if (
-              !dirty ||
-              window.confirm(
-                "Discard unsaved directory changes and change language?",
-              )
-            ) {
+          onChange={async (event) => {
+            const next = event.target.value;
+            if (!dirty || (await confirmDiscard("Switch without saving?"))) {
               setDirty(false);
-              change({ locale: event.target.value }, false);
+              change({ locale: next }, false);
             }
           }}
         >
@@ -129,9 +126,7 @@ function DirectoryEditor({
       if (
         link &&
         link.getAttribute("target") !== "_blank" &&
-        !window.confirm(
-          "Leave this page and discard unsaved directory changes?",
-        )
+        !mayDiscard(true)
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -255,12 +250,14 @@ function DirectoryEditor({
           {error}{" "}
           <button
             className="inline-button"
-            onClick={() => {
+            onClick={async () => {
               if (
                 !dirty ||
-                window.confirm(
-                  "Discard entered changes and reload the saved design?",
-                )
+                (await confirmDiscard(
+                  "Reload and lose your changes?",
+                  "What you entered is replaced by the saved version.",
+                  "Reload",
+                ))
               )
                 reload();
             }}

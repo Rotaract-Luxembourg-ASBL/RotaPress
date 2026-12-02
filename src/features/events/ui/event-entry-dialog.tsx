@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -73,8 +74,8 @@ function EntryDialog({
       setBusy(false);
     }
   }
-  const canClose = () =>
-    !busy && (!dirty || window.confirm("Discard this unsaved entry decision?"));
+  const canClose = async () =>
+    !busy && (!dirty || (await confirmDiscard("Close without saving?")));
   function close() {
     props.onDirtyChange(false);
     props.onClose();
@@ -96,8 +97,8 @@ function EntryDialog({
             type="button"
             className="button button-outline"
             disabled={busy}
-            onClick={() => {
-              if (canClose()) close();
+            onClick={async () => {
+              if (await canClose()) close();
             }}
           >
             Cancel

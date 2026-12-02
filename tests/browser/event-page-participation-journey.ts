@@ -13,6 +13,7 @@ import {
   eventPageSectionsJourney,
   publicClubStyle,
 } from "./event-page-sections-journey";
+import { answerConfirm } from "./app-confirm";
 
 const clubChrome = ".site-header, .public-header, .site-footer, .public-footer";
 
@@ -194,12 +195,10 @@ export async function eventPageParticipationJourney(
     width: "focused",
   });
   expect(saved.draft.data.root.props.eventHiddenSections ?? []).toEqual([]);
-  await Promise.all([
-    manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    manager
-      .getByRole("button", { name: "Publish changes", exact: true })
-      .click(),
-  ]);
+  await manager
+    .getByRole("button", { name: "Publish changes", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     manager.getByText("Published. Guests now see this event and page.", {
       exact: true,

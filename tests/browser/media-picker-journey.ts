@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { mediaPickerManagementJourney } from "./media-picker-management-journey";
+import {
+  acceptConfirms,
+  answerConfirm,
+  stopAcceptingConfirms,
+} from "./app-confirm";
 
 /** B02 opens its existing image picker before continuing normal insertion. */
 export async function mediaPickerJourney(page: Page, visitor: Page) {
@@ -76,15 +81,11 @@ export async function mediaPickerJourney(page: Page, visitor: Page) {
   await picker.screenshot({ path: ".local/media-picker-upload-phone.png" });
   if (viewport) await page.setViewportSize(viewport);
 
-  // The principal journey already accepts confirmation dialogs.
-  const [confirmation] = await Promise.all([
-    page.waitForEvent("dialog"),
-    picker.getByRole("button", { name: "Cancel", exact: true }).click(),
-  ]);
-  expect(confirmation.type()).toBe("confirm");
-  expect(confirmation.message()).toContain(
-    "Discard your unsaved media changes",
-  );
+  // The principal journey accepts confirmations on its own; answer this one here.
+  await stopAcceptingConfirms(page);
+  await picker.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await answerConfirm(page)).toBe("Discard your changes?");
+  await acceptConfirms(page);
   await expect(picker).toHaveCount(0);
   const trigger = page
     .getByRole("button", { name: "Choose image", exact: true })

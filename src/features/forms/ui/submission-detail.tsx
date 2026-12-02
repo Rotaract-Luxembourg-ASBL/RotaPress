@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import { answerText } from "../form_elements";
 
 import Link from "next/link";
@@ -64,9 +65,12 @@ function Detail({
 
   async function remove() {
     if (
-      !window.confirm(
-        "Permanently delete this response and its email alert records? This cannot be undone.",
-      )
+      !(await confirmDialog({
+        title: "Delete this response for good?",
+        line: "Its email alert records are deleted too. This cannot be undone.",
+        confirmLabel: "Delete permanently",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);

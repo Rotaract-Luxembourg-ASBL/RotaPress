@@ -39,23 +39,15 @@ export async function lumaWebhookJourney(
   await panel
     .getByRole("button", { name: "Create the address for Luma", exact: true })
     .click();
+  const questions: Record<string, string> = {
+    "Create the address for Luma": "Create the address for Luma?",
+    "Save and start receiving updates": "Start receiving updates from Luma?",
+    "Pause updates": "Pause updates from Luma?",
+    "Remove signing secret": "Remove the signing secret?",
+  };
   async function confirm(action: string) {
-    const dialog = owner.getByRole("dialog", {
-      name: "Updates from Luma",
-      exact: true,
-    });
-    const button = dialog.getByRole("button", {
-      name: action,
-      exact: true,
-    });
-    await expect(button).toBeDisabled();
-    await dialog
-      .getByRole("checkbox", {
-        name: "I understand this change to updates from Luma.",
-        exact: true,
-      })
-      .check();
-    await button.click();
+    const dialog = owner.getByRole("dialog", { name: questions[action] });
+    await dialog.locator(".dialog-actions > .button").last().click();
     await expect(dialog).toHaveCount(0);
   }
   await confirm("Create the address for Luma");

@@ -28,7 +28,7 @@ export async function automationAvailabilityJourney(
     .click();
   await owner
     .getByRole("dialog", { name: "Turn on API access?", exact: true })
-    .getByRole("button", { name: "Turn on API access", exact: true })
+    .getByRole("button", { name: "Turn on", exact: true })
     .click();
   await expect(
     owner.getByRole("button", { name: "Turn off API access", exact: true }),

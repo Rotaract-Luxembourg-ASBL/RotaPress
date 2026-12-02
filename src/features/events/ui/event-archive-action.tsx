@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { errorMessage, request } from "@/ui/api";
-import { Notice } from "@/ui/primitives";
 import { Icon } from "@/ui/icon";
 import type { EventDraft, EventSummary } from "../event_schemas";
 
@@ -54,49 +53,18 @@ export function EventArchiveAction({
         Archive event
       </button>
       {reviewing && (
-        <Dialog
-          title="Archive event"
-          onClose={() => setReviewing(false)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              <strong>{event.title}</strong>
-            </p>
-            <p>
-              This archives the event, removes its public pages and closes
-              access to registration. It will leave the active events list.
-            </p>
-            <p>
-              Event content, forms, responses, bookings and guest records stay
-              stored for authorized staff. This does not permanently delete
-              them.
-            </p>
-            <p>
-              Find the event in Archived to review its records. Archived events
-              are read-only and cannot currently be restored.
-            </p>
-            {error && <Notice>{error}</Notice>}
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button button-outline"
-                disabled={busy}
-                onClick={() => setReviewing(false)}
-              >
-                Keep event
-              </button>
-              <button
-                type="button"
-                className="button button-accent"
-                disabled={busy}
-                onClick={() => void confirm()}
-              >
-                {busy ? "Archiving…" : "Archive event"}
-              </button>
-            </div>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title="Archive this event?"
+          item={event.title}
+          line="Its pages and registration close. It is kept under Archived, read-only, and cannot be restored."
+          tone="danger"
+          confirmLabel="Archive"
+          busyLabel="Archiving…"
+          busy={busy}
+          problem={error || undefined}
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => void confirm()}
+        />
       )}
     </>
   );

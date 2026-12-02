@@ -6,6 +6,7 @@ import type { LumaSyncDto } from "../../src/integrations/luma/sync_schemas";
 import type { SignInGuest } from "./guest-access-journey";
 import { eventEntriesJourney } from "./event-entries-journey";
 import { eventDrawJourney } from "./event-draw-journey";
+import { answerConfirm } from "./app-confirm";
 
 /** B01 uses an imported guest plus real OTP; every purchase is a local fixture. */
 export async function lumaPurchaseJourney(
@@ -108,14 +109,10 @@ export async function lumaPurchaseJourney(
     name: "Guest portal access",
     exact: true,
   });
-  await Promise.all([
-    manager
-      .waitForEvent("dialog")
-      .then((confirmation) => confirmation.accept()),
-    access
-      .getByRole("button", { name: "Enable Guest portal", exact: true })
-      .click(),
-  ]);
+  await access
+    .getByRole("button", { name: "Enable Guest portal", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     access.getByRole("button", { name: "Disable Guest portal", exact: true }),
   ).toBeVisible();
@@ -126,14 +123,10 @@ export async function lumaPurchaseJourney(
   await access
     .getByRole("combobox", { name: "Guest to invite", exact: true })
     .selectOption((await option.getAttribute("value"))!);
-  await Promise.all([
-    manager
-      .waitForEvent("dialog")
-      .then((confirmation) => confirmation.accept()),
-    access
-      .getByRole("button", { name: "Grant guest access", exact: true })
-      .click(),
-  ]);
+  await access
+    .getByRole("button", { name: "Grant guest access", exact: true })
+    .click();
+  await answerConfirm(manager);
   await expect(
     access.getByText(
       "Invitation ready. Share the guest portal link; no invitation email has been sent.",

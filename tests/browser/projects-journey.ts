@@ -3,6 +3,11 @@ import type { ProjectDto } from "../../src/features/projects/project_schemas";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import { saveWebsiteSettings } from "./website-workspace-journey";
+import {
+  acceptConfirms,
+  answerConfirm,
+  stopAcceptingConfirms,
+} from "./app-confirm";
 
 /** B02: the complete project story flow, saved/public boundaries and phone layout. */
 export async function projectsJourney(page: Page, publicPage: Page) {
@@ -39,14 +44,15 @@ export async function projectsJourney(page: Page, publicPage: Page) {
   await dialog
     .getByRole("textbox", { name: "Project title", exact: true })
     .fill("Cancelled unsaved project");
-  page.removeAllListeners("dialog");
-  page.once("dialog", (event) => event.dismiss());
+  await stopAcceptingConfirms(page);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await answerConfirm(page, "dismiss")).toBe("Close without saving?");
   await expect(
     dialog.getByRole("textbox", { name: "Project title", exact: true }),
   ).toHaveValue("Cancelled unsaved project");
-  page.on("dialog", (event) => event.accept());
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerConfirm(page);
+  await acceptConfirms(page);
   const empty = await page.request.get("/api/admin/projects");
   expect(((await empty.json()) as { items: ProjectDto[] }).items).toHaveLength(
     0,
@@ -123,15 +129,15 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     "phone",
   );
   await page.getByRole("button", { name: "Edit story", exact: true }).click();
-  page.removeAllListeners("dialog");
-  page.once("dialog", (event) => event.dismiss());
+  await stopAcceptingConfirms(page);
   await page
     .getByRole("link", { name: "Back to projects", exact: true })
     .click();
+  expect(await answerConfirm(page, "dismiss")).toBe("Leave without saving?");
   await expect(
     page.getByRole("textbox", { name: "Location", exact: true }),
   ).toHaveValue("Riverside park");
-  page.on("dialog", (event) => event.accept());
+  await acceptConfirms(page);
   await page.goBack();
   await expect(page).toHaveURL(new URL(returnTo, smokeOrigin).href);
   await expect(
@@ -174,8 +180,8 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     .getByRole("button", { name: "Publish saved draft", exact: true })
     .click();
   await page
-    .getByRole("dialog", { name: "Publish project", exact: true })
-    .getByRole("button", { name: "Confirm publication", exact: true })
+    .getByRole("dialog", { name: "Publish this project?", exact: true })
+    .getByRole("button", { name: "Publish", exact: true })
     .click();
   await expect(
     page.getByText("Project published. Visitors can now see this saved story."),
@@ -243,7 +249,8 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     .getByRole("button", { name: "Unpublish project", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirm unpublication", exact: true })
+    .getByRole("dialog", { name: "Unpublish this project?", exact: true })
+    .getByRole("button", { name: "Unpublish", exact: true })
     .click();
   await expect(
     page.getByText("Project unpublished. Your saved draft is kept."),
@@ -276,7 +283,8 @@ export async function projectsJourney(page: Page, publicPage: Page) {
     .getByRole("button", { name: "Archive project", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirm archive", exact: true })
+    .getByRole("dialog", { name: "Archive this project?", exact: true })
+    .getByRole("button", { name: "Archive", exact: true })
     .click();
   await expect(
     page.getByText(

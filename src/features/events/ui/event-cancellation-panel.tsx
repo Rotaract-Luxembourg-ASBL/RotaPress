@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { EventDraft } from "../event_schemas";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Notice } from "@/ui/primitives";
 import { request, errorMessage } from "@/ui/api";
 
@@ -98,72 +98,61 @@ export function EventCancellationPanel({
           disabled={disabled || busy}
           onClick={() => void load()}
         >
-          Review event cancellation
+          Cancel event
         </button>
       </div>
       {review && (
-        <Dialog
-          title="Review event cancellation"
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              Cancel <strong>{event.title}</strong> and its{" "}
-              <strong>
-                {review.expectedConfirmed} confirmed{" "}
-                {review.expectedConfirmed === 1
-                  ? "registration"
-                  : "registrations"}
-              </strong>
-              .
-            </p>
-            <p>
-              Forms and registration close immediately. Published pages show a
-              cancellation notice. Event content, responses, media and team
-              permissions are preserved. Pending event notifications stop.
-            </p>
-            <p>
-              No participant emails or refunds are sent. Contact participants
-              separately. Cancellation cannot be undone; a future event can
-              start from a reviewed draft copy.
-            </p>
-            {review.externalAuthority && (
-              <Notice kind="info">
-                This closes the link on RotaPress only. Cancel the provider
-                event, registrations and any refunds separately in Luma.
-              </Notice>
-            )}
-            {error && (
-              <Notice>
+        <ConfirmDialog
+          title="Cancel this event?"
+          item={event.title}
+          detail={`${review.expectedConfirmed} confirmed ${review.expectedConfirmed === 1 ? "registration is" : "registrations are"} cancelled too`}
+          line="Registration closes and its pages show a cancellation notice. This cannot be undone."
+          confirmLabel="Cancel event"
+          cancelLabel="Keep event"
+          busyLabel="Cancelling…"
+          tone="danger"
+          busy={busy}
+          disabled={!confirmed}
+          problem={
+            error && (
+              <>
                 {error}{" "}
                 <button
                   className="inline-button"
                   disabled={busy}
                   onClick={() => void load()}
                 >
-                  Refresh cancellation review
+                  Check again
                 </button>
-              </Notice>
-            )}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I confirm the event and listed registrations should be cancelled.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={() => void cancel()}
-            >
-              Confirm event cancellation
-            </button>
-          </div>
-        </Dialog>
+              </>
+            )
+          }
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void cancel()}
+        >
+          {review.externalAuthority && (
+            <Notice kind="info">
+              Cancel the event, bookings and refunds in Luma yourself.
+            </Notice>
+          )}
+          <label className="dialog-check">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={busy}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            <span>I understand this cannot be undone.</span>
+          </label>
+          <details className="dialog-details">
+            <summary>Details</summary>
+            <p>
+              Nobody is emailed and nothing is refunded: tell participants
+              yourself. Content, responses, media and the team are kept. To run
+              it again later, start from a copy of this event.
+            </p>
+          </details>
+        </ConfirmDialog>
       )}
     </section>
   );

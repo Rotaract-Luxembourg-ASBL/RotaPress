@@ -135,6 +135,33 @@
   overflow-y: auto;
   font-weight: 600;
 }
+.dialog-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.dialog-check input {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
+}
+.dialog-details > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.dialog-details > summary:hover {
+  color: var(--ink);
+}
+.dialog-details > :not(summary) {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 .dialog-line {
   color: var(--muted);
 }
@@ -200,4 +227,21 @@
     justify-content: center;
     margin: 0.25rem 0 0;
   }
+}
+
+/* A tick box and its label on one line, wherever a dialog uses one. */
+.admin-dialog .dialog-body label.checkbox-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.admin-dialog .dialog-body label.checkbox-label input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
 }

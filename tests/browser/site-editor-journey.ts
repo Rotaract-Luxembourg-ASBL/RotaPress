@@ -4,6 +4,7 @@ import {
   publishWebsite,
   saveWebsiteSettings,
 } from "./website-workspace-journey";
+import { settleConfirms } from "./app-confirm";
 
 export async function siteEditorJourney({
   page,
@@ -316,6 +317,7 @@ export async function siteEditorJourney({
     .getByRole("button", { name: "Restore to draft", exact: true })
     .and(page.locator(":enabled"))
     .click();
+  await settleConfirms(page);
   await expect
     .poll(async () => (await detail(headerId)).draft.id)
     .not.toBe(header.draft.id);
