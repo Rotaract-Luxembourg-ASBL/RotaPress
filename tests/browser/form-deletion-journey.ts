@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import type { FormDto } from "../../src/features/forms/form_types";
+import { withSubmissionCheck } from "./submission-check";
 import type { InboxPage } from "../../src/features/forms/inbox_schemas";
 
 /** B02: real responses, form-specific navigation and deliberate archived deletion. */
@@ -28,15 +29,19 @@ export async function formDeletionJourney(
   const versionId = ((await published.json()) as FormDto).publishedVersionId;
   const submitted = await visitor.request.post(`/api/forms/${form.id}/submit`, {
     headers: { origin },
-    data: {
-      versionId,
-      requestId: randomUUID(),
-      answers: {
-        name: "Synthetic deletion visitor",
-        email: "deletion-visitor@example.test",
-        message: "Disposable synthetic response",
+    data: await withSubmissionCheck(
+      visitor.request,
+      { form: form.id },
+      {
+        versionId,
+        requestId: randomUUID(),
+        answers: {
+          name: "Synthetic deletion visitor",
+          email: "deletion-visitor@example.test",
+          message: "Disposable synthetic response",
+        },
       },
-    },
+    ),
   });
   expect(submitted.status()).toBe(201);
 

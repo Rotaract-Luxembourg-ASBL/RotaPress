@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, type Browser } from "@playwright/test";
 import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import { futureDateTime } from "./future-date";
+import { withSubmissionCheck } from "./submission-check";
 import { eventLayoutJourney } from "./event-layout-journey";
 
 /** B01 continuation using its existing real OTP sessions and synthetic records. */
@@ -54,9 +55,7 @@ export async function eventTemplateJourney(
         }),
       ).toBeVisible();
     }
-    await dialog
-      .getByLabel("Start time", { exact: true })
-      .fill(eventStart);
+    await dialog.getByLabel("Start time", { exact: true }).fill(eventStart);
     if (screenshots) {
       await dialog
         .getByLabel("End time (optional)", { exact: true })
@@ -278,11 +277,15 @@ export async function eventTemplateJourney(
     (
       await owner.request.post(`/api/events/${sourceId}/registration`, {
         headers: { origin },
-        data: {
-          versionId: randomUUID(),
-          requestId: randomUUID(),
-          answers: { name: "Synthetic closed registration" },
-        },
+        data: await withSubmissionCheck(
+          owner.request,
+          { event: sourceId },
+          {
+            versionId: randomUUID(),
+            requestId: randomUUID(),
+            answers: { name: "Synthetic closed registration" },
+          },
+        ),
       })
     ).status(),
   ).toBe(404);

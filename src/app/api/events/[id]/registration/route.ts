@@ -25,10 +25,15 @@ export async function POST(request: Request, context: Context) {
     const actor = await getActor(request.headers);
     if (!actor) throw new HttpError(401, "Sign in to register.");
     await services.limiter.consume("form-submit-actor", actor.userId, 30);
+    const { id } = await context.params;
     const result = await services.registrations.register(
       actor,
-      (await context.params).id,
-      await readMutation(request, 64 * 1024),
+      id,
+      services.submissionCheck.take(
+        "registration",
+        id,
+        await readMutation(request, 64 * 1024),
+      ),
     );
     return json(result, result.duplicate ? 200 : 201);
   });

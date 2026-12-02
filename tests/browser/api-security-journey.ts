@@ -10,6 +10,7 @@ import type {
   FormDto,
   SubmissionReceipt,
 } from "../../src/features/forms/form_types";
+import { withSubmissionCheck } from "./submission-check";
 
 async function denied(response: APIResponse, status: number) {
   expect(response.status(), response.url()).toBe(status);
@@ -76,15 +77,20 @@ export async function apiSecurityJourney(
       `/api/forms/${form.id}/submit`,
       {
         headers,
-        data: {
-          requestId: randomUUID(),
-          versionId: published.versionId,
-          answers: {
-            name: "Synthetic API visitor",
-            email: "api-visitor@example.test",
-            message: "Synthetic private response for the API security journey",
+        data: await withSubmissionCheck(
+          anonymous.request,
+          { form: form.id },
+          {
+            requestId: randomUUID(),
+            versionId: published.versionId,
+            answers: {
+              name: "Synthetic API visitor",
+              email: "api-visitor@example.test",
+              message:
+                "Synthetic private response for the API security journey",
+            },
           },
-        },
+        ),
       },
     );
     expect(accepted.status()).toBe(201);

@@ -30,7 +30,7 @@ positive control; repeat it with an unrelated identity and forged authority fiel
 | CMS and files       | Private revisions/previews/media, nested sanitization, validated media references, safe upload types, bounded decoding and storage paths: `cms.test.ts`, `media.test.ts`, `media_boundary.test.ts`, B02                                           |
 | Custom HTML/JS      | Opaque frame origin, parent/cookie/storage isolation, top-navigation denial and blocked network probes in authenticated draft preview and public desktop/phone pages: B02 `custom-code-security.ts`                                               |
 | Untrusted content   | Obfuscated XSS, forged authority/prototype keys, private/mixed DNS targets and spreadsheet formula prefixes: `adversarial-content.test.ts`                                                                                                        |
-| Forms and events    | Current form version, private answers/exports, scoped guest records, idempotency, capacity and transaction races: C05-C11 tests                                                                                                                   |
+| Forms and events    | Current form version, private answers/exports, scoped guest records, idempotency, capacity and transaction races: C05-C11 tests; invisible spam checks (hidden field, fill time, proof of work, one plain refusal, counts-only logging): `form-submission-check.test.ts`, B02 |
 | Outbound requests   | Approved origins, public DNS pinning, redirect refusal, no forwarded cookies/credentials, byte/time limits: `automation-boundary.test.ts`, calendar and webhook tests                                                                             |
 | Provider input      | Signature, event/source/guest scope, deduplication and replay; notifications never confer entitlement: Luma, inbox and event tests                                                                                                                |
 | Hosting and secrets | Restricted runtime database role, forward-only migrations, storage separation, protected environment variables and excluded build artifacts: C12 and the hosting rehearsal                                                                        |
@@ -146,6 +146,24 @@ user, key or connection and do not depend on the proxy. Regressions:
 the guessing bound, the known-device cookie), `automation-auth-limits.test.ts`
 and `shared-hosting-limits.test.ts` (real Better Auth storage, routes, OAuth
 clients, the cleanup and the application limiter on both engines).
+
+## Spam checks on public forms
+
+Public form responses and event registrations pass three invisible checks
+before the service sees them
+([SubmissionCheck.ts](../../src/features/forms/SubmissionCheck.ts)): an
+off-screen field that must stay empty, a minimum of three seconds and at most two
+hours since the challenge was issued, and a SHA-256 proof of work of 13 leading
+zero bits. `GET /api/forms/check` issues a stateless challenge signed with a key
+derived from `BETTER_AUTH_SECRET`; it names the form (or event) and one response
+key. The unique response key per form makes each challenge single-use: sending
+it again is the existing replay, which returns the original receipt or a
+conflict. Every failed check answers 400 "Please try again." and only counts per
+check are logged, at most once a minute. Test that a filled field, a fast or
+expired challenge, a wrong or missing proof, a forged token and a challenge for
+another response, form or event are refused identically, that a person's checked
+response is accepted, and that replay is unchanged. These checks raise the cost
+of bulk spam; they do not stop a targeted attacker and are not flood protection.
 
 Trusting a header that the host's web server sets (LiteSpeed or Apache in front
 of Passenger, or Cloudflare's `CF-Connecting-IP`) would restore per-visitor

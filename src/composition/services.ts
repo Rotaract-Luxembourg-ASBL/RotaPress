@@ -52,6 +52,7 @@ import { WebsiteSetupService } from "@/features/cms/WebsiteSetupService";
 import {
   FormService,
   SubmissionService,
+  SubmissionCheck,
   FormNotificationRunner,
 } from "@/features/forms";
 import { mailer, emailDelivery, calendarEmailPreferences } from "./email";
@@ -413,6 +414,7 @@ export const services = {
   members,
   forms,
   submissions: new SubmissionService(db, authorization, members),
+  submissionCheck: new SubmissionCheck(config.BETTER_AUTH_SECRET),
   inbox: new InboxService(db, authorization),
   formWebhooks: new FormWebhookService(
     db,

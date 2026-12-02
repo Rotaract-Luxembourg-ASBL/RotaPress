@@ -139,6 +139,40 @@ database rate limits. Validated answers are limited to 50,000 bytes; the request
 limit leaves room for the version, request identifier and JSON structure.
 Anonymous attachments are not supported.
 
+## Spam protection
+
+Every public form, including membership applications and event registration, is
+protected against bots without a puzzle for visitors. There is nothing to set up:
+a form's **Settings** shows **Spam protection: on**. Three invisible checks run
+on the server for each response:
+
+- **A hidden field.** The form contains one field that people never meet: it is
+  off screen, hidden from screen readers and outside the keyboard order. Bots that
+  fill in every field fill it in too.
+- **A minimum fill time.** When the form opens, the server issues a signed
+  challenge for that one response. A response sent within three seconds of it, or
+  with a challenge older than two hours, is refused. A person never waits: the
+  browser holds a very quick response for the rest of those seconds and fetches a
+  new challenge for a form left open for hours.
+- **A small amount of work.** The visitor's browser solves the challenge in the
+  background with the built-in Web Crypto (SHA-256) while the person answers,
+  which takes a fraction of a second on a phone but adds up for anyone sending
+  responses in bulk. Each challenge names one response, so it cannot be reused
+  for another.
+
+A refused response gets one calm message, "Please try again.", which does not
+say which check failed, and the visitor's answers stay in the form. **Retry
+response** and the original receipt work as before. The server logs only how
+many responses each check refused, at most once a minute, never answers or
+addresses. The checks use no cookies, no tracking and no outside service, and
+add to the submission rate limits above rather than replacing them. Sending a
+form needs JavaScript; without it, the form says so instead of failing silently.
+
+These checks stop common automated spam, not a determined person typing by hand
+or a bot built for one club. If spam still gets through, a third-party check
+such as Cloudflare Turnstile could later be offered as an optional app in the
+catalogue; it is not available today.
+
 ## Review privately
 
 The builder's **View responses** link opens Response center with that form selected.

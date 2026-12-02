@@ -20,6 +20,12 @@ import {
   FormProgress,
   visibleFormPages,
 } from "./form-pages";
+import {
+  HiddenCheckField,
+  ScriptRequiredNote,
+  useScriptsRunning,
+} from "./submission-check-field";
+import { useSubmissionCheck } from "./use-submission-check";
 
 type PublicFormProps = {
   form: PublicFormDto;
@@ -66,7 +72,27 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
   const requestId = useRef<string | null>(null);
   const originalResponse = useRef<SubmittedResponse | null>(null);
   const sending = useRef(false);
+  const extraField = useRef<HTMLInputElement>(null);
+  const scriptsRunning = useScriptsRunning();
+  const registration = form.kind === "registration";
+  const { start: startCheck, prepare: prepareCheck } = useSubmissionCheck(
+    registration ? "registration" : "form",
+    (registration ? form.eventId : undefined) ?? form.id,
+  );
   const Heading = headingLevel === 1 ? "h1" : "h2";
+
+  // The spam check is solved in the background while the person answers.
+  useEffect(() => {
+    requestId.current ??= crypto.randomUUID();
+    startCheck(requestId.current);
+  }, [startCheck]);
+
+  function startNewResponse() {
+    requestId.current = crypto.randomUUID();
+    originalResponse.current = null;
+    setUncertain(false);
+    startCheck(requestId.current);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,15 +124,28 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
           ]),
       ),
     };
+    let check: { token: string; proof: string };
+    try {
+      check = await prepareCheck(response.requestId);
+    } catch (cause) {
+      // Nothing was sent, so an earlier response's state is unchanged.
+      setError(errorMessage(cause));
+      sending.current = false;
+      setBusy(false);
+      return;
+    }
     let accepted: SubmissionReceipt | undefined;
     try {
       accepted = await request<SubmissionReceipt>(
-        form.kind === "registration"
+        registration
           ? `/api/events/${form.eventId}/registration`
           : `/api/forms/${form.id}/submit`,
         {
           method: "POST",
-          body: JSON.stringify(response),
+          body: JSON.stringify({
+            ...response,
+            check: { ...check, extra: extraField.current?.value ?? "" },
+          }),
         },
       );
       setReceipt(accepted);
@@ -114,6 +153,8 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
       setUncertain(false);
     } catch (cause) {
       setError(errorMessage(cause));
+      // A fresh check for the same response key is ready for the next try.
+      startCheck(response.requestId);
       const definitelyRejected =
         cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
       // A later rejection cannot resolve an earlier ambiguous attempt. Preserve
@@ -137,9 +178,7 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
       )
     )
       return;
-    originalResponse.current = null;
-    requestId.current = null;
-    setUncertain(false);
+    startNewResponse();
     setError(undefined);
   }
 
@@ -180,9 +219,7 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
                 validation.reset();
                 setAnswers({});
                 setPageId("first");
-                requestId.current = null;
-                originalResponse.current = null;
-                setUncertain(false);
+                startNewResponse();
               }}
             >
               Send another message
@@ -220,6 +257,8 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
             onBlur={validation.touch}
             idPrefix={idPrefix}
           />
+          <HiddenCheckField inputRef={extraField} />
+          <ScriptRequiredNote />
           {form.kind === "membership" && (
             <p className="field-help">
               Applications are reviewed by the club. Submitting this form does
@@ -237,7 +276,10 @@ function FormEntry({ form, headingLevel = 2, onSubmitted }: PublicFormProps) {
                 Back
               </button>
             )}
-            <button className="button button-accent" disabled={busy}>
+            <button
+              className="button button-accent"
+              disabled={busy || !scriptsRunning}
+            >
               {busy
                 ? "Sending…"
                 : uncertain
@@ -275,7 +317,13 @@ function MembershipEntry({
   const { data, error } = useResource<CurrentUser>("/api/me");
   const Heading = headingLevel === 1 ? "h1" : "h2";
   if (error) return <Notice>{error}</Notice>;
-  if (!data) return <Loading />;
+  if (!data)
+    return (
+      <>
+        <Loading />
+        <ScriptRequiredNote />
+      </>
+    );
   if (!data.actor)
     return (
       <section className="forms-public">
@@ -346,6 +394,9 @@ export function PublicForm({
       onSubmitted={onSubmitted}
     />
   ) : (
-    <Loading />
+    <>
+      <Loading />
+      <ScriptRequiredNote />
+    </>
   );
 }
