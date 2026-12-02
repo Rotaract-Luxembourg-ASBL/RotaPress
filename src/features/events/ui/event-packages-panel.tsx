@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -113,9 +114,9 @@ function PackageManager({
     }
   }
   const selected = workspace.packages.find((item) => item.id === selectedId);
-  function select(id: string) {
+  async function select(id: string) {
     if (id === selectedId) return;
-    if (packageDirty && !window.confirm("Discard the unsaved package changes?"))
+    if (packageDirty && !(await confirmDiscard("Switch without saving?")))
       return;
     setSelectedId(id);
   }
@@ -170,12 +171,14 @@ function PackageManager({
         type="button"
         className="inline-button"
         disabled={busy}
-        onClick={() => {
+        onClick={async () => {
           if (
             dirty &&
-            !window.confirm(
-              "Reload packages and discard unsaved package or source changes?",
-            )
+            !(await confirmDiscard(
+              "Reload and lose your changes?",
+              "What you entered is replaced by the saved version.",
+              "Reload",
+            ))
           )
             return;
           void discardAndReload();

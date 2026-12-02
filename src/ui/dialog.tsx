@@ -31,7 +31,7 @@ export function Dialog({
   /** A `DialogActions` kept in view under the content. */
   actions?: ReactNode;
   onClose: () => void;
-  canClose?: () => boolean;
+  canClose?: () => boolean | Promise<boolean>;
   initialFocusRef?: RefObject<HTMLElement | null>;
   size?: DialogSize;
 }) {
@@ -48,8 +48,16 @@ export function Dialog({
         trigger.focus();
     };
   }, [initialFocusRef]);
-  function dismiss() {
-    if (canClose()) onClose();
+  const asking = useRef(false);
+  // canClose may ask first ("Leave without saving?") and answer later.
+  async function dismiss() {
+    if (asking.current) return;
+    asking.current = true;
+    try {
+      if (await canClose()) onClose();
+    } finally {
+      asking.current = false;
+    }
   }
   return (
     <dialog
@@ -58,8 +66,10 @@ export function Dialog({
       data-size={size}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // Escape in a dialog opened from this one belongs to that dialog.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        dismiss();
+        void dismiss();
       }}
     >
       <header className="dialog-heading">
@@ -67,7 +77,7 @@ export function Dialog({
         <button
           type="button"
           className="dialog-close"
-          onClick={dismiss}
+          onClick={() => void dismiss()}
           aria-label="Close dialog"
         >
           <Icon name="close" />
@@ -103,6 +113,7 @@ export function ConfirmDialog({
   title,
   item,
   detail,
+  items,
   line,
   confirmLabel,
   cancelLabel = "Cancel",
@@ -119,6 +130,8 @@ export function ConfirmDialog({
   title: string;
   item?: ReactNode;
   detail?: ReactNode;
+  /** Several things at once, in place of one item. */
+  items?: string[];
   line?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
@@ -173,8 +186,15 @@ export function ConfirmDialog({
             {detail && <span>{detail}</span>}
           </p>
         )}
-        {children}
+        {items && (
+          <ul className="dialog-items">
+            {items.map((name, index) => (
+              <li key={index}>{name}</li>
+            ))}
+          </ul>
+        )}
         {line && <p className="dialog-line">{line}</p>}
+        {children}
       </div>
     </Dialog>
   );

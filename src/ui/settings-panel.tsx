@@ -1,4 +1,5 @@
 "use client";
+import { mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -309,11 +310,7 @@ export function SettingsPanel() {
   if (!panel) return <SettingsHome />;
   return (
     <div className="settings-section">
-      <SettingsBack
-        confirmLeave={() =>
-          !dirty || window.confirm("Leave without saving your settings?")
-        }
-      />
+      <SettingsBack confirmLeave={() => mayDiscard(dirty)} />
       <PageHeading {...sections[panel]} />
       {panel === "domains" && <DomainSettings />}
       {panel === "updates" &&

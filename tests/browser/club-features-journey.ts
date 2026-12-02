@@ -50,11 +50,9 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
       name: `Turn ${enabled ? "on" : "off"} ${name}?`,
     });
     const confirm = dialog.getByRole("button", {
-      name: `Turn ${enabled ? "on" : "off"} ${name}`,
+      name: `Turn ${enabled ? "on" : "off"}`,
       exact: true,
     });
-    await expect(confirm).toBeDisabled();
-    await dialog.getByRole("checkbox").check();
     await confirm.click();
     await expect(dialog).toHaveCount(0);
     await expect(

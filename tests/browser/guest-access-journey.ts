@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, type Browser } from "@playwright/test";
 import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import type { GuestWorkspace } from "../../src/features/guests/guest_schemas";
+import { answerConfirm } from "./app-confirm";
 
 export type SignInGuest = (
   page: Page,
@@ -45,10 +46,10 @@ export async function guestAccessJourney(
   await registration
     .getByRole("spinbutton", { name: "Capacity", exact: true })
     .fill("3");
-  manager.once("dialog", (d) => d.accept());
   await registration
     .getByRole("button", { name: "Save registration settings", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     registration.getByText("0 confirmed of 3 places · Open", { exact: true }),
   ).toBeVisible();
@@ -73,10 +74,10 @@ export async function guestAccessJourney(
     await expect(page).toHaveURL(/\/membership$/);
   }
   await manager.goto(`/admin/events/${eventId}?tab=guests`);
-  manager.once("dialog", (d) => d.accept());
   await panels
     .getByRole("button", { name: "Enable Guest portal", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panels.getByRole("button", { name: "Disable Guest portal", exact: true }),
   ).toBeVisible();
@@ -89,10 +90,10 @@ export async function guestAccessJourney(
     await panels
       .getByRole("combobox", { name: "Guest to invite" })
       .selectOption((await option.getAttribute("value"))!);
-    manager.once("dialog", (d) => d.accept());
     await panels
       .getByRole("button", { name: "Grant guest access", exact: true })
       .click();
+    await answerConfirm(manager);
     await expect(
       panels.getByText(email, { exact: true }).first(),
     ).toBeVisible();
@@ -187,10 +188,10 @@ export async function guestAccessJourney(
   await manager.goto("/guest");
   await manager.goto(`/admin/events/${eventId}?tab=guests`);
   expect(await administrationStyle()).toEqual(styleBefore);
-  manager.once("dialog", (d) => d.accept());
   await panels
     .getByRole("button", { name: "Disable Guest portal", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panels.getByRole("button", { name: "Enable Guest portal", exact: true }),
   ).toBeVisible();
@@ -199,21 +200,21 @@ export async function guestAccessJourney(
   await expect(first.getByRole("region", { name: "Your booking" })).toHaveCount(
     0,
   );
-  manager.once("dialog", (d) => d.accept());
   await panels
     .getByRole("button", { name: "Enable Guest portal", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panels.getByRole("button", { name: "Disable Guest portal", exact: true }),
   ).toBeVisible();
   expect((await first.request.get(route(0))).status()).toBe(200);
-  manager.once("dialog", (d) => d.accept());
   await panels
     .getByRole("button", {
       name: `Revoke access for ${emails[0]}`,
       exact: true,
     })
     .click();
+  await answerConfirm(manager);
   await expect(
     panels.getByText("Guest access revoked. Their booking is retained.", {
       exact: true,
@@ -223,10 +224,10 @@ export async function guestAccessJourney(
   expect((await second.request.get(route(1))).status()).toBe(200);
   for (const page of [first, second]) {
     await page.goto("/registrations");
-    page.once("dialog", (d) => d.accept());
     await page
       .getByRole("button", { name: "Cancel registration", exact: true })
       .click();
+    await answerConfirm(page);
     await expect(
       page.getByRole("listitem").getByText("Cancelled", { exact: true }),
     ).toBeVisible();

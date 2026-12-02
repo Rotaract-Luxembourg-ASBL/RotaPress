@@ -131,7 +131,7 @@ export function MediaGalleryDialog({
   }, []);
 
   function dismiss() {
-    if (busy || !canDiscard(dirty || uploadDirty)) return;
+    if (busy || !canDiscard(dirty || uploadDirty, dismiss)) return;
     dialog.current?.close();
     onDismiss();
   }
@@ -213,7 +213,7 @@ export function MediaGalleryDialog({
       ?.focus();
   }
   function insert() {
-    if (busy || !canDiscard(uploadDirty)) return;
+    if (busy || !canDiscard(uploadDirty, insert)) return;
     dialog.current?.close();
     onInsert(
       draft.map(({ assetId, alt, caption, focalX, focalY }) => ({

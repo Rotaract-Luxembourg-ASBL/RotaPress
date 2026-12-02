@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -111,9 +112,12 @@ export function useMediaBulkActions({
     if (!enabled || busy || !selected.size) return;
     if (
       action === "delete" &&
-      !window.confirm(
-        `Delete ${selected.size} selected files permanently? This cannot be undone. Files used by saved content or revision history cannot be deleted. If any file is protected, the entire selection is kept.`,
-      )
+      !(await confirmDialog({
+        title: `Delete ${selected.size} files for good?`,
+        line: "This cannot be undone. If any file is still in use, none are deleted.",
+        confirmLabel: "Delete permanently",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);

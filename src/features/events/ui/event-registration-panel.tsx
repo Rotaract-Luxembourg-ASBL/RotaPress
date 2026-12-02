@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import type { FormDto } from "../../forms/form_types";
@@ -82,9 +83,14 @@ export function EventRegistrationPanel({
   const [busy, setBusy] = useState(false);
   async function cancel(row: StaffRegistration) {
     if (
-      !window.confirm(
-        `Cancel this registration for ${row.name}? The place will be released; the record is retained.`,
-      )
+      !(await confirmDialog({
+        title: "Cancel this registration?",
+        item: row.name,
+        line: "The place is released. The record is kept.",
+        confirmLabel: "Cancel registration",
+        cancelLabel: "Keep it",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);
@@ -354,9 +360,11 @@ function Settings({
       onSubmit={async (e) => {
         e.preventDefault();
         if (
-          !window.confirm(
-            `Save native registration settings for this event? Registration will be ${open ? "open" : "closed"}. Existing registrations are preserved.`,
-          )
+          !(await confirmDialog({
+            title: "Save registration settings?",
+            line: `Registration will be ${open ? "open" : "closed"}. Existing registrations are kept.`,
+            confirmLabel: "Save",
+          }))
         )
           return;
         setBusy(true);

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, type ReactNode } from "react";
@@ -124,9 +125,11 @@ export function EventFormsPanel({
       active("registration") &&
       website.data?.registrationAuthority === "native";
     if (
-      !window.confirm(
-        `${enabling ? "Enable" : "Disable"} ${eventModules[key].label} for this event? ${!enabling && dependents ? "Registration will also be suspended. " : ""}Saved forms, responses and registrations are preserved.`,
-      )
+      !(await confirmDialog({
+        title: `${enabling ? "Turn on" : "Turn off"} ${eventModules[key].label} for this event?`,
+        line: `${!enabling && dependents ? "Registration pauses too. " : ""}Saved forms, responses and registrations are kept.`,
+        confirmLabel: enabling ? "Turn on" : "Turn off",
+      }))
     )
       return;
     setBusy(true);

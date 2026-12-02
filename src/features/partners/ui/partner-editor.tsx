@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard } from "@/ui/confirm";
 import { useState } from "react";
 import Link from "next/link";
 import { useCurrentUser } from "@/ui/admin-shell";
@@ -89,8 +90,8 @@ export function PartnerEditor({
     <Dialog
       title={record ? "Edit shared profile" : "New directory profile"}
       onClose={close}
-      canClose={() =>
-        !busy && (!dirty || window.confirm("Discard unsaved profile changes?"))
+      canClose={async () =>
+        !busy && (!dirty || (await confirmDiscard("Close without saving?")))
       }
     >
       <p className="field-help">

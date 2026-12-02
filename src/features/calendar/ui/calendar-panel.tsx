@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, confirmDiscard } from "@/ui/confirm";
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -54,12 +55,8 @@ export function CalendarPanel() {
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const chosen = data?.calendars.find((c) => c.id === query.get("calendar"));
-  function select(id: string | null) {
-    if (
-      pageDirty &&
-      !confirm("Discard unsaved changes before choosing another calendar?")
-    )
-      return;
+  async function select(id: string | null) {
+    if (pageDirty && !(await confirmDiscard("Switch without saving?"))) return;
     setPageDirty(false);
     const url = new URL(location.href);
     if (id) url.searchParams.set("calendar", id);
@@ -76,21 +73,20 @@ export function CalendarPanel() {
   ) {
     if (
       ["archive", "unpublish"].includes(operation) &&
-      !confirm(
-        (operation === "archive" ? "Archive" : "Unpublish") +
-          " this " +
-          kind +
-          "? It will disappear from calendar views. Saved content is retained.",
-      )
+      !(await confirmDialog({
+        title: `${operation === "archive" ? "Archive" : "Unpublish"} this ${kind}?`,
+        line: "It leaves the calendar. Everything saved is kept.",
+        confirmLabel: operation === "archive" ? "Archive" : "Unpublish",
+      }))
     )
       return;
     if (
       operation === "publish" &&
-      !confirm(
-        "Publish the saved " +
-          kind +
-          " draft for this calendar’s audience? Calendar settings and each schedule have their own publication.",
-      )
+      !(await confirmDialog({
+        title: `Publish this ${kind}?`,
+        line: "The calendar’s audience sees the saved version.",
+        confirmLabel: "Publish",
+      }))
     )
       return;
     setBusy(true);
@@ -168,11 +164,11 @@ export function CalendarPanel() {
               <button
                 key={id}
                 aria-current={tab === id ? "page" : undefined}
-                onClick={() => {
+                onClick={async () => {
                   if (
                     id === tab ||
                     (pageDirty &&
-                      !confirm("Leave without saving your changes?"))
+                      !(await confirmDiscard("Leave without saving?")))
                   )
                     return;
                   setPageDirty(false);

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ function Builder({
       if (
         link &&
         link.getAttribute("target") !== "_blank" &&
-        !window.confirm("Leave this form and discard unsaved changes?")
+        !mayDiscard(true)
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -455,12 +456,14 @@ function Builder({
           {failed && (
             <button
               className="inline-button"
-              onClick={() => {
+              onClick={async () => {
                 if (
                   !dirty ||
-                  window.confirm(
-                    "Replace your entered changes with the latest saved draft?",
-                  )
+                  (await confirmDiscard(
+                    "Reload and lose your changes?",
+                    "What you entered is replaced by the saved version.",
+                    "Reload",
+                  ))
                 )
                   reload();
               }}

@@ -1,6 +1,7 @@
 import { expect, type Page, type Browser } from "@playwright/test";
 import { smokeOrigin as origin } from "../../scripts/smoke_origin.mjs";
 import { eventPageParticipationJourney } from "./event-page-participation-journey";
+import { answerConfirm } from "./app-confirm";
 
 /** Uses the existing real OTP sessions; all names and submissions are synthetic. */
 export async function eventRegistrationJourney(
@@ -18,10 +19,10 @@ export async function eventRegistrationJourney(
   await manager.goto(`/admin/events/${eventId}?tab=participation`);
   await manager.setViewportSize({ width: 1440, height: 1000 });
   for (const label of ["Forms", "Registration"]) {
-    manager.once("dialog", (dialog) => dialog.accept());
     await panel
       .getByRole("button", { name: `Enable ${label}`, exact: true })
       .click();
+    await answerConfirm(manager);
     await expect(
       panel.getByRole("button", { name: `Disable ${label}`, exact: true }),
     ).toBeVisible();
@@ -92,10 +93,10 @@ export async function eventRegistrationJourney(
   await panel
     .getByRole("checkbox", { name: "Open registration", exact: true })
     .check();
-  manager.once("dialog", (dialog) => dialog.accept());
   await panel
     .getByRole("button", { name: "Save registration settings", exact: true })
     .click();
+  await answerConfirm(manager);
   await expect(
     panel.getByText("0 confirmed of 1 places · Open", { exact: true }),
   ).toBeVisible();
@@ -182,11 +183,13 @@ export async function eventRegistrationJourney(
   await expect(
     owner.getByRole("button", { name: "Cancel registration", exact: true }),
   ).toBeVisible();
-  owner.once("dialog", (dialog) => dialog.accept());
   await owner
     .getByRole("button", { name: "Cancel registration", exact: true })
     .click();
-  await expect(owner.getByRole("listitem").getByText("Cancelled", { exact: true })).toBeVisible();
+  await answerConfirm(owner);
+  await expect(
+    owner.getByRole("listitem").getByText("Cancelled", { exact: true }),
+  ).toBeVisible();
   await visitor.reload();
   await expect(
     visitor.getByRole("link", { name: "Sign in to register", exact: true }),

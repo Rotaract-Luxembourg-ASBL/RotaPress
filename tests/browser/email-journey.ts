@@ -96,9 +96,7 @@ export async function emailJourney(page: Page, anonymous: Page) {
     name: "Delete this email account?",
     exact: true,
   });
-  await deletion
-    .getByRole("button", { name: "Delete email account", exact: true })
-    .click();
+  await deletion.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(updated).not.toBeVisible();
   expect((await workspace()).connections).toHaveLength(0);
 

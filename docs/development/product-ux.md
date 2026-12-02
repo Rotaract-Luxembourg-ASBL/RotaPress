@@ -136,7 +136,9 @@ destructive changes and publication ask first. Reserve reauthentication for
 sensitive credential, account and permission changes.
 
 A dialog is as short as the decision. Use `Dialog`, `DialogActions` and
-`ConfirmDialog` from `src/ui/dialog.tsx`; never `window.confirm`:
+`ConfirmDialog` from `src/ui/dialog.tsx`, or from an event handler
+`confirmDialog`, `confirmDiscard` and `mayDiscard` from `src/ui/confirm.tsx`;
+never `window.confirm`:
 
 - The title is a short question: "Publish website?", "Delete this photo?".
 - Then the item's name, and its address when it has one.
@@ -146,7 +148,11 @@ A dialog is as short as the decision. Use `Dialog`, `DialogActions` and
 - No fact tiles, checklists, counters, "now / after" panels, paragraphs or "I
   reviewed this" tick boxes. Things that go along with the action are single lines
   the person can untick; anything else sits behind a quiet **Details**.
-- A typed confirmation stays only where it guards something that cannot be undone.
+- A typed confirmation or an "I understand this cannot be undone" tick box stays
+  only where it guards something that cannot be undone.
+- Unsaved input is always the same question: "Close without saving?", "Leave
+  without saving?" or "Switch without saving?", with **Keep editing** and
+  **Discard changes**.
 - On a phone a confirmation rises from the bottom and other dialogs fill the
   screen, with the buttons full width.
 

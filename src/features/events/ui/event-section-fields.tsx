@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { AutoField, type Field } from "@puckeditor/core";
 import "@puckeditor/core/no-external.css";
@@ -113,8 +114,15 @@ function Fields({
                     <button
                       type="button"
                       className="text-link"
-                      onClick={() => {
-                        if (window.confirm(`Remove this item from ${label}?`))
+                      onClick={async () => {
+                        if (
+                          await confirmDialog({
+                            title: "Remove this item?",
+                            line: `It leaves ${label}.`,
+                            confirmLabel: "Remove",
+                            tone: "danger",
+                          })
+                        )
                           change(items.filter((_, i) => i !== index));
                       }}
                     >

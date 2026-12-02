@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { errorMessage, request } from "@/ui/api";
 import { Notice } from "@/ui/primitives";
 import { ActionsMenu } from "@/ui/actions-menu";
@@ -137,61 +137,23 @@ export function FormArchiveAction({
         />
       )}
       {reviewing && (
-        <Dialog
-          title={label}
-          onClose={() => setReviewing(false)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              <strong>{form.draft.title}</strong>
-            </p>
-            {form.archived ? (
-              <p>
-                This returns the form to your active list as an unpublished
-                draft. Existing responses are kept. Review the form and publish
-                it before accepting new responses.
-              </p>
-            ) : (
-              <>
-                <p>
-                  This archives the form and stops new responses wherever it
-                  appears. The form and existing responses stay stored for
-                  authorized staff.
-                </p>
-                {form.kind === "registration" && (
-                  <p>
-                    Registration using this form will stop accepting new
-                    bookings. Existing bookings are retained.
-                  </p>
-                )}
-                <p>
-                  You can find it in Archived and restore it later. This does
-                  not permanently delete its records.
-                </p>
-              </>
-            )}
-            {error && <Notice>{error}</Notice>}
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button button-outline"
-                disabled={busy}
-                onClick={() => setReviewing(false)}
-              >
-                Keep {form.archived ? "archived" : "form"}
-              </button>
-              <button
-                type="button"
-                className="button button-accent"
-                disabled={busy}
-                onClick={() => void confirm()}
-              >
-                {busy ? "Saving…" : label}
-              </button>
-            </div>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={form.archived ? "Restore this form?" : "Archive this form?"}
+          item={form.draft.title}
+          line={
+            form.archived
+              ? "It comes back as a draft. Publish it to accept responses again."
+              : form.kind === "registration"
+                ? "It stops taking responses and bookings. Everything is kept under Archived."
+                : "It stops taking responses. Everything is kept under Archived."
+          }
+          confirmLabel={form.archived ? "Restore" : "Archive"}
+          busyLabel="Saving…"
+          busy={busy}
+          problem={error || undefined}
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => void confirm()}
+        />
       )}
     </>
   );

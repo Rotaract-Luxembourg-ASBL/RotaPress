@@ -89,8 +89,8 @@ export async function formDeletionJourney(
   await page.getByLabel(`Actions for ${title}`, { exact: true }).click();
   await page.getByRole("button", { name: "Archive form", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Archive form", exact: true })
-    .getByRole("button", { name: "Archive form", exact: true })
+    .getByRole("dialog", { name: "Archive this form?", exact: true })
+    .getByRole("button", { name: "Archive", exact: true })
     .click();
   await expect(
     page.getByText("Archived · Read-only", { exact: true }),
@@ -105,7 +105,7 @@ export async function formDeletionJourney(
     .getByRole("button", { name: "Delete permanently", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Permanently delete form",
+    name: "Delete this form for good?",
     exact: true,
   });
   await expect(dialog).toContainText("1 response and 1 published version");

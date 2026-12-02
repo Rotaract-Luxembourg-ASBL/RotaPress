@@ -3,6 +3,11 @@ import sharp from "sharp";
 import { mediaImageEditingJourney } from "./media-image-editing-journey";
 import { mediaAlbumJourney } from "./media-album-journey";
 import type { AdminMediaAssetDto } from "../../src/features/media/media_schemas";
+import {
+  acceptConfirms,
+  answerConfirm,
+  stopAcceptingConfirms,
+} from "./app-confirm";
 
 /** B02: real saved batches, public defaults, protected references and recovery. */
 export async function mediaLibraryJourney(
@@ -291,14 +296,9 @@ export async function mediaLibraryJourney(
   await details
     .getByLabel("Title", { exact: true })
     .fill("Unfinished gallery title");
-  const [navigationConfirmation] = await Promise.all([
-    page.waitForEvent("dialog"),
-    details.getByRole("button", { name: "Next file", exact: true }).click(),
-  ]);
-  expect(navigationConfirmation.type()).toBe("confirm");
-  expect(navigationConfirmation.message()).toContain(
-    "Discard your unsaved media changes",
-  );
+  await stopAcceptingConfirms(page);
+  await details.getByRole("button", { name: "Next file", exact: true }).click();
+  expect(await answerConfirm(page)).toBe("Discard your changes?");
   const blue = uploaded.find((asset) => asset.title === "bulk-blue")!;
   expect(
     (
@@ -327,13 +327,8 @@ export async function mediaLibraryJourney(
   await details
     .getByLabel("Caption", { exact: true })
     .fill("Unsaved phone caption");
-  const [dismissConfirmation] = await Promise.all([
-    page.waitForEvent("dialog"),
-    page.keyboard.press("Escape"),
-  ]);
-  expect(dismissConfirmation.message()).toContain(
-    "Discard your unsaved media changes",
-  );
+  await page.keyboard.press("Escape");
+  expect(await answerConfirm(page)).toBe("Discard your changes?");
   await expect(details).toHaveCount(0);
   await expect(opener).toBeFocused();
   expect(
@@ -362,6 +357,7 @@ export async function mediaLibraryJourney(
   await page
     .getByRole("button", { name: "Delete permanently", exact: true })
     .click();
+  await answerConfirm(page);
   await expect(
     page
       .getByRole("alert")
@@ -372,13 +368,11 @@ export async function mediaLibraryJourney(
   ).toBe(200);
 
   await selectShown();
-  const [deletionConfirmation] = await Promise.all([
-    page.waitForEvent("dialog"),
-    page
-      .getByRole("button", { name: "Delete permanently", exact: true })
-      .click(),
-  ]);
-  expect(deletionConfirmation.type()).toBe("confirm");
+  await page
+    .getByRole("button", { name: "Delete permanently", exact: true })
+    .click();
+  expect(await answerConfirm(page)).toMatch(/^Delete \d+ files for good\?$/);
+  await acceptConfirms(page);
   await expect.poll(async () => (await readAssets()).length).toBe(0);
   for (const asset of uploaded)
     expect((await publicPage.request.get(`/media/${asset.id}`)).status()).toBe(

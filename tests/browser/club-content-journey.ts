@@ -1,10 +1,16 @@
-import { expect, type Dialog, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { smokeOrigin } from "../../scripts/smoke_origin.mjs";
 import {
   customCodeSecurityProbe,
   interceptCustomCodeProbe,
 } from "./custom-code-security";
+import {
+  acceptConfirms,
+  answerConfirm,
+  appConfirm,
+  stopAcceptingConfirms,
+} from "./app-confirm";
 
 /** B02: real owner edits, publication, dynamic identity and an opaque JavaScript frame. */
 export async function clubContentJourney(owner: Page, visitor: Page) {
@@ -46,18 +52,14 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
     .getByRole("main")
     .getByRole("link", { name: "Settings", exact: true });
   // Leaving a changed form asks once. A closed form no longer counts as unsaved.
-  // The journey's owner page accepts every prompt (cms.spec); record them here.
-  const prompts: string[] = [];
-  const record = (dialog: Dialog) => {
-    prompts.push(dialog.message());
-  };
-  owner.on("dialog", record);
+  // The journey's owner page accepts every confirmation (cms.spec); answer this one here.
+  await stopAcceptingConfirms(owner);
   await owner.getByLabel("City", { exact: true }).fill("Unsaved town");
   await back.click();
+  expect(await answerConfirm(owner)).toBe("Leave without saving?");
   await expect(
     owner.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  expect(prompts).toEqual(["Leave without saving your settings?"]);
   await owner.getByRole("link", { name: /^Sign-in options/ }).click();
   await expect(
     owner.getByRole("radio", { name: /^Email code or Google/ }),
@@ -66,8 +68,8 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
   await expect(
     owner.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  owner.off("dialog", record);
-  expect(prompts).toHaveLength(1);
+  await expect(appConfirm(owner)).toHaveCount(0);
+  await acceptConfirms(owner);
   expect(
     (
       await owner.request
@@ -156,7 +158,9 @@ export async function clubContentJourney(owner: Page, visitor: Page) {
       .getByRole("button", { name: "Run code preview", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.frameLocator(".editor-canvas iframe").locator("iframe.cms-custom-code"),
+    owner
+      .frameLocator(".editor-canvas iframe")
+      .locator("iframe.cms-custom-code"),
   ).toHaveCount(0);
   const ownerProbe = await interceptCustomCodeProbe(owner);
   // The editing canvas intercepts block clicks for selection. Execute the same

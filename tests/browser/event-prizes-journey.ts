@@ -1,10 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { answerConfirm } from "./app-confirm";
 
 async function confirm(page: Page, button: Locator) {
-  await Promise.all([
-    page.waitForEvent("dialog").then((dialog) => dialog.accept()),
-    button.click(),
-  ]);
+  await button.click();
+  await answerConfirm(page);
 }
 
 /** Extends B01's real manager session, published event and synthetic public image. */

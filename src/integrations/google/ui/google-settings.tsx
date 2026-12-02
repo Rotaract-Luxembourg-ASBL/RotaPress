@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, mayDiscard } from "@/ui/confirm";
 
 import Link from "next/link";
 import {
@@ -65,11 +66,7 @@ function GoogleSettingsEditor({
   }, [dirty]);
 
   function canLeave() {
-    return (
-      !busy &&
-      (!dirty ||
-        window.confirm("Leave without saving the Google keys you entered?"))
-    );
+    return !busy && mayDiscard(dirty);
   }
   // The Settings link above the heading asks before dropping entered credentials.
   useEffect(() => {
@@ -108,7 +105,11 @@ function GoogleSettingsEditor({
     if (
       inFlight.current ||
       (dirty &&
-        !window.confirm("Discard the keys you entered and reload this page?"))
+        !(await confirmDiscard(
+          "Reload and lose your changes?",
+          "What you entered is replaced by the saved version.",
+          "Reload",
+        )))
     )
       return;
     inFlight.current = true;
@@ -342,10 +343,7 @@ function GoogleSettingsEditor({
         )}
       </section>
       <GoogleSetupGuide settings={saved} />
-      <section
-        className="panel form-stack"
-        aria-labelledby="google-keys-title"
-      >
+      <section className="panel form-stack" aria-labelledby="google-keys-title">
         <div>
           <h2 id="google-keys-title">3. Copy the two keys from Google</h2>
           <p>

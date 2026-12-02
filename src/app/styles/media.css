@@ -335,7 +335,8 @@
   overflow: hidden;
 }
 .media-dialog::backdrop {
-  background: #13251dcc;
+  background: #10182880;
+  backdrop-filter: blur(2px);
 }
 .media-dialog [hidden] {
   display: none;

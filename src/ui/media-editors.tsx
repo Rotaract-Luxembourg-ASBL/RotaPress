@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog, mayDiscard } from "@/ui/confirm";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -20,13 +21,12 @@ import {
 } from "./media-inspector-tabs";
 export { MediaUpload } from "./media-upload";
 
-export function canDiscard(dirty: boolean) {
-  return (
-    !dirty ||
-    window.confirm(
-      "Discard your unsaved media changes? Saved files and page content will not change.",
-    )
-  );
+/**
+ * True when no media changes would be lost. Otherwise it asks in the app dialog
+ * and, on agreement, runs `retry` (by default the same click again).
+ */
+export function canDiscard(dirty: boolean, retry?: () => void) {
+  return mayDiscard(dirty, "Discard your changes?", retry);
 }
 
 type DetailsProps = {
@@ -148,9 +148,12 @@ function AssetDetailsEditor({
 
   async function remove() {
     if (
-      !window.confirm(
-        "Delete this file permanently? This cannot be undone. Files used by saved content or revision history cannot be deleted.",
-      )
+      !(await confirmDialog({
+        title: "Delete this file for good?",
+        line: "This cannot be undone. A file that is still in use cannot be deleted.",
+        confirmLabel: "Delete permanently",
+        tone: "danger",
+      }))
     )
       return;
     working(true);

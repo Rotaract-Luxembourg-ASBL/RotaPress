@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { request, useResource, errorMessage } from "@/ui/api";
 import { Notice, Loading } from "@/ui/primitives";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog, Dialog } from "@/ui/dialog";
 import type { EventDraft } from "@/features/events/event_schemas";
 import type { LumaLinkDto } from "../luma_schemas";
 import { LumaRegistrationCard } from "./luma-registration-card";
@@ -90,8 +90,7 @@ function LinkEditor({
   onSaved: () => void;
 }) {
   const [url, setUrl] = useState(value.draftUrl),
-    [busy, setBusy] = useState(false),
-    [confirmed, setConfirmed] = useState(false);
+    [busy, setBusy] = useState(false);
   const [review, setReview] = useState<{
     value: LumaLinkDto;
     operation: "publish" | "unpublish";
@@ -101,10 +100,31 @@ function LinkEditor({
   const [problem, setProblem] = useState<string>();
   const locked = disabled || busy || event.archived || event.cancelled;
   const dirty = url !== value.draftUrl;
+  async function apply(current: NonNullable<typeof review>) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await request(`/api/admin/events/${event.id}/luma/publication`, {
+        method: "POST",
+        body: JSON.stringify({
+          expectedVersion: current.value.version,
+          expectedRegistrationVersion: current.value.registrationVersion,
+          operation: current.operation,
+          confirmed: true,
+        }),
+      });
+      setReview(undefined);
+      onSaved();
+      window.dispatchEvent(new Event("event-registration-updated"));
+    } catch (cause) {
+      setProblem(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function publicationReview(operation: "publish" | "unpublish") {
     setBusy(true);
     setProblem(undefined);
-    setConfirmed(false);
     try {
       const current = await request<LumaLinkDto>(
         `/api/admin/events/${event.id}/luma`,
@@ -243,8 +263,8 @@ function LinkEditor({
           onClose={() => setPreview(false)}
         >
           <div className="form-stack">
-            <p>
-              Authorized draft preview. This does not publish or contact Luma.
+            <p className="dialog-line">
+              Only you can see this. Nothing is published or sent to Luma.
             </p>
             <div>
               <button
@@ -262,75 +282,29 @@ function LinkEditor({
         </Dialog>
       )}
       {review && (
-        <Dialog
+        <ConfirmDialog
           title={
             review.operation === "publish"
-              ? "Review Luma link publication"
-              : "Review Luma link removal"
+              ? "Publish this Luma link?"
+              : "Remove the Luma link?"
           }
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p style={{ overflowWrap: "anywhere" }}>
-              {review.operation === "publish"
-                ? review.value.draftUrl
-                : review.value.publishedUrl}
-            </p>
-            <p>
-              {review.operation === "publish"
-                ? "Select Luma as this event's registration authority and publish this saved destination. Visitors will leave this website to register. Provider bookings, payments and cancellations are managed in Luma."
-                : "Remove the registration link from this website immediately. Luma bookings are unchanged; contact Luma separately to close provider registration."}
-            </p>
-            <p>
-              No guest data is imported, and no provider request is sent.
-              Existing pages, forms and shared site appearance are preserved.
-            </p>
-            {problem && <Notice>{problem}</Notice>}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-                disabled={busy}
-              />
-              I confirm this change to the event's Luma registration link.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={async () => {
-                setBusy(true);
-                setProblem(undefined);
-                try {
-                  await request(
-                    `/api/admin/events/${event.id}/luma/publication`,
-                    {
-                      method: "POST",
-                      body: JSON.stringify({
-                        expectedVersion: review.value.version,
-                        expectedRegistrationVersion:
-                          review.value.registrationVersion,
-                        operation: review.operation,
-                        confirmed: true,
-                      }),
-                    },
-                  );
-                  setReview(undefined);
-                  onSaved();
-                  window.dispatchEvent(new Event("event-registration-updated"));
-                } catch (cause) {
-                  setProblem(errorMessage(cause));
-                  setConfirmed(false);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Confirm Luma link change
-            </button>
-          </div>
-        </Dialog>
+          item={event.title}
+          detail={
+            review.operation === "publish"
+              ? review.value.draftUrl
+              : review.value.publishedUrl
+          }
+          line={
+            review.operation === "publish"
+              ? "Visitors register on Luma. Bookings and payments are managed there."
+              : "It leaves your website straight away. Bookings in Luma are not changed."
+          }
+          confirmLabel={review.operation === "publish" ? "Publish" : "Remove link"}
+          busy={busy}
+          problem={problem}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void apply(review)}
+        />
       )}
     </>
   );

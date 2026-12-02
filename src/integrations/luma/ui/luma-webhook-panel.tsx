@@ -3,7 +3,7 @@ import { CheckList, Disclosure } from "@/ui/settings-widgets";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
-import { Dialog } from "@/ui/dialog";
+import { ConfirmDialog } from "@/ui/dialog";
 import { Loading, Notice } from "@/ui/primitives";
 import {
   webhookEventLabels,
@@ -13,11 +13,17 @@ import {
 
 const endpoint = "/api/admin/integrations/luma/webhook";
 type Operation = "generate" | "save" | "pause" | "remove";
-const actionLabels: Record<Operation, string> = {
-  generate: "Create the address for Luma",
-  save: "Save and start receiving updates",
-  pause: "Pause updates",
-  remove: "Remove signing secret",
+const questions: Record<Operation, string> = {
+  generate: "Create the address for Luma?",
+  save: "Start receiving updates from Luma?",
+  pause: "Pause updates from Luma?",
+  remove: "Remove the signing secret?",
+};
+const buttons: Record<Operation, string> = {
+  generate: "Create address",
+  save: "Save and start",
+  pause: "Pause",
+  remove: "Remove",
 };
 
 export function LumaWebhookPanel() {
@@ -66,12 +72,10 @@ function WebhookSettings({
     data.eventTypes.length ? data.eventTypes : [...webhookEventTypes],
   );
   const [review, setReview] = useState<Operation>();
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [copied, setCopied] = useState(false);
   function open(operation: Operation) {
-    setConfirmed(false);
     setProblem(undefined);
     setReview(operation);
   }
@@ -319,27 +323,22 @@ function WebhookSettings({
         )}
       </div>
       {review && (
-        <Dialog
-          title="Updates from Luma"
-          onClose={() => setReview(undefined)}
-          canClose={() => !busy}
-        >
-          <div className="form-stack">
-            <p>
-              <strong>{actionLabels[review]}</strong>
-            </p>
-            <p>
-              {review === "save"
-                ? "RotaPress keeps the signing secret and starts receiving the updates you ticked. Nothing is brought in automatically."
-                : review === "generate"
-                  ? "RotaPress creates the address to paste into Luma. Updates start only after you save a signing secret."
-                  : "RotaPress stops receiving updates. What was already received is kept. Pause or remove the webhook in Luma separately."}
-            </p>
-            <p>
-              Nothing is sent to Luma and no event features change.
-            </p>
-            {problem && (
-              <Notice>
+        <ConfirmDialog
+          title={questions[review]}
+          line={
+            review === "save"
+              ? "RotaPress starts receiving the updates you ticked. Nothing is brought in automatically."
+              : review === "generate"
+                ? "You paste it into Luma. Updates start only after you save a signing secret."
+                : "Updates already received are kept. Pause or remove the webhook in Luma yourself."
+          }
+          confirmLabel={buttons[review]}
+          busyLabel="Saving…"
+          tone={review === "remove" ? "danger" : "default"}
+          busy={busy}
+          problem={
+            problem && (
+              <>
                 {problem}{" "}
                 <button
                   className="inline-button"
@@ -351,26 +350,12 @@ function WebhookSettings({
                 >
                   Reload this page
                 </button>
-              </Notice>
-            )}
-            <label className="forms-check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I understand this change to updates from Luma.
-            </label>
-            <button
-              className="button button-accent"
-              disabled={busy || !confirmed}
-              onClick={save}
-            >
-              {busy ? "Saving…" : actionLabels[review]}
-            </button>
-          </div>
-        </Dialog>
+              </>
+            )
+          }
+          onCancel={() => setReview(undefined)}
+          onConfirm={save}
+        />
       )}
     </>
   );

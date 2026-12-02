@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { EventReadiness } from "../../src/features/events/event_readiness";
+import { answerConfirm } from "./app-confirm";
 
 /** B01 keeps the existing page and checks saved visibility against actual guests. */
 export async function eventReadinessJourney(
@@ -62,12 +63,10 @@ export async function eventReadinessJourney(
   };
   const publish = async () => {
     await manager.goto(editorHref);
-    await Promise.all([
-      manager.waitForEvent("dialog").then((dialog) => dialog.accept()),
-      manager
-        .getByRole("button", { name: "Publish changes", exact: true })
-        .click(),
-    ]);
+    await manager
+      .getByRole("button", { name: "Publish changes", exact: true })
+      .click();
+    await answerConfirm(manager);
     await expect(
       manager.getByText("Published. Guests now see this event and page.", {
         exact: true,

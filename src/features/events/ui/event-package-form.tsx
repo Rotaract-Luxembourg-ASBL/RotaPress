@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Notice } from "@/ui/primitives";
@@ -91,11 +92,30 @@ export function EventPackageForm({
   }
   async function publish(operation: "publish" | "unpublish") {
     if (!record) return;
-    const summary =
+    const confirmed = await confirmDialog(
       operation === "unpublish"
-        ? `Remove “${record.published?.title ?? record.draft.title}” from the public package list? The saved draft and history will remain.`
-        : `Publish “${record.draft.title}”?\n\n${record.draft.showPrice ? packagePrice(record.draft.priceMinor, record.draft.currency) : "No price displayed"}\n${record.draft.checkoutEnabled ? `External checkout: ${source?.url ?? "No source selected"}` : "No checkout link"}\n\nThe package will appear wherever Published packages is on this event's published page. External purchases do not grant local guest access.`;
-    if (!window.confirm(summary)) return;
+        ? {
+            title: "Unpublish this package?",
+            item: record.published?.title ?? record.draft.title,
+            line: "It leaves the public package list. The draft is kept.",
+            confirmLabel: "Unpublish",
+          }
+        : {
+            title: "Publish this package?",
+            item: record.draft.title,
+            detail: [
+              record.draft.showPrice
+                ? packagePrice(record.draft.priceMinor, record.draft.currency)
+                : "No price shown",
+              record.draft.checkoutEnabled
+                ? `Checkout: ${source?.url ?? "no source chosen"}`
+                : "No checkout link",
+            ].join(" · "),
+            line: "It shows on the event’s published page. Buying it does not give guest access here.",
+            confirmLabel: "Publish",
+          },
+    );
+    if (!confirmed) return;
     await mutate(
       `/${record.id}/publication`,
       {

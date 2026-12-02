@@ -111,7 +111,7 @@ export function MediaLibrary({ requestedId }: { requestedId?: string }) {
     window.history.replaceState(null, "", `${next.pathname}${next.search}`);
   }
   function navigate(asset: AdminMediaAssetDto) {
-    if (busy || !canDiscard(dirty)) return;
+    if (busy || !canDiscard(dirty, () => navigate(asset))) return;
     setSelected(asset);
     setRequestedOpen(false);
     setDirty(false);
@@ -124,7 +124,8 @@ export function MediaLibrary({ requestedId }: { requestedId?: string }) {
     window.history.replaceState(null, "", `${next.pathname}${next.search}`);
   }
   async function adjacent(direction: -1 | 1) {
-    if (busy || loading || !canDiscard(dirty)) return;
+    if (busy || loading || !canDiscard(dirty, () => void adjacent(direction)))
+      return;
     const nextIndex = selectedIndex + direction;
     if (assets[nextIndex]) {
       setSelected(assets[nextIndex]);
@@ -438,7 +439,7 @@ export function MediaLibrary({ requestedId }: { requestedId?: string }) {
               : "Upload files"
           }
           onClose={close}
-          canClose={() => !busy && canDiscard(dirty)}
+          canClose={(retry) => !busy && canDiscard(dirty, retry)}
           busy={busy}
           position={
             selected && selectedIndex >= 0

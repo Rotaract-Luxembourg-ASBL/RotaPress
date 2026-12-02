@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/ui/confirm";
 import Link from "next/link";
 import { useState } from "react";
 import type { RegistrationDto } from "../registration_schemas";
@@ -23,9 +24,14 @@ export function MyRegistrations({ embedded = false }: { embedded?: boolean }) {
   const [busy, setBusy] = useState(false);
   async function cancel(row: RegistrationDto) {
     if (
-      !window.confirm(
-        `Cancel your place at ${row.eventTitle}? This releases your place for someone else.`,
-      )
+      !(await confirmDialog({
+        title: "Cancel your place?",
+        item: row.eventTitle,
+        line: "It is released for someone else.",
+        confirmLabel: "Cancel my place",
+        cancelLabel: "Keep my place",
+        tone: "danger",
+      }))
     )
       return;
     setBusy(true);

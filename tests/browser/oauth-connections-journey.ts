@@ -68,14 +68,18 @@ async function changeOAuthConnection(
     })
     .click();
   const dialog = owner.getByRole("dialog", {
-    name: `${action === "revoke" ? "Revoke access for" : "Remove"} ${name}?`,
+    name:
+      action === "revoke"
+        ? "Stop this assistant’s access?"
+        : "Remove this connection?",
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(name);
   await expect(dialog).toContainText(
     action === "revoke"
-      ? "Its client ID, secret and callback stay the same."
-      : "Its client ID and secret will no longer work.",
+      ? "It has to connect and be approved again."
+      : "Its connection details stop working for good.",
   );
   if (action === "revoke") await revokeSignInRecovery(owner, dialog);
   const changed = owner.waitForResponse(
