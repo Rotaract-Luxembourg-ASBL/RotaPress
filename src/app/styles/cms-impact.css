@@ -12,7 +12,8 @@
 }
 
 /* Timeline: years in their own column, a rail with a dot, then the figure
-   and who it helped. The year column is as wide as the longest year. */
+   and who it helped. The year column fits the longest year up to 12rem;
+   a longer one wraps. */
 .cms-public .cms-impact-timeline-list {
   --impact-gap: 72px;
   --impact-dot: 18px;
@@ -21,7 +22,7 @@
     var(--impact-year-size) * 0.55 - var(--impact-dot) / 2
   );
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
   column-gap: var(--impact-gap);
   list-style: none;
   margin: 0;
@@ -44,6 +45,7 @@
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .cms-public .cms-impact-body {
@@ -114,7 +116,7 @@
   margin: 0;
 }
 
-.cms-public .cms-impact-figure span,
+.cms-public .cms-impact-figure > span,
 .cms-public .cms-impact-table thead th,
 .cms-public .cms-impact-figure-cell::before {
   color: var(--muted);
@@ -137,6 +139,13 @@
   margin: 0;
   color: var(--muted);
   white-space: pre-line;
+}
+
+/* Editing and previews only: where a year's own results will go. */
+.cms-public .cms-impact-slot {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 400;
 }
 
 /* Table: a soft header band, then one ruled row per year. */
@@ -171,11 +180,12 @@
   border-bottom: 1px solid var(--line);
 }
 
-.cms-public .cms-impact-table tbody th {
+.cms-public .cms-impact-year-cell {
   width: 9rem;
   color: var(--kit-strong, var(--club-accent));
   font-size: 1.35rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .cms-public .cms-impact-figure-cell {
@@ -183,12 +193,49 @@
   color: var(--ink);
   font-size: 1.35rem;
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.cms-public .cms-impact-table tbody td:last-child {
+.cms-public .cms-impact-text-cell {
   color: var(--ink);
   white-space: pre-line;
+}
+
+/* On a dark section background the block takes the section's white text;
+   muted text, rules and the header band become translucent white. */
+.cms-public .cms-design[data-tone="dark"] .cms-impact {
+  --muted: rgb(255 255 255 / 0.78);
+  --line: rgb(255 255 255 / 0.28);
+  --cms-soft: rgb(255 255 255 / 0.1);
+}
+
+.cms-public
+  .cms-design[data-tone="dark"]
+  :is(
+    .cms-impact .cms-impact-year,
+    .cms-impact-figure strong,
+    .cms-impact-year-cell,
+    .cms-impact-figure-cell,
+    .cms-impact-text-cell
+  ) {
+  color: inherit;
+}
+
+/* Hollow dots fill with the section colour so the rail stays behind them. */
+.cms-public
+  .cms-design[data-tone="dark"]
+  .cms-impact-timeline-list
+  > li:not(:first-child)
+  .cms-impact-body::after,
+.cms-public
+  .cms-design[data-tone="dark"]
+  .cms-impact-timeline-list
+  > li:not(:first-child)::after {
+  background: var(--ink);
+}
+
+.cms-public .cms-design[data-tone="dark"] .cms-impact-table tbody tr {
+  border-top-color: currentColor;
 }
 
 @container cms-impact (max-width: 640px) {
@@ -300,14 +347,13 @@
     display: grid;
     justify-items: end;
     text-align: right;
-    white-space: normal;
   }
 
   .cms-public .cms-impact-figure-cell[data-label]:not([data-label=""])::before {
     content: attr(data-label);
   }
 
-  .cms-public .cms-impact-table tbody td:last-child {
+  .cms-public .cms-impact-text-cell {
     grid-column: 1 / -1;
   }
 }

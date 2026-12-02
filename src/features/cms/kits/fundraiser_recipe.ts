@@ -10,9 +10,9 @@ import {
 
 /**
  * A yearly fundraiser or campaign: what it is, how it works, results year by
- * year, photos, a way to order or give, and the latest stories. The figures
- * are examples the club replaces; the bank details stay empty until it adds
- * its own, and nothing here takes a payment.
+ * year, photos, a way to order or give, and the latest stories. The yearly
+ * results, bank details and order link stay empty until the club adds its
+ * own, and nothing here takes a payment.
  */
 export function fundraiserRecipe(context: RecipeContext): CmsData {
   const action = context.kit === "rotaract-action";
@@ -57,34 +57,18 @@ export function fundraiserRecipe(context: RecipeContext): CmsData {
     }),
     block("ImpactByYear", {
       title: "Our impact, year by year",
-      introduction:
-        "Example figures: replace them with your club's own results before you publish.",
+      introduction: "",
       layout: action ? "timeline" : "table",
       yearLabel: "Year",
       figureLabel: "Raised",
       textLabel: "Who it helped",
-      items: [
-        {
-          year: "2025",
-          figure: "€6,200",
-          text: "Warm meals for families supported by a local food bank",
-        },
-        {
-          year: "2024",
-          figure: "€5,400",
-          text: "Reading corners for two primary schools",
-        },
-        {
-          year: "2023",
-          figure: "€4,100",
-          text: "Holiday activities for children in care",
-        },
-        {
-          year: "2022",
-          figure: "€2,800",
-          text: "Our first sale: new kit for a youth sports club",
-        },
-      ],
+      // This year and the three before, with no results: visitors see a row
+      // once the club adds its own figure or line.
+      items: [0, 1, 2, 3].map((back) => ({
+        year: String(new Date().getFullYear() - back),
+        figure: "",
+        text: "",
+      })),
     }),
     heading("Moments from past years"),
     gallery(context),

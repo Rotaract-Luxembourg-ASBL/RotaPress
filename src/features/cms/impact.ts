@@ -23,9 +23,14 @@ export const impactBlockSchema = block("ImpactByYear", {
   items: z.array(impactRowSchema).max(40),
 });
 
-/** Rows with something to say, in the order the club set them. */
-export function impactRows(items: ImpactRow[]): ImpactRow[] {
+/**
+ * Rows to show, in the order the club set them. Visitors see a row once it has
+ * a figure or a short line; a year on its own is a slot still to fill, shown
+ * only while editing or previewing.
+ */
+export function impactRows(items: ImpactRow[], editing = false): ImpactRow[] {
   return items.filter(
-    (item) => item.year.trim() || item.figure.trim() || item.text.trim(),
+    (item) =>
+      item.figure.trim() || item.text.trim() || (editing && item.year.trim()),
   );
 }

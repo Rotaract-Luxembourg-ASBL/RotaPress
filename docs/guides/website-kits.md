@@ -95,10 +95,11 @@ Fundraiser**. Both templates build it from shared blocks, in this order: a hero
 whose button jumps to the giving section, **How it works** in three steps,
 **Impact by year** (a timeline on the Rotaract Template, a table on the Rotary
 Template), a photo gallery, a **Donate and support** block titled **Order or
-give**, and **Latest news** showing the three newest stories. The yearly rows are
-example figures, labelled as such: replace them with the club's own results, and
-add the bank details or order link before you publish. To show only the
-campaign's own stories, switch the news block to **Pages I choose**.
+give**, and **Latest news** showing the three newest stories. The yearly rows
+start with this year and the three before it, with no figures: add the club's own
+result to each year, since visitors see a year only once it has one. Add the bank
+details or order link before you publish. To show only the campaign's own
+stories, switch the news block to **Pages I choose**.
 
 **News and stories.** Make each story a page from the **Story** layout: it carries
 a **Story date** block under the heading. Leave the date blank to use the day the
