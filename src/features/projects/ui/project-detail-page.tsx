@@ -61,29 +61,23 @@ export function ProjectDetailPage({
   return (
     <section className="panel form-stack" aria-label="Detail page">
       <h2>Detail page</h2>
-      <label>
-        Page visitors open
-        <select
-          aria-label="Detail page"
-          value={value ?? ""}
-          disabled={disabled || !data}
-          onChange={(event) => onChange(event.target.value || null)}
-        >
-          <option value="">Built-in project page</option>
-          {value && data && !chosen && (
-            <option value={value}>Page no longer available</option>
-          )}
-          {selectable.map((page) => (
-            <option key={page.id} value={page.id}>
-              {page.title}
-              {page.archived ? " (archived)" : ""}
-            </option>
-          ))}
-        </select>
-        <span className="field-help">
-          For a flagship project with its own gallery, figures and history.
-        </span>
-      </label>
+      <select
+        aria-label="Detail page"
+        value={value ?? ""}
+        disabled={disabled || !data}
+        onChange={(event) => onChange(event.target.value || null)}
+      >
+        <option value="">Built-in project page</option>
+        {value && data && !chosen && (
+          <option value={value}>Page no longer available</option>
+        )}
+        {selectable.map((page) => (
+          <option key={page.id} value={page.id}>
+            {page.title}
+            {page.archived ? " (archived)" : ""}
+          </option>
+        ))}
+      </select>
       {error && (
         <p className="field-help" role="alert">
           Website pages could not be loaded.{" "}
@@ -109,11 +103,6 @@ export function ProjectDetailPage({
                 ? "Page published"
                 : "Page not published yet"}
           </StatusBadge>
-          <span className="field-help">
-            {chosen.published && !chosen.archived
-              ? "Project links open this page once the project is published."
-              : "Visitors see the built-in project page until this page is published."}
-          </span>
           <Link
             href={`/admin/website/${chosen.id}?locale=${chosen.locale}`}
             target="_blank"
@@ -133,11 +122,9 @@ export function ProjectDetailPage({
           >
             {creating ? "Creating page…" : "Create a page for this project"}
           </button>
-          <span className="field-help">
-            {canCreate
-              ? "Starts a draft website page with the title, cover, story and photos."
-              : "Save your changes first. The page copies the saved project."}
-          </span>
+          {!canCreate && (
+            <span className="field-help">Save your changes first.</span>
+          )}
         </div>
       )}
     </section>

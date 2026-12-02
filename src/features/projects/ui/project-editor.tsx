@@ -214,9 +214,7 @@ function Editor({
       setSaved(result.project);
       setDraft(result.project.draft);
       setStale(false);
-      setMessage(
-        "Draft page created and chosen as the detail page. Open Edit page to add photos and figures, then publish it.",
-      );
+      setMessage("Draft page created and chosen as the detail page.");
     } catch (cause) {
       setError(errorMessage(cause));
       setStale(cause instanceof ApiError && cause.status === 409);
@@ -352,10 +350,10 @@ function Editor({
       >
         <p>
           {saved.archived
-            ? "This project is archived and hidden from visitors. Restore it to continue editing."
+            ? "Archived and hidden from visitors."
             : saved.published
-              ? "Visitors see the last published story. Saving edits keeps that public version unchanged."
-              : "Only authorized staff can see this draft. Publish it when you are ready to share it."}
+              ? "Saving keeps the published version until you publish again."
+              : "Only staff can see this draft."}
         </p>
         {saved.published && !saved.archived && (
           <Link
@@ -368,8 +366,7 @@ function Editor({
         )}
         {!canPublish && !saved.archived && (
           <p className="field-help">
-            You can prepare and save this project. A staff member with
-            publishing permission can make it public.
+            Someone with publishing permission can make it public.
           </p>
         )}
       </section>
@@ -438,10 +435,7 @@ function Editor({
           aria-label="Private project preview"
         >
           <div className="project-preview-toolbar">
-            <p className="field-help">
-              Private preview of your current edits, including unsaved changes.
-              Your website header and footer appear on the public page.
-            </p>
+            <p className="field-help">Includes unsaved changes.</p>
             <div
               className="cms-actions"
               role="group"

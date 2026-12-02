@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { MediaPicker } from "@/ui/media-picker";
 import type { ProjectContent } from "../project_schemas";
@@ -25,12 +24,7 @@ export function ProjectFields({
     <fieldset className="editor-fieldset project-fields" disabled={disabled}>
       <div className="form-stack">
         <section className="panel form-stack" aria-label="Project story">
-          <div>
-            <h2>Tell your story</h2>
-            <p className="field-help">
-              Help people understand what your club is doing and why it matters.
-            </p>
-          </div>
+          <h2>Tell your story</h2>
           <label>
             Project title
             <input
@@ -49,10 +43,7 @@ export function ProjectFields({
               value={draft.summary}
               onChange={(event) => change({ summary: event.target.value })}
             />
-            <span className="field-help">
-              A short introduction shown in project lists. Required before
-              publication.
-            </span>
+            <span className="field-help">Required before publication.</span>
           </label>
           <label>
             Project story
@@ -64,9 +55,6 @@ export function ProjectFields({
               onChange={(event) => change({ story: event.target.value })}
               placeholder="What inspired the project? What are your volunteers doing?"
             />
-            <span className="field-help">
-              Use blank lines to separate paragraphs.
-            </span>
           </label>
           <label>
             Results and impact
@@ -78,9 +66,6 @@ export function ProjectFields({
               onChange={(event) => change({ outcomes: event.target.value })}
               placeholder="Share what changed, what you learned or what comes next."
             />
-            <span className="field-help">
-              Optional. Share real outcomes when you have them.
-            </span>
           </label>
         </section>
         <ProjectPhotos
@@ -110,9 +95,6 @@ export function ProjectFields({
                 </option>
               ))}
             </select>
-            <span className="field-help">
-              Describes the activity. Publication is a separate choice.
-            </span>
           </label>
           <label>
             Location
@@ -146,10 +128,6 @@ export function ProjectFields({
               />
             </label>
           </div>
-          <p className="field-help">
-            Dates are optional. For a one-day action, use the same start and end
-            date.
-          </p>
         </section>
         <section className="panel form-stack" aria-label="Project cover">
           <h2>Cover image</h2>
@@ -164,27 +142,9 @@ export function ProjectFields({
               A staff member with Media permission can choose a cover image.
             </p>
           )}
-          <p className="field-help">
-            Optional. The image must be public before this project can be
-            published.
-            {canManageMedia && (
-              <>
-                {" "}
-                Review visibility and alternative text in{" "}
-                <Link href="/admin/media" target="_blank" className="text-link">
-                  Media
-                </Link>
-                .
-              </>
-            )}
-          </p>
         </section>
         <section className="panel form-stack" aria-label="Project link">
           <h2>Invite people to learn more</h2>
-          <p className="field-help">
-            Optional. Link to a volunteer form, related event or partner
-            website.
-          </p>
           <label>
             Link label
             <input

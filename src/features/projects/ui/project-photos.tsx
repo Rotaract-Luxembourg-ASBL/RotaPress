@@ -75,9 +75,6 @@ export function ProjectPhotos({
           ))}
         </div>
       )}
-      <p className="field-help">
-        Shown on the project page. Photos must be public before publishing.
-      </p>
     </section>
   );
 }

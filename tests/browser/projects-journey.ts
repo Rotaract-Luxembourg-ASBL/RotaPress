@@ -386,7 +386,7 @@ async function projectDetailPage(
     .getByRole("combobox", { name: "Progress", exact: true })
     .selectOption("recurring");
   await expect(
-    page.getByText("Save your changes first. The page copies the saved project."),
+    page.getByText("Save your changes first.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
