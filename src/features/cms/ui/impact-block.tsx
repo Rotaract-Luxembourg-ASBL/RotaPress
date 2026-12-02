@@ -1,61 +1,122 @@
+import { Fragment } from "react";
 import { impactRows, type ImpactRow } from "../impact";
 import type { BlockProps } from "./block-renderers";
 
 type Labels = { year: string; figure: string; text: string };
+type Look = { rows: ImpactRow[]; labels: Labels };
 
-function Timeline({ rows, labels }: { rows: ImpactRow[]; labels: Labels }) {
+/**
+ * A row with a year alone reaches the page only while editing or previewing.
+ * Its empty figure and line then show where the club's own results will go.
+ */
+function waiting(row: ImpactRow) {
+  return !row.figure.trim() && !row.text.trim();
+}
+
+function Slot({ children }: { children: string }) {
+  return <span className="cms-impact-slot">{children}</span>;
+}
+
+/** A range such as 2023/2024 wraps after its separator, not inside a number. */
+function YearText({ value }: { value: string }) {
+  return value.split(/(?<=\d[/–-])(?=\d)/u).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
+function Timeline({ rows, labels, titled }: Look & { titled: boolean }) {
+  // Years sit one level under the block heading, or take its place.
+  const Heading = titled ? "h3" : "h2";
   return (
     <ol className="cms-impact-timeline-list">
-      {rows.map((row, index) => (
-        <li key={index}>
-          {row.year && <h3 className="cms-impact-year">{row.year}</h3>}
-          <div className="cms-impact-body">
-            {row.figure && (
-              <p className="cms-impact-figure">
-                {labels.figure && <span>{labels.figure}</span>}
-                <strong>{row.figure}</strong>
-              </p>
+      {rows.map((row, index) => {
+        const slot = waiting(row);
+        return (
+          <li key={index}>
+            {row.year.trim() && (
+              <Heading className="cms-impact-year">
+                <YearText value={row.year} />
+              </Heading>
             )}
-            {row.text && <p className="cms-impact-text">{row.text}</p>}
-          </div>
-        </li>
-      ))}
+            <div className="cms-impact-body">
+              {(row.figure.trim() || slot) && (
+                <p className="cms-impact-figure">
+                  {labels.figure && <span>{labels.figure}</span>}
+                  <strong>
+                    {slot ? <Slot>Headline figure</Slot> : row.figure}
+                  </strong>
+                </p>
+              )}
+              {(row.text.trim() || slot) && (
+                <p className="cms-impact-text">
+                  {slot ? <Slot>Short line</Slot> : row.text}
+                </p>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-function Table({
-  rows,
-  labels,
-  headingId,
-}: {
-  rows: ImpactRow[];
-  labels: Labels;
-  headingId?: string;
-}) {
+/*
+ * Phones restyle the table as stacked rows, which drops native table
+ * semantics in some browsers, so the roles are stated explicitly.
+ */
+function Table({ rows, labels, headingId }: Look & { headingId?: string }) {
   return (
     <table
       className="cms-impact-table"
+      role="table"
       aria-labelledby={headingId}
       aria-label={headingId ? undefined : "Impact by year"}
     >
-      <thead>
-        <tr>
-          <th scope="col">{labels.year}</th>
-          <th scope="col">{labels.figure}</th>
-          <th scope="col">{labels.text}</th>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">
+            {labels.year}
+          </th>
+          <th scope="col" role="columnheader">
+            {labels.figure}
+          </th>
+          <th scope="col" role="columnheader">
+            {labels.text}
+          </th>
         </tr>
       </thead>
-      <tbody>
-        {rows.map((row, index) => (
-          <tr key={index}>
-            <th scope="row">{row.year}</th>
-            <td className="cms-impact-figure-cell" data-label={labels.figure}>
-              {row.figure}
-            </td>
-            <td>{row.text}</td>
-          </tr>
-        ))}
+      <tbody role="rowgroup">
+        {rows.map((row, index) => {
+          const slot = waiting(row);
+          return (
+            <tr key={index} role="row">
+              {row.year.trim() ? (
+                <th
+                  scope="row"
+                  role="rowheader"
+                  className="cms-impact-year-cell"
+                >
+                  <YearText value={row.year} />
+                </th>
+              ) : (
+                <td role="cell" className="cms-impact-year-cell" />
+              )}
+              <td
+                role="cell"
+                className="cms-impact-figure-cell"
+                data-label={labels.figure}
+              >
+                {slot ? <Slot>Headline figure</Slot> : row.figure}
+              </td>
+              <td role="cell" className="cms-impact-text-cell">
+                {slot ? <Slot>Short line</Slot> : row.text}
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -69,7 +130,7 @@ export function ImpactByYearBlock({
   editing = false,
   ...props
 }: BlockProps<"ImpactByYear"> & { editing?: boolean }) {
-  const rows = impactRows(props.items);
+  const rows = impactRows(props.items, editing);
   if (!rows.length && !editing) return null;
   const headingId = props.title
     ? `impact-${props.id.replace(/[^\w-]/gu, "")}`
@@ -101,7 +162,7 @@ export function ImpactByYearBlock({
           }}
         />
       ) : (
-        <Timeline rows={rows} labels={labels} />
+        <Timeline rows={rows} labels={labels} titled={Boolean(props.title)} />
       )}
     </section>
   );

@@ -99,24 +99,79 @@ describe("C04 Impact by year block input", () => {
     }
   });
 
-  it("hides empty rows, and the whole block for visitors until it has a year", () => {
-    expect(
-      impactRows([
-        { year: " ", figure: "", text: "" },
-        { year: "", figure: "€10", text: "" },
-      ]),
-    ).toEqual([{ year: "", figure: "€10", text: "" }]);
+  it("shows visitors only rows with a result, and editors the years still to fill", () => {
+    const items = [
+      { year: " ", figure: "", text: "" },
+      { year: "2025", figure: " ", text: "" },
+      { year: "", figure: "€10", text: "" },
+      { year: "2023", figure: "", text: "Two schools" },
+    ];
+    expect(impactRows(items)).toEqual([items[2], items[3]]);
+    expect(impactRows(items, true)).toEqual(items.slice(1));
     const empty = impact({ items: [{ year: "", figure: "", text: "" }] }).props;
     expect(render(empty)).toBe("");
     expect(render(empty, true)).toContain("Add a year");
+    for (const layout of ["timeline", "table"] as const) {
+      const years = impact({
+        layout,
+        items: [{ year: "2025", figure: "", text: "" }],
+      }).props;
+      expect(render(years)).toBe("");
+      const editing = render(years, true);
+      expect(editing).toContain(">2025<");
+      expect(editing).toContain(
+        '<span class="cms-impact-slot">Headline figure</span>',
+      );
+      expect(editing).toContain(
+        '<span class="cms-impact-slot">Short line</span>',
+      );
+      // A filled row looks the same to editors and visitors.
+      const filled = impact({ layout }).props;
+      expect(render(filled, true)).toBe(render(filled));
+      expect(render(filled)).not.toContain("cms-impact-slot");
+    }
+  });
+
+  it("keeps headings in order without a block title and cells without a year", () => {
+    const props = impact({
+      title: "",
+      items: [
+        { year: "", figure: "€10", text: "A food bank" },
+        ...impact().props.items,
+      ],
+    }).props;
+    const timeline = render(props);
+    expect(timeline).toContain('<h2 class="cms-impact-year">2025</h2>');
+    expect(timeline).not.toContain("<h3");
+    expect(render({ ...props, title: "Results" })).toContain(
+      '<h3 class="cms-impact-year">2025</h3>',
+    );
+    const table = render({ ...props, layout: "table" });
+    expect(table).toContain('aria-label="Impact by year"');
+    expect(table).toContain(
+      '<tr role="row"><td role="cell" class="cms-impact-year-cell"></td>',
+    );
+    expect(table.match(/role="rowheader"/gu)).toHaveLength(2);
+    expect(table).not.toMatch(/<th[^>]*><\/th>/u);
+    // A year range wraps after its separator rather than inside a number.
+    const range = impact({
+      items: [{ year: "2023/2024", figure: "€1", text: "" }],
+    }).props;
+    for (const layout of ["timeline", "table"] as const)
+      expect(render({ ...range, layout })).toContain("2023/<wbr/>2024");
   });
 
   it("renders a labelled table with row headers and a timeline in the saved order", () => {
     const props = impact().props;
     const table = render({ ...props, layout: "table" });
     expect(table).toContain(`aria-labelledby="impact-${props.id}"`);
-    expect(table).toContain('<th scope="col">Raised</th>');
-    expect(table).toContain('<th scope="row">2025</th>');
+    expect(table).toContain('<table class="cms-impact-table" role="table"');
+    expect(table).toContain('<thead role="rowgroup"><tr role="row">');
+    expect(table).toContain('<th scope="col" role="columnheader">Raised</th>');
+    expect(table).toContain(
+      '<th scope="row" role="rowheader" class="cms-impact-year-cell">2025</th>',
+    );
+    expect(table.match(/<td role="cell"/gu)).toHaveLength(4);
     expect(table).toContain('data-label="Raised"');
     const blank = render({
       ...props,
@@ -124,8 +179,8 @@ describe("C04 Impact by year block input", () => {
       figureLabel: "",
       textLabel: "",
     });
-    expect(blank).toContain('<th scope="col">Result</th>');
-    expect(blank).toContain('<th scope="col">Details</th>');
+    expect(blank).toContain('<th scope="col" role="columnheader">Result</th>');
+    expect(blank).toContain('<th scope="col" role="columnheader">Details</th>');
     const timeline = render(props);
     expect(timeline.indexOf("2025")).toBeLessThan(timeline.indexOf("2024"));
     expect(timeline).toContain('<ol class="cms-impact-timeline-list">');
@@ -168,12 +223,22 @@ describe("C03 Fundraiser page layout in the templates", () => {
       expect(yearly.type === "ImpactByYear" && yearly.props.layout).toBe(
         kit === "rotaract-action" ? "timeline" : "table",
       );
-      expect(
-        yearly.type === "ImpactByYear" && yearly.props.items.length,
-      ).toBeGreaterThan(2);
-      expect(
-        yearly.type === "ImpactByYear" && yearly.props.introduction,
-      ).toMatch(/example figures/iu);
+      // Years only, never invented results: the block stays hidden from
+      // visitors until the club adds its own.
+      const year = new Date().getFullYear();
+      expect(yearly.type === "ImpactByYear" && yearly.props).toMatchObject({
+        introduction: "",
+        items: [0, 1, 2, 3].map((back) => ({
+          year: String(year - back),
+          figure: "",
+          text: "",
+        })),
+      });
+      if (yearly.type === "ImpactByYear") {
+        expect(
+          renderToStaticMarkup(createElement(ImpactByYearBlock, yearly.props)),
+        ).toBe("");
+      }
       expect(
         photos.type === "Gallery" && photos.props.items.length,
       ).toBeGreaterThan(0);

@@ -290,7 +290,7 @@ export const blockGuidance = [
     sourcePattern: "Results, amounts or beneficiaries listed year by year",
     blockTypes: ["ImpactByYear"],
     guidance:
-      "ImpactByYear lists one row per year: the year, one headline figure (for example an amount raised) and a short line about who it helped, as a timeline or a table. Keep the source's row order. Copy only figures the club confirms; never invent an amount or beneficiary.",
+      "ImpactByYear lists one row per year: the year, one headline figure (for example an amount raised) and a short line about who it helped, as a timeline or a table. Keep the source's row order. Visitors see a row once it has a figure or a short line; a year alone stays hidden. Copy only figures the club confirms; never invent an amount or beneficiary.",
   },
   {
     sourcePattern: "Photograph grid or image sequence",

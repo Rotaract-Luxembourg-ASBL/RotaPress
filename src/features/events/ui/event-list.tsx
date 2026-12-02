@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useCurrentUser } from "@/ui/admin-shell";
 import { useResource } from "@/ui/api";
 import { Icon } from "@/ui/icon";
@@ -13,55 +13,118 @@ import {
   CollectionToolbar,
   FilterTabs,
   StatusBadge,
-  SummaryStats,
 } from "@/ui/collection";
 import type { EventCollection } from "../event_collection";
+import type { EventSummary } from "../event_schemas";
 import { useCollectionLocation } from "@/ui/collection-location";
 import { CollectionPagination } from "@/ui/collection-pagination";
 import { EventArchiveAction } from "./event-archive-action";
 import { EventActionsMenu } from "./event-actions-menu";
 import { EventCreateDialog } from "./event-create-dialog";
+import { EventDateTile } from "./event-date-tile";
+import { eventCountdown, eventWhenLine } from "./event-when";
+
+/** One row of views; each has its natural order, so there is no sort control. */
+const views = {
+  upcoming: {
+    label: "Upcoming",
+    query: { status: "active", timing: "upcoming", sort: "starts" },
+    count: "upcoming",
+    empty: "Nothing coming up",
+  },
+  past: {
+    label: "Past",
+    query: { status: "active", timing: "past", sort: "latest" },
+    count: "past",
+    empty: "No past events",
+  },
+  drafts: {
+    label: "Drafts",
+    query: { status: "draft", timing: "all", sort: "starts" },
+    count: "draft",
+    empty: "No drafts",
+  },
+  cancelled: {
+    label: "Cancelled",
+    query: { status: "cancelled", timing: "all", sort: "latest" },
+    count: "cancelled",
+    empty: "No cancelled events",
+  },
+  archived: {
+    label: "Archived",
+    query: { status: "archived", timing: "all", sort: "latest" },
+    count: "archived",
+    empty: "No archived events",
+  },
+  all: {
+    label: "All",
+    query: { status: "active", timing: "all", sort: "latest" },
+    count: "active",
+    empty: "No events",
+  },
+} as const satisfies Record<
+  string,
+  {
+    label: string;
+    query: Record<string, string>;
+    count: keyof EventCollection["counts"];
+    empty: string;
+  }
+>;
+type View = keyof typeof views;
+
+/** Links saved before these views existed still open the matching one. */
+function requestedView(params: URLSearchParams): View {
+  const view = params.get("view");
+  if (view && view in views) return view as View;
+  const status = params.get("status") ?? "";
+  if (status === "draft") return "drafts";
+  if (status === "cancelled" || status === "archived") return status;
+  const timing = params.get("timing");
+  if (timing === "past" || timing === "upcoming") return timing;
+  return status === "active" || status === "published" ? "all" : "upcoming";
+}
+const visibility = {
+  public: "On the website",
+  unlisted: "Link only",
+  private: "Team only",
+} as const;
+
+function status(event: EventSummary) {
+  if (event.archived) return { label: "Archived", tone: "neutral" } as const;
+  if (event.cancelled) return { label: "Cancelled", tone: "danger" } as const;
+  if (event.published) return { label: "Published", tone: "success" } as const;
+  return { label: "Draft", tone: "warning" } as const;
+}
 
 export function EventList({ navigation }: { navigation?: ReactNode }) {
   const { capabilities } = useCurrentUser();
   const { params, page, change } = useCollectionLocation();
   const query = params.get("search") ?? "";
-  const view = params.get("status") ?? "active";
-  const timing = params.get("timing") ?? "all";
-  const sort = params.get("sort") ?? "newest";
+  const view = requestedView(params);
   const returnTo = encodeURIComponent(`/admin/events?${params}`);
-  const setView = (status: string) => change({ status });
-  const setTiming = (value: string) => change({ timing: value });
   const { data, error, refresh } = useResource<EventCollection>(
-    `/api/admin/events?${new URLSearchParams({ page: String(page), search: query, status: view, timing, sort })}`,
+    `/api/admin/events?${new URLSearchParams({ page: String(page), search: query, ...views[view].query })}`,
   );
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState("");
+  const canCreate = capabilities.includes("events.create");
+  // Numbers and rows stay current when someone returns to this tab.
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
   const events = data?.events ?? [];
-  function clear() {
-    change({
-      search: undefined,
-      status: "active",
-      timing: "all",
-      sort: "newest",
-    });
-  }
+  const now = new Date();
+  const create = canCreate && (
+    <button className="button button-accent" onClick={() => setCreating(true)}>
+      <Icon name="plus" />
+      New event
+    </button>
+  );
   return (
-    <div className="event-directory">
-      <PageHeading
-        title="Events"
-        description="Plan events, design their pages and manage participation in one workspace."
-      >
-        {capabilities.includes("events.create") && (
-          <button
-            className="button button-accent"
-            onClick={() => setCreating(true)}
-          >
-            <Icon name="plus" />
-            New event
-          </button>
-        )}
-      </PageHeading>
+    <div className="event-list">
+      <PageHeading title="Events">{create}</PageHeading>
       {navigation}
       {message && <Notice kind="success">{message}</Notice>}
       {error && (
@@ -72,128 +135,39 @@ export function EventList({ navigation }: { navigation?: ReactNode }) {
           </button>
         </Notice>
       )}
-      {data && (
-        <SummaryStats
-          label="Event counts"
-          items={[
-            {
-              label: "Active events",
-              value: data.counts.active,
-              hint: "Excludes archived events",
-              icon: "calendar",
-              onClick: () => {
-                setView("active");
-                setTiming("all");
-              },
-              selected: view === "active" && timing === "all",
-            },
-            {
-              label: "Upcoming",
-              value: data.counts.upcoming,
-              hint: "Based on saved start dates",
-              icon: "calendar",
-              onClick: () => {
-                setView("active");
-                setTiming("upcoming");
-              },
-              selected: timing === "upcoming",
-            },
-            {
-              label: "Details published",
-              value: data.counts.published,
-              hint: "Page visibility is managed per event",
-              icon: "check",
-              onClick: () => {
-                setView("published");
-                setTiming("all");
-              },
-              selected: view === "published",
-            },
-            {
-              label: "Drafts",
-              value: data.counts.draft,
-              hint: "Event details not published yet",
-              icon: "edit",
-              onClick: () => {
-                setView("draft");
-                setTiming("all");
-              },
-              selected: view === "draft",
-            },
-          ]}
-        />
-      )}
       <Collection
         label="Your events"
         noun="Event"
-        detailLabel="Starts"
+        detailLabel="Manager"
         toolbar={
-          <>
+          <div className="event-list-toolbar">
             <FilterTabs
               label="Filter events by status"
               value={view}
-              onChange={setView}
-              options={[
-                {
-                  value: "active",
-                  label: "All active",
-                  count: data?.counts.active,
-                },
-                {
-                  value: "published",
-                  label: "Details published",
-                  count: data?.counts.published,
-                },
-                {
-                  value: "draft",
-                  label: "Drafts",
-                  count: data?.counts.draft,
-                },
-                {
-                  value: "cancelled",
-                  label: "Cancelled",
-                  count: data?.counts.cancelled,
-                },
-                {
-                  value: "archived",
-                  label: "Archived",
-                  count: data?.counts.archived,
-                },
-              ]}
+              onChange={(next) =>
+                change({
+                  view: next === "upcoming" ? undefined : next,
+                  status: undefined,
+                  timing: undefined,
+                  sort: undefined,
+                })
+              }
+              options={(Object.keys(views) as View[]).map((key) => ({
+                value: key,
+                label: views[key].label,
+                count: data?.counts[views[key].count],
+              }))}
             />
             <CollectionToolbar
               searchLabel="Search events"
               query={query}
               onQuery={(search) => change({ search })}
-            >
-              <select
-                aria-label="Event dates"
-                value={timing}
-                onChange={(event) => setTiming(event.target.value)}
-              >
-                <option value="all">All dates</option>
-                <option value="upcoming">Upcoming</option>
-                <option value="past">Past</option>
-              </select>
-              <select
-                aria-label="Sort events"
-                value={sort}
-                onChange={(event) => change({ sort: event.target.value })}
-              >
-                <option value="newest">Newest first</option>
-                <option value="starts">Start date</option>
-                <option value="title">Title</option>
-              </select>
-              {(query || timing !== "all") && (
-                <button className="button button-outline" onClick={clear}>
-                  Clear filters
-                </button>
-              )}
-            </CollectionToolbar>
-          </>
+            />
+          </div>
         }
         footer={
-          data && (
+          data &&
+          data.total > data.pageSize && (
             <CollectionPagination
               {...data}
               noun="events"
@@ -206,119 +180,120 @@ export function EventList({ navigation }: { navigation?: ReactNode }) {
         {data && (
           <>
             <ul className="admin-collection-rows">
-              {events.map((event) => (
-                <CollectionRow
-                  key={event.id}
-                  icon={<Icon name="calendar" />}
-                  title={
-                    <Link
-                      href={`/admin/events/${event.id}?returnTo=${returnTo}`}
-                    >
-                      {event.title}
-                    </Link>
-                  }
-                  description={`Manager: ${event.manager?.name ?? "Unavailable"}`}
-                  status={
-                    <StatusBadge
-                      tone={
-                        event.archived
-                          ? "neutral"
-                          : event.cancelled
-                            ? "danger"
-                            : event.published
-                              ? "success"
-                              : "warning"
-                      }
-                    >
-                      {event.archived
-                        ? "Archived"
-                        : event.cancelled
-                          ? "Cancelled"
-                          : event.published
-                            ? "Details published"
-                            : "Draft"}
-                    </StatusBadge>
-                  }
-                  detail={{
-                    label: "Starts",
-                    value: (
+              {events.map((event) => {
+                const state = status(event);
+                const countdown =
+                  !event.archived && !event.cancelled
+                    ? eventCountdown(event, now)
+                    : null;
+                const href = `/admin/events/${event.id}?returnTo=${returnTo}`;
+                return (
+                  <CollectionRow
+                    key={event.id}
+                    icon={<EventDateTile event={event} over={!countdown} />}
+                    title={
+                      <>
+                        <Link href={href}>{event.title}</Link>
+                        {countdown && (
+                          <span className="event-row-countdown">
+                            {countdown}
+                          </span>
+                        )}
+                      </>
+                    }
+                    description={
                       <>
                         <time dateTime={event.startsAt}>
-                          {new Date(event.startsAt).toLocaleString("en-GB", {
-                            timeZone: event.timezone,
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
+                          {eventWhenLine(event, now)}
                         </time>
-                        <br />
-                        {event.timezone}
+                        {event.venue && ` · ${event.venue}`}
                       </>
-                    ),
-                  }}
-                  actions={
-                    <>
-                      {!event.archived && !event.cancelled && (
-                        <Link
-                          className="text-link"
-                          href={`/admin/events/${event.id}?tab=website&returnTo=${returnTo}`}
-                        >
-                          Design page
+                    }
+                    status={
+                      <div className="event-row-status">
+                        <StatusBadge tone={state.tone}>
+                          {state.label}
+                        </StatusBadge>
+                        {event.published &&
+                          !event.archived &&
+                          !event.cancelled && (
+                            <span>{visibility[event.visibility]}</span>
+                          )}
+                      </div>
+                    }
+                    detail={{
+                      label: "Manager",
+                      value: event.manager?.name ?? "Unavailable",
+                    }}
+                    actions={
+                      <>
+                        {!event.archived && !event.cancelled && (
+                          <Link
+                            className="text-link"
+                            href={`/admin/events/${event.id}?tab=website&returnTo=${returnTo}`}
+                          >
+                            Design page
+                          </Link>
+                        )}
+                        <Link className="button button-outline" href={href}>
+                          {event.archived ? "View event" : "Open event"}
                         </Link>
-                      )}
-                      <Link
-                        className="button button-outline"
-                        href={`/admin/events/${event.id}?returnTo=${returnTo}`}
-                      >
-                        {event.archived ? "View event" : "Open event"}
-                      </Link>
-                      {!event.archived && event.canArchive && (
-                        <EventActionsMenu label={`Actions for ${event.title}`}>
-                          <EventArchiveAction
-                            event={event}
-                            onArchived={() => {
-                              setMessage(
-                                "Event archived. Its content and records are retained in Archived.",
-                              );
-                              refresh();
-                            }}
-                          />
-                        </EventActionsMenu>
-                      )}
-                    </>
-                  }
-                />
-              ))}
+                        {!event.archived && event.canArchive && (
+                          <EventActionsMenu
+                            label={`Actions for ${event.title}`}
+                          >
+                            <EventArchiveAction
+                              event={event}
+                              onArchived={() => {
+                                setMessage(
+                                  "Event archived. You can find it under Archived.",
+                                );
+                                refresh();
+                              }}
+                            />
+                          </EventActionsMenu>
+                        )}
+                      </>
+                    }
+                  />
+                );
+              })}
             </ul>
-            {!events.length && (
-              <CollectionEmpty
-                icon="calendar"
-                title={
-                  data.counts.all
-                    ? "No events match these filters"
-                    : "Plan your first event"
-                }
-                description={
-                  data.counts.all
-                    ? "Try another search, date range or status. Archived events retain their content and records."
-                    : "Start with the details, choose a layout, then publish when you are ready."
-                }
-              >
-                {data.counts.all ? (
-                  <button className="button button-outline" onClick={clear}>
-                    Clear filters
+            {!events.length &&
+              (query ? (
+                <CollectionEmpty
+                  icon="search"
+                  title={`Nothing matches “${query}” here`}
+                  description="Try another word, or look under All."
+                >
+                  <button
+                    className="button button-outline"
+                    onClick={() => change({ search: undefined })}
+                  >
+                    Clear search
                   </button>
-                ) : (
-                  capabilities.includes("events.create") && (
-                    <button
-                      className="button button-accent"
-                      onClick={() => setCreating(true)}
-                    >
-                      Create your first event
-                    </button>
-                  )
-                )}
-              </CollectionEmpty>
-            )}
+                </CollectionEmpty>
+              ) : data.counts.all ? (
+                <CollectionEmpty
+                  icon="calendar"
+                  title={views[view].empty}
+                  description={
+                    view === "upcoming"
+                      ? "Events with a start date in the future appear here."
+                      : "Events move here as their state changes."
+                  }
+                >
+                  {view === "upcoming" && create}
+                </CollectionEmpty>
+              ) : (
+                <CollectionEmpty
+                  icon="calendar"
+                  title="Plan your first event"
+                  description="Give it a name and a date. It stays private until you publish it."
+                >
+                  {create}
+                </CollectionEmpty>
+              ))}
           </>
         )}
       </Collection>

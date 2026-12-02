@@ -294,7 +294,7 @@ export async function RenderContent({
               case "Programme":
                 return <ProgrammeBlock {...block.props} />;
               case "ImpactByYear":
-                return <ImpactByYearBlock {...block.props} />;
+                return <ImpactByYearBlock {...block.props} editing={preview} />;
               case "ParticipationOptions":
                 return <ParticipationOptionsBlock {...block.props} />;
               case "EventCollection":

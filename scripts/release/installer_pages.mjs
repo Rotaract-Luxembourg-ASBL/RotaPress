@@ -166,7 +166,7 @@ function scheduleOffer(schedule, chosen) {
 <input type="hidden" name="scheduleTasks" value="${escape(schedule.consent.tasks.join(","))}">
 <input type="hidden" name="scheduleFingerprint" value="${escape(schedule.consent.fingerprint)}">
 <p id="schedule-about">RotaPress needs ${both
-    ? "two tasks that run every five minutes: one runs the website's scheduled work (emails, calendar imports and scheduled publication), the other installs updates and makes backups"
+    ? "two tasks: one runs the website's scheduled work (emails, calendar imports and scheduled publication) every five minutes; the other, every minute, installs updates and makes backups"
     : "a task that runs every five minutes for the website's scheduled work (emails, calendar imports and scheduled publication)"}. The installer can add ${both ? "them" : "it"} to your hosting account's <strong>Cron Jobs</strong> when it finishes. It appends exactly these lines and changes nothing else there:</p>
 <pre id="schedule-lines">${escape(schedule.lines.join("\n"))}</pre>
 <label class="check-label"><input type="checkbox" name="schedule" value="yes"${chosen ? " checked" : ""}> <span>Add these lines to Cron Jobs</span></label>

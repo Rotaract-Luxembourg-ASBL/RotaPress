@@ -113,9 +113,10 @@ years on a line with a dot for each, **Table** lists them in columns. In **Years
 add a row with **+**, drag rows into order and remove one from its row menu; rows
 appear in the order you set, so put the latest year first. **What the figure
 shows** labels the figures (for example Raised); the table also has column
-headings. Empty rows are skipped, and visitors see the block once it has a year.
-On phones both looks stack into one readable column. Use figures the club can
-substantiate.
+headings. Visitors see a row once it has a figure or a short line, and the block
+once one row does. A year on its own shows only in the editor and previews, with
+greyed-out hints where its figure and line will go. On phones both looks stack
+into one readable column. Use figures the club can substantiate.
 
 Design controls use approved spacing, width, colors, corners and alignment.
 Choose a screen size to add tablet or phone overrides; phone inherits tablet,
