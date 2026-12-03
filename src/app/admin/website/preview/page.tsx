@@ -9,6 +9,7 @@ import { kits, kitIdSchema } from "@/features/cms/kits/catalogue";
 import { cmsLocaleSchema } from "@/features/cms/cms_schemas";
 import { TemplateContactPreview } from "@/features/cms/ui/template-contact-preview";
 import { draftProjects, pageUses } from "@/features/cms/preview_sources";
+import { listPageNumber, listQuery } from "@/features/cms/news";
 
 export const dynamic = "force-dynamic";
 export default async function WebsitePreview({
@@ -21,6 +22,7 @@ export default async function WebsitePreview({
     pageId?: string;
     layout?: string;
     inline?: string;
+    page?: string;
   }>;
 }) {
   const actor = await getActor(await headers());
@@ -101,6 +103,8 @@ export default async function WebsitePreview({
           preview
           previewCards={preview.cards}
           previewProjects={projects}
+          listPage={listPageNumber(query.page)}
+          listQuery={listQuery(query)}
           previewLabel={
             query.inline === "true"
               ? ""

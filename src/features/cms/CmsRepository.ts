@@ -222,6 +222,35 @@ export class CmsRepository {
       );
   }
 
+  /**
+   * Saved draft revisions of this language's active website pages in one query,
+   * for signed-in preview cards. Never used for a public response.
+   */
+  async draftPages(
+    organizationId: string,
+    locale: CmsLocale,
+    executor: DatabaseExecutor = this.db,
+  ) {
+    return executor
+      .select({
+        id: cmsContent.id,
+        firstPublishedAt: cmsVariant.firstPublishedAt,
+        revision: cmsRevision,
+      })
+      .from(cmsContent)
+      .innerJoin(cmsVariant, eq(cmsVariant.contentId, cmsContent.id))
+      .innerJoin(cmsRevision, eq(cmsRevision.id, cmsVariant.draftRevisionId))
+      .where(
+        and(
+          eq(cmsContent.organizationId, organizationId),
+          eq(cmsContent.kind, "page"),
+          isNull(cmsContent.eventId),
+          isNull(cmsContent.archivedAt),
+          eq(cmsVariant.locale, locale),
+        ),
+      );
+  }
+
   async appearanceDocuments(
     organizationId: string,
     locale: CmsLocale,

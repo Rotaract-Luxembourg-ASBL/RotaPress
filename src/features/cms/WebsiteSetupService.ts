@@ -96,6 +96,7 @@ export class WebsiteSetupService {
       cms,
       authorization,
       new OrganizationRepository(db),
+      this.repository,
     );
   }
 

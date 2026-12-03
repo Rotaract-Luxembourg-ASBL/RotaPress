@@ -28,6 +28,7 @@ export function CmsPublicPage({
   eventShareUrl,
   eventDetails,
   listPage,
+  listQuery,
 }: {
   page: PublicPage;
   site: PublicSite;
@@ -43,6 +44,8 @@ export function CmsPublicPage({
   eventShareUrl?: string;
   eventDetails?: EventFields;
   listPage?: number;
+  /** A preview's own address query, kept on Latest news pager links. */
+  listQuery?: string;
 }) {
   const eventDesign = eventId ? page.data.root.props.eventDesign : undefined;
   const data = eventId ? visibleEventContent(page.data) : page.data;
@@ -121,6 +124,7 @@ export function CmsPublicPage({
           eventDetails={eventDetails}
           eventShareUrl={preview ? undefined : eventShareUrl}
           listPage={listPage}
+          listQuery={preview ? listQuery : undefined}
           publishedOn={page.publishedOn}
         />
       </main>

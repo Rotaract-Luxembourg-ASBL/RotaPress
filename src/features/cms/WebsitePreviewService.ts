@@ -5,7 +5,9 @@ import type {
   TrustedActor,
 } from "@/core/authorization/AuthorizationService";
 import { DomainError } from "@/core/authorization/AuthorizationService";
+import type { CmsRepository } from "./CmsRepository";
 import type { CmsService } from "./CmsService";
+import { revisionDto } from "./cms_validation";
 import { appearanceOf } from "./appearance";
 import {
   cmsDataSchema,
@@ -66,6 +68,7 @@ export class WebsitePreviewService {
     private readonly cms: CmsService,
     private readonly authorization: AuthorizationService,
     private readonly organization: OrganizationRepository,
+    private readonly repository: CmsRepository,
   ) {}
 
   async layout(actor: TrustedActor, input: unknown): Promise<WebsitePreview> {
@@ -120,7 +123,7 @@ export class WebsitePreviewService {
       page: { ...page, data: scope.rewrite(page.data) },
       site: await this.site(actor, scope, draft.homePageId ?? page.id),
       cards: pageUses(page, "PageCollection")
-        ? await this.cards(actor, organizationId, scope)
+        ? await this.cards(organizationId, scope)
         : [],
     };
   }
@@ -141,7 +144,7 @@ export class WebsitePreviewService {
     const scope = await this.scope(actor, parsed.locale, false);
     return {
       site: await this.site(actor, scope, scope.draft.homePageId),
-      cards: parsed.cards ? await this.cards(actor, organizationId, scope) : [],
+      cards: parsed.cards ? await this.cards(organizationId, scope) : [],
     };
   }
 
@@ -236,10 +239,10 @@ export class WebsitePreviewService {
    * Every saved draft page in the language as a card, so Latest news and chosen
    * pages show unpublished stories. Unpublished pages of a template the club
    * has not chosen stay out, and a page that cannot be shown is skipped, as on
-   * the public site.
+   * the public site. One query reads the drafts: cards need only the title,
+   * description, image and story date, not a full page projection.
    */
   private async cards(
-    actor: TrustedActor,
     organizationId: string,
     { locale, draft, items, href }: DraftScope,
   ): Promise<PageCard[]> {
@@ -249,48 +252,42 @@ export class WebsitePreviewService {
         .filter((item) => item.kitId !== setup.selectedKitId)
         .flatMap((item) => item.recipes.map((recipe) => recipe.id)) ?? [],
     );
-    const pages = items.filter(
-      (item) =>
-        item.kind === "page" &&
-        (item.publishedRevisionId || !unchosen.has(item.id)),
+    const shown = new Set(
+      items
+        .filter(
+          (item) =>
+            item.kind === "page" &&
+            (item.publishedRevisionId || !unchosen.has(item.id)),
+        )
+        .map((item) => item.id),
     );
-    const projected = await Promise.all(
-      pages.map(async (item) => {
-        try {
-          return await this.cms.preview(actor, item.id, locale);
-        } catch (error) {
-          if (error instanceof z.ZodError || error instanceof DomainError)
-            return null;
-          throw error;
-        }
-      }),
-    );
-    const timeZone = (await this.organization.settings(organizationId))
-      ?.timezone;
-    let published: Map<string, PageCard> | undefined;
+    const [rows, settings] = await Promise.all([
+      this.repository.draftPages(organizationId, locale),
+      this.organization.settings(organizationId),
+    ]);
+    const timeZone = settings?.timezone;
     const cards: PageCard[] = [];
-    for (const [index, page] of projected.entries()) {
-      if (!page) continue;
-      const facts = storyFacts(page.data, null);
+    for (const row of rows) {
+      if (!shown.has(row.id)) continue;
+      let page;
+      try {
+        page = revisionDto(row.revision, "page");
+      } catch (error) {
+        if (error instanceof z.ZodError || error instanceof DomainError)
+          continue;
+        throw error;
+      }
       // A blank story date means the day of first publication: the recorded
       // day once published, otherwise today, as publishing now would set.
-      if (facts.story && !facts.date) {
-        if (pages[index].publishedRevisionId) {
-          published ??= new Map(
-            (await this.cms.publicPageCards(locale)).map((card) => [
-              card.id,
-              card,
-            ]),
-          );
-          facts.date = published.get(page.id)?.date ?? null;
-        } else facts.date = clubDay(new Date(), timeZone);
-      }
+      const facts = storyFacts(page.data, row.firstPublishedAt, timeZone);
+      if (facts.story && !facts.date)
+        facts.date = clubDay(new Date(), timeZone);
       cards.push({
-        id: page.id,
+        id: row.id,
         title: page.title,
         description: page.description,
         assetId: page.socialImageId,
-        href: href(page.id),
+        href: href(row.id),
         ...facts,
       });
     }

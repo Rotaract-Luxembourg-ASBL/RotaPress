@@ -13,6 +13,7 @@ import type {
   CmsData,
   CmsDetail,
 } from "../../src/features/cms/cms_schemas";
+import { CmsRepository } from "../../src/features/cms/CmsRepository";
 import { WebsitePreviewService } from "../../src/features/cms/WebsitePreviewService";
 import { clubDay, latestStories } from "../../src/features/cms/news";
 import {
@@ -22,6 +23,7 @@ import {
 import { ProjectReader } from "../../src/features/projects/ProjectReader";
 import { ProjectService } from "../../src/features/projects/ProjectService";
 import type { ProjectDto } from "../../src/features/projects/project_schemas";
+import { previewAccessChecks } from "./cms-preview-access-cases";
 
 type Context = {
   db: Database;
@@ -67,6 +69,7 @@ const action = (row: ProjectDto) => ({
 });
 
 export function previewDraftChecks(get: () => Context) {
+  previewAccessChecks(get);
   it("C03 lists saved draft stories and site parts in the signed-in website preview only", async () => {
     const { db, cms, authorization, actor, installedClub } = get();
     const { owner } = await installedClub();
@@ -74,6 +77,7 @@ export function previewDraftChecks(get: () => Context) {
       cms,
       authorization,
       new OrganizationRepository(db),
+      new CmsRepository(db),
     );
     const page = async (title: string, blocks: Block[], publish = false) => {
       const created = await cms.create(owner, {

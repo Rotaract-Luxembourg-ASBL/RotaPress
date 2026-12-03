@@ -71,3 +71,16 @@ export function listPageNumber(value: unknown): number {
     ? Number(raw)
     : 1;
 }
+
+/**
+ * A preview's address query without `page`, so Latest news pager links keep
+ * the language, page and snapshot being previewed.
+ */
+export function listQuery(
+  params: Record<string, string | string[] | undefined>,
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params))
+    if (key !== "page" && typeof value === "string") query.set(key, value);
+  return query.toString();
+}

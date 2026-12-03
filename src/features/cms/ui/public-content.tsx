@@ -97,6 +97,7 @@ export async function RenderContent({
   eventShareUrl,
   eventDetails,
   listPage = 1,
+  listQuery = "",
   publishedOn,
 }: {
   data: CmsData;
@@ -113,6 +114,8 @@ export async function RenderContent({
   eventDetails?: EventFields;
   /** Which page of Latest news to show, from `?page=`. */
   listPage?: number;
+  /** The address query a preview keeps on Latest news pager links. */
+  listQuery?: string;
   /** The page's first publication day, the default story date. */
   publishedOn?: string | null;
 }) {
@@ -250,6 +253,7 @@ export async function RenderContent({
                             previewEvents={previewEvents}
                             previewProjects={previewProjects}
                             listPage={listPage}
+                            listQuery={listQuery}
                             publishedOn={publishedOn}
                           />
                         </div>
@@ -273,7 +277,8 @@ export async function RenderContent({
                   listPage,
                   block.props.perPage ?? 9,
                 );
-                const at = (page: number) => `?page=${page}#stories`;
+                const at = (page: number) =>
+                  `?${listQuery ? `${listQuery}&` : ""}page=${page}#stories`;
                 return (
                   <PageCollectionBlock
                     {...block.props}
@@ -466,6 +471,8 @@ export async function RenderContent({
                     preview={preview}
                     previewCards={previewCards}
                     previewProjects={previewProjects}
+                    listPage={listPage}
+                    listQuery={listQuery}
                   />
                 ) : null;
             }
