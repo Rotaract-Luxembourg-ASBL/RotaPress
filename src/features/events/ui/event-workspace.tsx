@@ -1,7 +1,13 @@
 "use client";
 import { mayDiscard } from "@/ui/confirm";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { errorMessage, request, useResource } from "@/ui/api";
 import { Icon, type IconName } from "@/ui/icon";
 import { Loading, Notice } from "@/ui/primitives";
@@ -24,6 +30,7 @@ import { EventActionsMenu } from "./event-actions-menu";
 import { useEventReadiness } from "./use-event-readiness";
 import { EventOverview } from "./event-overview";
 import {
+  askToPublish,
   confirmPublish,
   eventPublishPlan,
   publishEvent,
@@ -178,8 +185,13 @@ function DraftForm({
     `/api/admin/events/${saved.id}/website`,
   );
   const readiness = useEventReadiness(saved.id, saved.version);
+  const refreshReadiness = readiness.refresh;
   const refreshWorkspace = workspace.refresh;
+  // The first load comes from useResource; reload when a save makes a new version.
+  const loadedVersion = useRef(saved.version);
   useEffect(() => {
+    if (loadedVersion.current === saved.version) return;
+    loadedVersion.current = saved.version;
     refreshWorkspace();
   }, [saved.version, refreshWorkspace]);
   useEffect(() => {
@@ -255,6 +267,17 @@ function DraftForm({
         : current,
     );
   }
+  /** After a save: whether visitors still see the old details, and who can change that. */
+  function savedMessage(updated: EventDraft) {
+    if (!updated.published) return "Event draft saved. It remains private.";
+    const next = eventPublishPlan(updated, workspace.data);
+    if (workspace.data && !next.detailsChanged) return "Saved.";
+    if (!updated.capabilities.includes("events.publish"))
+      return `Saved. ${askToPublish(updated, "the changes")}`;
+    return next.canPublish
+      ? "Saved. Publish the changes to update what visitors see."
+      : "Saved.";
+  }
   async function mutate() {
     setBusy(true);
     setError(undefined);
@@ -269,11 +292,7 @@ function DraftForm({
       );
       acceptSaved(updated);
       setValue(fields(updated));
-      setMessage(
-        updated.published
-          ? "Saved. Publish the changes to update what visitors see."
-          : "Event draft saved. It remains private.",
-      );
+      setMessage(savedMessage(updated));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -292,6 +311,9 @@ function DraftForm({
     setBusy(true);
     try {
       acceptSaved(await publishEvent(saved, plan));
+      // What visitors see changed even when the draft version did not.
+      refreshWorkspace();
+      refreshReadiness();
       setMessage(
         saved.visibility === "private"
           ? "Published for your team."
@@ -303,6 +325,10 @@ function DraftForm({
       setBusy(false);
     }
   }
+  const showPublish =
+    plan.canPublish && ["overview", "details"].includes(activeSection);
+  // Publish waits for unsaved work; the header status says so and names the button's reason.
+  const publishBlocked = showPublish && (dirty || contentDirty);
   const status = saved.archived
     ? "Archived"
     : saved.cancelled
@@ -316,13 +342,17 @@ function DraftForm({
       status={
         <>
           <span className="status-badge">{status}</span>
-          <span role="status">
+          <span role="status" id="event-save-state">
             {busy
               ? "Saving event…"
               : dirty
-                ? "Unsaved details"
+                ? publishBlocked
+                  ? "Save the details to publish"
+                  : "Unsaved details"
                 : contentDirty
-                  ? "Unsaved content"
+                  ? publishBlocked
+                    ? "Save your changes to publish"
+                    : "Unsaved content"
                   : "Saved"}
           </span>
         </>
@@ -352,17 +382,17 @@ function DraftForm({
               </button>
             </>
           ) : undefined}
-          {plan.canPublish &&
-            ["overview", "details"].includes(activeSection) && (
-              <button
-                type="button"
-                className="button button-accent"
-                disabled={busy || dirty || contentDirty}
-                onClick={() => void publish()}
-              >
-                {plan.first ? "Publish" : "Publish changes"}
-              </button>
-            )}
+          {showPublish && (
+            <button
+              type="button"
+              className="button button-accent"
+              disabled={busy || publishBlocked}
+              aria-describedby={publishBlocked ? "event-save-state" : undefined}
+              onClick={() => void publish()}
+            >
+              {plan.first ? "Publish" : "Publish changes"}
+            </button>
+          )}
           {!saved.archived &&
             (saved.capabilities.includes("events.archive") ||
               (!saved.cancelled &&
