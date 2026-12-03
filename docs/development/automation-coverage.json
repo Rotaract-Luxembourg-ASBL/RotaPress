@@ -114,7 +114,7 @@
       "projects_restore",
       "projects_unpublish"
     ],
-    "manual": "Project stories use separate read/write/publication grants and current versions. Requested archive, restore and unpublication require the new projects:manage opt-in and commit receipts atomically. Cover media must already be public; dependencies never publish automatically. Feature availability remains a staff workflow. Projects do not manage volunteer identities, attendance or registration."
+    "manual": "Project stories use separate read/write/publication grants and current versions. Requested archive, restore and unpublication require the new projects:manage opt-in and commit receipts atomically. Cover media must already be public; dependencies never publish automatically. Feature availability remains a staff workflow. Projects do not manage volunteer identities, attendance or registration. The editor's Create a page for this project shortcut stays manual: it also writes a website page, which a projects grant does not cover; automation composes website_create and website_save with projects_save and detailPageId under both grants."
   },
   "features/guests": {
     "operations": ["guests_list", "guests_grant", "guests_revoke"],
