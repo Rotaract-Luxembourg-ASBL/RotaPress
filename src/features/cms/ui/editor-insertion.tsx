@@ -155,12 +155,43 @@ export function CanvasAddBlock({
       type="button"
       className="editor-canvas-add-block"
       disabled={insertion.disabled}
-      onClick={() =>
-        insertion.onInsert(atStart ? 0 : length, type, editorRootZone)
-      }
+      onClick={(event) => {
+        // Inside the frame, Puck's preview would otherwise clear the selection.
+        event.stopPropagation();
+        insertion.onInsert(atStart ? 0 : length, type, editorRootZone);
+      }}
     >
       <EditorIcon name={type === "Image" ? "image" : "plus"} />
       <span>{label}</span>
     </button>
+  );
+}
+
+/** Rendered inside the canvas frame after the page's blocks, so it scrolls with the page. */
+export function CanvasEnd() {
+  const insertion = useContext(InsertionContext);
+  const length = useInsertionPuck(
+    (state) => state.appState.data.content.length,
+  );
+  if (!insertion) return null;
+  if (length)
+    return (
+      <div className="editor-canvas-insert-end">
+        <CanvasAddBlock label="Add a block here" />
+      </div>
+    );
+  return (
+    <div className="editor-canvas-empty">
+      <h2>Start with a block</h2>
+      <p>Add a heading, some text or an image to tell your story.</p>
+      <button
+        type="button"
+        className="button button-outline"
+        disabled={insertion.disabled}
+        onClick={() => insertion.onInsert(0, undefined, editorRootZone)}
+      >
+        <EditorIcon name="plus" /> Add your first block
+      </button>
+    </div>
   );
 }

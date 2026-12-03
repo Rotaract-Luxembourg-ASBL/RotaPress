@@ -103,7 +103,11 @@ export async function videoBlockJourney(
   );
   await page.goto(`/admin/website/${content.id}?locale=en`);
   const canvas = page.frameLocator(".editor-canvas iframe");
-  await canvas.getByText("Captioned club film", { exact: true }).click();
+  // The title is the block's first line, under the centred "add before" button
+  // that appears on hover. Click its start so the hover overlay can't take it.
+  await canvas
+    .getByText("Captioned club film", { exact: true })
+    .click({ position: { x: 8, y: 8 } });
   await page
     .getByRole("textbox", { name: "Caption menu label", exact: true })
     .fill("English captions");

@@ -142,9 +142,11 @@ reopen the library. Loading, retry and insertion errors preserve the open draft.
 
 ## Responsive editing
 
-Desktop, tablet and phone controls change the actual canvas viewport. Phone uses
-390 pixels and tablet uses 768 pixels, so media queries and wrapping behave as
-they do on a page. The surrounding administration interface keeps its own layout.
+Desktop, tablet and phone controls change the actual canvas viewport. Desktop
+fills the space between the panels; tablet uses a centred 768-pixel frame and
+phone a 390-pixel one, so media queries and wrapping behave as they do on a page.
+Only the page scrolls, inside the canvas, and **Add a block here** follows its
+last block. The surrounding administration interface keeps its own layout.
 
 In **Design → Screen size**, choose default, tablet or phone. Responsive overrides
 cover spacing, content width, alignment, supported grid columns, text size and line

@@ -13,7 +13,11 @@ import { Loading, Notice } from "@/ui/primitives";
 import { puckConfig } from "./puck-config";
 import { useEditorDocument } from "./use-editor-document";
 import { EditorWorkspace } from "./editor-workspace";
-import { InsertionProvider, BoundaryOverlay } from "./editor-insertion";
+import {
+  InsertionProvider,
+  BoundaryOverlay,
+  CanvasEnd,
+} from "./editor-insertion";
 import { EditorContextMenu } from "./editor-context-menu";
 import { EditorLocale } from "./event-collection-editor";
 import { eventPageEditorHref } from "@/features/events/event_routes";
@@ -30,7 +34,7 @@ function EditorForm({
   context,
 }: {
   initial: CmsDetail;
-  context?: SiteContext;
+  context: SiteContext;
 }) {
   const doc = useEditorDocument(initial);
   const { capabilities } = useCurrentUser();
@@ -41,50 +45,51 @@ function EditorForm({
   const [insertionZone, setInsertionZone] = useState(editorRootZone);
   const [insertionRequest, setInsertionRequest] = useState(0);
   const config = useMemo<typeof puckConfig>(
-    () =>
-      context
-        ? {
-            ...puckConfig,
-            root: {
-              fields: {},
-              render: ({ children }) => (
-                <SitePartProvider value={context}>
-                  <div
-                    className={
-                      isSitePart(initial.kind)
-                        ? "cms-public cms-site-part site-part-editor-preview"
-                        : "cms-public public-site editor-page-preview"
+    () => ({
+      ...puckConfig,
+      root: {
+        fields: {},
+        render: ({ children }) => (
+          <SitePartProvider value={context}>
+            <div
+              className={
+                isSitePart(initial.kind)
+                  ? "cms-public cms-site-part site-part-editor-preview"
+                  : "cms-public public-site editor-page-preview"
+              }
+              data-theme={
+                initial.draft.data.root.props.demonstration
+                  ? initial.draft.data.root.props.kit
+                  : context.site.themeId
+              }
+              style={websiteStyle(
+                initial.draft.data.root.props.demonstration &&
+                  initial.draft.data.root.props.kit
+                  ? {
+                      ...context.site,
+                      themeId: initial.draft.data.root.props.kit,
+                      accentColor: null,
+                      font: null,
                     }
-                    data-theme={
-                      initial.draft.data.root.props.demonstration
-                        ? initial.draft.data.root.props.kit
-                        : context.site.themeId
-                    }
-                    style={websiteStyle(
-                      initial.draft.data.root.props.demonstration &&
-                        initial.draft.data.root.props.kit
-                        ? {
-                            ...context.site,
-                            themeId: initial.draft.data.root.props.kit,
-                            accentColor: null,
-                            font: null,
-                          }
-                        : context.site,
-                    )}
-                  >
-                    {isSitePart(initial.kind) ? (
-                      children
-                    ) : (
-                      <div className="cms-content content-width">
-                        {children}
-                      </div>
-                    )}
-                  </div>
-                </SitePartProvider>
-              ),
-            },
-          }
-        : puckConfig,
+                  : context.site,
+              )}
+            >
+              {isSitePart(initial.kind) ? (
+                <>
+                  {children}
+                  <CanvasEnd />
+                </>
+              ) : (
+                <div className="cms-content content-width">
+                  {children}
+                  <CanvasEnd />
+                </div>
+              )}
+            </div>
+          </SitePartProvider>
+        ),
+      },
+    }),
     [
       context,
       initial.kind,
@@ -93,14 +98,7 @@ function EditorForm({
     ],
   );
   return (
-    <SitePartProvider
-      value={
-        context ?? {
-          clubName: "",
-          site: { navigation: [], footerText: "", socialLinks: [] },
-        }
-      }
-    >
+    <SitePartProvider value={context}>
       <EditorLocale value={initial.locale}>
         <InsertionProvider
           disabled={doc.busy || doc.readOnly}
