@@ -350,6 +350,22 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
           ],
         },
       },
+      // A linked album supplies the images and layout, so its own fields are hidden.
+      resolveFields: ({ props }, { fields }) => {
+        const shown = <T extends object>(field: T): T => ({
+          ...field,
+          visible: !props.albumId,
+        });
+        return {
+          ...fields,
+          columns: fields.columns && shown(fields.columns),
+          aspectRatio: fields.aspectRatio && shown(fields.aspectRatio),
+          items: shown(fields.items),
+          layout: fields.layout && shown(fields.layout),
+          fit: fields.fit && shown(fields.fit),
+          lightbox: fields.lightbox && shown(fields.lightbox),
+        };
+      },
       defaultProps: {
         version,
         items: [],

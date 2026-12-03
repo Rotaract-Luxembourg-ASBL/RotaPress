@@ -97,8 +97,7 @@ export function SectionPicker({
       {error && <ConnectionError error={error} onRetry={refresh} />}
       {data && !error && !items.length && (
         <p className="field-help">
-          No reusable sections in {languageNames[locale]} yet. Create one in
-          Website, or add this language to an existing section.
+          No reusable sections in {languageNames[locale]} yet.
         </p>
       )}
       {selected && (
@@ -112,8 +111,7 @@ export function SectionPicker({
       )}
       {value && data && !selected && !error && (
         <p className="field-help">
-          This section is unavailable in {languageNames[locale]}. The saved
-          selection is kept until you choose a replacement.
+          This section is unavailable in {languageNames[locale]}.
         </p>
       )}
     </div>

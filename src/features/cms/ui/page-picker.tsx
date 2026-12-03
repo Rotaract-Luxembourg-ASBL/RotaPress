@@ -89,10 +89,7 @@ export function PagePicker({
           </label>
         ))}
         {data && !items.length && (
-          <p className="field-help">
-            No pages in this language yet. Create a page or add this language in
-            Website.
-          </p>
+          <p className="field-help">No pages in this language yet.</p>
         )}
       </fieldset>
       {(missing.length > 0 || drafts.length > 0) && (

@@ -111,8 +111,7 @@ export function SavedSectionPatterns({
     >
       <summary>Saved sections</summary>
       <p className="field-help">
-        A linked section follows its published version everywhere. An
-        independent copy starts from its saved draft.
+        Linked sections follow their published version.
       </p>
       <label>
         Find a section

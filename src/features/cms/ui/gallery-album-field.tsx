@@ -123,11 +123,6 @@ export function GalleryAlbumField({
       )}
       {value && (
         <>
-          <p className="field-help">
-            This gallery follows the album's published images and layout.
-            Publishing album changes updates every linked placement. Independent
-            image fields below are ignored while linked.
-          </p>
           <a
             href={`/admin/media/albums?album=${encodeURIComponent(value)}`}
             target="_blank"

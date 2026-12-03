@@ -152,11 +152,7 @@ export function EditorRecovery({
                 mine={doc.data.content}
                 latest={snapshot.draft.data.content}
               />
-              <p>
-                Keeping your changes uses your complete open document for the
-                next save. Changes made by another editor are not merged
-                automatically. The published page stays unchanged.
-              </p>
+              <p>Your changes and the latest saved draft are not merged.</p>
               <div className="form-actions">
                 <button
                   className="button button-outline"

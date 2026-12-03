@@ -26,10 +26,7 @@ export function FormInsertionPrompt({ disabled }: { disabled: boolean }) {
         <strong>
           {form ? `Add ${form.draft.title}` : error || "Loading selected form…"}
         </strong>
-        <p>
-          Insert at the end of this draft, then arrange and save it. Publication
-          is a separate step.
-        </p>
+        <p>Inserts at the end of this draft.</p>
       </div>
       <button
         type="button"

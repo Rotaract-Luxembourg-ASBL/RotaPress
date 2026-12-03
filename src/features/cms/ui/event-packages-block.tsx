@@ -34,15 +34,8 @@ export function EventPackagesPreview({
       {items.length ? (
         <EventPackageCards items={items} preview />
       ) : (
-        <p>
-          No packages are published yet. Prepare your offers in Packages, then
-          publish them separately.
-        </p>
+        <p>No published packages yet.</p>
       )}
-      <p className="field-help">
-        Published package preview. Checkout is disabled here. Unpublished
-        package drafts stay private.
-      </p>
       {workspace.error && <p className="field-help">{workspace.error}</p>}
       {id && (
         <Link

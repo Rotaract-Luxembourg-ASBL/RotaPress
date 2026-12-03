@@ -96,22 +96,14 @@ function CalendarPicker({
               </label>
             ))}
             {data?.items.length === 0 && (
-              <p className="field-help">
-                No published calendars available. Create and publish one in
-                Calendar.
-              </p>
+              <p className="field-help">No published calendars yet.</p>
             )}
           </fieldset>
           {missing.length > 0 && (
             <p className="editor-connection-selection">
-              Some saved selections are unavailable. They stay selected until
-              you remove them; review publication and audience in Calendar.
+              Some selected calendars are unavailable.
             </p>
           )}
-          <p className="field-help">
-            Calendar feeds and imports are configured in Calendar. Choosing a
-            calendar here does not create or change a provider connection.
-          </p>
         </>
       )}
     </div>

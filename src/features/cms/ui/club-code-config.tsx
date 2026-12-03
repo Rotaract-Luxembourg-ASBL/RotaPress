@@ -89,14 +89,7 @@ export const clubCodeConfig: Pick<
       layout: "list",
       showLabels: true,
     },
-    render: (props) => (
-      <>
-        <p className="field-help">
-          Connected to Settings → Club & region. Empty details are hidden.
-        </p>
-        <ClubDetailsBlock {...props} />
-      </>
-    ),
+    render: (props) => <ClubDetailsBlock {...props} />,
   },
   CustomCode: {
     label: "Custom code",

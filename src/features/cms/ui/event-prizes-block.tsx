@@ -33,14 +33,8 @@ export function EventPrizesPreview({
       {items.length ? (
         <EventPrizeGallery items={items} />
       ) : (
-        <p>
-          No prizes are published yet. Prepare prizes in the event workspace,
-          then publish them separately.
-        </p>
+        <p>No published prizes yet.</p>
       )}
-      <p className="field-help">
-        Preview of published prizes. Private prize drafts do not appear here.
-      </p>
       {workspace.error && <p className="field-help">{workspace.error}</p>}
       {id && (
         <Link

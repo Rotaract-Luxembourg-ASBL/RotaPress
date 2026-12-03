@@ -297,13 +297,6 @@
   color: var(--muted);
 }
 
-.editor-selected-heading > p,
-.editor-section-heading p {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-
 .editor-inspector-tabs > button[role="tab"] {
   font-size: 13px;
 }
