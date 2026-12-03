@@ -126,8 +126,24 @@ export async function editorWorkflowJourney(
     page.getByRole("textbox", { name: "Heading text", exact: true }),
   ).toHaveValue("Inside the left column");
 
+  // One scroll: the frame fills the canvas area and only the page inside it scrolls.
+  const canvasLayout = await page.evaluate(() => {
+    const area = document.querySelector(".editor-canvas-area")!;
+    const frame = document.querySelector<HTMLIFrameElement>(
+      ".editor-canvas iframe",
+    )!;
+    return {
+      area: area.getBoundingClientRect().height,
+      frame: frame.getBoundingClientRect().height,
+      hostScrolls: area.scrollHeight > area.clientHeight,
+    };
+  });
+  expect(Math.abs(canvasLayout.frame - canvasLayout.area)).toBeLessThan(2);
+  expect(canvasLayout.hostScrolls).toBe(false);
+
   // The canvas-end action means the whole page, even with a nested block selected.
   await page
+    .frameLocator(".editor-canvas iframe")
     .getByRole("button", { name: "Add a block here", exact: true })
     .click();
   await library.getByLabel("Insertion position", { exact: true }).click();

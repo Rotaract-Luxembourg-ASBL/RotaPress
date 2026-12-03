@@ -299,48 +299,50 @@
   width: 30px;
   height: 30px;
 }
-.editor-canvas-scroll {
+/* The page frame fills the stage; only the page inside the frame scrolls. */
+.editor-canvas-area {
   flex: 1;
   min-height: 0;
-  padding: 40px 32px 80px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
 }
 .editor-canvas {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: 1280px;
-  min-height: 100%;
-  margin-inline: auto;
+  min-width: 0;
   background: white;
-  box-shadow: 0 2px 10px #1e293b0c;
-  outline: 1px solid #dce0e5;
-  container-type: inline-size;
+}
+.editor-canvas > [data-puck-preview] {
+  flex: 1;
+  min-height: 0;
+}
+.editor-canvas iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.editor-canvas:is([data-width="tablet"], [data-width="mobile"]) {
+  max-width: 100%;
+  box-shadow:
+    0 0 0 1px #dce0e5,
+    0 8px 30px #14213d14;
 }
 .editor-canvas[data-width="tablet"] {
   width: 768px;
-  max-width: 100%;
 }
 .editor-canvas[data-width="mobile"] {
   width: 390px;
-  max-width: 100%;
 }
-.editor-canvas .cms-content {
-  padding: 28px 30px 42px;
-}
-.editor-canvas .cms-hero h1 {
-  font-size: clamp(32px, 6cqw, 66px);
-}
-.editor-canvas [contenteditable="plaintext-only"] {
-  cursor: text;
-  min-width: 1ch;
-}
-.editor-canvas [contenteditable="plaintext-only"]:focus {
-  outline: none;
-  box-shadow: 0 1px 0 var(--editor-blue);
+/* Inside the frame, after the page's blocks. */
+.editor-canvas-insert-end {
+  padding-block: 24px 48px;
 }
 .editor-canvas-empty {
   text-align: center;
-  padding: 50px 24px;
+  padding: 72px 24px;
 }
 .editor-canvas-empty h2 {
   font-size: 30px;
@@ -350,8 +352,10 @@
   margin-bottom: 24px;
   color: var(--muted);
 }
-.editor-canvas-insert-end {
-  padding: 0 30px 32px;
+[data-puck-dropzone]:empty:has(+ .editor-canvas-empty) {
+  min-height: 0;
+  outline: 0;
+  background: none;
 }
 
 .editor-inspector {
@@ -624,19 +628,6 @@
   padding: 32px;
 }
 
-@container (max-width: 500px) {
-  .editor-canvas .cms-content {
-    padding-inline: 20px;
-  }
-  .editor-canvas .cms-hero {
-    padding-block: 10px;
-  }
-  .editor-canvas .cms-gallery,
-  .editor-canvas .cms-card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 1180px) {
   .editor-toolbar {
     gap: 10px;
@@ -681,9 +672,6 @@
   .editor-workspace[data-library="true"] .editor-inspector {
     display: none;
   }
-  .editor-canvas-scroll {
-    padding: 28px 20px 60px;
-  }
   .editor-history-button,
   .editor-toolbar-divider {
     display: none;
@@ -724,9 +712,6 @@
   .editor-toolbar .button {
     padding-inline: 10px;
     min-height: 32px;
-  }
-  .editor-canvas-scroll {
-    padding: 20px 10px 40px;
   }
   .editor-canvas-toolbar {
     padding-inline: 14px;

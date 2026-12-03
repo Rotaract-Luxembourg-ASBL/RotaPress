@@ -10,7 +10,6 @@ import { BlockLibrary, useEditorPuck } from "./editor-blocks";
 import { DocumentDialog, type EditorDialogName } from "./editor-panels";
 import { Notice } from "@/ui/primitives";
 import { puckConfig } from "./puck-config";
-import { CanvasAddBlock } from "./editor-insertion";
 import { isSitePart } from "../cms_schemas";
 import { EditorInspector } from "./editor-inspector";
 import { editorRootZone, editorBlockCount } from "./editor-selection";
@@ -271,7 +270,7 @@ export function EditorWorkspace({
               ))}
             </div>
           </div>
-          <div className="editor-canvas-scroll">
+          <div className="editor-canvas-area">
             <div
               className="editor-canvas"
               data-width={width}
@@ -289,25 +288,6 @@ export function EditorWorkspace({
               }}
             >
               <Puck.Preview />
-              {doc.data.content.length > 0 && (
-                <div className="editor-canvas-insert-end">
-                  <CanvasAddBlock label="Add a block here" />
-                </div>
-              )}
-              {!doc.data.content.length && (
-                <div className="editor-canvas-empty">
-                  <h2>Start with a block</h2>
-                  <p>
-                    Add a heading, some text or an image to tell your story.
-                  </p>
-                  <button
-                    className="button button-outline"
-                    onClick={() => setPanel("blocks")}
-                  >
-                    <EditorIcon name="plus" /> Add your first block
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </section>
