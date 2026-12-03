@@ -85,8 +85,11 @@ async function automationOwners(coverage: Coverage) {
   const graph = new Map<string, string[]>();
   for (const path of await sourceFiles(""))
     if (/\.tsx?$/.test(path))
-      graph.set(path, imports(path, await readFile(resolve(root, path), "utf8")));
-  for (let changed = true; changed; ) {
+      graph.set(
+        path,
+        imports(path, await readFile(resolve(root, path), "utf8")),
+      );
+  for (let changed = true; changed;) {
     changed = false;
     for (const path of automation.filter((path) => !owners.has(path))) {
       const name = path.replace(/\.tsx?$/, "").replace(/\/index$/, "");
