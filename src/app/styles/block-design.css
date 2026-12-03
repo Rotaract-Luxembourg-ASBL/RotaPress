@@ -132,6 +132,12 @@
 .cms-design[data-alignment="right"] .cms-hero-copy > p {
   margin-inline-start: auto;
 }
+.cms-design[data-alignment="center"] > .cms-callout {
+  justify-content: center;
+}
+.cms-design[data-alignment="right"] > .cms-callout {
+  justify-content: flex-end;
+}
 .cms-design[data-columns="two"] {
   --design-columns: 2;
 }

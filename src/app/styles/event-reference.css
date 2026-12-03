@@ -16,6 +16,10 @@
   max-width: var(--cms-page-width);
   margin: var(--cms-block-gap) auto;
 }
+/* Reading text keeps its measure in the wider column. */
+.event-reference-page .cms-richtext {
+  max-width: 850px;
+}
 .event-reference-page .cms-section-heading {
   max-width: 760px;
   margin: 0 auto 32px;

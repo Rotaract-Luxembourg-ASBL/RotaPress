@@ -313,6 +313,8 @@
 .cms-callout > div {
   flex: 1;
   min-width: min(280px, 100%);
+  /* A readable line length in the wider page column. */
+  max-width: 48rem;
 }
 
 .cms-faq details {

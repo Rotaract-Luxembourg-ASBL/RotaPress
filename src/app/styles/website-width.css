@@ -41,12 +41,14 @@
 
 /* A section background on the page is a band across the screen. Its content
    stays in the page column, so cards and text line up with the blocks around
-   it. Reading-width sections and blocks inside columns stay boxed. */
+   it. Reading-width sections, sections with soft corners and blocks inside
+   columns stay boxed. */
 .cms-public
   .cms-content
   .cms-design[data-tone]:not(
     [data-content-width="reading"],
-    [data-content-width="viewport"]
+    [data-content-width="viewport"],
+    [data-corners="soft"]
   ):not(:is(.cms-block, .cms-design, .cms-columns) .cms-design) {
   padding-inline: 0;
   border-radius: 0;
@@ -55,11 +57,30 @@
   border-image-outset: 0 100vw;
 }
 
-/* On a full-width photograph or cover, the text lines up with the page column. */
-.cms-public
-  .cms-design[data-content-width="viewport"]
+/* On a website-width photograph, cover or feature section, the content lines
+   up with the page column. In columns, and on reference event pages, where
+   blocks keep to the column, they keep their own padding. */
+.cms-public:not(.event-reference-page)
+  .cms-design[data-content-width="viewport"]:not(
+    :is(.cms-columns, .site-column) *
+  )
   > .cms-hero-slider:is([data-height="tall"], [data-presentation="overlay"])
   .cms-hero-slide,
-.cms-public .cms-design[data-content-width="viewport"] > .cms-cover {
+.cms-public:not(.event-reference-page)
+  .cms-design[data-content-width="viewport"]:not(
+    :is(.cms-columns, .site-column) *
+  )
+  > .cms-cover {
   padding-inline: var(--cms-edge);
+}
+
+/* A narrow feature section stacks edge to edge, so only wider ones line up. */
+@container (min-width: 701px) {
+  .cms-public:not(.event-reference-page)
+    .cms-design[data-content-width="viewport"]:not(
+      :is(.cms-columns, .site-column) *
+    )
+    > .cms-feature-background {
+    padding-inline: var(--cms-edge);
+  }
 }

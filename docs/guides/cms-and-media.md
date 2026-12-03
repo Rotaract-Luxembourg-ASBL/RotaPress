@@ -180,7 +180,8 @@ Block **Content width** offers **Website width** for a background that reaches t
 website edges. It follows the actual page or editor canvas, including phone previews.
 Use the normal section or reading widths for copy inside columns. On the page itself
 (not inside columns), a **Section background** colour reaches both screen edges and
-the section's content stays in the page column.
+the section's content stays in the page column. A section with **Soft** corners stays a
+rounded box.
 
 **Story hero** keeps its existing photo and copy panel by default. Choose a tall
 photo area or an overlaid panel when the story needs a larger background. Each

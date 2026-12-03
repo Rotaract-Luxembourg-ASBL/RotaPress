@@ -138,9 +138,9 @@ Every theme uses the whole screen. The header bar, the footer and each page sect
 with a **Section background** run edge to edge, while their content stays in the page
 column. The column keeps the theme's width up to a 1440 px screen and widens by up to
 160 px on larger screens; reading text keeps its own line length. A section set to
-**Reading width**, or placed inside columns, stays a contained box. Text on a
-**Website width** photograph lines up with the page column. Focused event pages keep
-their narrower width.
+**Reading width** or **Soft** corners, or placed inside columns, stays a contained box.
+Text on a **Website width** photograph, cover or feature section lines up with the page
+column. Focused event pages keep their narrower width.
 
 Saved blocks can extend these starting layouts: **Website width** follows the
 website or editor canvas, a **Hero slider** can use a tall photo and overlaid panel,

@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type { CmsDetail, SiteDraft } from "../../src/features/cms/cms_schemas";
 import type { FormDto } from "../../src/features/forms/form_types";
 import { websiteWorkspaceJourney } from "./website-workspace-journey";
+import { expectWideHomeLayout } from "./wide-layout-check";
 
 /** Header and footer bars span the screen and line up with a page column that widens on large screens. */
 async function expectScreenWideTemplate(visitor: Page) {
@@ -164,6 +165,8 @@ export async function kitJourney(
       }),
     ).toBeVisible();
     await expectScreenWideTemplate(visitor);
+    if (kitId === "rotaract-action")
+      await expectWideHomeLayout(page, visitor, origin, assetId);
     if (kitId === "rotary-service") {
       const contactId = result.items.find(
         (item) => item.recipe === "contact",
