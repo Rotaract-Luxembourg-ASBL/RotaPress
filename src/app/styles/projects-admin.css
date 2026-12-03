@@ -55,10 +55,17 @@
 }
 .project-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
   min-width: 0;
+}
+/* Tabs that hold two panels pair them on wide screens. */
+.project-fields[data-tab="details"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.project-fields[data-tab="photos"] {
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
 }
 .project-fields > *,
 .project-fields :is(input, textarea, select) {
@@ -97,7 +104,7 @@
   font-family: var(--cms-font);
 }
 @media (max-width: 70rem) {
-  .project-fields {
+  .project-fields[data-tab] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -111,4 +118,19 @@
   .project-date-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.project-photo-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.project-detail-page-state,
+.project-detail-page-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.project-detail-page-create .field-help {
+  flex: 1 1 14rem;
 }

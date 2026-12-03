@@ -1,11 +1,18 @@
 import { CmsImage, SafeLink } from "@/features/cms/ui/block-renderers";
-import type { PublicProject } from "../project_schemas";
+import { GalleryPresentation } from "@/features/cms/ui/gallery-presentation";
+import type { ProjectStatus, PublicProject } from "../project_schemas";
 
-export const projectStatusLabels = {
+export const projectStatusLabels: Record<ProjectStatus, string> = {
   planned: "Planned",
   ongoing: "In progress",
+  recurring: "Every year",
   completed: "Completed",
 };
+
+/** Cards lead to the project's published detail page when it has one. */
+export function projectHref(project: PublicProject) {
+  return project.href ?? `/projects/${project.slug}`;
+}
 
 function dateLabel(value: string) {
   const date = new Date(`${value}T12:00:00Z`);
@@ -46,7 +53,7 @@ export function ProjectCards({
               {preview ? (
                 project.title
               ) : (
-                <a href={`/projects/${project.slug}`}>{project.title}</a>
+                <a href={projectHref(project)}>{project.title}</a>
               )}
             </h3>
             {project.location && (
@@ -56,7 +63,7 @@ export function ProjectCards({
             {preview ? (
               <span className="text-link">Explore project →</span>
             ) : (
-              <a className="text-link" href={`/projects/${project.slug}`}>
+              <a className="text-link" href={projectHref(project)}>
                 Explore project →
               </a>
             )}
@@ -93,7 +100,13 @@ export function ProjectStory({
             )}
             {project.startDate && (
               <div>
-                <dt>{project.status === "planned" ? "Starts" : "Started"}</dt>
+                <dt>
+                  {project.status === "planned"
+                    ? "Starts"
+                    : project.status === "recurring"
+                      ? "Since"
+                      : "Started"}
+                </dt>
                 <dd>
                   <time dateTime={project.startDate}>
                     {dateLabel(project.startDate)}
@@ -125,6 +138,21 @@ export function ProjectStory({
         <section className="project-story-section">
           <h2>About this project</h2>
           <p className="project-prose">{project.story}</p>
+        </section>
+      )}
+      {project.photos.length > 0 && (
+        <section
+          className="project-story-section project-photos"
+          aria-label="Project photos"
+        >
+          <h2>Photos</h2>
+          <GalleryPresentation
+            items={project.photos}
+            layout={project.photoLayout}
+            columns="three"
+            aspectRatio="landscape"
+            lightbox={!preview}
+          />
         </section>
       )}
       {project.outcomes && (

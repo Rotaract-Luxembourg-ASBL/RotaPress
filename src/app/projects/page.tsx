@@ -8,6 +8,7 @@ import {
   ProjectCards,
   projectStatusLabels,
 } from "@/features/projects/ui/project-public";
+import { projectStatuses } from "@/features/projects/project_schemas";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,8 @@ export default async function Projects({
   const query = await searchParams;
   const status =
     (Array.isArray(query.status) ? query.status[0] : query.status) ?? "all";
-  if (!["all", "planned", "ongoing", "completed"].includes(status)) notFound();
+  if (status !== "all" && !projectStatuses.some((value) => value === status))
+    notFound();
   const search = ((Array.isArray(query.q) ? query.q[0] : query.q) ?? "")
     .slice(0, 160)
     .trim();

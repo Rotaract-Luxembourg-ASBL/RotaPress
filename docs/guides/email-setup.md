@@ -172,7 +172,7 @@ from installation without signing in:
   `SMTP_USERNAME`, `SMTP_PASSWORD`) and the line `EMAIL_REPLACE="yes"`. Within
   five minutes the update task saves them over the account set up during
   installation, makes it the account in use, reads it back and removes all these
-  lines from the file. **Settings → Updates** then says what happened.
+  lines from the file. If that fails, **Settings → Updates** says why.
 - **Docker hosting:** put the new values in the hosting settings, add
   `EMAIL_REPLACE=yes`, restart once, then remove `EMAIL_REPLACE`.
 
