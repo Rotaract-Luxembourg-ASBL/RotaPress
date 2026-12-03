@@ -208,6 +208,8 @@ export function previewDraftChecks(get: () => Context) {
     expect(items.map((item) => item.id)).toEqual(
       items.map((item) => item.id).sort(),
     );
+    // Like public cards, preview cards never carry the chosen detail page.
+    for (const item of items) expect(item).not.toHaveProperty("detailPageId");
     expect(
       (await new ProjectReader(db).publicList()).map((item) => item.title),
     ).toEqual(["Published garden"]);

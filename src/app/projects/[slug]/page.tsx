@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { services } from "@/composition/services";
 import { config } from "@/core/config";
@@ -16,7 +16,7 @@ export async function generateMetadata({
   const project = await services.projectReader.publicBySlug(
     (await params).slug,
   );
-  if (!project) return {};
+  if (!project || project.href) return {};
   const [site, club] = await Promise.all([
     services.cms.publicSite("en"),
     services.organization.publicIdentity(),
@@ -41,6 +41,8 @@ export default async function Project({
     (await params).slug,
   );
   if (!project) notFound();
+  // A published detail page replaces the built-in story; old links keep working.
+  if (project.href) redirect(project.href);
   const [site, club] = await Promise.all([
     services.cms.publicSite("en"),
     services.organization.publicIdentity(),

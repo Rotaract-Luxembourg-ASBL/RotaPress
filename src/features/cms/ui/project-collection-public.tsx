@@ -3,14 +3,20 @@ import Link from "next/link";
 import { services } from "@/composition/services";
 import { ProjectCards } from "@/features/projects/ui/project-public";
 import type { PublicProject } from "@/features/projects/project_schemas";
+import type { CmsLocale } from "../cms_schemas";
 import type { BlockProps } from "./block-renderers";
 
 /** Published projects; a signed-in preview passes saved drafts instead. */
 export async function PublicProjectCollection({
   previewItems,
   ...props
-}: BlockProps<"ProjectCollection"> & { previewItems?: PublicProject[] }) {
-  const items = (previewItems ?? (await services.projectReader.publicList()))
+}: BlockProps<"ProjectCollection"> & {
+  locale?: CmsLocale;
+  previewItems?: PublicProject[];
+}) {
+  const items = (
+    previewItems ?? (await services.projectReader.publicList(props.locale))
+  )
     .filter(
       (project) => props.status === "all" || project.status === props.status,
     )

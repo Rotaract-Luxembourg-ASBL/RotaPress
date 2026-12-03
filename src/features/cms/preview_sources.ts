@@ -32,11 +32,16 @@ export async function draftProjects(
       pageSize: 100,
     });
     return items
-      .map((item): PublicProject => ({
-        id: item.id,
-        slug: item.slug,
-        ...item.draft,
-      }))
+      .map(({ id, slug, draft }) => {
+        // Preview cards are unlinked; the chosen detail page stays out of them.
+        const card: PublicProject & { detailPageId?: string | null } = {
+          id,
+          slug,
+          ...draft,
+        };
+        delete card.detailPageId;
+        return card;
+      })
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   } catch (error) {
     // Projects switched off or no editing permission: the block shows nothing.

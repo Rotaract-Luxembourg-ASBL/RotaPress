@@ -144,6 +144,7 @@ export async function RenderContent({
                 return (
                   <PublicProjectCollection
                     {...block.props}
+                    locale={locale}
                     previewItems={preview ? previewProjects : undefined}
                   />
                 );
