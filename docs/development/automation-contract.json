@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "domains": {
     "../db/schema": {
       "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -7,7 +7,7 @@
     },
     "app/api": {
       "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "source": "5a1b70220a6a2a1ddd2e89bf01a76241bb71d04ea89fe852e5d1c5b4450ab698"
+      "source": "49615a18b7f630b3ee194acd421c0d6a8ab1a00022e21b591590748972191b66"
     },
     "app/automation-preview": {
       "operations": "267966b69b4467fc7d90fbd6a156be23741fdcdd638e8badef3f968853a04eb0",
@@ -15,27 +15,27 @@
     },
     "composition": {
       "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "source": "827725a58b34b328bb0ad457e54e8ff3ec332e021d0c24b3ea10ed79213552c5"
+      "source": "c0fea9cd7464130654b8006fc7c4c95d16a142b02c4746acf646d6167de66d1c"
     },
     "core": {
       "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "source": "212cedd30273dcc59922cd0d9f0daee214ca00bb283163cdf51f997507a40120"
+      "source": "e5d3257743b2b0bca36409ebb5d4580d0f402397be6e842c398891edb8fe168a"
     },
     "features/calendar": {
       "operations": "3aecf03e7106c890be20689c5dd325107fc3404fd164b670b0a4a424511bea9e",
       "source": "14af9006b698e56562dd980915b04b99931930166959ca8eb6592a961d7a48cd"
     },
     "features/cms": {
-      "operations": "4be3d1d80761e6d34079b551be0e6f4e65406179661d654388b7a7e341db4ca6",
-      "source": "453f19b6e7f4f9e6ba110007d106a3ebd3117f57b4b75c220834aad9b375e7af"
+      "operations": "833953ac308df391c12cac1339c2055ca4389ee9443ec145565efe4144acc099",
+      "source": "2a72bfb3052521186469fd00cf2a5c181c098934a4eef824a9d599316ac39a1d"
     },
     "features/events": {
-      "operations": "09b1bca7ebab20f2d3b418fe2db683330d653547c79cf56d827eedec2c7e868b",
-      "source": "211ca5af2fd2ad4c64aa424434394f9787c4ab612096eea7d7d3d4de8b99f1bb"
+      "operations": "54ffc33f81e932339dd6d3ddf5ab8227e231584396c0782ed0691f7bd2685dda",
+      "source": "2463184c82338776df93aff0d2979f3d5de3c190d3ae9c17c9f16787a3209eb3"
     },
     "features/forms": {
-      "operations": "277ba78d3eddcb778ccd751dff1d7eee6ba21325897a0f5e9ce29c978b1f0ca6",
-      "source": "edef54efa30b3a4e31c5df26e4745518d1f52e1b9a590d0551a374bcadfef38a"
+      "operations": "3acddd9052722d2c77d44517d2ff030b72a60e461e097d485fc5e47780499882",
+      "source": "aa398f782674c65c8b5fc0cd5e2824f798af65bd43668310391ea3954dcf4741"
     },
     "features/guests": {
       "operations": "bc30d333f0c71a198f90454fcd2ed3a291172ca0eff9ed69877a9f4e924a54ce",
@@ -63,7 +63,7 @@
     },
     "integrations/automation": {
       "operations": "4c29ab91b7d60a3a0beb75953bdb3ebbbfec8550b58e372eda0b25470a4818d8",
-      "source": "074fe60a57fcc940e60c7d5546015a0bfa9d88dfd922fe82cadc6325bb4125b6"
+      "source": "60d8f9bcb7b9c5d0c842b909a67a5c5691fdc2abfb38eed30215a66dc441b2f1"
     },
     "integrations/email": {
       "operations": "4fc8dfb3ecb5a606205a394829a1c2685e5b4b4528fb4e4a23a65ebc872b3764",
