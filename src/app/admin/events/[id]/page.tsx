@@ -10,7 +10,7 @@ export default async function EventPage({
   return (
     <EventWorkspace
       id={(await params).id}
-      initialTab={(await searchParams).tab ?? "details"}
+      initialTab={(await searchParams).tab ?? "overview"}
       initialPageId={(await searchParams).page}
       initialLocale={cmsLocaleSchema.parse((await searchParams).locale ?? "en")}
     />

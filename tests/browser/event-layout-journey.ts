@@ -11,7 +11,7 @@ export async function eventLayoutJourney(
   eventId: string,
 ) {
   await editor.setViewportSize({ width: 1440, height: 1000 });
-  await editor.goto(`/admin/events/${eventId}`);
+  await editor.goto(`/admin/events/${eventId}?tab=details`);
   await editor
     .getByRole("combobox", { name: "Visibility when published" })
     .selectOption("public");
