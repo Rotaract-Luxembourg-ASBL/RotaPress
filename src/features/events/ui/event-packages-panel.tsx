@@ -173,7 +173,11 @@ function PackageManager({
         to display them.
       </p>
       {!workspace.checkoutAvailable && (
-        <EventCheckoutNotice eventId={eventId} active={active} onOpen={onOpen} />
+        <EventCheckoutNotice
+          eventId={eventId}
+          active={active}
+          onOpen={onOpen}
+        />
       )}
       <button
         type="button"
