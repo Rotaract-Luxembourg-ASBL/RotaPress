@@ -1,26 +1,86 @@
 {
   "version": "2.2.0",
-  "contract": "41817755de7d44559d6c169acbf654ef138c8c147323e89ab7909ba28bc80590",
   "domains": {
-    "../db/schema": "0e75110ac2c68fd77a842264f37739c8e75ec6782692cc40585cab152277d8ea",
-    "app/api": "5a1b70220a6a2a1ddd2e89bf01a76241bb71d04ea89fe852e5d1c5b4450ab698",
-    "app/automation-preview": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876",
-    "composition": "827725a58b34b328bb0ad457e54e8ff3ec332e021d0c24b3ea10ed79213552c5",
-    "core": "212cedd30273dcc59922cd0d9f0daee214ca00bb283163cdf51f997507a40120",
-    "features/calendar": "2a649dff3e5724e7eec956a7279149985f211ff817d053ff2a706b9dd720a9b0",
-    "features/cms": "0ce84b7b0a0b8cdc431f41b5498e452e59ecb412635f0db2469b46fbeb6871f8",
-    "features/events": "b255f9e42e172f33cf59ccbab9004f048efc23a6f20b332afb0e9f4dd6474d4a",
-    "features/forms": "2097ff49f522d6155d99db93a382a51a188900f39a2eafc6a5d8910937eacbcf",
-    "features/guests": "2a8db0e770544450630b455f211e5513e99c9e06f0abc73e324340dc5c8230a3",
-    "features/media": "f49bc2f3d7d8d9a08279e012b9cb0d0e6a64980db933b7cd3c65fc9bc9948f63",
-    "features/members": "4866bf97ca3b003e20ef51ccceeaa534417de4d836a2dec04c815e1708f56c51",
-    "features/partners": "ee4442210f09fc9d2a7e5b02cfffbfd70f0d110a44579b5d9896258de82ec829",
-    "features/projects": "43e7193fcb3b381117e71395285feb283650f19014251de597a8f5f3c5f92897",
-    "infrastructure": "4de7a2dfd5c6c989fad074e32a12ab37f0f2eb3a298cd3e2bf031c9f76a92110",
-    "integrations/automation": "c31582d2d4399add60047fe273d2fab3db7956dbcc6b2b85db8a62e7a4a9725c",
-    "integrations/email": "d1c4484ab59b0a0d87346175854ee88451c3ed947c2b0f41e9cd1a4756c38176",
-    "integrations/google": "5f93b2f569a25d27da579d3c78f5c9056fb0f1e095f3ab150fef58bdd1a6bbc3",
-    "integrations/luma": "119c19a40009a8f103122dd0c4886cfa7908c3b77dd2b6e342464ce43256fa3c",
-    "integrations/ui": "ced14d7e44da606acddb053c2572a884ab6d46088ee4761e8c62383b81f110f8"
-  }
+    "../db/schema": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "0e75110ac2c68fd77a842264f37739c8e75ec6782692cc40585cab152277d8ea"
+    },
+    "app/api": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "5a1b70220a6a2a1ddd2e89bf01a76241bb71d04ea89fe852e5d1c5b4450ab698"
+    },
+    "app/automation-preview": {
+      "operations": "267966b69b4467fc7d90fbd6a156be23741fdcdd638e8badef3f968853a04eb0",
+      "source": "383b3d04c0eb1063d40ac13f41e124825f774217adf8f4e851453644c65e6876"
+    },
+    "composition": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "827725a58b34b328bb0ad457e54e8ff3ec332e021d0c24b3ea10ed79213552c5"
+    },
+    "core": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "212cedd30273dcc59922cd0d9f0daee214ca00bb283163cdf51f997507a40120"
+    },
+    "features/calendar": {
+      "operations": "3aecf03e7106c890be20689c5dd325107fc3404fd164b670b0a4a424511bea9e",
+      "source": "14af9006b698e56562dd980915b04b99931930166959ca8eb6592a961d7a48cd"
+    },
+    "features/cms": {
+      "operations": "4be3d1d80761e6d34079b551be0e6f4e65406179661d654388b7a7e341db4ca6",
+      "source": "453f19b6e7f4f9e6ba110007d106a3ebd3117f57b4b75c220834aad9b375e7af"
+    },
+    "features/events": {
+      "operations": "09b1bca7ebab20f2d3b418fe2db683330d653547c79cf56d827eedec2c7e868b",
+      "source": "211ca5af2fd2ad4c64aa424434394f9787c4ab612096eea7d7d3d4de8b99f1bb"
+    },
+    "features/forms": {
+      "operations": "277ba78d3eddcb778ccd751dff1d7eee6ba21325897a0f5e9ce29c978b1f0ca6",
+      "source": "edef54efa30b3a4e31c5df26e4745518d1f52e1b9a590d0551a374bcadfef38a"
+    },
+    "features/guests": {
+      "operations": "bc30d333f0c71a198f90454fcd2ed3a291172ca0eff9ed69877a9f4e924a54ce",
+      "source": "1cd73f68b673fe52972e3d4dc1b9e84eb0c87c66f22dfe5d44d71cc66a2a77e8"
+    },
+    "features/media": {
+      "operations": "31d2871de7c5c166d8c99b33702332e748c7e61198497e3fc6e83664d3aadf3d",
+      "source": "379323b8efa339cda6966d626dcde5004bb2e8ce3bee081b4dfe1a619823964c"
+    },
+    "features/members": {
+      "operations": "f135ec273d80daeed006a3953baa2a048dc5a0746eaccbad86c9faa0b77645c2",
+      "source": "f7ba5ad001dead5044f5109bbb811239907b5cada3842cdf75e27093168ac00f"
+    },
+    "features/partners": {
+      "operations": "4823058221dee4c80a44576eafcbb050ac4c1710dbb9a93dfa42908ece5d9cc5",
+      "source": "1beb3abdd89c1a907058ac9477a64d47796314d0e511d538c05ed47c6aae7bbf"
+    },
+    "features/projects": {
+      "operations": "5eddca8580ae099efec00ac5ee6bc5a196e768f1ca57a68c4dd9c2cb56463fe7",
+      "source": "26ab9b3c0ab7bfe560e5572b0335379ca6b231b79da398bea24973f6e08b8680"
+    },
+    "infrastructure": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "4de7a2dfd5c6c989fad074e32a12ab37f0f2eb3a298cd3e2bf031c9f76a92110"
+    },
+    "integrations/automation": {
+      "operations": "4c29ab91b7d60a3a0beb75953bdb3ebbbfec8550b58e372eda0b25470a4818d8",
+      "source": "074fe60a57fcc940e60c7d5546015a0bfa9d88dfd922fe82cadc6325bb4125b6"
+    },
+    "integrations/email": {
+      "operations": "4fc8dfb3ecb5a606205a394829a1c2685e5b4b4528fb4e4a23a65ebc872b3764",
+      "source": "aa0ed18ff84f9f9c6956b5589a8bed9e18f45b01906a11c1de5ff26474971c88"
+    },
+    "integrations/google": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "integrations/luma": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "c07d287fb4b6093066e1a8e53a05db36ab7f6fc98be66f9fdbab1ead0c9f6cf0"
+    },
+    "integrations/ui": {
+      "operations": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "source": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "shared": "045b002ce82663fec3ecd0b231e2e1ff02909b6cabded774867ee9cd78950ed1"
 }

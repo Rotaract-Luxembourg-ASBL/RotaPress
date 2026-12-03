@@ -38,13 +38,32 @@ second CMS or bypass a service to mutate content in an adapter.
 6. Review the final change, run `node scripts/pnpm.mjs api:record`, inspect its diff,
    then run `node scripts/pnpm.mjs api:check` and the affected checks.
 
-`api:check` fingerprints features, integrations, core, infrastructure, composition,
-API routes and database schemas. Changes without a reviewed receipt fail `check`,
-`verify` and GitHub's API/MCP workflow. Duplicate tools/routes, uncovered directories
-and unknown operation references also fail. REST/MCP inputs share definitions and
-cannot independently drift. Invalid request examples also fail the check. Response
-schemas power both the tester and MCP structured output. The receipt stores hashes
-instead of duplicating a large generated specification.
+`api:check` compares features, integrations, core, infrastructure, composition,
+API routes and database schemas with the receipt in `automation-contract.json`.
+Changes without a reviewed receipt fail `check`, `verify` and GitHub's API/MCP
+workflow, and the failure names each changed part. The receipt records the contract
+version, one block per coverage domain and a `shared` hash:
+
+- `operations` covers the domain's operations as REST, MCP and OpenAPI expose them:
+  catalogue entry, OpenAPI method, input and response schemas.
+- `source` covers the domain's server code: its folder (`src/…` or `db/schema`) and
+  the automation code that serves only its operations (`*_operations.ts` modules
+  and helpers only they import). Shared automation code stays with
+  `integrations/automation`. Files in `ui/` folders are presentation and are left
+  out unless they declare a server action (`"use server"`); they reach data only
+  through routes and services.
+- `shared` covers prompts and the rest of the OpenAPI document.
+
+Duplicate tools/routes, uncovered directories and unknown operation references also
+fail. REST/MCP inputs share definitions and cannot independently drift. Invalid
+request examples also fail the check. Response schemas power both the tester and MCP
+structured output. The receipt stores hashes instead of duplicating a large
+generated specification.
+
+Unchanged lines separate each domain's block from the next, so pull requests that
+change different domains merge without a conflict in the receipt and need no new
+recording. When two pull requests change the same domain, Git reports a conflict in
+that block: after merging `main`, review the combined change and run `api:record`.
 
 Recording a hash acknowledges review; it does not prove semantic safety. Reviewers
 must inspect operations, prompts, tests and manual boundaries. A feature may stay

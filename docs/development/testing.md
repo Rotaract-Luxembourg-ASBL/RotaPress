@@ -18,7 +18,9 @@ node scripts/pnpm.mjs test:smoke
 ```
 
 `check` runs source size, the shared API/MCP contract, strict types for both
-database engines and lint.
+database engines and lint. The [contract receipt](automation.md#when-any-feature-changes)
+keeps one block per domain, so only pull requests that change the same domain
+conflict there.
 `browser:install` downloads Chromium into the project's ignored local directory and is needed only once per
 browser version. `test:smoke` expects an existing production build and launches
 its own server on loopback port 3001. That server logs `[smoke-watchdog]` lines for
