@@ -312,6 +312,9 @@ export async function oauthProtocolRequest(
         }
       }
       headers.delete("cookie");
+      // Credentials in a header would let the provider accept a client this
+      // handler neither counted nor locked: only the body authenticates here.
+      headers.delete("authorization");
       headers.delete("content-length");
       headers.set("content-type", "application/x-www-form-urlencoded");
       forwarded = new Request(url, {
