@@ -39,6 +39,12 @@ export const fieldDescriptions: Record<string, string> = {
     "The id of the image to show in link previews when the page is shared, from media_list; null for none.",
   coverImageId:
     "The id of the project's cover image, from media_list; null for none.",
+  photos:
+    "The project's photos in display order, at most 30: each has an image assetId from media_list, alt text and an optional caption. The list replaces the saved photos.",
+  photoLayout:
+    "How the project's photos are shown: grid (the default) or slider.",
+  detailPageId:
+    "The id of a club website page (from website_pages) that becomes the project's detail page once both are published; null to use the built-in detail.",
   logoId:
     "The id of the profile's logo or portrait image, from media_list; null for none.",
 
