@@ -246,6 +246,22 @@ export async function editorWorkflowJourney(
   await page.getByRole("tab", { name: "Page", exact: true }).click();
   await page.getByRole("button", { name: "List view", exact: true }).click();
   const outline = page.getByRole("complementary", { name: "Page outline" });
+  // One row per block: a native-size checkbox and the block name on one line.
+  const row = await outline
+    .locator(".editor-outline-blocks li")
+    .first()
+    .evaluate((item) => {
+      const name = document.createRange();
+      name.selectNodeContents(item.querySelector("button")!);
+      return {
+        checkbox: item.querySelector("input")!.getBoundingClientRect().width,
+        nameLines: new Set(
+          [...name.getClientRects()].map((line) => Math.round(line.top)),
+        ).size,
+      };
+    });
+  expect(row.checkbox).toBeLessThan(30);
+  expect(row.nameLines).toBe(1);
   await outline.getByRole("button", { name: "2. Form", exact: true }).click();
   await expect(outline).not.toBeVisible();
   await expect(

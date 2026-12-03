@@ -64,6 +64,28 @@ export function EditorOutline({
     chosen.some(
       (block) => block.type === "Columns" || block.type === "SiteRow",
     );
+  /** Shift extends the selection from the last row checked without Shift. */
+  function toggleRow(index: number, range: boolean) {
+    const id = blocks[index].props.id;
+    const start = blocks.findIndex(
+      (entry) => entry.props.id === anchor.current,
+    );
+    setSelected((current) => {
+      const next = new Set(current);
+      if (range && start >= 0) {
+        for (const entry of blocks.slice(
+          Math.min(start, index),
+          Math.max(start, index) + 1,
+        ))
+          next.add(entry.props.id);
+        return next;
+      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    if (!range) anchor.current = id;
+  }
   function change(next: Content<PuckBlocks>, nextSelection?: Set<string>) {
     try {
       const content = replaceEditorZone(data.content, activeZone, next);
@@ -340,36 +362,31 @@ export function EditorOutline({
       <ol className="editor-outline-blocks">
         {blocks.map((block, index) => (
           <li key={block.props.id}>
-            <input
-              type="checkbox"
-              data-block-id={block.props.id}
-              aria-label={`Select ${index + 1}. ${getBlockMetadata(block.type).label}`}
-              checked={selected.has(block.props.id)}
-              disabled={locked}
-              onChange={(event) => {
-                const range =
-                  "shiftKey" in event.nativeEvent &&
-                  event.nativeEvent.shiftKey === true;
-                const start = blocks.findIndex(
-                  (entry) => entry.props.id === anchor.current,
-                );
-                setSelected((current) => {
-                  const next = new Set(current);
-                  if (range && start >= 0) {
-                    for (const entry of blocks.slice(
-                      Math.min(start, index),
-                      Math.max(start, index) + 1,
-                    ))
-                      next.add(entry.props.id);
-                    return next;
-                  }
-                  if (next.has(block.props.id)) next.delete(block.props.id);
-                  else next.add(block.props.id);
-                  return next;
-                });
-                if (!range) anchor.current = block.props.id;
+            <label
+              className="editor-outline-check"
+              onClick={(event) => {
+                // The padding around the box is part of the target. Handle it here so
+                // Shift still extends the range (forwarded label clicks can drop it).
+                if (event.target !== event.currentTarget) return;
+                event.preventDefault();
+                if (!locked) toggleRow(index, event.shiftKey);
               }}
-            />
+            >
+              <input
+                type="checkbox"
+                data-block-id={block.props.id}
+                aria-label={`Select ${index + 1}. ${getBlockMetadata(block.type).label}`}
+                checked={selected.has(block.props.id)}
+                disabled={locked}
+                onChange={(event) =>
+                  toggleRow(
+                    index,
+                    "shiftKey" in event.nativeEvent &&
+                      event.nativeEvent.shiftKey === true,
+                  )
+                }
+              />
+            </label>
             <button
               type="button"
               onClick={() =>
