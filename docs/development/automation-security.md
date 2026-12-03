@@ -131,12 +131,17 @@ name a client id are neither counted against the client nor able to hold its
 lock, while the client's own requests are, for confidential and public clients.
 A key or AI-app connection stops when its holder is no longer an owner or
 administrator and loses owner-only actions when an owner becomes an
-administrator. Only an owner, with a recent sign-in, lists and revokes another
-person's key or connection, without ever seeing a credential. A sign-in that
-outlasts the provider's two-minute signed request continues at the authorization
-endpoint inside the ten-minute pending-request window and ends after it; codes
-keep their two minutes. `oauth-refusal-cases.ts` checks that the server
-advertises only the code flow with S256, that the
+administrator. Only an owner lists another person's keys and connections;
+revoking one also needs a recent sign-in, and neither shows a credential.
+Revoking ends that access now, not for good: the holder can connect again while
+their role allows it, so ending someone's access for good means changing their
+role. Renewing after a demotion keeps to the new role and issues nothing
+once the holder may no longer hold a connection, and only the request body
+authenticates a client at the token endpoint (`oauth-renewal-guard-cases.ts`).
+A sign-in that outlasts the provider's two-minute signed request continues at
+the authorization endpoint inside the ten-minute pending-request window and
+ends after it; codes keep their two minutes. `oauth-refusal-cases.ts` checks
+that the server advertises only the code flow with S256, that the
 provider's other endpoints are unreachable, that no code is issued without S256
 PKCE or for a callback that is not exactly the registered one, and that using a
 replaced refresh token again ends the whole connection.
@@ -217,13 +222,19 @@ neither is trusted for anything:
   vendor address from `known_apps.ts`, matched exactly, or an `http://` address
   on the person's own computer. Anything else ends on the error page before
   sign-in, so a code can only ever reach a vendor's own endpoint or the
-  person's own machine.
+  person's own machine. A registration or document whose callbacks belong to
+  two vendors is refused, and the review page names the app by the callback
+  of the request in front of it, so its warning never names an app from an
+  earlier request.
 - **A person approves every time.** At authorization the external identity
   becomes the signed-in administrator's own connection (the same per-person
   record a hand-made client ID has). Consent is always shown for it:
   remembered consent is not reused and `prompt=none` returns
   `consent_required`. The first selection is read-only and leaves private
-  records unticked. The screen says the name is the app's own claim.
+  records unticked, as it is for a hand-made connection whose request names
+  no action it allows. The screen says the name is the app's own claim.
+  Requests for one app that arrive together make one connection: creation
+  holds a per-person lock, tried and retried outside the database.
 - **Unapproved requests leave nothing behind.** A connection that is pending
   approval is hidden, does not count against the person's limit, is capped and
   is removed when the person declines.
@@ -235,8 +246,8 @@ neither is trusted for anything:
   sign-in, role and staff permissions on every call, appears under Connected
   apps and in the owner's list, and is audited and revocable like any other.
 
-`oauth-app-cases.ts` and `oauth-app-identity.test.ts` cover the whole flow and
-each refusal: look-alike callbacks, edited or forged IDs, documents that name
+`oauth-app-cases.ts`, `oauth-app-review-cases.ts` and
+`oauth-app-identity.test.ts` cover the whole flow and each refusal: look-alike callbacks, edited or forged IDs, documents that name
 another address or ask for a secret, a member without the permission, a
 declined request, a code presented by another identity, and the pending cap.
 `mcp-protocol.test.ts` covers the cross-origin answers, the 401 challenge and

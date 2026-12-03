@@ -22,6 +22,7 @@ import { withOAuthGrantLock } from "./grant_lock";
 import { oauthErrorPath } from "./errors";
 import { appIdentityKind } from "./app_identity";
 import { appAuthorization, appGrantClient } from "./app_requests";
+import { unnamedActionsParameter } from "./policy";
 
 const tokenInput = z.strictObject({
   grant_type: z.enum(["authorization_code", "refresh_token"]),
@@ -199,23 +200,24 @@ export async function oauthProtocolRequest(
         }
       }
       const client = await registeredClient(params.get("client_id"));
-      // An omitted scope uses Better Auth's registered client defaults. Never
-      // replace an explicitly requested subset with more allowed actions.
       // Apps often ask for every scope this server publishes, or for names of
       // their own: what the connection does not allow is left out rather than
       // refused (RFC 6749 section 3.3), and the person still chooses on the
       // review page. Offer renewal even for clients that request only an
-      // application action; it stays visible and optional there.
-      if (params.has("scope")) {
-        const allowed = client ? new Set(client.scopes ?? []) : null;
-        const scopes = params
-          .get("scope")!
-          .split(/\s+/)
-          .filter((scope) => scope && (!allowed || allowed.has(scope)));
-        if (scopes.some((scope) => scope !== "offline_access")) {
-          if (!scopes.includes("offline_access")) scopes.push("offline_access");
-          params.set("scope", scopes.join(" "));
-        } else params.delete("scope");
+      // application action; it stays visible and optional there. A request
+      // that names no allowed action (no scope, `openid`, only renewal) lists
+      // every action the connection allows, Better Auth's registered
+      // defaults, with reading only ticked: nothing the app did not name.
+      const allowed = client ? new Set(client.scopes ?? []) : null;
+      const scopes = (params.get("scope") ?? "")
+        .split(/\s+/)
+        .filter((scope) => scope && (!allowed || allowed.has(scope)));
+      if (scopes.some((scope) => scope !== "offline_access")) {
+        if (!scopes.includes("offline_access")) scopes.push("offline_access");
+        params.set("scope", scopes.join(" "));
+      } else {
+        params.delete("scope");
+        params.set(unnamedActionsParameter, "none");
       }
       // Better Auth remembers matching scope/resource consent. Honor an explicit
       // client prompt, including consent/login/none, rather than forcing a review.
@@ -254,7 +256,9 @@ export async function oauthProtocolRequest(
       if ("grant_type" in parsed && !parsed.resource)
         parsed.resource = automationResource;
       // Clients authenticate with a secret in the body, as HTTP Basic, or not
-      // at all (public clients with PKCE). Never with both forms at once.
+      // at all (public clients with PKCE). Never with both forms at once. The
+      // header is read here and never forwarded: the provider sees only the
+      // body this handler counted and locked.
       const basic = basicCredentials(headers.get("authorization"));
       headers.delete("authorization");
       if (basic === "invalid") return problem("invalid_client", 401, true);

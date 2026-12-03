@@ -115,6 +115,21 @@ export function appForCallback(value: string): RecognisedApp | null {
 }
 
 /**
+ * The vendors' apps a list of callbacks belongs to, each once. Callbacks on
+ * this computer and unrecognised ones are left out. An app that names itself
+ * may use one vendor's callbacks only (app_identity.ts), so what it is called
+ * never depends on which of them a request uses.
+ */
+export function vendorApps(callbacks: readonly string[]): RecognisedApp[] {
+  const apps = new Map<string, RecognisedApp>();
+  for (const callback of callbacks) {
+    const app = appForCallback(callback);
+    if (app && !app.local) apps.set(app.key, app);
+  }
+  return [...apps.values()];
+}
+
+/**
  * Whether a callback the app registered or published covers the one it now
  * asks for. Addresses match exactly; on this computer only the port may differ,
  * because local apps listen on whichever port is free (RFC 8252 section 7.3).

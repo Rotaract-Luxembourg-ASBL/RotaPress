@@ -172,9 +172,11 @@ Review the return website before allowing access; its exact URL is available in
 the return details. Failed requests keep your selections and explain whether to
 retry, sign in again or reload changed permissions.
 
-- A client that omits `scope` requests the actions selected when its connection
-  was registered. These appear on the consent screen, where you can narrow them.
-  An explicitly requested subset stays narrow unless you choose **Review all
+- A client that omits `scope`, or names none of the connection's actions,
+  requests the actions selected when its connection was registered. They all
+  appear on the consent screen with only reading club content ticked; tick
+  more if the app needs them. An explicitly requested subset is ticked as
+  requested and stays narrow unless you choose **Review all
   allowed actions**, review the fresh permission list and approve it. Empty or
   repeated scope parameters are rejected. Existing grants are never enlarged
   just by opening the review.
@@ -205,8 +207,9 @@ retry, sign in again or reload changed permissions.
   request, and an owner who becomes an administrator keeps the connection without
   its owner-only actions.
 - Owners see **Other people's connections** on this page and can revoke any
-  colleague's key or AI app there. The person can connect again if their role
-  still allows it.
+  colleague's key or AI app there. Revoking does not end their access for good:
+  they can connect again while their role allows it. To end it for good, change
+  their role.
 - **Revoke access** under **Connected apps** keeps the connection and requires
   fresh approval. **Remove connection** also removes it: an app that connects by
   itself can simply connect again, an app with a client ID made here needs a new

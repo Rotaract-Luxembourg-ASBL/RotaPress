@@ -209,7 +209,7 @@ export class StaffConnections {
       return { revoked: true };
     }
     return withOAuthGrantLock(this.db, id, async (tx) => {
-      const [client] = await this.db
+      const [client] = await tx
         .select({ scopes: oauthClient.scopes, metadata: oauthClient.metadata })
         .from(oauthClient)
         .where(

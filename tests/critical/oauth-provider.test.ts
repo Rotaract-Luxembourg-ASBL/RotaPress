@@ -30,8 +30,10 @@ import { removeOAuthConnection } from "./oauth-test-cleanup";
 import { oauthLifecycleChecks } from "./oauth-lifecycle-cases";
 import { oauthExportDownloadChecks } from "./oauth-export-download-cases";
 import { oauthAbuseChecks } from "./oauth-abuse-cases";
+import { oauthRenewalGuardChecks } from "./oauth-renewal-guard-cases";
 import { oauthRefusalChecks } from "./oauth-refusal-cases";
 import { oauthAppChecks } from "./oauth-app-cases";
+import { oauthAppReviewChecks } from "./oauth-app-review-cases";
 
 const delivery = vi.hoisted(() => ({ code: "" }));
 vi.mock("@/composition/email", async (original) => ({
@@ -289,8 +291,10 @@ oauthConsentChecks(fixture);
 oauthConnectionChecks(fixture);
 oauthLifecycleChecks(fixture);
 oauthAbuseChecks(fixture);
+oauthRenewalGuardChecks(fixture);
 oauthRefusalChecks(fixture);
 oauthAppChecks(fixture);
+oauthAppReviewChecks(fixture);
 
 describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
   it("binds discovery, PKCE, signed consent, exact audience, refresh, current policy and immediate revocation", async () => {

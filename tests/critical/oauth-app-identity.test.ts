@@ -112,6 +112,21 @@ describe("C14 which AI apps may connect by themselves", () => {
       1_700_000_000_000,
     );
     expect(other.identity.name).toBe("AI app");
+    // One registration is one app: two vendors' callbacks are refused, a
+    // vendor's beside ones on this computer are not.
+    expect(() =>
+      identity.issueRegisteredApp({
+        redirect_uris: [
+          claudeCallback,
+          "https://chatgpt.com/connector_platform_oauth_redirect",
+        ],
+      }),
+    ).toThrow(expect.objectContaining({ code: "invalid_redirect_uri" }));
+    expect(
+      identity.issueRegisteredApp({
+        redirect_uris: ["https://vscode.dev/redirect", "http://127.0.0.1:1/"],
+      }).identity.redirectUris,
+    ).toHaveLength(2);
     expect(identity.registeredAppSecretMatches(id, other.secret!)).toBe(false);
     // Changing what the ID says, or its signature, makes it nobody's.
     const [body, mac] = id.slice(4).split(".");
@@ -174,6 +189,12 @@ describe("C14 which AI apps may connect by themselves", () => {
       { token_endpoint_auth_method: "private_key_jwt" },
       { redirect_uris: [] },
       { redirect_uris: "https://claude.ai/api/mcp/auth_callback" },
+      {
+        redirect_uris: [
+          claudeCallback,
+          "https://chatgpt.com/connector/oauth/synthetic",
+        ],
+      },
     ])
       expect(
         () =>
