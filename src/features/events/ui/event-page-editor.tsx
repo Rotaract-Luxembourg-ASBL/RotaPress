@@ -75,6 +75,7 @@ function EventPageForm({
   }>();
   const beside = useRoomBeside();
   const backButton = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const focus = useRef<{ to: "editor" | "row"; id: string } | null>(null);
   const {
     data: workspace,
@@ -102,7 +103,7 @@ function EventPageForm({
     (wanted.to === "editor"
       ? backButton.current
       : document.querySelector<HTMLElement>(
-          `[data-section="${wanted.id}"] .event-section-open`,
+          `[data-section="${CSS.escape(wanted.id)}"] .event-section-open`,
         )
     )?.focus({ preventScroll: true });
   }, [panel, blocks.length]);
@@ -123,10 +124,18 @@ function EventPageForm({
       (type !== "EventRegistration" || enabled("registration")) &&
       (!["EventPrizes", "EventWinners"].includes(type) || enabled("prizes")),
   );
+  /** Bring the start of the editor back when it has scrolled out of view. */
   const toTop = () =>
-    requestAnimationFrame(() =>
-      document.querySelector(".event-studio-content")?.scrollTo({ top: 0 }),
-    );
+    requestAnimationFrame(() => {
+      const editor = grid.current;
+      const scroller = editor?.closest(".event-studio-content");
+      if (!editor || !scroller) return;
+      const start =
+        scroller.getBoundingClientRect().top +
+        parseFloat(getComputedStyle(editor).scrollMarginTop);
+      if (editor.getBoundingClientRect().top < start)
+        editor.scrollIntoView({ block: "start" });
+    });
   function select(id: string, moveFocus = true) {
     if (moveFocus) focus.current = { to: "editor", id };
     setPanel(id);
@@ -363,6 +372,7 @@ function EventPageForm({
               </div>
             )}
             <div
+              ref={grid}
               className={`event-builder-grid${showPreview && beside ? " with-preview" : ""}`}
             >
               <fieldset className="event-page-fieldset" disabled={disabled}>

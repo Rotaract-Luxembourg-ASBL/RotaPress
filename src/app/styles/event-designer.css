@@ -167,6 +167,8 @@
   grid-template-columns: minmax(0, 760px);
   gap: 20px;
   align-items: start;
+  /* Clears the toolbar that stays at the top while the page scrolls. */
+  scroll-margin-top: 110px;
 }
 .event-builder-grid.with-preview {
   grid-template-columns: clamp(360px, 36%, 460px) minmax(0, 1fr);
@@ -514,6 +516,9 @@
   }
   .event-designer-tools .button {
     flex: 1;
+  }
+  .event-builder-grid {
+    scroll-margin-top: 12px;
   }
   .event-builder-grid .event-page-panel {
     padding: 18px 16px;

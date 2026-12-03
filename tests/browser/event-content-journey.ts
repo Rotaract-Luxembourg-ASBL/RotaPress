@@ -115,7 +115,11 @@ export async function eventContentDraftJourney(editor: Page) {
   await editor.screenshot({ path: ".local/event-content-sharing-image.png" });
 
   // Hiding keeps authored contact details; restoring exposes the same input.
+  // Content returns to the section that was open; the list has every switch.
   await editor.getByRole("button", { name: "Content", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "All sections", exact: true })
+    .click();
   await editor
     .getByRole("checkbox", { name: "Show Contact", exact: true })
     .uncheck();
