@@ -532,6 +532,7 @@ function DraftForm({
             disabled={busy || dirty || saved.archived || saved.cancelled}
             active={activeSection === "packages"}
             onDirtyChange={setPackagesDirty}
+            onOpen={openSection}
           />
         ) : (
           <p>Packages require the Website feature and event editing access.</p>

@@ -57,7 +57,8 @@ export function EventFields({
         </label>
       </div>
       <p className="field-help event-field-wide">
-        Times are in your device's time zone: {zone}.
+        Times are in your device's time zone: {zone}. Visitors see them in
+        the event's time zone.
       </p>
       <label>
         Event time zone

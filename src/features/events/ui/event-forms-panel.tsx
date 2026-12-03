@@ -204,7 +204,7 @@ export function EventFormsPanel({
                 ) : undefined}
                 {!active("website") && website.data && !active(key) && (
                   <p className="field-help">
-                    Enable Website in Event page & publishing first.
+                    Add the Event page in Add features first.
                   </p>
                 )}
                 {!event.capabilities.includes("events.modules.manage") &&
