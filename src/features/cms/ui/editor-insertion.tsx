@@ -155,9 +155,11 @@ export function CanvasAddBlock({
       type="button"
       className="editor-canvas-add-block"
       disabled={insertion.disabled}
-      onClick={() =>
-        insertion.onInsert(atStart ? 0 : length, type, editorRootZone)
-      }
+      onClick={(event) => {
+        // Inside the frame, Puck's preview would otherwise clear the selection.
+        event.stopPropagation();
+        insertion.onInsert(atStart ? 0 : length, type, editorRootZone);
+      }}
     >
       <EditorIcon name={type === "Image" ? "image" : "plus"} />
       <span>{label}</span>

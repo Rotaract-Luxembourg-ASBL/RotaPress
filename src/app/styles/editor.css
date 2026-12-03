@@ -306,6 +306,12 @@
   display: flex;
   justify-content: center;
   overflow: hidden;
+  overscroll-behavior: contain;
+}
+/* Puck copies host styles into the frame: scrolling past the page's ends stays in it
+   (no pull-to-refresh or swipe-back while editing). */
+html:has(> body > [data-puck-entry]) {
+  overscroll-behavior: contain;
 }
 .editor-canvas {
   display: flex;

@@ -32,9 +32,6 @@
   container-type: inline-size;
   container-name: cms-viewport;
 }
-.editor-canvas {
-  container-name: cms-viewport;
-}
 .cms-design[data-content-width="viewport"] {
   max-width: none;
   width: 100%;

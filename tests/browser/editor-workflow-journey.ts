@@ -146,6 +146,9 @@ export async function editorWorkflowJourney(
     .frameLocator(".editor-canvas iframe")
     .getByRole("button", { name: "Add a block here", exact: true })
     .click();
+  await expect(page.locator(".editor-canvas-toolbar > span")).toHaveText(
+    "Heading selected",
+  );
   await library.getByLabel("Insertion position", { exact: true }).click();
   await expect(
     library.getByRole("combobox", { name: "Insert into", exact: true }),
