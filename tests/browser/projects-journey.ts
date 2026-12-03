@@ -392,7 +392,7 @@ async function projectDetailPage(
   expect(withPhotos.ok()).toBe(true);
   await page.reload();
   await openProjectTab(page, "Photos");
-  await expect(page.getByText("3 of 30 images.", { exact: false })).toBeVisible();
+  await expect(page.getByText("3 of 30 images", { exact: true })).toBeVisible();
   await openProjectTab(page, "Details");
   await page
     .getByRole("combobox", { name: "Progress", exact: true })
