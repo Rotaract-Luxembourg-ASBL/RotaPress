@@ -368,7 +368,7 @@ export function AutomationDocs({
               disabled={busy}
               onClick={onConnect}
             >
-              {rest ? "Create an API token" : "Manage MCP connections"}
+              {rest ? "Create an API token" : "Create an access key"}
             </button>
           </div>
           <form

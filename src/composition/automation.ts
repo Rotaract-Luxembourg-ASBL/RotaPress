@@ -10,17 +10,30 @@ import { AutomationAvailability } from "@/integrations/automation/AutomationAvai
 import type { AutomationTransport } from "@/integrations/automation/availability_schemas";
 import { AuditRepository } from "@/core/audit/AuditRepository";
 import { StaffConnections } from "@/integrations/automation/StaffConnections";
+import { AppConnections } from "@/integrations/automation/oauth/app_connections";
+import { AppDocuments } from "@/integrations/automation/oauth/app_identity";
+import { ReferenceHttpTransport } from "@/integrations/automation/ReferenceWebsiteClient";
 
 export const automationAvailability = new AutomationAvailability(
   db,
   services.authorization,
 );
 
+export const appConnections = new AppConnections(
+  db,
+  services.authorization,
+  services.limiter,
+);
+/** Client documents of apps that use an https address as their client ID. */
+export const appDocuments = new AppDocuments(
+  new ReferenceHttpTransport(undefined, "application/json"),
+);
 export const oauthConnections = new OAuthConnections(
   db,
   services.authorization,
   services.limiter,
   automationAvailability,
+  appConnections,
 );
 export const oauthAccess = new OAuthAccess(
   oauthConnections,

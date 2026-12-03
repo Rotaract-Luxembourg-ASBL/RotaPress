@@ -32,6 +32,8 @@ import { oauthExportDownloadChecks } from "./oauth-export-download-cases";
 import { oauthAbuseChecks } from "./oauth-abuse-cases";
 import { oauthRenewalGuardChecks } from "./oauth-renewal-guard-cases";
 import { oauthRefusalChecks } from "./oauth-refusal-cases";
+import { oauthAppChecks } from "./oauth-app-cases";
+import { oauthAppReviewChecks } from "./oauth-app-review-cases";
 
 const delivery = vi.hoisted(() => ({ code: "" }));
 vi.mock("@/composition/email", async (original) => ({
@@ -291,6 +293,8 @@ oauthLifecycleChecks(fixture);
 oauthAbuseChecks(fixture);
 oauthRenewalGuardChecks(fixture);
 oauthRefusalChecks(fixture);
+oauthAppChecks(fixture);
+oauthAppReviewChecks(fixture);
 
 describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
   it("binds discovery, PKCE, signed consent, exact audience, refresh, current policy and immediate revocation", async () => {
@@ -323,9 +327,6 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
       code: flow.code,
       code_verifier: flow.verifier,
     };
-    const missingResource: Record<string, string> = { ...base };
-    delete missingResource.resource;
-    expect((await exchange(missingResource)).status).toBe(400);
     expect(
       (
         await exchange({
@@ -343,11 +344,15 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
       ).ok,
     ).toBe(false);
     const validFlow = await authorize(issued.clientId, callback);
-    const response = await exchange({
+    // This server has one resource: an app that leaves it out of the exchange
+    // gets a token for it and nothing else (checked through `access` below).
+    const unnamedResource: Record<string, string> = {
       ...base,
       code: validFlow.code,
       code_verifier: validFlow.verifier,
-    });
+    };
+    delete unnamedResource.resource;
+    const response = await exchange(unnamedResource);
     expect(response.status).toBe(200);
     const token = (await response.json()) as {
       access_token: string;
@@ -561,7 +566,7 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
     }
   });
 
-  it("rejects explicit empty, repeated and unregistered scopes without defaulting them", async () => {
+  it("rejects explicit empty and repeated scopes, and narrows a request to the connection's actions", async () => {
     const callback = `${origin}/synthetic-invalid-scope`;
     const client = await connections.create(actor, headers, {
       name: "Synthetic invalid scope boundary",
@@ -601,14 +606,31 @@ describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {
         });
         expect(response.headers.has("location")).toBe(false);
       }
+      // Apps often ask for every action the server lists. What this connection
+      // does not allow is left out of the review, never added and never granted.
       const unregistered = new URLSearchParams(query);
       unregistered.set("scope", "website:read calendar:write");
       const response = await request(unregistered);
       expect(response.status).toBe(302);
-      const rejected = new URL(response.headers.get("location")!, origin);
-      expect(rejected.origin + rejected.pathname).toBe(callback);
-      expect(rejected.searchParams.get("error")).toBe("invalid_scope");
-      expect(rejected.searchParams.has("code")).toBe(false);
+      const review = new URL(response.headers.get("location")!, origin);
+      expect(review.pathname).toBe("/oauth/consent");
+      expect(review.searchParams.get("scope")).toBe(
+        "website:read offline_access",
+      );
+      const details = await connections.details(
+        actor,
+        headers,
+        review.searchParams.toString(),
+      );
+      expect(details.scopes).toEqual(["website:read", "offline_access"]);
+      await expect(
+        connections.consent(actor, headers, {
+          oauth_query: review.searchParams.toString(),
+          expectedRevision: details.permissionsRevision,
+          accept: true,
+          scopes: ["website:read", "calendar:write"],
+        }),
+      ).rejects.toMatchObject({ code: "OAUTH_SCOPE_INVALID" });
       const [stored] = await migrator
         .select({ count: count() })
         .from(oauthConsent)

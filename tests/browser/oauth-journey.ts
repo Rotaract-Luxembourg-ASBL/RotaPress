@@ -56,11 +56,12 @@ export async function oauthJourney(
       authorization_response_iss_parameter_supported: true,
       code_challenge_methods_supported: ["S256"],
     });
-    await owner.goto("/admin/integrations/mcp");
+    // A client ID made by hand lives under Developer.
+    await owner.goto("/admin/integrations/mcp?tab=developer&section=client");
     await oauthPresetsJourney(owner);
     await oauthWebsiteRecreationJourney(owner);
     const panel = owner.getByRole("region", {
-      name: "Connect an AI app",
+      name: "Create a client ID",
     });
     await panel
       .getByLabel("OAuth connection name", { exact: true })
@@ -103,7 +104,7 @@ export async function oauthJourney(
         response.request().method() === "POST",
     );
     await panel
-      .getByRole("button", { name: "Create OAuth connection", exact: true })
+      .getByRole("button", { name: "Create client ID", exact: true })
       .click();
     const creation = await created;
     expect(creation.status()).toBe(200);
@@ -513,14 +514,19 @@ export async function oauthJourney(
         })
       ).status(),
     ).toBe(405);
-    expect(
-      (
-        await owner.request.post("/api/auth/oauth2/register", {
-          headers: { origin: smokeOrigin },
-          data: {},
-        })
-      ).status(),
-    ).toBe(404);
+    // An app may register itself only with a callback RotaPress recognises.
+    for (const data of [
+      {},
+      { redirect_uris: ["https://apps.example.org/callback"] },
+    ])
+      expect(
+        (
+          await owner.request.post("/api/auth/oauth2/register", {
+            headers: { origin: smokeOrigin },
+            data,
+          })
+        ).status(),
+      ).toBe(400);
     await owner.goto("/admin/integrations/mcp?tab=docs");
     await owner
       .getByLabel("MCP access key or OAuth access token", { exact: true })

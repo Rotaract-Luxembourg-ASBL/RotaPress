@@ -1,5 +1,6 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { jsonDocument, jsonText } from "@engine";
 import { z } from "zod";
 import { oauthClient, oauthConsent } from "@schema/oauth";
 import { APIError } from "better-auth/api";
@@ -24,6 +25,7 @@ import {
   oauthScopeList,
   oauthPermissionsInput,
   oauthReviewInput,
+  unnamedActionsParameter,
   validOAuthRedirect,
 } from "./policy";
 import { replaceOAuthPermissions } from "./permission_store";
@@ -32,6 +34,9 @@ import { listOAuthConnections } from "./connection_list";
 import { withOAuthGrantLock } from "./grant_lock";
 import { oauthAuthorizationCodeIds } from "./authorization_codes";
 import { restartExpiredOAuthRequest } from "./handoff";
+import type { AppConnections } from "./app_connections";
+import { appForCallback } from "./known_apps";
+import { starterScopes } from "../permission_context";
 
 export class OAuthConnections {
   constructor(
@@ -39,6 +44,7 @@ export class OAuthConnections {
     private readonly authorization: AuthorizationService,
     private readonly limiter: RequestLimiter,
     private readonly availability: AutomationAvailability,
+    private readonly apps: AppConnections,
   ) {}
 
   async create(actor: TrustedActor, headers: Headers, input: unknown) {
@@ -48,14 +54,10 @@ export class OAuthConnections {
     );
     this.authorization.requireRecent(actor);
     const parsed = oauthClientInput.parse(input);
-    if (
-      parsed.redirectUris.some(
-        (uri) => !validOAuthRedirect(uri, config.APP_URL),
-      )
-    )
+    if (parsed.redirectUris.some((uri) => !validOAuthRedirect(uri)))
       throw new DomainError(
         "OAUTH_REDIRECT_INVALID",
-        "Use exact HTTPS callback URLs without query strings, credentials or fragments. Local installations also allow exact loopback HTTP callbacks.",
+        "Use exact HTTPS callback URLs without query strings, credentials or fragments. An app on your own computer may use http://127.0.0.1 or http://localhost; its port can differ each time.",
         422,
       );
     await this.checkScopes(actor, parsed.scopes);
@@ -73,6 +75,8 @@ export class OAuthConnections {
         and(
           eq(oauthClient.userId, actor.userId),
           eq(oauthClient.disabled, false),
+          // A request nobody approved yet is not a connection (app_connections.ts).
+          sql`${jsonText(jsonDocument(oauthClient.metadata), "pending")} is null`,
         ),
       );
     if (active.count >= 20)
@@ -285,9 +289,32 @@ export class OAuthConnections {
         throw error;
       recentlyAuthenticated = false;
     }
+    // Named by where this request's answer goes, never by an earlier one.
+    const known = client.metadata.app
+      ? appForCallback(query.get("redirect_uri") ?? "")
+      : null;
+    const kept = scopes.filter((scope) => approvedScopes.includes(scope));
+    const starter = starterScopes(scopes);
     return {
       clientId: client.record.clientId,
-      name: client.record.name ?? "AI client",
+      name:
+        known && !known.local
+          ? known.label
+          : (client.record.name ?? "AI client"),
+      // An app that connected by itself, with no client ID made for it here.
+      app: client.metadata.app
+        ? { local: known?.local ?? false, firstTime: !approvedScopes.length }
+        : null,
+      // What is ticked to begin with: for such an app the earlier choice, or
+      // reading only; for a hand-made connection the actions the app named,
+      // or reading only when it named none (http.ts).
+      suggestedScopes: client.metadata.app
+        ? kept.some((scope) => scope !== "offline_access")
+          ? kept
+          : starter
+        : query.has(unnamedActionsParameter)
+          ? starter
+          : scopes,
       scopes,
       allowedScopes: (client.record.scopes ?? []).filter(
         (scope) =>
@@ -401,7 +428,8 @@ export class OAuthConnections {
         ),
         body: {
           accept: parsed.accept,
-          scope: parsed.scopes.join(" "),
+          // Cancelling needs no selection, and must work with none ticked.
+          scope: parsed.accept ? parsed.scopes.join(" ") : undefined,
           oauth_query: parsed.oauth_query,
         },
       });
@@ -433,6 +461,12 @@ export class OAuthConnections {
         details.clientId,
         tx,
       );
+      // An app that connected by itself becomes a listed connection with its
+      // first approval, and leaves nothing behind when it is turned down.
+      if (details.app) {
+        if (parsed.accept) await this.apps.approved(details.clientId);
+        else await this.apps.discardPending(tx, details.clientId);
+      }
       return { url: redirect.url };
     });
   }

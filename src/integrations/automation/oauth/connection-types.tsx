@@ -6,9 +6,9 @@ export type OAuthActivity = { id: string; action: string; at: string };
 
 export function connectionStatus(client: OAuthClient) {
   if (client.disabled) return "Revoked";
-  if (client.consentedAt) return "Consent saved";
+  if (client.consentedAt) return "Approved";
   return client.permissionsRevision === "initial"
-    ? "Awaiting consent"
+    ? "Not approved yet"
     : "Reconnect required";
 }
 

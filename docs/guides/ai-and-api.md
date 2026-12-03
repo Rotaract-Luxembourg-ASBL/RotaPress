@@ -19,19 +19,24 @@ for connection choices and the MCP protocol reference, or follow the
 
 1. Sign in as an approved owner or administrator. Open **Settings → Apps →
    AI assistants (MCP)** and choose **Turn on AI assistants**.
-2. Choose ChatGPT or Claude to fill OAuth connection settings automatically, then
-   choose permitted actions. Other apps use Advanced for their exact callback.
-   Alternatively, create a dedicated MCP access key for protected bearer clients.
+2. Copy the address under **Connect an app** into Claude, ChatGPT or another
+   well-known app, sign in and choose what it may do. It starts with reading
+   only. An app that asks for a client ID or a key first gets one under
+   **Developer**: a client ID filled in for ChatGPT or Claude (other apps use
+   Advanced for their exact callback), or an access key for protected bearer
+   clients.
    For reference-site work, choose **Website recreation** under **Recreate an
    existing website**. Add **Publish reviewed images** only if you want to request
    image publication through this assistant. Add the reference domain, such as
    `rotary.org`, to cover its HTTPS root, `www` and subdomains. A saved HTTPS
    origin remains exact until you explicitly broaden it and approve fresh consent.
-3. Copy the one-time client secret or key into the client's protected settings.
-   Never put credentials in prompts, repositories, shared screenshots or URLs.
-4. Connect through the assistant's OAuth UI, bearer-authenticated remote MCP or the
+3. A client secret or key is shown once: copy it into the client's protected
+   settings. Never put credentials in prompts, repositories, shared screenshots
+   or URLs.
+4. Connect through the assistant's own connector screen, bearer-authenticated
+   remote MCP or the
    [local stdio bridge](mcp-clients.md#local-stdio-clients-including-claude-desktop).
-   OAuth opens RotaPress for sign-in and consent.
+   The app opens RotaPress for sign-in and approval.
 5. Use `adapt_reference_website` with `sourceUrl`, optional `locale` (`en`, `fr`, `lb`)
    and `brief`. Explain the pages you need and supply verified club facts.
 6. Ask for desktop/phone previews of saved drafts when the connection has the
@@ -68,12 +73,12 @@ authorize or renew access. See
 [OAuth expiry and revocation](automation-oauth.md#permissions-expiry-and-revocation).
 
 Existing connections keep their original grants when new actions become available.
-To change OAuth permissions, open **MCP → Existing connections → Permissions**.
+To change an app's permissions, open **AI assistants (MCP) → Connected apps → Permissions**.
 Saving stops current access and requires fresh consent from your AI app while
 keeping the same client ID and secret. This tab also shows recent tool activity.
 MCP access keys and REST tokens require a new key/token with the desired actions.
 Simply upgrading RotaPress does not add access. See
-[connection management](automation-oauth.md#manage-existing-connections).
+[connection management](automation-oauth.md#manage-connected-apps).
 If an OAuth client omits `scope`, the request uses that registered connection's
 allowed actions and still needs an applicable consent. An explicit subset such as
 `website:read` remains read-only; RotaPress never expands it automatically.

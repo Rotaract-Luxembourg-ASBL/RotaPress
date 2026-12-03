@@ -64,14 +64,13 @@ export function OAuthSettings({ onManage }: { onManage: () => void }) {
       className="panel oauth-settings"
       aria-labelledby="oauth-settings-title"
     >
-      <h2 id="oauth-settings-title">Connect an AI app</h2>
+      <h2 id="oauth-settings-title">Create a client ID</h2>
       <p>
-        Choose your AI app and its allowed actions. We'll prepare the connection
-        details to copy into the app, then you'll sign in and approve access.
+        For an app that asks for a client ID before it can connect. The app can
+        never be given more than you allow here.
       </p>
-      <p className="muted">
-        Confirming it's you lasts as long as Settings → Sign-in options allows,
-        in the same browser.{" "}
+      <p className="small muted">
+        Creating one needs a recent sign-in.{" "}
         <Link href="/sign-in?reauth=1&next=/admin/integrations/mcp">
           Sign in again
         </Link>
@@ -104,7 +103,7 @@ export function OAuthSettings({ onManage }: { onManage: () => void }) {
           className="button button-accent"
           disabled={busy || !!issued || !scopes.length}
         >
-          {busy ? "Working…" : "Create OAuth connection"}
+          {busy ? "Working…" : "Create client ID"}
         </button>
       </form>
       {issued && (
@@ -116,7 +115,7 @@ export function OAuthSettings({ onManage }: { onManage: () => void }) {
       )}
       <p>
         <button className="inline-button" onClick={onManage}>
-          Manage existing OAuth connections →
+          See connected apps →
         </button>
       </p>
     </section>

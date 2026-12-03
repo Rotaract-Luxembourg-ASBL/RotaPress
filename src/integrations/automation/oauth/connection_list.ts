@@ -45,6 +45,8 @@ export async function listOAuthConnections(
         eq(oauthClient.userId, actor.userId),
         sql`${jsonText(metadata, "purpose")} = 'rotapress-oauth-v1'`,
         sql`${jsonText(metadata, "organizationId")} = ${access.organizationId}`,
+        // An app's request nobody approved yet (app_connections.ts).
+        sql`${jsonText(metadata, "pending")} is null`,
         query.search
           ? or(
               ilike(oauthClient.name, search),

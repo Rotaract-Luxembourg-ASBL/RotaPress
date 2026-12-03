@@ -12,7 +12,7 @@
 export const oauthHandoffSeconds = 600;
 
 /** What the app itself sent. The provider's signed continuation is never reused. */
-const requestParameters = [
+export const requestParameters = [
   "response_type",
   "client_id",
   "redirect_uri",
@@ -62,5 +62,27 @@ export function restartExpiredOAuthRequest(
   // The person has just signed in; only an explicit consent prompt is kept.
   if ((signed.get("prompt") ?? "").split(/\s+/).includes("consent"))
     query.set("prompt", "consent");
+  return `/api/auth/oauth2/authorize?${query}`;
+}
+
+/**
+ * The authorization address for a request that waited for the person to sign
+ * in (app_requests.ts keeps the app's own parameters, marked `rp_app`), or null
+ * for anything else. Like a restart, it is an ordinary request to this server.
+ */
+export function resumeAppRequest(
+  pending: string | null | undefined,
+): string | null {
+  if (!pending || pending.length > 6000) return null;
+  const kept = new URLSearchParams(pending);
+  if (kept.get("rp_app") !== "1") return null;
+  const query = new URLSearchParams();
+  for (const key of requestParameters) {
+    const values = kept.getAll(key);
+    if (values.length > 1) return null;
+    if (values.length === 1) query.set(key, values[0]!);
+  }
+  for (const required of ["client_id", "redirect_uri", "state"])
+    if (!query.get(required)) return null;
   return `/api/auth/oauth2/authorize?${query}`;
 }

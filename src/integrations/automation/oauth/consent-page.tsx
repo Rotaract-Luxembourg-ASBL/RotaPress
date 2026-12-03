@@ -44,7 +44,8 @@ export async function OAuthConsentPage({
       description={
         <>
           Review access to {club?.name ?? "your club"} before returning to your
-          app. You choose its actions and can revoke access in MCP settings.
+          app. You choose its actions and can revoke access under Settings → AI
+          assistants.
         </>
       }
       identity={
@@ -90,7 +91,7 @@ export async function OAuthConsentPage({
               className="button button-outline"
               href="/admin/integrations/mcp"
             >
-              Back to MCP
+              Back to AI assistants
             </Link>
           )}
         </section>

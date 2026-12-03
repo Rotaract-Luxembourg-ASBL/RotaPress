@@ -104,18 +104,24 @@ works from the application on Krystal's CageFS is still to be checked live.
 Content automation supplies versioned REST, MCP tools/resources/prompts and scoped,
 expiring staff connections. REST API and MCP are separately turned on in Settings
 and both default to disabled. REST has its own token management, endpoint
-documentation and live tester. MCP has separate OAuth/access-key connections, a
-setup guide and tool tests; credentials cannot cross integrations except that an
+documentation and live tester. MCP has one page: the address to give an app
+with three steps per well-known app, connected apps and access keys with revoke,
+and a Developer tab for access keys, hand-made client IDs, tool tests and
+technical details. Claude, ChatGPT, VS Code, Cursor and apps on the person's own
+computer connect without a client ID made for them; an administrator approves
+each one. Credentials cannot cross integrations except that an
 export connection can download its own export through the dedicated authenticated
 download route. Grouped action
-pickers support select all, clear all and focused presets. MCP OAuth setup fills
-documented ChatGPT and Claude connector settings from an AI-app picker, with manual
-overrides in Advanced; it does not discover arbitrary platforms or account callbacks.
+pickers support select all, clear all and focused presets. A hand-made client ID
+fills documented ChatGPT and Claude connector settings from an AI-app picker, with
+manual overrides in Advanced, for apps whose callback is not recognised.
+Every tool has a title, described input fields, annotations and corrective
+errors, in the schema form AI apps are known to read.
 Native page schemas and templates let assistants prepare website and event drafts.
 Additional actions cover page copies, languages, revision restoration,
 draft menus/appearance, calendars, recurring activities and calendar page design.
-OAuth connections have a separate **Existing connections** tab with editable
-permissions/reference origins, saved-consent status and recent tool activity.
+Connected apps have editable permissions/reference origins, approval status
+and recent tool activity.
 Permission changes preserve client credentials, invalidate existing tokens and
 require fresh consent; access keys still require replacement for new grants.
 OAuth access revocation also preserves client credentials while invalidating

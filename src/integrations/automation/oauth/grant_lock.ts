@@ -36,3 +36,33 @@ export function withOAuthGrantLock<T>(
     return locked.value;
   });
 }
+
+/**
+ * Serialize one person's new AI-app connections (app_connections.ts), so two
+ * requests for the same app cannot each create one. Like the grant lock it is
+ * only tried inside the database: a caller that finds it taken waits outside
+ * any transaction, holding no connection, and tries again for a moment.
+ */
+export async function withOAuthPersonLock<T>(
+  db: Database,
+  userId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 200));
+    const locked = await db.transaction((tx) =>
+      withTransactionLock(
+        tx,
+        `oauth-app-connect:${config.APP_URL}:${userId}`,
+        false,
+        () => work(tx),
+      ),
+    );
+    if (locked.acquired) return locked.value;
+  }
+  throw new DomainError(
+    "OAUTH_CONSENT_BUSY",
+    "Another request to connect an AI app is being opened. Try again.",
+    409,
+  );
+}
