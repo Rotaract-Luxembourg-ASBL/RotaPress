@@ -149,6 +149,13 @@
   max-width: 48rem;
   margin: 2.5rem auto;
 }
+.project-story-section.project-photos {
+  max-width: 72rem;
+}
+.project-photos > h2 {
+  max-width: 48rem;
+  margin-inline: auto;
+}
 .project-story-section h2 {
   font-size: 1.5rem;
   margin-bottom: 1rem;

@@ -44,6 +44,7 @@ import { eventDirectoryChecks } from "./event-directory-cases";
 import { automationImportChecks } from "./automation-import-cases";
 import { automationWebsiteChecks } from "./automation-website-cases";
 import { projectCmsChecks } from "./cms-project-cases";
+import { projectDetailPageChecks } from "./cms-project-detail-cases";
 import { workspaceChecks } from "./cms-workspace-cases";
 
 let databases: TestDatabases;
@@ -79,6 +80,15 @@ eventDirectoryChecks(() => ({
 sectionChecks(() => ({ cms, media, installedClub }));
 newsChecks(() => ({ db, cms, installedClub }));
 projectCmsChecks(() => ({ db, cms, authorization, installedClub }));
+projectDetailPageChecks(() => ({
+  db,
+  migrator,
+  cms,
+  media,
+  authorization,
+  actor,
+  installedClub,
+}));
 workspaceChecks(() => ({
   db,
   cms,
