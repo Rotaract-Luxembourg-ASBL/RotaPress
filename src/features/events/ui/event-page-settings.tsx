@@ -23,29 +23,15 @@ export function EventPageSettings({
     <section className="event-page-panel">
       <header>
         <h2>Page settings</h2>
-        <p>
-          How your event appears in search results and when someone shares its
-          link.
-        </p>
       </header>
       <section
         className="event-page-address form-stack"
         aria-label="Event address"
       >
-        <h3>Where people find this event</h3>
-        <p>
-          Public events appear in the{" "}
-          <Link href="/events" target="_blank">
-            events list
-          </Link>{" "}
-          after publication. Share the standalone page directly, or add an
-          Events section to your club website.
-        </p>
         <label>
           Standalone event address
           <input readOnly value={address} onFocus={(e) => e.target.select()} />
         </label>
-        <p className="field-help">Unlisted events can be shared by link.</p>
         {capabilities.includes("ownership.manage") ? (
           <Link
             className="text-link"
@@ -83,9 +69,7 @@ export function EventPageSettings({
             value={draft.socialImageId ?? ""}
             onChange={(id) => change({ ...draft, socialImageId: id || null })}
           />
-          <p className="field-help">
-            Used for event cards and shared links after publication.
-          </p>
+          <p className="field-help">Shown on event cards and shared links.</p>
         </section>
       </div>
       <Link
@@ -95,7 +79,6 @@ export function EventPageSettings({
       >
         Preview saved draft
       </Link>
-      <p className="field-help">Opens the last draft you saved.</p>
     </section>
   );
 }

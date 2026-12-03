@@ -74,6 +74,11 @@ export async function eventLayoutJourney(
       layout.layout,
     );
   }
+  const openIntroduction = () =>
+    editor
+      .getByRole("button", { name: "Edit Event introduction", exact: true })
+      .click();
+  await openIntroduction();
   await editor
     .getByRole("textbox", { name: "Tagline", exact: true })
     .fill("A synthetic evening for the community.");
@@ -86,6 +91,7 @@ export async function eventLayoutJourney(
   await picker
     .getByRole("button", { name: "Use Rotaract signature", exact: true })
     .click();
+  await openIntroduction();
   await expect(
     editor.getByRole("textbox", { name: "Tagline", exact: true }),
   ).toHaveValue("A synthetic evening for the community.");

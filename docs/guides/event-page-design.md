@@ -40,22 +40,27 @@ content edit. Saved revision history remains available through existing services
 
 ## Edit, arrange and preview
 
-- **Content** shows named page sections, the selected section's controls and a
-  live private preview. Add sections from the searchable library. Move them with
-  the arrows, hide them with **Show…**, or use **Section actions** to duplicate or
-  remove them. Removed sections have an immediate Undo option.
-- **Page layout** shows the complete order and visibility without opening every
-  section. Hidden content stays in saved revisions and is omitted from both the
-  visitor page and its section navigation.
+- **Content** lists the page's sections in order, beside a live private
+  preview. Drag a section by its handle to move it, or use the arrow keys on the
+  handle or **Move up** and **Move down** in its menu. The switch on a row hides
+  the section from visitors and keeps its content. The row's menu also duplicates
+  or removes it; **Undo** brings a removed section back until the next edit.
+- Select a section to edit it. The preview scrolls to that section. **All
+  sections**, or **Content** again, returns to the list; the two arrows open the
+  previous and next section. **Add section** opens the searchable library.
+- Hidden content stays in saved revisions and is omitted from both the visitor
+  page and its section navigation.
 - **Theme & appearance** controls page style, palette/custom colours, type,
   spacing, corners, width and section navigation. Public event design is
   independent of administration and club website branding.
 - **Page settings** contains sharing/search text and image, the standalone
   address and the event subdomain setup link.
-- **Preview changes** opens the same authorized preview at desktop or phone
-  size. It uses the normal public renderer with the saved event details and
-  current page input. Temporary previews are private, session-bound snapshots;
-  they are not published CMS revisions. Closing preview keeps the editor intact.
+- **Preview changes** opens the same authorized preview full screen at desktop
+  or phone size. On a narrow window the preview beside the editor is not shown,
+  so this is the way to see the page. It uses the normal public renderer with
+  the saved event details and current page input. Temporary previews are
+  private, session-bound snapshots; they are not published CMS revisions.
+  Closing preview keeps the editor intact.
 
 The introduction and practical information use the event's canonical name,
 description, date and venue from **Event details**. They do not maintain another
