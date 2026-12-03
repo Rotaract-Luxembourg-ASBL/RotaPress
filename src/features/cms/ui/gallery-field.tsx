@@ -54,8 +54,7 @@ export function GalleryField({
         </div>
       )}
       <p className="field-help">
-        {value.length} of {MAX_GALLERY_IMAGES} images. Choose multiple images,
-        arrange their order and add captions.
+        {value.length} of {MAX_GALLERY_IMAGES} images
       </p>
       <button
         ref={trigger}

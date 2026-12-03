@@ -63,10 +63,7 @@ function ClubFormPreview({ formId }: { formId: string }) {
     );
   return (
     <section className="cms-block" aria-label="Club form preview">
-      <p className="field-help">
-        Saved form draft · Publish its questions and design in Forms before
-        publishing this page.
-      </p>
+      <p className="field-help">Form draft preview</p>
       <DraftPreview key={data.draftRevision} definition={data.draft} embedded />
     </section>
   );
@@ -91,17 +88,14 @@ function EventFormPreview({
       <div className="cms-block cms-image-placeholder">
         {error ??
           (data
-            ? "Choose an event form in the Block settings. Create one in Registration & forms if the list is empty."
+            ? "Choose an event form in the block settings."
             : "Loading event forms…")}
       </div>
     );
   return (
     <section className="cms-block" aria-label="Event form preview">
       <DraftPreview key={form.draftRevision} definition={form.draft} embedded />
-      <p className="field-help">
-        Form draft preview · Publish the form questions separately. Preview
-        answers are never sent.
-      </p>
+      <p className="field-help">Form draft preview</p>
     </section>
   );
 }

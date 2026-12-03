@@ -30,10 +30,6 @@ export function EditorRevisionHistory({
       : undefined;
   return (
     <>
-      <p className="editor-help">
-        Compare a saved version with your current editor. Restoring creates a
-        new private draft; the published page stays unchanged.
-      </p>
       {doc.dirty && (
         <p className="editor-inline-warning">
           Save current changes before restoring a revision.

@@ -148,7 +148,6 @@ export function EditorInspector({
                   </span>
                 </div>
               </div>
-              <p>{metadata.description}</p>
               <BlockActions disabled={doc.busy || doc.readOnly} />
             </div>
             <div
@@ -204,10 +203,6 @@ export function EditorInspector({
           <div className="editor-inspector-empty">
             <EditorIcon name="outline" />
             <h2>Select a block</h2>
-            <p>
-              Click content in the canvas or choose a block in List view to edit
-              its settings.
-            </p>
           </div>
         )}
       </div>

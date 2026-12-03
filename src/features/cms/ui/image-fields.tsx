@@ -30,10 +30,6 @@ export const imageWidthField: CustomField<number | undefined> = {
       >
         Use width preset
       </button>
-      <p className="field-help">
-        Drag a selected image handle or enter a width. Zero uses the preset;
-        images always fit smaller screens.
-      </p>
     </div>
   ),
 };

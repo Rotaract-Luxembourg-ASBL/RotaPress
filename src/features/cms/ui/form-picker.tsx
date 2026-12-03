@@ -192,21 +192,19 @@ export function FormPicker({
           {error && <ConnectionError error={error} onRetry={refreshForms} />}
           {!canBrowse && (
             <p className="field-help">
-              Ask a Forms editor to review or change this form connection. The
-              saved selection is kept.
+              Only a Forms editor can change this form.
             </p>
           )}
           {data && !forms.length && !error && (
             <p className="field-help">
               {event
-                ? "No active enquiry forms for this event. Create one in its Registration & forms workspace."
-                : "No reusable forms yet. Create a contact form here or choose a template in Forms."}
+                ? "No active enquiry forms for this event."
+                : "No reusable forms yet."}
             </p>
           )}
           {value && data && !selected && !error && (
             <p className="field-help">
-              The selected form is archived or unavailable here. Its selection
-              is kept; choose another form to replace it.
+              The selected form is archived or unavailable.
             </p>
           )}
           {createError && <p role="alert">{createError}</p>}

@@ -28,18 +28,12 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
               ? "Section settings"
               : "Page settings"}
         </h2>
-        <p>
-          {shared
-            ? "Shared site part. When selected as the published default, changes apply to every page in this language."
-            : "The page's name, address and how it appears in search results."}
-        </p>
       </div>
       <fieldset disabled={doc.busy || doc.readOnly} className="editor-fieldset">
         <label>
           {shared ? "Name" : "Page title"}
           <input
             id="editor-page-title"
-            aria-describedby={!shared ? "editor-title-help" : undefined}
             value={metadata.title}
             maxLength={160}
             onChange={(event) =>
@@ -47,12 +41,6 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
             }
           />
         </label>
-        {!shared && (
-          <p id="editor-title-help" className="editor-field-help">
-            Shown in the browser tab and in search results. The heading on the
-            page itself is a block.
-          </p>
-        )}
         {!shared && (
           <>
             <label>
@@ -92,10 +80,6 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
             aria-label="Search and sharing"
           >
             <h3>Search &amp; sharing</h3>
-            <p className="editor-help">
-              How this page looks in search results and when someone shares its
-              link. Your club name is added to the title.
-            </p>
             <div className="seo-search-preview">
               <span>Search preview</span>
               <h3>
@@ -127,20 +111,12 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
                 setMetadata({ ...metadata, socialImageId: id || null })
               }
             />
-            <p className="editor-help">
-              Choose a public image. Pictures on the page itself are added as
-              blocks.
-            </p>
           </section>
         )}
       </fieldset>
       {(shared || detail.kind === "section") && (
         <section className="editor-settings-group">
           <h3>Affected pages</h3>
-          <p className="editor-help">
-            Publishing this {shared ? detail.kind : "section"} updates these
-            published pages.
-          </p>
           {detail.affectedPages.length ? (
             <ul>
               {detail.affectedPages.map((page) => (
@@ -152,34 +128,25 @@ export function PageSettings({ document: doc }: { document: EditorDocument }) {
           ) : (
             <p className="editor-help">
               {shared
-                ? "No published pages currently inherit this part. Website settings choose the default after publication."
-                : "No published pages reference this section yet."}
+                ? "No published pages use this part yet."
+                : "No published pages use this section yet."}
             </p>
           )}
         </section>
       )}
-      <p className="editor-help">
-        {shared ? (
-          <>
-            Menu blocks reference{" "}
+      {detail.kind !== "section" && (
+        <p className="editor-settings-links">
+          {shared ? (
             <Link href="/admin/website?tab=menus" target="_blank">
-              shared navigation
+              Edit menus
             </Link>
-            . Edit its links once for the whole website.
-          </>
-        ) : (
-          <>
-            Pages inherit the published{" "}
+          ) : (
             <Link href="/admin/website?tab=parts" target="_blank">
-              shared header and footer
+              Edit header and footer
             </Link>
-            .
-          </>
-        )}
-      </p>
-      <p className="editor-help editor-saved-help">
-        Save draft keeps changes private. Publish or Update makes them public.
-      </p>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -260,6 +227,14 @@ export function DocumentDialog({
             <dd>Ctrl / ⌘ + Z</dd>
             <dt>Redo blocks</dt>
             <dd>Ctrl / ⌘ + Shift + Z</dd>
+            <dt>Select a range in List view</dt>
+            <dd>Shift + click</dd>
+            <dt>Group selected blocks</dt>
+            <dd>Ctrl / ⌘ + G</dd>
+            <dt>Ungroup</dt>
+            <dd>Ctrl / ⌘ + Shift + G</dd>
+            <dt>Move selected blocks</dt>
+            <dd>Alt + ↑ / ↓</dd>
           </dl>
           <ul>
             <li>

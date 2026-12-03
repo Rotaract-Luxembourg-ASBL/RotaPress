@@ -42,19 +42,15 @@ export function EventRegistrationPreview({ eventId }: { eventId?: string }) {
             {selected.draft.submitLabel}
           </button>
           <p className="field-help">
-            Form draft preview ·{" "}
-            {settings.data?.open
-              ? "Saved registration setting: open"
-              : "Saved registration setting: closed"}
-            . Visitors see published questions and sign in to register. Preview
-            submissions are disabled.
+            Form draft preview · Registration{" "}
+            {settings.data?.open ? "open" : "closed"}
           </p>
         </>
       ) : (
         <p>
           {settings.data?.authority === "luma"
             ? "The published Luma registration link appears here when available."
-            : "Create and publish a registration form, then choose it in Registration & forms. The form will appear here."}
+            : "No registration form yet."}
         </p>
       )}
       {settings.error && <p className="field-help">{settings.error}</p>}

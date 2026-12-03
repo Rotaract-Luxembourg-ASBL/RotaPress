@@ -45,10 +45,7 @@ function EventCollectionPreview(props: PuckBlocks["EventCollection"]) {
         {props.introduction && <p>{props.introduction}</p>}
       </header>
       {!features.events ? (
-        <p>
-          Events is turned off in Settings → Features. This block and its settings are
-          retained.
-        </p>
+        <p>Events is turned off in Settings → Features.</p>
       ) : error ? (
         <ConnectionError error={error} onRetry={refresh} />
       ) : data ? (
@@ -61,11 +58,6 @@ function EventCollectionPreview(props: PuckBlocks["EventCollection"]) {
       ) : (
         <p>Loading published events…</p>
       )}
-      <p className="field-help">
-        Managed in Events. This section updates when a public event and its
-        website are published in this language. Drafts and private events are
-        excluded.
-      </p>
     </section>
   );
 }

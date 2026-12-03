@@ -101,8 +101,8 @@ export function DonateBlock({
       )}
       {editing && !bank && !link && !qr && (
         <p className="field-help">
-          Add an IBAN, an online donation link or a QR code in this block&apos;s
-          settings. Until then visitors see only the text above.
+          Add an IBAN, a donation link or a QR code in this block&apos;s
+          settings.
         </p>
       )}
     </section>

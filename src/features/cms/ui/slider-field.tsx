@@ -28,10 +28,7 @@ export function SliderField({
   return (
     <div className="cms-slide-field">
       <h3>Slides</h3>
-      <p className="field-help">
-        Add up to 12 images. Visitors move through them with the slider
-        controls.
-      </p>
+      <p className="field-help">Up to 12 images.</p>
       {value.map((slide, index) => (
         <fieldset key={index}>
           <legend>Slide {index + 1}</legend>
