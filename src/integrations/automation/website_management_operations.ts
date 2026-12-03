@@ -17,6 +17,7 @@ import {
   websiteRevisionOutput,
   websiteSettingsInput,
   websiteArchiveInput,
+  websiteUnpublishInput,
 } from "./website_management_schemas";
 
 export const websiteManagementOperations = [
@@ -64,6 +65,35 @@ export const websiteManagementOperations = [
       ),
     (context, input, tx) =>
       websiteManagementFor(context).archive(context.principal, input, tx),
+  ),
+  receiptOperation(
+    {
+      name: "website_unpublish",
+      effect: "archive",
+      method: "POST",
+      path: "/website/content/{id}/unpublish",
+      scope: "website:publish",
+      requiredScopes: ["website:manage"],
+      description:
+        "Take one language of an identified ordinary club page off the public website ONLY after the user explicitly asks. Requires website:manage and website:publish, website_get's current expectedRevisionId and confirmed=true. The page stays in the page list with its draft and history, and website_publish puts it back. Rejects event pages, shared sections, headers and footers, a page that is not published, and a page the saved or published homepage, menu or Events selection still points at: remove those references with website_settings_save and website_settings_publish first. Other languages of the page, other pages and image files are not changed.",
+      input: websiteUnpublishInput,
+      output: websiteDetailOutput,
+      example: {
+        id: exampleId,
+        locale: "en",
+        expectedRevisionId: exampleId,
+        confirmed: true,
+      },
+    },
+    ({ services, principal }, input, tx) =>
+      services.cms.requireMutation(
+        principal.actor,
+        input.id,
+        "cms.publish",
+        tx,
+      ),
+    (context, input, tx) =>
+      websiteManagementFor(context).unpublish(context.principal, input, tx),
   ),
   operation(
     {

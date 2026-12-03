@@ -59,7 +59,7 @@ settings, or create a client ID under **Developer → Client ID** (ChatGPT is
 pre-filled) and paste it into the plugin's OAuth settings.
 
 Tool counts: a connection sees only the tools its permissions allow. The
-read-only first selection stays under 100 tools; every permission together gives 151.
+read-only first selection stays under 100 tools; every permission together gives 155.
 
 ### What "connects by itself" means
 

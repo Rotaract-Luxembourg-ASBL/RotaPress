@@ -17,6 +17,9 @@ const versionReceipt = z.strictObject({
   published: z.literal(true),
   reviewUrl: z.string(),
 });
+const unpublishedReceipt = versionReceipt.extend({
+  published: z.literal(false),
+});
 
 export const contentPublicationOperations = [
   ...formPublicationOperations,
@@ -43,6 +46,52 @@ export const contentPublicationOperations = [
           operation: "publish",
           pages: [],
         },
+        tx,
+      );
+      return {
+        id: event.id,
+        version: event.version,
+        published: event.published,
+        reviewUrl: `/admin/events/${event.id}`,
+      };
+    },
+  ),
+  receiptOperation(
+    {
+      name: "events_unpublish",
+      effect: "archive",
+      method: "POST",
+      path: "/events/{id}/unpublish",
+      scope: "events:publish",
+      requiredScopes: ["events:manage"],
+      description:
+        "Take a published event off the public website only when the user asks, with confirmed:true and the current expectedVersion from events_get. Requires events:manage and events:publish. The event, its pages, forms and existing registrations are kept and nobody is notified; it is no longer featured, and events_publish puts it back. Does not cancel the event, close registration, or change an event on an outside booking service.",
+      input: eventVersionSchema.extend({
+        confirmed: z
+          .literal(true)
+          .describe(
+            "Set true only after the user explicitly asks to take this identified event off the public website.",
+          ),
+      }),
+      output: unpublishedReceipt,
+      example: { id: exampleId, expectedVersion: 2, confirmed: true },
+    },
+    (context, input, tx) =>
+      requireReceiptEvent(context, input.id, "events.publish", tx),
+    async (context, input, tx) => {
+      const { actor } = context.principal;
+      // Checked here, not while authorizing: a repeated request must still
+      // find its receipt after the event went offline.
+      const current = await context.services.events.detail(actor, input.id, tx);
+      if (!current.published)
+        throw new DomainError(
+          "AUTOMATION_EVENT_NOT_PUBLISHED",
+          "This event is not published; nothing was changed.",
+          409,
+        );
+      const event = await context.services.eventWebsite.publication(
+        actor,
+        { ...input, operation: "unpublish", pages: [] },
         tx,
       );
       return {

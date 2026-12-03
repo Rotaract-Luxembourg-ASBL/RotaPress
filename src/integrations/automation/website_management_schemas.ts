@@ -33,6 +33,13 @@ export const websiteArchiveInput = expectedInput.extend({
       "Set true only after the user explicitly asks to archive this identified page. Archive removes its publication and preserves history; it does not hard-delete or support direct unarchive.",
     ),
 });
+export const websiteUnpublishInput = expectedInput.extend({
+  confirmed: z
+    .literal(true)
+    .describe(
+      "Set true only after the user explicitly asks to take this identified page off the public website. The page, its draft and its history are kept; website_publish puts it back.",
+    ),
+});
 export const websiteSettingsPublishInput = z.strictObject({
   locale: cmsLocaleSchema,
   expectedVersion: z.int().nonnegative(),

@@ -48,12 +48,13 @@ export class FormService {
     actor: TrustedActor,
     id: string,
     input: unknown,
+    executor?: Transaction,
   ): Promise<FormDto> {
     z.uuid().parse(id);
     const values = z
       .strictObject({ expectedRevision: z.int().positive() })
       .parse(input);
-    return this.db.transaction(async (tx) => {
+    const apply = async (tx: Transaction) => {
       const scope = await this.scope.lock(actor, id, "edit", tx);
       this.expectRevision(scope.current.draftRevision, values.expectedRevision);
       const definition = formDefinitionSchema.parse(scope.current.draft);
@@ -73,7 +74,8 @@ export class FormService {
         targetId: row.id,
       });
       return this.scope.dto(actor, row, tx);
-    });
+    };
+    return executor ? apply(executor) : this.db.transaction(apply);
   }
 
   async create(actor: TrustedActor, input: unknown): Promise<FormDto> {
