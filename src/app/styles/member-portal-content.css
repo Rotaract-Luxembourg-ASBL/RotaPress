@@ -1,78 +1,79 @@
-/* Member home, profile and connected feature screens. */
-.member-home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(255px, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-.member-home-primary,
-.member-home-aside {
-  display: grid;
-  gap: 24px;
-  min-width: 0;
-}
-.member-card {
-  padding: 24px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--cms-radius);
-  min-width: 0;
-}
-.member-card-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
-}
-.member-card-heading > div {
-  min-width: 0;
-}
-.member-card-heading p {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 5px;
-}
-.member-card-heading > svg {
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.member-card-heading > .text-link {
-  padding-top: 2px;
-}
-.member-upcoming {
-  padding-bottom: 16px;
-}
-.member-agenda,
-.member-response-list,
-.member-booking-preview {
+/* Member portal content: rows, chips, status, empty states, forms and calendar. */
+.member-rows {
   list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0;
 }
-.member-agenda li + li {
+.member-rows > li + li,
+.member-rows > .member-row + .member-row {
   border-top: 1px solid var(--line);
 }
-.member-agenda a {
-  display: flex;
-  gap: 16px;
+.member-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   align-items: center;
-  padding: 20px 0;
+  gap: 14px;
+  padding: 14px 0;
+  color: inherit;
 }
-.member-agenda a:hover .member-agenda-copy > strong {
+.member-rows > li > .member-row {
+  padding: 14px 0;
+}
+.member-row-link:hover strong {
   color: var(--club-accent);
   text-decoration: underline;
 }
-.member-date {
-  width: 54px;
-  flex-shrink: 0;
-  text-align: center;
-  background: var(--cms-soft);
+.member-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.member-row-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.member-row-copy span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.member-row-status,
+.member-row-action {
+  display: flex;
+  justify-content: end;
+}
+/* Rows with buttons keep their status chips in one column. */
+@media (min-width: 640px) {
+  .member-rows-actions .member-row-action {
+    min-width: 10rem;
+  }
+}
+.member-row-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: var(--cms-radius);
-  padding: 6px;
+  background: var(--cms-soft);
+  color: var(--club-accent);
+}
+.member-row-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.member-date {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-radius: var(--cms-radius);
+  background: var(--cms-soft);
+  line-height: 1.1;
 }
 .member-date small {
-  display: block;
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.05em;
@@ -80,224 +81,305 @@
   color: var(--club-accent);
 }
 .member-date strong {
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 650;
-  line-height: 1.25;
 }
-.member-agenda-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.member-agenda-copy > strong {
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.member-agenda-copy > span {
-  color: var(--muted);
-  font-size: 12px;
-}
-.member-agenda-copy .member-activity-time {
-  color: var(--club-accent);
-  font-size: 11px;
-  font-weight: 600;
-}
-.member-row-arrow {
-  margin-left: auto;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.member-card-footnote {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-top: 10px;
-  display: flex;
-  gap: 7px;
+
+/* Status chips: text always says the state; colour only supports it. */
+.member-chip {
+  display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.member-chip-success {
+  background: color-mix(in srgb, #1d7a4b 12%, var(--panel));
+  border-color: color-mix(in srgb, #1d7a4b 30%, var(--panel));
+  color: color-mix(in srgb, #145c37 85%, var(--ink));
+}
+.member-chip-info {
+  background: color-mix(in srgb, var(--club-accent) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--club-accent) 28%, var(--panel));
+  color: color-mix(in srgb, var(--club-accent) 75%, var(--ink));
+}
+.member-chip-warning {
+  background: color-mix(in srgb, #b7791f 14%, var(--panel));
+  border-color: color-mix(in srgb, #b7791f 32%, var(--panel));
+  color: color-mix(in srgb, #7a4f10 85%, var(--ink));
+}
+.member-chip-neutral {
+  background: var(--cms-soft);
+  border-color: var(--line);
   color: var(--muted);
 }
-.member-account-card {
-  background: color-mix(in srgb, var(--club-accent) 5%, var(--panel));
-  border-color: color-mix(in srgb, var(--club-accent) 18%, var(--line));
+
+/* Membership status with its next step. */
+.member-status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
 }
-.member-account-icon {
-  width: 46px;
-  height: 46px;
+.member-status-icon {
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--cms-soft);
+  color: var(--club-accent);
+}
+.member-status-success .member-status-icon {
+  background: color-mix(in srgb, #1d7a4b 12%, var(--panel));
+  color: #1d7a4b;
+}
+.member-status-warning .member-status-icon {
+  background: color-mix(in srgb, #b7791f 14%, var(--panel));
+  color: #8a5a12;
+}
+.member-status-copy {
+  display: grid;
+  gap: 2px;
+}
+.member-status-copy p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.member-status-action {
+  display: flex;
+  justify-content: end;
+}
+.member-status-feedback,
+.member-application,
+.member-status > .loading-state {
+  grid-column: 1 / -1;
+}
+.member-application {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+/* Small helpers for lists. */
+.member-filter {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--cms-radius);
+  background: var(--paper, var(--panel));
+}
+.member-filter button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: calc(var(--cms-radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.member-filter button[aria-pressed="true"] {
+  background: var(--club-accent);
+  color: var(--accent-foreground, #fff);
+}
+.member-search {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.member-search-input {
+  position: relative;
+  display: block;
+}
+.member-search-input svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+}
+.member-search-input input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px 8px 36px;
+  border: 1px solid var(--line);
   border-radius: var(--cms-radius);
   background: var(--panel);
-  color: var(--club-accent);
-  margin-bottom: 20px;
+  color: var(--ink);
+  font: inherit;
 }
-.member-portal .member-account-card h2 {
-  font-size: 1.25rem;
-  margin-top: 7px;
+.member-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 12px 8px;
+  text-align: center;
 }
-.member-account-card p {
+.member-empty > svg {
+  width: 28px;
+  height: 28px;
   color: var(--muted);
-  margin-top: 9px;
-  font-size: 13px;
 }
-.member-card-link {
+.member-empty p,
+.member-empty-line {
+  color: var(--muted);
+  font-size: 14px;
+}
+.member-empty-line {
+  padding: 12px 0;
+}
+.member-empty-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 0 0;
+  text-align: left;
+}
+.member-portal .collection-pagination {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+/* My details. */
+.member-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.member-profile-fields > label,
+.member-choice legend {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.member-profile-fields :is(input:not([type="radio"]), textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--cms-radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.member-profile-fields input[readonly] {
+  background: var(--cms-soft);
+  color: var(--muted);
+}
+.member-profile-fields .field-help {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.member-field-wide {
+  grid-column: 1 / -1;
+}
+.member-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.member-choice legend {
+  margin-bottom: 6px;
+}
+.member-choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.member-choice label {
+  position: relative;
+}
+.member-choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.member-choice span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--cms-radius);
+  font-size: 14px;
+}
+.member-choice input:checked + span {
+  border-color: var(--club-accent);
+  background: color-mix(in srgb, var(--club-accent) 8%, var(--panel));
+  color: var(--club-accent);
+  font-weight: 600;
+}
+.member-choice input:focus-visible + span {
+  outline: 2px solid var(--club-accent);
+  outline-offset: 2px;
+}
+.member-profile-form > .notice {
+  margin-top: 16px;
+}
+.member-save-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 18px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--club-accent);
-}
-.member-card-link:hover {
-  text-decoration: underline;
-}
-.member-empty {
-  padding: 22px 12px 28px;
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: 10px;
-}
-.member-empty > svg {
-  color: var(--club-accent);
-  background: var(--cms-soft);
-  border-radius: var(--cms-radius);
-  box-sizing: content-box;
-  padding: 12px;
-  margin-bottom: 3px;
-}
-.member-empty p {
-  color: var(--muted);
-  max-width: 355px;
-  font-size: 13px;
-}
-.member-empty > .button {
-  margin-top: 6px;
-}
-.member-empty-copy {
-  color: var(--muted);
-  font-size: 13px;
-}
-.member-response-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 0;
-}
-.member-response-list li + li {
+  margin-top: 20px;
+  padding-block: 14px;
   border-top: 1px solid var(--line);
+  background: var(--panel);
 }
-.member-response-preview .member-empty {
-  padding: 0 0 4px;
-  text-align: left;
-  justify-items: start;
-  gap: 4px;
-}
-.member-response-preview .member-empty > svg {
-  display: none;
-}
-.member-response-list li > div {
-  flex: 1;
-  min-width: 0;
-}
-.member-response-list time {
-  font-size: 12px;
+.member-save-bar > span {
   color: var(--muted);
+  font-size: 14px;
 }
-.member-response-list h3 {
-  overflow-wrap: anywhere;
-}
-.member-row-icon {
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.member-pill {
-  display: inline-block;
-  padding: 3px 8px;
-  background: var(--cms-soft);
-  color: var(--ink);
-  border-radius: var(--cms-radius);
-  font-size: 11px;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.member-booking-preview li {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  padding: 10px 0;
-}
-.member-booking-preview strong {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.member-reminder-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px;
-  color: var(--club-accent);
-}
-.member-reminder-link > span:first-of-type {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-}
-.member-reminder-link strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-.member-reminder-link span span {
-  color: var(--muted);
-  font-size: 11px;
-}
+
+/* Calendar sub-view and invitation details reuse the shared components. */
 .member-section-tabs {
   display: flex;
   gap: 20px;
-  border-bottom: 1px solid var(--line);
   margin: -4px 0 24px;
+  border-bottom: 1px solid var(--line);
   overflow-x: auto;
 }
 .member-section-tabs a {
   padding: 8px 0 12px;
   border-bottom: 2px solid transparent;
   color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
-  font-size: 13px;
   white-space: nowrap;
 }
 .member-section-tabs a[aria-current] {
   border-color: var(--club-accent);
   color: var(--club-accent);
 }
-.member-bookings > h2,
-.member-booking-detail > h2 {
-  margin-bottom: 10px;
+.member-portal .member-calendar .calendar-period h2 {
+  font-size: 1.1rem;
 }
-.member-bookings > p {
-  color: var(--muted);
-  font-size: 13px;
-  margin-block: 12px;
+.member-calendar .calendar-toolbar {
+  gap: 14px;
+  flex-wrap: wrap;
 }
-.member-bookings .content-rows {
-  margin-block: 16px;
-}
-.member-bookings .content-row {
-  background: transparent;
-  padding: 18px 0;
-  gap: 16px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-}
-.member-bookings .content-row strong {
-  font-size: 14px;
-}
-.member-bookings .content-row p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 6px;
+.member-calendar .calendar-subscription-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 .member-booking-detail {
   display: grid;
@@ -316,143 +398,48 @@
   margin: 5px 0;
 }
 .member-booking-detail .guest-booking {
-  background: var(--cms-soft);
-  padding: 20px;
-  border-radius: var(--cms-radius);
   display: grid;
   gap: 12px;
   justify-items: start;
-}
-.member-profile-form {
-  margin-bottom: 24px;
-}
-.member-profile-fields {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
-.member-profile-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.member-profile-fields input,
-.member-profile-fields textarea,
-.member-profile-fields select {
-  width: 100%;
-  border: 1px solid var(--line);
+  padding: 20px;
   border-radius: var(--cms-radius);
-  padding: 10px 12px;
-  font-size: 14px;
-  font-weight: 400;
-  min-height: 44px;
-  background: var(--panel);
-  color: var(--ink);
-}
-.member-profile-fields input[readonly] {
   background: var(--cms-soft);
-  color: var(--muted);
 }
-.member-profile-fields .field-help {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 400;
-}
-.member-field-wide {
-  grid-column: 1 / -1;
-}
-.member-save-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-  margin-top: 24px;
-}
-.member-save-bar > span {
-  color: var(--muted);
-  font-size: 12px;
-}
-.member-profile-form > .notice {
-  margin-bottom: 20px;
-}
-.member-portal .membership-panel {
-  padding: 24px;
-  margin: 0 0 24px;
-  max-width: none;
-  border-radius: var(--cms-radius);
-}
-.member-portal .membership-panel h2 {
-  font-size: 1.15rem;
-  margin: 8px 0;
-}
-.member-portal .membership-panel > p:not(.eyebrow) {
-  font-size: 13px;
-  color: var(--muted);
-}
-.member-portal .membership-panel .eyebrow {
-  font-size: 10px;
-}
-.member-portal .membership-panel .status-badge {
-  margin-block: 10px;
-  font-size: 10px;
-}
-.member-portal .membership-account {
-  display: none;
-}
-.member-portal .member-check-status {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  min-height: 36px;
-  margin-top: 12px;
-  cursor: pointer;
-}
-.member-portal .member-calendar .calendar-period h2 {
-  font-size: 1.1rem;
-}
-.member-calendar .calendar-filters {
-  font-size: 12px;
-}
-.member-calendar .calendar-toolbar {
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.member-calendar .calendar-view-footer {
-  font-size: 11px;
-}
-.member-calendar .calendar-subscription-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-}
-.member-portal .member-calendar .calendar-empty h3 {
-  font-size: 1rem;
-}
-@media (max-width: 1100px) {
-  .member-home-grid {
-    grid-template-columns: minmax(0, 1fr);
+
+@media (max-width: 639px) {
+  .member-row {
+    grid-auto-flow: row;
+    gap: 6px 12px;
   }
-  .member-home-aside {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .member-row-status,
+  .member-row-action {
+    grid-column: 2;
+    justify-content: start;
   }
-  .member-reminder-link {
+  .member-row-action:empty {
+    display: none;
+  }
+  .member-status {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .member-status-action {
     grid-column: 1 / -1;
+    justify-content: stretch;
   }
-}
-@media (max-width: 799px) {
-  .member-main .member-card {
-    padding: 20px;
+  .member-status-action .button {
+    width: 100%;
   }
-  .member-home-aside {
-    grid-template-columns: minmax(0, 1fr);
+  .member-card-heading .member-filter {
+    width: 100%;
+  }
+  .member-filter button {
+    flex: 1;
   }
   .member-profile-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .member-save-bar .button {
+    flex-shrink: 0;
   }
   .member-calendar .calendar-toolbar,
   .member-calendar .calendar-filters {
@@ -461,35 +448,5 @@
   }
   .member-calendar .calendar-period {
     flex-wrap: wrap;
-  }
-  .member-portal .member-calendar .calendar-period h2 {
-    min-width: 0;
-    flex: 1;
-  }
-}
-@media (max-width: 520px) {
-  .member-card-heading {
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .member-agenda a {
-    gap: 12px;
-  }
-  .member-agenda-copy > strong {
-    font-size: 14px;
-  }
-  .member-save-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .member-response-list li {
-    flex-wrap: wrap;
-  }
-  .member-response-list .member-pill {
-    margin-left: 32px;
-  }
-  .member-bookings .content-row {
-    flex-direction: column;
-    align-items: stretch;
   }
 }

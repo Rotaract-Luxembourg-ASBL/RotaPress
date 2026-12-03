@@ -73,6 +73,7 @@ export function clubFeatureChecks(get: () => Context) {
       { key: "events", enabled: true, version: 0 },
       { key: "calendar", enabled: true, version: 0 },
       { key: "projects", enabled: true, version: 0 },
+      { key: "member_portal", enabled: true, version: 0 },
     ]);
     await expect(s.features.workspace(s.manager)).rejects.toMatchObject({
       code: "ACCESS_DENIED",
