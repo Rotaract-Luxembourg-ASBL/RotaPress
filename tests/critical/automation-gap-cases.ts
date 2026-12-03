@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { auditEntry, membership } from "@schema/club";
+import { cmsVariant } from "@schema/cms";
 import { CmsService } from "../../src/features/cms/CmsService";
 import {
   defaultSiteSettings,
@@ -490,6 +491,42 @@ export function automationGapChecks(
       expect((await s.cms.publicHome("en")).page?.id).toBe(home.id);
 
       const pageOnly = { code: "AUTOMATION_UNPUBLISH_PAGE_ONLY" };
+      // A variant left with no saved draft is refused, not waved past the rules.
+      const withoutDraft = (part: CmsDetail) =>
+        s.db
+          .update(cmsVariant)
+          .set({ draftRevisionId: null })
+          .where(
+            and(
+              eq(cmsVariant.contentId, part.id),
+              eq(cmsVariant.locale, part.locale),
+            ),
+          );
+      // Still published afterwards, read without the CMS (it needs a draft).
+      const stillPublished = async (part: CmsDetail) => {
+        const [row] = await s.db
+          .select({ published: cmsVariant.publishedRevisionId })
+          .from(cmsVariant)
+          .where(
+            and(
+              eq(cmsVariant.contentId, part.id),
+              eq(cmsVariant.locale, part.locale),
+            ),
+          );
+        expect(row?.published).toBeTruthy();
+      };
+      const ordinary = await s.cms.create(s.owner, {
+        kind: "page",
+        locale: "en",
+        title: "Ordinary",
+        slug: "ordinary",
+      });
+      await s.cms.publish(s.owner, version(ordinary));
+      await withoutDraft(ordinary);
+      await expect(attempt(ordinary)).rejects.toMatchObject({
+        code: "AUTOMATION_UNPUBLISH_NO_DRAFT",
+      });
+      await stillPublished(ordinary);
       for (const kind of ["section", "header", "footer"] as const) {
         const part = await s.cms.create(s.owner, {
           kind,
@@ -502,6 +539,9 @@ export function automationGapChecks(
         expect(
           (await s.cms.detail(s.owner, part.id, "en")).publishedRevisionId,
         ).not.toBeNull();
+        await withoutDraft(part);
+        await expect(attempt(part)).rejects.toMatchObject(pageOnly);
+        await stillPublished(part);
       }
       await s.enableWebsite();
       const eventPage = await s.cms.create(s.owner, {
@@ -516,6 +556,9 @@ export function automationGapChecks(
       expect(
         (await s.cms.detail(s.owner, eventPage.id, "en")).publishedRevisionId,
       ).not.toBeNull();
+      await withoutDraft(eventPage);
+      await expect(attempt(eventPage)).rejects.toMatchObject(pageOnly);
+      await stillPublished(eventPage);
     });
 
     it("copies a form's draft once per request and never its publication or answers", async () => {

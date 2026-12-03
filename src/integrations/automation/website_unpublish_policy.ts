@@ -12,7 +12,8 @@ import { siteSettingsSchema, type CmsLocale } from "@/features/cms/cms_schemas";
  * A connection may take a page off the website under the same bounds as
  * archiving one: an ordinary club page, and never one that a homepage, menu or
  * Events selection still points at, saved or published. Missing content is left
- * to the CMS, which answers with its usual not-found error.
+ * to the CMS, which answers with its usual not-found error; a page with no saved
+ * draft in that language is refused, never waved through.
  */
 export async function requireUnpublishableClubPage(
   repository: CmsRepository,
@@ -27,12 +28,18 @@ export async function requireUnpublishableClubPage(
     page.locale,
     tx,
   );
-  if (!content || !variant?.draftRevisionId) return;
+  if (!content || !variant) return;
   if (content.kind !== "page" || content.eventId)
     throw new DomainError(
       "AUTOMATION_UNPUBLISH_PAGE_ONLY",
       "Only ordinary club pages can be unpublished by a connection. Event pages follow their event; shared sections, headers and footers are managed in Website administration.",
       422,
+    );
+  if (!variant.draftRevisionId)
+    throw new DomainError(
+      "AUTOMATION_UNPUBLISH_NO_DRAFT",
+      "This page has no saved draft in this language, so a connection cannot take it offline. Use Website administration.",
+      409,
     );
   if (!variant.publishedRevisionId)
     throw new DomainError(
