@@ -212,6 +212,21 @@ export async function websiteWorkspaceJourney(page: Page, visitor: Page) {
   await expect(
     newPage.getByRole("option", { name: "Home", exact: true }),
   ).toHaveAttribute("value", "rotary-service:home");
+  // A fundraiser page: steps, results year by year, gallery, giving, news.
+  await newPage
+    .getByRole("combobox", { name: /^Page layout/ })
+    .selectOption({ label: "Fundraiser" });
+  const layoutPreview = newPage.frameLocator(
+    'iframe[title="Selected page layout preview"]',
+  );
+  const yearly = layoutPreview.getByRole("table", {
+    name: "Our impact, year by year",
+  });
+  await expect(yearly.getByRole("rowheader")).toHaveCount(4);
+  await expect(
+    yearly.getByRole("columnheader", { name: "Raised", exact: true }),
+  ).toBeVisible();
+  await expect(layoutPreview.locator("#donate")).toBeVisible();
   await newPage
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();

@@ -35,6 +35,7 @@ import { partnerBlockConfig } from "./directory-block";
 import { withDesign } from "./designed-config";
 import { fileBlockConfig } from "./file-block-config";
 import { donateBlockConfig } from "./donate-block-config";
+import { impactBlockConfig } from "./impact-block-config";
 import { sectionBlockConfig, featureIconField } from "./section-block-config";
 import {
   imageWidthField,
@@ -129,7 +130,13 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
     },
     community: {
       title: "Information & activities",
-      components: ["Programme", "ParticipationOptions", "Statistics", "FAQ"],
+      components: [
+        "Programme",
+        "ImpactByYear",
+        "ParticipationOptions",
+        "Statistics",
+        "FAQ",
+      ],
     },
   },
   components: {
@@ -145,6 +152,7 @@ export const puckConfig: Config<PuckBlocks> = withDesign({
     ...fileBlockConfig,
     PartnerCollection: partnerBlockConfig,
     Donate: donateBlockConfig,
+    ImpactByYear: impactBlockConfig,
     Form: {
       label: "Form",
       fields: {

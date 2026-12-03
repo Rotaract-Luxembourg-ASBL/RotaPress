@@ -287,6 +287,12 @@ export const blockGuidance = [
       "Donate shows bank transfer details (IBAN with a checked checksum, optional BIC and reference), one https donation link or local page, and a QR picture from Media, each behind its own show switch. Copy only details the club confirms; never invent an IBAN, amount or impact claim. The website never takes a payment.",
   },
   {
+    sourcePattern: "Results, amounts or beneficiaries listed year by year",
+    blockTypes: ["ImpactByYear"],
+    guidance:
+      "ImpactByYear lists one row per year: the year, one headline figure (for example an amount raised) and a short line about who it helped, as a timeline or a table. Keep the source's row order. Visitors see a row once it has a figure or a short line; a year alone stays hidden. Copy only figures the club confirms; never invent an amount or beneficiary.",
+  },
+  {
     sourcePattern: "Photograph grid or image sequence",
     blockTypes: ["Gallery", "ImageSlider"],
     guidance:

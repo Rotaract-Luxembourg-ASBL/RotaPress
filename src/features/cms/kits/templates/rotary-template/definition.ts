@@ -5,6 +5,7 @@ import { homeRecipe, projectsRecipe } from "../../home_recipes";
 import { siteRecipe } from "../../site_recipes";
 import { catalogueRecipe } from "../../catalogue_recipes";
 import { supportRecipe } from "../../support_recipe";
+import { fundraiserRecipe } from "../../fundraiser_recipe";
 
 /** This template owns its recipe choices; shared functions compose registered CMS blocks. */
 export const rotaryTemplateRecipes = {
@@ -23,6 +24,7 @@ export const rotaryTemplateRecipes = {
   gallery: (context) => catalogueRecipe("gallery", context),
   partners: (context) => catalogueRecipe("partners", context),
   support: supportRecipe,
+  fundraiser: fundraiserRecipe,
   news: (context) => catalogueRecipe("news", context),
   story: (context) => catalogueRecipe("story", context),
   legal: (context) => catalogueRecipe("legal", context),
