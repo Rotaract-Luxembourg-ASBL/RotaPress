@@ -236,7 +236,7 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 32px;
+  width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
@@ -244,7 +244,6 @@
   background: transparent;
   color: #9a9ea8;
   cursor: grab;
-  touch-action: none;
 }
 .event-section-grip:hover {
   color: var(--ink);
@@ -388,11 +387,13 @@
   font-size: 13px;
   font-weight: 600;
 }
-.event-section-steps button:hover:not(:disabled) {
+.event-section-steps button:hover:not([aria-disabled="true"]) {
   background: var(--paper);
 }
-.event-section-steps button:disabled {
+/* Still focusable at the ends, so focus does not fall to the page. */
+.event-section-steps button[aria-disabled="true"] {
   opacity: 0.3;
+  cursor: default;
 }
 .event-section-steps svg {
   width: 16px;

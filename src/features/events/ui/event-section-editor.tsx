@@ -55,6 +55,11 @@ export function EventSectionEditor({
         ? "prizes"
         : undefined;
   const neighbour = (offset: number) => data.content[index + offset]?.props.id;
+  // At the ends the button stays focusable and does nothing.
+  const step = (offset: number) => {
+    const next = neighbour(offset);
+    if (next) select(next);
+  };
   return (
     <section className="event-page-panel" aria-label={`${label} editor`}>
       <div className="event-section-steps">
@@ -74,8 +79,8 @@ export function EventSectionEditor({
           type="button"
           aria-label="Previous section"
           title="Previous section"
-          disabled={!neighbour(-1)}
-          onClick={() => select(neighbour(-1)!)}
+          aria-disabled={!neighbour(-1)}
+          onClick={() => step(-1)}
         >
           <Icon name="up" />
         </button>
@@ -83,8 +88,8 @@ export function EventSectionEditor({
           type="button"
           aria-label="Next section"
           title="Next section"
-          disabled={!neighbour(1)}
-          onClick={() => select(neighbour(1)!)}
+          aria-disabled={!neighbour(1)}
+          onClick={() => step(1)}
         >
           <Icon name="down" />
         </button>

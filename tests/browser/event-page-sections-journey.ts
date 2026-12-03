@@ -51,15 +51,19 @@ export async function eventPageSectionsJourney(editor: Page) {
     const order = await sections
       .getByRole("button", { name: /^Edit / })
       .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
-    return order.indexOf("Edit FAQ") < order.indexOf("Edit Programme");
+    return (
+      order.indexOf("Edit Questions (FAQ)") <
+      order.indexOf("Edit Afternoon programme")
+    );
   };
+  // Rows are named by their visible title, with the type when it differs.
   await expect(
-    sections.getByRole("button", { name: "Edit FAQ", exact: true }),
+    sections.getByRole("button", { name: "Edit Questions (FAQ)", exact: true }),
   ).toBeVisible();
   expect(await faqBeforeProgramme()).toBe(false);
   // Drag FAQ onto Programme: it lands above it.
   const grip = sections.getByRole("button", {
-    name: "Reorder FAQ",
+    name: "Reorder Questions (FAQ)",
     exact: true,
   });
   await grip.scrollIntoViewIfNeeded();
@@ -73,7 +77,7 @@ export async function eventPageSectionsJourney(editor: Page) {
     { steps: 5 },
   );
   const to = await sections
-    .getByRole("button", { name: "Edit Programme", exact: true })
+    .getByRole("button", { name: "Edit Afternoon programme", exact: true })
     .boundingBox();
   if (!to) throw new Error("The drop target is not visible.");
   await editor.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
@@ -86,15 +90,24 @@ export async function eventPageSectionsJourney(editor: Page) {
   await editor.keyboard.press("ArrowDown");
   await expect.poll(faqBeforeProgramme).toBe(false);
   await expect(grip).toBeFocused();
+  // The list shows no positions, so the move is announced.
+  await expect(sections.getByRole("status")).toHaveText(
+    /^Questions \(FAQ\) moved to \d+ of \d+\.$/,
+  );
   // So does the row's menu, which is what a phone uses.
-  await sections.getByLabel("Actions for FAQ", { exact: true }).click();
   await sections
-    .getByRole("group", { name: "Actions for FAQ options", exact: true })
+    .getByLabel("Actions for Questions (FAQ)", { exact: true })
+    .click();
+  await sections
+    .getByRole("group", {
+      name: "Actions for Questions (FAQ) options",
+      exact: true,
+    })
     .getByRole("button", { name: "Move up", exact: true })
     .click();
   await expect.poll(faqBeforeProgramme).toBe(true);
   await editor
-    .getByRole("checkbox", { name: "Show Programme", exact: true })
+    .getByRole("checkbox", { name: "Show Afternoon programme", exact: true })
     .uncheck();
   await editor
     .getByRole("button", { name: "Preview changes", exact: true })
@@ -116,12 +129,12 @@ export async function eventPageSectionsJourney(editor: Page) {
     .getByRole("button", { name: "Back to editor", exact: true })
     .click();
   await editor
-    .getByRole("checkbox", { name: "Show Programme", exact: true })
+    .getByRole("checkbox", { name: "Show Afternoon programme", exact: true })
     .check();
   await editor.getByRole("button", { name: "Content", exact: true }).click();
   await editor
     .getByRole("navigation", { name: "Event page editor", exact: true })
-    .getByRole("button", { name: "Edit Programme", exact: true })
+    .getByRole("button", { name: "Edit Afternoon programme", exact: true })
     .click();
   await expect(
     programme.getByRole("textbox", { name: "Activity", exact: true }),

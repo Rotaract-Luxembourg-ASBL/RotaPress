@@ -6,6 +6,15 @@ import { Icon } from "@/ui/icon";
 import { eventSectionTitle } from "../event_sections";
 import { sectionLabel } from "./event-section-fields";
 
+/** A row's name: its visible title, with the section type when the title does not say it. */
+function sectionRowName(title: string, label: string) {
+  const name = title.trim();
+  const lower = name.toLowerCase();
+  if (!name || label.toLowerCase().includes(lower)) return label;
+  if (lower.includes(label.toLowerCase())) return name;
+  return `${name} (${label})`;
+}
+
 /** The page's sections in order: open one, drag it, hide it or remove it. */
 export function EventSectionList({
   data,
@@ -31,6 +40,7 @@ export function EventSectionList({
   const refocus = useRef<{ id: string; control: string } | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const order = data.content.map((block) => block.props.id).join(" ");
 
   // A row that moves is re-inserted, which drops keyboard focus.
@@ -44,10 +54,20 @@ export function EventSectionList({
       ?.focus();
   }, [order]);
 
+  /** Move a row and say where it went: the list shows no position numbers. */
+  function relocate(from: number, to: number) {
+    const block = data.content[from];
+    const name = sectionRowName(
+      eventSectionTitle(block),
+      sectionLabel(block.type),
+    );
+    setAnnouncement(`${name} moved to ${to + 1} of ${data.content.length}.`);
+    move(from, to);
+  }
   function shift(from: number, to: number, control: string) {
     if (to < 0 || to >= data.content.length) return;
     refocus.current = { id: data.content[from].props.id, control };
-    move(from, to);
+    relocate(from, to);
   }
   /** Close the row's menu, then act. */
   function choose(event: MouseEvent<HTMLButtonElement>, act: () => void) {
@@ -68,6 +88,7 @@ export function EventSectionList({
           const label = sectionLabel(block.type);
           const title = eventSectionTitle(block);
           const off = hidden.includes(id);
+          const name = sectionRowName(title, label);
           return (
             <li
               key={id}
@@ -89,7 +110,8 @@ export function EventSectionList({
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (dragged !== null && !disabled) move(dragged, index);
+                if (dragged !== null && dragged !== index && !disabled)
+                  relocate(dragged, index);
                 endDrag();
               }}
             >
@@ -97,7 +119,7 @@ export function EventSectionList({
                 type="button"
                 className="event-section-grip"
                 draggable={!disabled}
-                aria-label={`Reorder ${label}`}
+                aria-label={`Reorder ${name}`}
                 title="Drag to move, or use the arrow keys"
                 onDragStart={(event) => {
                   setDragged(index);
@@ -122,22 +144,22 @@ export function EventSectionList({
               <button
                 type="button"
                 className="event-section-open"
-                aria-label={`Edit ${label}${off ? " (hidden)" : ""}`}
+                aria-label={`Edit ${name}${off ? ", hidden" : ""}`}
                 onClick={() => select(id)}
               >
                 <strong>{title}</strong>
                 <small>{off ? `Hidden · ${label}` : label}</small>
               </button>
-              <label className="event-section-switch" title={`Show ${label}`}>
+              <label className="event-section-switch" title={`Show ${name}`}>
                 <input
                   type="checkbox"
-                  aria-label={`Show ${label}`}
+                  aria-label={`Show ${name}`}
                   checked={!off}
                   onChange={(event) => toggle(id, event.target.checked)}
                 />
                 <span aria-hidden="true" />
               </label>
-              <ActionsMenu label={`Actions for ${label}`} disabled={disabled}>
+              <ActionsMenu label={`Actions for ${name}`} disabled={disabled}>
                 <button
                   type="button"
                   disabled={index === 0}
@@ -178,6 +200,9 @@ export function EventSectionList({
           );
         })}
       </ol>
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
     </nav>
   );
 }

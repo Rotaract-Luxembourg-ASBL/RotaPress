@@ -121,7 +121,10 @@ export async function eventContentDraftJourney(editor: Page) {
     .getByRole("button", { name: "All sections", exact: true })
     .click();
   await editor
-    .getByRole("checkbox", { name: "Show Contact", exact: true })
+    .getByRole("checkbox", {
+      name: `Show ${contactTitle} (Contact)`,
+      exact: true,
+    })
     .uncheck();
   await editor
     .getByRole("button", { name: "Preview changes", exact: true })
@@ -139,12 +142,18 @@ export async function eventContentDraftJourney(editor: Page) {
     .getByRole("button", { name: "Back to editor", exact: true })
     .click();
   await editor
-    .getByRole("checkbox", { name: "Show Contact", exact: true })
+    .getByRole("checkbox", {
+      name: `Show ${contactTitle} (Contact)`,
+      exact: true,
+    })
     .check();
   await editor.getByRole("button", { name: "Content", exact: true }).click();
   await editor
     .getByRole("navigation", { name: "Event page editor", exact: true })
-    .getByRole("button", { name: "Edit Contact", exact: true })
+    .getByRole("button", {
+      name: `Edit ${contactTitle} (Contact)`,
+      exact: true,
+    })
     .click();
   await expect(
     editor.getByRole("textbox", { name: "Public contact email", exact: true }),
