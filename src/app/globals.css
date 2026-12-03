@@ -63,6 +63,7 @@
 @import "./styles/event-entries.css";
 @import "./styles/event-draws.css";
 @import "./styles/event-reference.css";
+@import "./styles/website-width.css";
 @import "./styles/event-designer.css";
 @import "./styles/purchases.css";
 @import "./styles/event-page-editor.css";

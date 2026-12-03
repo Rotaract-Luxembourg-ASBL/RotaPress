@@ -13,8 +13,12 @@
 }
 .event-reference-page .cms-block {
   width: calc(100% - 48px);
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
   margin: var(--cms-block-gap) auto;
+}
+/* Reading text keeps its measure in the wider column. */
+.event-reference-page .cms-richtext {
+  max-width: 850px;
 }
 .event-reference-page .cms-section-heading {
   max-width: 760px;
@@ -338,7 +342,7 @@
   margin-top: var(--cms-block-gap);
 }
 .event-footer-inner {
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
   margin: auto;
 }
 .event-footer-heading {

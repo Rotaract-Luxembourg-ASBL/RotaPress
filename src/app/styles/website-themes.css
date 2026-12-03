@@ -4,7 +4,7 @@
   color: var(--ink);
 }
 .cms-public .content-width {
-  max-width: var(--cms-width);
+  max-width: var(--cms-page-width);
 }
 .cms-public .cms-page-title {
   font-family: var(--cms-font);

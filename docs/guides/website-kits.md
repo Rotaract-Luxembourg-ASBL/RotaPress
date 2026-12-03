@@ -134,6 +134,14 @@ text links; menu links use two columns, and the layout stacks on smaller screens
 styles apply to the template website. Header/footer content and navigation remain
 editable through their CMS and menu controls.
 
+Every theme uses the whole screen. The header bar, the footer and each page section
+with a **Section background** run edge to edge, while their content stays in the page
+column. The column keeps the theme's width up to a 1440 px screen and widens by up to
+160 px on larger screens; reading text keeps its own line length. A section set to
+**Reading width** or **Soft** corners, or placed inside columns, stays a contained box.
+Text on a **Website width** photograph, cover or feature section lines up with the page
+column. Focused event pages keep their narrower width.
+
 Saved blocks can extend these starting layouts: **Website width** follows the
 website or editor canvas, a **Hero slider** can use a tall photo and overlaid panel,
 and **Feature section** supports a photo background with a story panel and benefit

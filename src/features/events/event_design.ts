@@ -113,6 +113,8 @@ export function eventDesignStyle(design: EventDesign): CSSProperties {
           : "16px",
     "--cms-cover-radius": "24px",
     "--cms-width": design.width === "focused" ? "880px" : "1200px",
+    // A focused page keeps its reading width on large screens.
+    "--cms-width-grow": design.width === "focused" ? "0px" : "160px",
     "--cms-block-gap":
       design.spacing === "compact"
         ? "32px"
