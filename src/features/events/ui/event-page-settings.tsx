@@ -45,10 +45,7 @@ export function EventPageSettings({
           Standalone event address
           <input readOnly value={address} onFocus={(e) => e.target.select()} />
         </label>
-        <p className="field-help">
-          Unlisted events can be shared by link. Private events still require
-          authorized access.
-        </p>
+        <p className="field-help">Unlisted events can be shared by link.</p>
         {capabilities.includes("ownership.manage") ? (
           <Link
             className="text-link"
@@ -98,10 +95,7 @@ export function EventPageSettings({
       >
         Preview saved draft
       </Link>
-      <p className="field-help">
-        The live preview shows current input. This link opens the last draft you
-        saved.
-      </p>
+      <p className="field-help">Opens the last draft you saved.</p>
     </section>
   );
 }

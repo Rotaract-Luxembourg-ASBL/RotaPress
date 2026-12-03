@@ -190,7 +190,7 @@ function DirectoryEditor({
     <div className="directory-editor">
       <PageHeading
         title="Events directory design"
-        description="Design the page visitors see at /events. Your published events appear automatically."
+        description="The page visitors see at /events."
       >
         <div className="forms-actions">
           <button
@@ -240,8 +240,8 @@ function DirectoryEditor({
       </div>
       {saved.replacesWebsitePage && (
         <Notice kind="info">
-          Publishing applies this design to /events. Your existing website page
-          is kept in Website → Pages.
+          Publishing replaces your /events page. The old page is kept in Website
+          → Pages.
         </Notice>
       )}
       {message && <Notice kind="success">{message}</Notice>}
@@ -322,8 +322,7 @@ function DirectoryEditor({
                   onChange={(id) => change({ coverImageId: id || null })}
                 />
                 <p className="field-help">
-                  Choose a public image before publishing. It also becomes the
-                  sharing image.
+                  Choose a public image before publishing.
                 </p>
               </>
             )}
@@ -434,10 +433,6 @@ function DirectoryEditor({
                     <option value="dark">Dark</option>
                   </select>
                 </label>
-                <p className="field-help">
-                  Your website header and footer stay shared. These controls
-                  style the directory itself.
-                </p>
               </>
             )}
             {section === "seo" && (
@@ -501,10 +496,6 @@ function DirectoryEditor({
               onPeriod={setPeriod}
             />
           </div>
-          <p className="field-help">
-            Preview uses your published events. Changes stay private until you
-            publish this directory.
-          </p>
         </section>
       </div>
     </div>

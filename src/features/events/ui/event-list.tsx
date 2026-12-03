@@ -289,7 +289,7 @@ export function EventList({ navigation }: { navigation?: ReactNode }) {
                 <CollectionEmpty
                   icon="calendar"
                   title="Plan your first event"
-                  description="Give it a name and a date. It stays private until you publish it."
+                  description="It stays private until you publish it."
                 >
                   {create}
                 </CollectionEmpty>

@@ -93,11 +93,8 @@ export function EventPagePlacement({
       ) : undefined}
       <p className="field-help">
         {kind === "registration"
-          ? "In the page editor, open Add section and choose Add Event registration to put sign-up directly on your page. It uses this event's registration settings."
-          : "In the page editor, open Add section and choose Add Form, then select a published event enquiry form. Use Event registration for bookings."}{" "}
-        In Page layout, make sure the section is visible. Save and publish to
-        update the page visitors see. Other draft changes leave the published
-        section unchanged.
+          ? "Add the Event registration section in the page editor."
+          : "Add a Form section in the page editor and choose a published form."}
       </p>
       {!canEdit && Boolean(placement?.pages.length) && (
         <p className="field-help">
@@ -106,7 +103,7 @@ export function EventPagePlacement({
       )}
       {!eventPublished && (
         <p className="field-help">
-          Publish the event details and page in Event page before sharing.
+          Publish the event from its Overview before sharing.
         </p>
       )}
     </section>
@@ -147,7 +144,7 @@ export function RegistrationFormPreparation({
             {form.archived
               ? "Restore and publish this form to accept new registrations."
               : form.publishedVersionId
-                ? "The published questions are ready to use. Choose this form in the registration settings below."
+                ? "Choose this form in the registration settings below."
                 : "Edit the questions, save your changes, then use Publish form in the form editor."}
           </p>
           <div>
@@ -168,8 +165,7 @@ export function RegistrationFormPreparation({
       ) : (
         <>
           <p className="field-help">
-            Create a registration form with starting questions, then edit and
-            publish it. Creating the draft keeps registration closed.
+            Create a registration form, then edit and publish it.
           </p>
           {canCreate ? (
             <div>

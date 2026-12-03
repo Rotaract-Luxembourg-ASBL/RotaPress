@@ -65,9 +65,7 @@ export function EventTeamPanel({
     <section className="panel form-stack settings-form" aria-label="Event team">
       <h2>Event team</h2>
       <p className="small muted">
-        Editors can edit this event's draft details and pages. The responsible
-        manager also manages publication, features, its team and archival.
-        Club-wide permissions remain separate.
+        Editors can change this event's draft details and pages.
       </p>
       {loadError ? (
         <Notice>{loadError}</Notice>

@@ -148,7 +148,7 @@ function PrizeManager({
       !(await confirmDialog({
         title: enabled ? "Turn off Prizes?" : "Turn on Prizes?",
         line: enabled
-          ? "The public gallery is hidden. Saved prizes are kept."
+          ? "The public gallery is hidden."
           : "Prizes published earlier can show again.",
         confirmLabel: enabled ? "Turn off" : "Turn on",
       }))
@@ -256,12 +256,7 @@ function PrizeManager({
                 </span>
               </button>
             ))}
-            {!workspace.items.length && (
-              <p>
-                No prizes yet. Add a description and an optional public image to
-                begin.
-              </p>
-            )}
+            {!workspace.items.length && <p>No prizes yet.</p>}
             {workspace.canEdit && (
               <button
                 type="button"

@@ -79,10 +79,7 @@ export function EventShareBlock({
               Share event
             </button>
           </div>
-          <p className="field-help">
-            Sharing is available on the published event page. Preview links stay
-            private.
-          </p>
+          <p className="field-help">Sharing works on the published page.</p>
         </>
       ) : (
         <EventShareActions url={url!} />

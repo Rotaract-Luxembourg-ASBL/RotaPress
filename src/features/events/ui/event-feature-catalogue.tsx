@@ -52,8 +52,7 @@ export const eventFeaturePresentation: Record<
     icon: "calendar",
     label: "Registration",
     section: "participation",
-    description:
-      "Let people register for your event. Configure a form before opening sign-up.",
+    description: "Let people register for your event.",
   },
   portal: {
     icon: "members",
@@ -302,10 +301,7 @@ export function EventFeatureCatalogue({
       <div className="panel form-stack event-secondary-actions">
         <h3>Packages & tickets</h3>
         <p className="field-help">
-          Manage package offers and optional Luma checkout destinations in
-          Packages, available with Website. Add Published packages in the event
-          page editor to display published offers. Checkout takes place on Luma;
-          purchases do not issue local tickets or guest access.
+          Package offers for the event page. Checkout happens on Luma.
         </p>
         <div>
           <button

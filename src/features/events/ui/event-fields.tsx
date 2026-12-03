@@ -57,8 +57,8 @@ export function EventFields({
         </label>
       </div>
       <p className="field-help event-field-wide">
-        Enter times in your device's time zone: {zone}. Saved schedules are
-        displayed in the event's time zone.
+        Times are in your device's time zone: {zone}. Visitors see them in the
+        event's time zone.
       </p>
       <label>
         Event time zone
@@ -91,9 +91,6 @@ export function EventFields({
           <option value="public">Public — listed on the website</option>
         </select>
       </label>
-      <p className="field-help event-field-wide">
-        All drafts are private. This preference does not publish the event.
-      </p>
     </>
   );
 }
