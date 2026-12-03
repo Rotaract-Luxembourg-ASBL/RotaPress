@@ -42,7 +42,7 @@ const leafBlockSchemas = [
   block("ProjectCollection", {
     title: shortText,
     introduction: text,
-    status: z.enum(["all", "planned", "ongoing", "completed"]),
+    status: z.enum(["all", "planned", "ongoing", "recurring", "completed"]),
     limit: z.number().int().min(1).max(24),
   }),
   block("ClubDetails", {

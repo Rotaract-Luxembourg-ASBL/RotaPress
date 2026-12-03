@@ -2,12 +2,13 @@ import "server-only";
 import Link from "next/link";
 import { services } from "@/composition/services";
 import { ProjectCards } from "@/features/projects/ui/project-public";
+import type { CmsLocale } from "../cms_schemas";
 import type { BlockProps } from "./block-renderers";
 
 export async function PublicProjectCollection(
-  props: BlockProps<"ProjectCollection">,
+  props: BlockProps<"ProjectCollection"> & { locale?: CmsLocale },
 ) {
-  const items = (await services.projectReader.publicList())
+  const items = (await services.projectReader.publicList(props.locale))
     .filter(
       (project) => props.status === "all" || project.status === props.status,
     )

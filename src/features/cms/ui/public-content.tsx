@@ -138,7 +138,9 @@ export async function RenderContent({
               case "Calendar":
                 return <CalendarPublicBlock {...block.props} />;
               case "ProjectCollection":
-                return <PublicProjectCollection {...block.props} />;
+                return (
+                  <PublicProjectCollection {...block.props} locale={locale} />
+                );
               case "EventHero":
                 return eventId ? (
                   <EventHeroBlock
