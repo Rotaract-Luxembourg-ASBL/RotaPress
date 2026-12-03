@@ -113,9 +113,12 @@ export function automationProjectChecks(get: () => Context) {
       f.run("projects_publish", { ...publication, expectedVersion: 2 }),
     ).rejects.toMatchObject({ code: "PROJECT_CONFLICT" });
     const reader = new ProjectReader(f.db);
-    expect(await reader.publicList()).toEqual([
-      { id: draft.id, slug: draft.slug, ...f.input },
-    ]);
+    // The chosen detail page's ID is private; everything else is published as saved.
+    const { detailPageId, ...publicInput } = f.input;
+    expect(detailPageId).toBeNull();
+    const listed = await reader.publicList();
+    expect(listed).toEqual([{ id: draft.id, slug: draft.slug, ...publicInput }]);
+    expect(listed[0]).not.toHaveProperty("detailPageId");
     expect(
       await f.run("projects_publish", { ...publication, expectedVersion: 3 }),
     ).toMatchObject({ version: 4, published: content, changed: false });

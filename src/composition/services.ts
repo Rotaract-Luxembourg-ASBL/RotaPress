@@ -42,6 +42,7 @@ import { CmsPartnerUsage } from "@/features/cms/CmsPartnerUsage";
 import { PartnerService } from "@/features/partners/PartnerService";
 import { ProjectService } from "@/features/projects/ProjectService";
 import { ProjectReader } from "@/features/projects/ProjectReader";
+import { ProjectPageService } from "@/features/projects/ProjectPageService";
 import { CmsRepository } from "@/features/cms/CmsRepository";
 import { CmsScopePolicy } from "@/features/cms/CmsScopePolicy";
 import { CmsPublicationSchedule } from "@/features/cms/CmsPublicationSchedule";
@@ -229,6 +230,7 @@ const updateFiles =
   config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
     ? new UpdateFiles(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT)
     : null;
+const projects = new ProjectService(db, authorization, media);
 const updateCheck =
   config.ROTAPRESS_DATA_DIR && config.ROTAPRESS_RELEASE_ROOT
     ? new UpdateCheck(config.ROTAPRESS_DATA_DIR, config.ROTAPRESS_RELEASE_ROOT, {
@@ -240,7 +242,8 @@ const calendarReader = new CalendarReader(db, () =>
 );
 export const services = {
   automationRuntime: new AutomationRuntime(db),
-  projects: new ProjectService(db, authorization, media),
+  projects,
+  projectPages: new ProjectPageService(db, projects, cms),
   projectReader: new ProjectReader(db),
   emailTemplates: new ScopedEmailTemplateService(db, authorization),
   email: new EmailSettingsService(
@@ -422,7 +425,10 @@ export const services = {
       ? new RecoveryLinkFiles(config.ROTAPRESS_DATA_DIR)
       : null,
     updateFiles
-      ? { lastRunAt: async () => (await updateFiles.status())?.taskSeenAt ?? null }
+      ? {
+          lastRunAt: async () =>
+            (await updateFiles.status())?.taskSeenAt ?? null,
+        }
       : null,
   ),
   organization: new OrganizationService(db, authorization, googleAuthStore),
