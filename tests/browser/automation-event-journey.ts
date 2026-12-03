@@ -20,6 +20,7 @@ export async function automationEventJourney(
       "website:write",
       "forms:read",
       "forms:write",
+      "members:read",
     ],
   });
   const headers = { authorization: `Bearer ${connection.key}` };
@@ -166,6 +167,54 @@ export async function automationEventJourney(
       .data;
     expect(applied.registration).toMatchObject({ capacity: 80, open: false });
     expect(applied.event.event.published).toBe(false);
+    // The team read names the people and the account ids the role tools take.
+    const team = await api.get(`/api/v1/events/${event.event.id}/team`, {
+      headers,
+    });
+    expect(team.status(), await team.text()).toBe(200);
+    const people = (await team.json()).data;
+    expect(people.members).toHaveLength(1);
+    expect(people.members[0]).toMatchObject({
+      role: "manager",
+      status: "approved",
+    });
+    expect(Object.keys(people.members[0]).sort()).toEqual([
+      "name",
+      "role",
+      "status",
+      "userId",
+    ]);
+    expect(
+      people.candidates.map((person: { userId: string }) => person.userId),
+    ).toContain(people.members[0].userId);
+    const listed = await rpc("events_packages", { id: event.event.id });
+    expect(listed.isError).toBe(false);
+    expect(listed.structuredContent.data.items).toHaveLength(1);
+    expect(listed.structuredContent.data.sources).toEqual([]);
+    // Taking the event offline needs two grants this key was never given.
+    const offline = await rpc("events_unpublish", {
+      id: event.event.id,
+      expectedVersion: 1,
+      confirmed: true,
+      requestId: randomUUID(),
+    });
+    expect(offline.isError).toBe(true);
+    expect(offline.content).toEqual([
+      { type: "text", text: "This connection needs events:publish." },
+    ]);
+    const page = await api.post(
+      `/api/v1/website/content/${randomUUID()}/unpublish`,
+      {
+        headers,
+        data: {
+          locale: "en",
+          expectedRevisionId: randomUUID(),
+          confirmed: true,
+          requestId: randomUUID(),
+        },
+      },
+    );
+    expect(page.status()).toBe(403);
   } finally {
     await owner.request.delete("/api/admin/integrations/automation", {
       headers: { origin: smokeOrigin },
