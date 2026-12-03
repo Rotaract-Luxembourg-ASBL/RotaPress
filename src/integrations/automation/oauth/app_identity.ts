@@ -5,7 +5,7 @@ import { config } from "@/core/config";
 import { DomainError } from "@/core/DomainError";
 import { referenceUrlSchema } from "../reference_content";
 import type { ReferenceTransport } from "../ReferenceWebsiteClient";
-import { appForCallback } from "./known_apps";
+import { appForCallback, vendorApps } from "./known_apps";
 
 /**
  * An AI app that names itself instead of using a client ID an administrator
@@ -119,6 +119,12 @@ export function issueRegisteredApp(input: unknown, now = Date.now()) {
     throw new DomainError(
       "invalid_redirect_uri",
       "This server registers only apps that use a callback address on this computer (http://127.0.0.1 or http://localhost) or a documented callback of a well-known AI app. For any other app, an administrator creates the client ID under AI assistants.",
+      400,
+    );
+  if (vendorApps(redirectUris).length > 1)
+    throw new DomainError(
+      "invalid_redirect_uri",
+      "Register each AI app on its own: these callback addresses belong to more than one app.",
       400,
     );
   if (
@@ -247,11 +253,16 @@ export function documentIdentity(address: string, text: string): AppIdentity {
     throw refuse(
       "This app signs in with a key or secret. An administrator has to add it by hand.",
     );
+  const redirectUris = [...new Set(parsed.redirect_uris)];
+  if (vendorApps(redirectUris).length > 1)
+    throw refuse(
+      "The app's client document lists the callbacks of more than one app.",
+    );
   return {
     kind: "document",
     id: address,
     name: displayName(parsed.client_name, new URL(address).hostname),
-    redirectUris: [...new Set(parsed.redirect_uris)],
+    redirectUris,
     authentication: "none",
   };
 }

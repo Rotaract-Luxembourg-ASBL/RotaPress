@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { rateLimit } from "@schema/auth";
 import { membership } from "@schema/club";
-import { oauthClient } from "@schema/oauth";
 import type { RenewalContext } from "./oauth-renewal-cases";
 import { removeOAuthConnection } from "./oauth-test-cleanup";
 
@@ -10,8 +11,8 @@ type Tokens = { access_token: string; refresh_token: string };
 /*
  * Renewal guards from the review of the access fixes:
  * - a renewal never carries an AI app past its holder's current role;
- * - only the request body authenticates a client at the token endpoint, so
- *   nothing reaches the provider that this server did not count and lock.
+ * - credentials sent as HTTP Basic are read by this server, which counts and
+ *   locks the client, and the header itself never reaches the provider.
  */
 export function oauthRenewalGuardChecks(context: () => RenewalContext) {
   const setRole = async (role: "owner" | "administrator" | "editor") => {
@@ -100,10 +101,22 @@ export function oauthRenewalGuardChecks(context: () => RenewalContext) {
     });
   });
 
-  describe("C14 only the body authenticates a client at the token endpoint", () => {
-    it("never forwards header credentials the server did not check", async () => {
+  describe("C14 a secret sent as HTTP Basic is checked here, not forwarded", () => {
+    it("counts a renewal authenticated with HTTP Basic like one in the body", async () => {
       const { migrator, connections, actor, headers, origin, protocol } =
         context();
+      const renewals = async (clientId: string) => {
+        const [row] = await migrator
+          .select({ count: rateLimit.count })
+          .from(rateLimit)
+          .where(
+            eq(
+              rateLimit.key,
+              `app:oauth-client:token:${createHash("sha256").update(clientId).digest("hex")}`,
+            ),
+          );
+        return row?.count ?? 0;
+      };
       const callback = `${origin}/synthetic-header-credentials-callback`;
       const client = await connections.create(actor, headers, {
         name: "Synthetic header credentials app",
@@ -113,14 +126,9 @@ export function oauthRenewalGuardChecks(context: () => RenewalContext) {
       });
       try {
         const tokens = await connect(client, callback);
-        // A registration with no stored method is one the provider would
-        // accept HTTP Basic credentials for.
-        await migrator
-          .update(oauthClient)
-          .set({ tokenEndpointAuthMethod: null })
-          .where(eq(oauthClient.clientId, client.clientId));
-        // The body names the client but proves nothing, so the server neither
-        // counts nor locks the request; the secret rides in the header.
+        const before = await renewals(client.clientId);
+        // The body names the client; the secret rides in the header. This
+        // server reads it, so the renewal is counted and locked like any other.
         const renewal = await protocol(
           new Request(`${origin}/api/auth/oauth2/token`, {
             method: "POST",
@@ -137,8 +145,9 @@ export function oauthRenewalGuardChecks(context: () => RenewalContext) {
             }).toString(),
           }),
         );
-        expect(renewal.ok).toBe(false);
-        expect(await renewal.text()).not.toContain("access_token");
+        expect(renewal.status).toBe(200);
+        expect(await renewal.text()).toContain("access_token");
+        expect(await renewals(client.clientId)).toBe(before + 1);
       } finally {
         await removeOAuthConnection(
           connections,

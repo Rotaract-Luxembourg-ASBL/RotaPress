@@ -222,13 +222,19 @@ neither is trusted for anything:
   vendor address from `known_apps.ts`, matched exactly, or an `http://` address
   on the person's own computer. Anything else ends on the error page before
   sign-in, so a code can only ever reach a vendor's own endpoint or the
-  person's own machine.
+  person's own machine. A registration or document whose callbacks belong to
+  two vendors is refused, and the review page names the app by the callback
+  of the request in front of it, so its warning never names an app from an
+  earlier request.
 - **A person approves every time.** At authorization the external identity
   becomes the signed-in administrator's own connection (the same per-person
   record a hand-made client ID has). Consent is always shown for it:
   remembered consent is not reused and `prompt=none` returns
   `consent_required`. The first selection is read-only and leaves private
-  records unticked. The screen says the name is the app's own claim.
+  records unticked, as it is for a hand-made connection whose request names
+  no action it allows. The screen says the name is the app's own claim.
+  Requests for one app that arrive together make one connection: creation
+  holds a per-person lock, tried and retried outside the database.
 - **Unapproved requests leave nothing behind.** A connection that is pending
   approval is hidden, does not count against the person's limit, is capped and
   is removed when the person declines.
@@ -240,8 +246,8 @@ neither is trusted for anything:
   sign-in, role and staff permissions on every call, appears under Connected
   apps and in the owner's list, and is audited and revocable like any other.
 
-`oauth-app-cases.ts` and `oauth-app-identity.test.ts` cover the whole flow and
-each refusal: look-alike callbacks, edited or forged IDs, documents that name
+`oauth-app-cases.ts`, `oauth-app-review-cases.ts` and
+`oauth-app-identity.test.ts` cover the whole flow and each refusal: look-alike callbacks, edited or forged IDs, documents that name
 another address or ask for a secret, a member without the permission, a
 declined request, a code presented by another identity, and the pending cap.
 `mcp-protocol.test.ts` covers the cross-origin answers, the 401 challenge and

@@ -16,14 +16,25 @@ import {
   type AutomationScope,
 } from "../scopes";
 import type { AppIdentity } from "./app_identity";
-import { withOAuthGrantLock } from "./grant_lock";
-import { appForCallback } from "./known_apps";
+import { withOAuthGrantLock, withOAuthPersonLock } from "./grant_lock";
+import { appForCallback, vendorApps } from "./known_apps";
 import { oauthClientMetadata } from "./policy";
 
 /** How long a request nobody approved is kept before it is removed. */
 const abandonedAfter = 60 * 60 * 1000;
 /** Unapproved requests one person can have open at once. */
 const openRequests = 4;
+
+/**
+ * What a connection is called in lists: the vendor's name when the app uses
+ * a vendor's callbacks (one vendor only, app_identity.ts), otherwise the name
+ * an app on the person's own computer gives itself. The review page names
+ * each request by its own callback (OAuthConnections.details).
+ */
+function connectionName(identity: AppIdentity, recognised: readonly string[]) {
+  const [vendor, ...others] = vendorApps(recognised);
+  return vendor && !others.length ? vendor.label : identity.name;
+}
 
 /**
  * Connections for apps that name themselves (app_identity.ts). Such an app has
@@ -50,38 +61,30 @@ export class AppConnections {
     actor: TrustedActor,
     headers: Headers,
     identity: AppIdentity,
-    redirectUri: string,
   ): Promise<string> {
     const access = await this.authorization.require(
       actor,
       "integrations.manage",
-    );
-    const mine = await this.owned(actor.userId, access.organizationId);
-    const existing = mine.find(
-      (client) =>
-        client.metadata.app?.kind === identity.kind &&
-        client.metadata.app.id === identity.id,
     );
     // Only recognised callbacks are ever registered, whatever else the app
     // lists: the provider itself then refuses any other address.
     const recognised = identity.redirectUris.filter((uri) =>
       appForCallback(uri),
     );
-    if (existing) {
-      // A published document can change its callbacks; follow it.
-      if (
-        recognised.length !== existing.redirectUris.length ||
-        recognised.some((uri) => !existing.redirectUris.includes(uri))
-      )
-        await this.db
-          .update(oauthClient)
-          .set({ redirectUris: recognised, updatedAt: new Date() })
-          .where(eq(oauthClient.clientId, existing.clientId));
-      return existing.clientId;
-    }
+    const existing = await this.made(
+      this.db,
+      actor.userId,
+      access.organizationId,
+      identity,
+      recognised,
+    );
+    if (existing) return existing;
     await this.limiter.consume("oauth-app-connect", actor.userId, 20, 3600);
     const now = Date.now();
-    const waiting = mine
+    // Each removal takes that connection's own lock, before the person's.
+    const waiting = (
+      await this.owned(this.db, actor.userId, access.organizationId)
+    )
       .filter((client) => client.metadata.pending)
       .sort(
         (a, b) =>
@@ -93,12 +96,6 @@ export class AppConnections {
         Date.parse(client.metadata.pending!) < now - abandonedAfter
       )
         await this.discard(client.clientId);
-    if (mine.filter((client) => !client.metadata.pending).length >= 20)
-      throw new DomainError(
-        "OAUTH_CLIENT_LIMIT",
-        "Remove an existing AI app connection before adding another.",
-        409,
-      );
     // Everything the person's role allows, so they choose at approval. Reading
     // other websites needs an approved list first; it is added in settings.
     const scopes = currentlyHeldScopes(
@@ -113,13 +110,81 @@ export class AppConnections {
         "Your account cannot connect AI apps.",
         403,
       );
-    const known = appForCallback(redirectUri);
+    // Two tabs or a repeated redirect find the first request's connection
+    // instead of making a second one.
+    return withOAuthPersonLock(this.db, actor.userId, async (tx) => {
+      const made = await this.made(
+        tx,
+        actor.userId,
+        access.organizationId,
+        identity,
+        recognised,
+      );
+      if (made) return made;
+      const mine = await this.owned(tx, actor.userId, access.organizationId);
+      if (mine.filter((client) => !client.metadata.pending).length >= 20)
+        throw new DomainError(
+          "OAUTH_CLIENT_LIMIT",
+          "Remove an existing AI app connection before adding another.",
+          409,
+        );
+      return this.create(headers, access.organizationId, identity, {
+        name: connectionName(identity, recognised),
+        recognised,
+        scopes,
+        pending: new Date(now).toISOString(),
+      });
+    });
+  }
+
+  /**
+   * The person's connection for this app, kept in step with what the app now
+   * declares: a published document can change its callbacks, and with them
+   * the name.
+   */
+  private async made(
+    executor: DatabaseExecutor,
+    userId: string,
+    organizationId: string,
+    identity: AppIdentity,
+    recognised: string[],
+  ) {
+    const existing = (await this.owned(executor, userId, organizationId)).find(
+      (client) =>
+        client.metadata.app?.kind === identity.kind &&
+        client.metadata.app.id === identity.id,
+    );
+    if (!existing) return null;
+    const name = connectionName(identity, recognised);
+    if (
+      existing.name !== name ||
+      recognised.length !== existing.redirectUris.length ||
+      recognised.some((uri) => !existing.redirectUris.includes(uri))
+    )
+      await executor
+        .update(oauthClient)
+        .set({ name, redirectUris: recognised, updatedAt: new Date() })
+        .where(eq(oauthClient.clientId, existing.clientId));
+    return existing.clientId;
+  }
+
+  private async create(
+    headers: Headers,
+    organizationId: string,
+    identity: AppIdentity,
+    connection: {
+      name: string;
+      recognised: string[];
+      scopes: string[];
+      pending: string;
+    },
+  ) {
+    const { scopes } = connection;
     const result = await auth.api.adminCreateOAuthClient({
       headers,
       body: {
-        // A vendor's app carries the vendor's name; a local one its own.
-        client_name: known && !known.local ? known.label : identity.name,
-        redirect_uris: recognised,
+        client_name: connection.name,
+        redirect_uris: connection.recognised,
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -130,10 +195,10 @@ export class AppConnections {
         skip_consent: false,
         metadata: {
           purpose: "rotapress-oauth-v1",
-          organizationId: access.organizationId,
+          organizationId,
           sourceOrigins: [],
           app: { kind: identity.kind, id: identity.id },
-          pending: new Date(now).toISOString(),
+          pending: connection.pending,
         },
       },
     });
@@ -202,10 +267,15 @@ export class AppConnections {
       : null;
   }
 
-  private async owned(userId: string, organizationId: string) {
-    const rows = await this.db
+  private async owned(
+    executor: DatabaseExecutor,
+    userId: string,
+    organizationId: string,
+  ) {
+    const rows = await executor
       .select({
         clientId: oauthClient.clientId,
+        name: oauthClient.name,
         redirectUris: oauthClient.redirectUris,
         disabled: oauthClient.disabled,
         metadata: oauthClient.metadata,
@@ -220,6 +290,7 @@ export class AppConnections {
         ? [
             {
               clientId: row.clientId,
+              name: row.name,
               redirectUris: row.redirectUris ?? [],
               metadata: metadata.data,
             },

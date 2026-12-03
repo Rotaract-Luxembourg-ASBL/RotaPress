@@ -25,6 +25,7 @@ import {
   oauthScopeList,
   oauthPermissionsInput,
   oauthReviewInput,
+  unnamedActionsParameter,
   validOAuthRedirect,
 } from "./policy";
 import { replaceOAuthPermissions } from "./permission_store";
@@ -288,6 +289,7 @@ export class OAuthConnections {
         throw error;
       recentlyAuthenticated = false;
     }
+    // Named by where this request's answer goes, never by an earlier one.
     const known = client.metadata.app
       ? appForCallback(query.get("redirect_uri") ?? "")
       : null;
@@ -295,18 +297,24 @@ export class OAuthConnections {
     const starter = starterScopes(scopes);
     return {
       clientId: client.record.clientId,
-      name: client.record.name ?? "AI client",
+      name:
+        known && !known.local
+          ? known.label
+          : (client.record.name ?? "AI client"),
       // An app that connected by itself, with no client ID made for it here.
       app: client.metadata.app
         ? { local: known?.local ?? false, firstTime: !approvedScopes.length }
         : null,
       // What is ticked to begin with: for such an app the earlier choice, or
-      // reading only; for a hand-made connection what its owner allowed.
-      suggestedScopes: !client.metadata.app
-        ? scopes
-        : kept.some((scope) => scope !== "offline_access")
+      // reading only; for a hand-made connection the actions the app named,
+      // or reading only when it named none (http.ts).
+      suggestedScopes: client.metadata.app
+        ? kept.some((scope) => scope !== "offline_access")
           ? kept
-          : starter,
+          : starter
+        : query.has(unnamedActionsParameter)
+          ? starter
+          : scopes,
       scopes,
       allowedScopes: (client.record.scopes ?? []).filter(
         (scope) =>

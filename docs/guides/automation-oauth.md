@@ -172,9 +172,11 @@ Review the return website before allowing access; its exact URL is available in
 the return details. Failed requests keep your selections and explain whether to
 retry, sign in again or reload changed permissions.
 
-- A client that omits `scope` requests the actions selected when its connection
-  was registered. These appear on the consent screen, where you can narrow them.
-  An explicitly requested subset stays narrow unless you choose **Review all
+- A client that omits `scope`, or names none of the connection's actions,
+  requests the actions selected when its connection was registered. They all
+  appear on the consent screen with only reading club content ticked; tick
+  more if the app needs them. An explicitly requested subset is ticked as
+  requested and stays narrow unless you choose **Review all
   allowed actions**, review the fresh permission list and approve it. Empty or
   repeated scope parameters are rejected. Existing grants are never enlarged
   just by opening the review.

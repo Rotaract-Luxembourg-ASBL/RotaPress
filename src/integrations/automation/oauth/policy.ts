@@ -91,6 +91,13 @@ export function validOAuthRedirect(value: string): boolean {
   );
 }
 
+/**
+ * Added to an authorization request that named no action its connection
+ * allows. The provider signs it into the review page's request, which then
+ * ticks reading only. Anyone may add it to a link; it can only tick less.
+ */
+export const unnamedActionsParameter = "rp_actions";
+
 export function oauthScopeList(value: string): string[] {
   return [...new Set(value.split(/\s+/).filter(Boolean))];
 }

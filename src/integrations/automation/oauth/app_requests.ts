@@ -115,12 +115,7 @@ export async function appAuthorization(
     return { response: errorPage("invalid_redirect") };
   try {
     return {
-      clientId: await appConnections.forPerson(
-        actor,
-        headers,
-        identity,
-        redirectUri,
-      ),
+      clientId: await appConnections.forPerson(actor, headers, identity),
     };
   } catch (error) {
     if (error instanceof DomainError && error.status === 403)

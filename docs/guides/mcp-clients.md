@@ -69,7 +69,13 @@ read-only first selection stays under 100 tools; every permission together gives
   from a public HTTPS address, once every few minutes.
 - The request is accepted only when the sign-in result goes to a recognised
   callback: one of the vendor addresses below, or an `http://` address on your
-  own computer (`127.0.0.1`, `localhost` or `[::1]`, any port).
+  own computer (`127.0.0.1`, `localhost` or `[::1]`, any port). One app's
+  callbacks belong to one vendor, with addresses on your own computer beside
+  them at most; the approval screen names the app by the callback it uses.
+- Anyone can start a sign-in from their own ChatGPT, Claude or Copilot Studio
+  account and send the link to an administrator. Approval is asked every time
+  and the screen shows the app and its host, so approve only what you started
+  yourself.
 - Only a signed-in owner or administrator can approve. The connection is theirs:
   it follows their sign-in and staff permissions and ends when they revoke it.
 - Sign-in uses the authorization-code flow with S256 PKCE. A missing `resource`
