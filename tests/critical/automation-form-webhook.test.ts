@@ -57,7 +57,10 @@ describe("C05 form webhooks through the API and MCP", () => {
       (item) => item.name === "forms_webhook_get",
     )!;
     expect(operation.readOnly).toBe(true);
-    const { context, settings } = fixture(["forms:settings"]);
+    const { context, settings } = fixture([
+      "forms:settings",
+      "integrations:read",
+    ]);
     const result = await operation.run(context, { id: formId });
     expect(settings).toHaveBeenCalledWith(context.principal.actor, formId);
     expect(result).toMatchObject({
@@ -86,11 +89,17 @@ describe("C05 form webhooks through the API and MCP", () => {
     ).toBe(true);
   });
 
-  it("refuses a connection without the form-settings permission before reading anything", async () => {
+  it("refuses a connection without both the form-settings and connected-apps permissions before reading anything", async () => {
     const operation = operations.find(
       (item) => item.name === "forms_webhook_get",
     )!;
-    for (const scopes of [[], ["forms:read"], ["responses:read"]]) {
+    for (const scopes of [
+      [],
+      ["forms:read"],
+      ["responses:read"],
+      ["forms:settings"],
+      ["integrations:read"],
+    ]) {
       const { context, settings } = fixture(scopes);
       await expect(
         operation.run(context, { id: formId }),
