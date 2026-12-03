@@ -123,9 +123,6 @@ export function GalleryAlbumField({
       )}
       {value && (
         <>
-          <p className="field-help">
-            Uses the album&apos;s published images and layout.
-          </p>
           <a
             href={`/admin/media/albums?album=${encodeURIComponent(value)}`}
             target="_blank"
