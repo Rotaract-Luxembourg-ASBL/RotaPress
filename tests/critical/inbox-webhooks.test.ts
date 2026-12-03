@@ -669,13 +669,21 @@ describe("C05 inbox and outbound webhook boundaries", () => {
     });
     const own = await eventForm(owner, manager);
     const other = await eventForm(owner, owner);
-    await configure(manager, own.form.id);
-    await expect(hooks.settings(manager, other.form.id)).rejects.toMatchObject({
-      status: 404,
-    });
-    await expect(configure(manager, published.id)).rejects.toMatchObject({
-      status: 403,
-    });
+    // Managing an event's forms does not include where their notices go.
+    await configure(owner, own.form.id);
+    const { revision } = await hooks.settings(owner, own.form.id);
+    for (const attempt of [
+      () => hooks.settings(manager, own.form.id),
+      () =>
+        hooks.save(manager, own.form.id, {
+          ...{ expectedRevision: revision, endpoint, enabled: false },
+        }),
+      () => hooks.retry(manager, own.form.id, { deliveryId: randomUUID() }),
+      () => hooks.settings(manager, other.form.id),
+      () => configure(manager, published.id),
+    ])
+      await expect(attempt()).rejects.toMatchObject({ status: 403 });
+    expect((await hooks.settings(owner, own.form.id)).enabled).toBe(true);
     await forms.updateSettings(manager, own.form.id, {
       recipients: ["synthetic-reviewer@example.test"],
       retentionDays: null,
@@ -710,7 +718,7 @@ describe("C05 inbox and outbound webhook boundaries", () => {
     expect(await runner.runBatch()).toMatchObject({ processed: 0 });
     expect(await emailRunner.runBatch()).toMatchObject({ sent: 0 });
     expect(
-      (await hooks.settings(manager, own.form.id)).deliveries.find(
+      (await hooks.settings(owner, own.form.id)).deliveries.find(
         (item) => item.submissionId === eventReceipt.id,
       ),
     ).toMatchObject({ status: "cancelled" });
