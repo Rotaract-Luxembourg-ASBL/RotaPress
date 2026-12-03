@@ -333,8 +333,8 @@ export function EventWebsitePanel({
             <summary>Page languages & availability</summary>
             <p role="status">
               {data.publishedAt
-                ? `Event details published · ${data.publishedVisibility}. Draft edits stay private until published.`
-                : "This event is a private draft. Use Publish changes above when your page is ready."}
+                ? `Event details published · ${data.publishedVisibility}.`
+                : "This event is a private draft."}
             </p>
             {page &&
               data.modules
@@ -342,8 +342,7 @@ export function EventWebsitePanel({
                 .map(renderPage)}
             <h3>Additional pages</h3>
             <p className="field-help">
-              For a separate gallery or sponsor page. You can also add these
-              sections to the main page.
+              For a separate gallery or sponsor page.
             </p>
             {data.modules
               .filter(

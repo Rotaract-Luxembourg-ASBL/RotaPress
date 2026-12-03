@@ -75,10 +75,8 @@ export function EventManagerDialog({
                 with <strong>{candidate?.name}</strong>.
               </p>
               <p>
-                The previous manager loses access to this event unless they also
-                have club-wide event authority. The new manager gains access
-                only to this event. Club roles and event features stay
-                unchanged.
+                The previous manager loses access to this event unless they have
+                club-wide event authority.
               </p>
             </div>
           ) : (
@@ -99,10 +97,7 @@ export function EventManagerDialog({
               </select>
             </label>
           )}
-          <p className="field-help">
-            Recent sign-in is required. No content or saved configuration is
-            copied or deleted.
-          </p>
+          <p className="field-help">Recent sign-in is required.</p>
           <div className="cms-actions">
             <button
               className="button button-accent"

@@ -128,14 +128,9 @@ export function EventPackageSources({
       aria-label="External checkout sources"
     >
       <h3>External checkout sources</h3>
-      <p>
-        Add the Luma destinations guests can use. Several packages may use one
-        source. A saved URL is fixed; add another source when the destination
-        changes.
-      </p>
+      <p>The Luma destinations guests can use.</p>
       <p className="field-help">
-        Links are supplied by your event team. Saving a link does not verify its
-        tickets, prices or purchases.
+        Saving a link does not verify its tickets, prices or purchases.
       </p>
       <div className="event-package-source-list">
         {sources.map((source) => (

@@ -27,12 +27,6 @@
 .editor-page-settings-button {
   white-space: nowrap;
 }
-.editor-page-settings .editor-field-help {
-  margin: -8px 0 20px;
-  color: #656e78;
-  font-size: 12px;
-  line-height: 1.6;
-}
 .editor-page-settings .editor-settings-group h3 {
   font: 600 13px/1.5 var(--sans);
   letter-spacing: 0;

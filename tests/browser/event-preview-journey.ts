@@ -37,7 +37,13 @@ export async function eventPreviewJourney(
     .click();
   // Switching immediately must flush the last input and formatting to the draft.
   await editor
-    .getByRole("button", { name: "Edit Heading", exact: true })
+    .getByRole("button", { name: "All sections", exact: true })
+    .click();
+  await editor
+    .getByRole("button", {
+      name: "Edit Together in our community (Heading)",
+      exact: true,
+    })
     .click();
   await editor
     .getByRole("textbox", { name: "Heading text", exact: true })

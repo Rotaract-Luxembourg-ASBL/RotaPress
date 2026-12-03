@@ -162,11 +162,6 @@ export function EventFormsPanel({
         <div>
           <p className="eyebrow">Participation</p>
           <h2>{features.forms ? "Registration & forms" : "Registration"}</h2>
-          <p>
-            Enable the tools you need, then prepare the forms and choose where
-            they appear. Use the setup steps below to start taking
-            registrations.
-          </p>
         </div>
         {features.forms && error && <Notice>{error}</Notice>}
         {website.error && <Notice>{website.error}</Notice>}
@@ -209,7 +204,7 @@ export function EventFormsPanel({
                 ) : undefined}
                 {!active("website") && website.data && !active(key) && (
                   <p className="field-help">
-                    Enable Website in Event page & publishing first.
+                    Add the Event page in Add features first.
                   </p>
                 )}
                 {!event.capabilities.includes("events.modules.manage") &&
@@ -275,8 +270,7 @@ export function EventFormsPanel({
         )}
         {!features.forms ? (
           <p className="muted">
-            Forms are turned off for this club. An administrator can turn them
-            on in Settings → Features to use event forms and free registration.
+            Forms are turned off for this club in Settings → Features.
           </p>
         ) : !data ? (
           <Loading />
@@ -376,8 +370,8 @@ export function EventFormsPanel({
                 {!visibleForms?.length && (
                   <p className="field-help">
                     {formView === "archived"
-                      ? "No removed forms. Archived forms will appear here and can be restored."
-                      : "No active forms. Create a form or check Removed / archived."}
+                      ? "No removed forms."
+                      : "No active forms."}
                   </p>
                 )}
               </SavedForms>
@@ -409,11 +403,6 @@ export function EventFormsPanel({
               >
                 <div>
                   <h3>Create an event form</h3>
-                  <p className="field-help">
-                    Start with a title, then edit the questions and publish in
-                    the form editor. Only the manager and registration managers
-                    can read responses.
-                  </p>
                 </div>
                 <fieldset
                   disabled={locked || !active("forms")}
@@ -492,9 +481,7 @@ function SavedForms({
   ) : (
     <details>
       <summary>Saved forms and responses</summary>
-      <p className="field-help">
-        Forms are paused. Your existing records are kept.
-      </p>
+      <p className="field-help">Forms are paused.</p>
       {children}
     </details>
   );

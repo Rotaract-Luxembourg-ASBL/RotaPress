@@ -51,15 +51,8 @@ function ProjectCollectionPreview(props: PuckBlocks["ProjectCollection"]) {
       ) : items.length ? (
         <ProjectCards items={items} preview />
       ) : (
-        <p>
-          Published projects will appear here automatically. Private drafts stay
-          hidden.
-        </p>
+        <p>No published projects yet.</p>
       )}
-      <p className="field-help">
-        Manage the stories in Projects. This section stays up to date with their
-        published versions.
-      </p>
     </section>
   );
 }

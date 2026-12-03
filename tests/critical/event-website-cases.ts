@@ -358,6 +358,9 @@ export function eventWebsiteChecks(get: () => Context) {
     expect(
       await s.website.publicPage(s.event().id, "en", "website"),
     ).toBeNull();
+    expect(
+      (await s.website.workspace(s.manager, s.event().id)).publishedDetails,
+    ).toBeNull();
     await s.publish();
     expect(
       (
@@ -396,6 +399,11 @@ export function eventWebsiteChecks(get: () => Context) {
     expect(await s.cms.publicSitemap()).toHaveLength(0);
     expect(await s.website.publicList("en")).toHaveLength(1);
     await s.saveEvent({ title: "Secret next event name" });
+    // Staff can compare the saved draft with what visitors still see.
+    expect(
+      (await s.website.workspace(s.manager, s.event().id)).publishedDetails
+        ?.title,
+    ).toBe(fields.title);
     landing = await s.cms.save(
       s.manager,
       save(landing, heading("Secret next landing copy")),

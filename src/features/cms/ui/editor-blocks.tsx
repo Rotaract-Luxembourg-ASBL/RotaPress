@@ -195,11 +195,6 @@ export function BlockLibrary({
           </button>
         ))}
       </div>
-      {group === "connected" && (
-        <p className="editor-help">
-          These blocks show what you manage elsewhere, such as events or forms.
-        </p>
-      )}
       <details className="editor-insertion-context">
         <summary
           aria-label="Insertion position"
@@ -277,7 +272,6 @@ export function BlockLibrary({
         <div className="editor-library-empty">
           <EditorIcon name="search" />
           <h3>No blocks found</h3>
-          <p>Try a different word or browse all available blocks.</p>
           <button
             type="button"
             className="button button-outline"

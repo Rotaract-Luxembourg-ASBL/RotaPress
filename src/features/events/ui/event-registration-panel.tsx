@@ -204,10 +204,7 @@ export function EventRegistrationPanel({
     ) : records.data && records.data.registrations.length > 0 ? (
       <details>
         <summary>Saved registrations ({records.data.total})</summary>
-        <p className="field-help">
-          Registration is paused. Existing bookings remain available to your
-          team.
-        </p>
+        <p className="field-help">Registration is paused.</p>
         {recordList}
       </details>
     ) : null;
@@ -226,10 +223,7 @@ export function EventRegistrationPanel({
       {!data ? (
         <Loading />
       ) : data.authority === "luma" ? (
-        <p>
-          Manage bookings and tickets in Luma. Use the Luma connection below to
-          manage the registration link and guest imports.
-        </p>
+        <p>Bookings and tickets are managed in Luma.</p>
       ) : (
         <>
           <p>
@@ -242,7 +236,7 @@ export function EventRegistrationPanel({
           {!formsEnabled ? (
             <p className="field-help">
               Forms must be enabled for this club and this event before using
-              free registration. Existing bookings are kept.
+              free registration.
             </p>
           ) : choices.error || configured.error ? (
             <Notice>
@@ -284,8 +278,7 @@ export function EventRegistrationPanel({
                 </div>
                 {registrationForms.length === 0 && !data.formId ? (
                   <p className="field-help">
-                    Prepare the form in step 1 first. The form choice, capacity
-                    and opening controls will appear here.
+                    Prepare the form in step 1 first.
                   </p>
                 ) : canConfigure ? (
                   <Settings
@@ -473,10 +466,7 @@ function Settings({
             onPage={setPage}
           />
         )}
-        <p className="field-help">
-          Leave capacity empty for unlimited places. Guests sign in to reserve a
-          place.
-        </p>
+        <p className="field-help">Leave capacity empty for unlimited places.</p>
         <label className="forms-check">
           <input
             type="checkbox"
@@ -489,7 +479,7 @@ function Settings({
         {formId && !publishedForm && (
           <p className="field-help">
             {selectedForm?.archived
-              ? "This form is archived. You can close registration here; restore and publish the form before reopening."
+              ? "This form is archived. Restore and publish it before reopening registration."
               : "Publish this form before opening registration."}{" "}
             <Link className="text-link" href={`/admin/forms/${formId}`}>
               Edit registration form
@@ -498,8 +488,7 @@ function Settings({
         )}
         {!eventPublished && (
           <p className="field-help">
-            Publish the event in Event page & publishing before guests can
-            register.
+            Publish the event from its Overview before guests can register.
           </p>
         )}
         <div className="form-actions">

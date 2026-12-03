@@ -98,10 +98,7 @@ export function PrepareDrawDialog({
         <fieldset disabled={mutation.busy}>
           {step === 0 && (
             <div className="draw-fields">
-              <p>
-                Practice with invented participants and test bookings. This does
-                not create real prize awards.
-              </p>
+              <p>Practice only. No real prize awards.</p>
               <label>
                 Draw name
                 <input
@@ -139,20 +136,14 @@ export function PrepareDrawDialog({
                 </select>
               </label>
               <p className="field-help">
-                Each approved entry has equal chance. Winning entries are
-                removed. Bookings sharing the same saved guest count as one
-                participant; each manual reference is a separate test
-                participant.
+                Each approved entry has an equal chance.
               </p>
             </div>
           )}
           {step === 1 && (
             <div className="draw-fields">
               <h3>Choose prizes from the published gallery</h3>
-              <p>
-                Select up to 20 items. Items reserved by another draw are
-                unavailable.
-              </p>
+              <p>Select up to 20 items.</p>
               {preparation.prizes
                 .filter((prize) => prize.availableUnits.length)
                 .map((prize) => (
@@ -220,11 +211,7 @@ export function PrepareDrawDialog({
                   ))}
                 </ul>
               </details>
-              <p>
-                Freezing saves the rules and reserves these prize items. It does
-                not choose or publish winners. Later changes to these entries
-                require a new reviewed draw.
-              </p>
+              <p>Freezing reserves these prizes. No winner is chosen yet.</p>
               <label className="checkbox-label">
                 <input
                   type="checkbox"

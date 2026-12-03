@@ -47,9 +47,6 @@ export async function eventReadinessJourney(
   const saveVisibility = async (visible: boolean) => {
     await manager.goto(editorHref);
     await manager
-      .getByRole("button", { name: "Page layout", exact: true })
-      .click();
-    await manager
       .getByRole("checkbox", { name: "Show Event registration", exact: true })
       .setChecked(visible);
     await manager

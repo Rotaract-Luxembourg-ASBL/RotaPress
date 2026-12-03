@@ -18,10 +18,7 @@ export function EventLayoutPicker({
   return (
     <Dialog title="Choose an event layout" onClose={onClose}>
       <div className="event-layout-picker">
-        <p>
-          Ten complete starting points. Every section, colour and detail can be
-          changed.
-        </p>
+        <p>Ten complete starting points.</p>
         <div
           className="event-layout-catalogue"
           role="radiogroup"
@@ -98,8 +95,8 @@ export function EventLayoutPicker({
             <strong>{layout.name}</strong>
             <p>
               {preserving
-                ? "Your text, images and connections are kept. Missing sections are added as editable examples. Preview the result and undo if needed."
-                : "Starts as a private draft with editable examples. Add your own images and choose published forms and directory profiles."}
+                ? "Your text, images and connections are kept."
+                : "Starts as a private draft with editable examples."}
             </p>
           </div>
           <button

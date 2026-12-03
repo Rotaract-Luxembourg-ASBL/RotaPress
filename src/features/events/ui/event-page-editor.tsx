@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import { MediaPickerScope } from "@/ui/media-picker-scope";
-import { ActionsMenu } from "@/ui/actions-menu";
 import { Icon } from "@/ui/icon";
 import {
   cmsDataSchema,
@@ -22,21 +20,31 @@ import { EditorLocale } from "@/features/cms/ui/event-collection-editor";
 import { UnsavedPreview } from "@/features/cms/ui/unsaved-preview";
 import { eventBlockTypes, type EventModuleState } from "../event_modules";
 import { defaultEventDesign } from "../event_design";
-import {
-  eventSectionTitle,
-  eventSectionAnchor,
-  eventPageNavigation,
-} from "../event_sections";
+import { eventSectionAnchor } from "../event_sections";
 import { mergeEventLayout } from "../event_layout_recipes";
 import type { EventLayoutId } from "../event_layouts";
 import type { EventDraft } from "../event_schemas";
-import { EventSectionFields, sectionLabel } from "./event-section-fields";
-import { EventPageAppearance, EventPageLayout } from "./event-page-layout";
+import { EventPageAppearance } from "./event-page-appearance";
 import { useEventPageDocument } from "./use-event-page-document";
-import { EventSectionOutline } from "./event-section-outline";
+import { EventSectionList } from "./event-section-list";
+import { EventSectionEditor } from "./event-section-editor";
 import { EventSectionLibrary } from "./event-section-library";
 import { EventPageSettings } from "./event-page-settings";
 import { EventLayoutPicker } from "./event-layout-picker";
+
+const besideQuery = "(min-width: 1100px)";
+function watchWidth(notify: () => void) {
+  const query = window.matchMedia(besideQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+/** Whether there is room for the live preview beside the editor. */
+const useRoomBeside = () =>
+  useSyncExternalStore(
+    watchWidth,
+    () => window.matchMedia(besideQuery).matches,
+    () => true,
+  );
 
 function EventPageForm({
   initial,
@@ -54,15 +62,21 @@ function EventPageForm({
   const doc = useEventPageDocument(initial, onEventSaved);
   const event = initial.event!;
   const [tab, setTab] = useState("content");
-  const [panel, setPanel] = useState(
-    initial.draft.data.content[0]?.props.id ?? "",
-  );
+  // The section being edited; empty while the list of sections shows.
+  const [panel, setPanel] = useState("");
   const [adding, setAdding] = useState(false);
   const [choosingLayout, setChoosingLayout] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
   const [fullPreview, setFullPreview] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [undo, setUndo] = useState<CmsData>();
+  const [undo, setUndo] = useState<{
+    data: CmsData;
+    what: "layout" | "section";
+  }>();
+  const beside = useRoomBeside();
+  const backButton = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const focus = useRef<{ to: "editor" | "row"; id: string } | null>(null);
   const {
     data: workspace,
     refresh,
@@ -75,11 +89,24 @@ function EventPageForm({
     onDirtyChange?.(doc.dirty);
   }, [doc.dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+  const blocks = doc.draft.data.content;
   const hidden = doc.draft.data.root.props.eventHiddenSections ?? [];
-  const selected = doc.draft.data.content.find(
-    (block) => block.props.id === panel,
-  );
+  const selected = blocks.find((block) => block.props.id === panel);
   const disabled = locked || doc.busy || doc.readOnly;
+  const full = blocks.length >= 80;
+  const layouts = event.moduleKey === "website";
+  // Opening a section or returning to the list replaces what held the focus.
+  useEffect(() => {
+    const wanted = focus.current;
+    if (!wanted) return;
+    focus.current = null;
+    (wanted.to === "editor"
+      ? backButton.current
+      : document.querySelector<HTMLElement>(
+          `[data-section="${CSS.escape(wanted.id)}"] .event-section-open`,
+        )
+    )?.focus({ preventScroll: true });
+  }, [panel, blocks.length]);
   const updateData = (data: CmsData) => {
     setUndo(undefined);
     doc.change({ ...doc.draft, data });
@@ -97,12 +124,29 @@ function EventPageForm({
       (type !== "EventRegistration" || enabled("registration")) &&
       (!["EventPrizes", "EventWinners"].includes(type) || enabled("prizes")),
   );
-  function select(id: string) {
+  /** Bring the start of the editor back when it has scrolled out of view. */
+  const toTop = () =>
+    requestAnimationFrame(() => {
+      const editor = grid.current;
+      const scroller = editor?.closest(".event-studio-content");
+      if (!editor || !scroller) return;
+      const start =
+        scroller.getBoundingClientRect().top +
+        parseFloat(getComputedStyle(editor).scrollMarginTop);
+      if (editor.getBoundingClientRect().top < start)
+        editor.scrollIntoView({ block: "start" });
+    });
+  function select(id: string, moveFocus = true) {
+    if (moveFocus) focus.current = { to: "editor", id };
     setPanel(id);
     setTab("content");
-    requestAnimationFrame(() =>
-      document.querySelector(".event-studio-content")?.scrollTo({ top: 0 }),
-    );
+    toTop();
+  }
+  function showList(row = panel) {
+    focus.current = { to: "row", id: row };
+    setPanel("");
+    setTab("content");
+    toTop();
   }
   function add(type: Block["type"], category?: "partner" | "sponsor" | "team") {
     const block = cmsDataSchema.parse({
@@ -129,7 +173,7 @@ function EventPageForm({
               : "Our partners",
         presentation: category === "sponsor" ? "logos" : "cards",
       });
-    const content = [...doc.draft.data.content];
+    const content = [...blocks];
     const footer = content.findIndex((item) => item.type === "EventFooter");
     content.splice(
       footer >= 0 && type !== "EventFooter" ? footer : content.length,
@@ -140,13 +184,10 @@ function EventPageForm({
     select(block.props.id);
     setAdding(false);
   }
-  function move(index: number, direction: number) {
-    const content = [...doc.draft.data.content];
-    if (index + direction < 0 || index + direction >= content.length) return;
-    [content[index], content[index + direction]] = [
-      content[index + direction],
-      content[index],
-    ];
+  function move(from: number, to: number) {
+    if (from === to || to < 0 || to >= blocks.length) return;
+    const content = [...blocks];
+    content.splice(to, 0, ...content.splice(from, 1));
     updateData({ ...doc.draft.data, content });
   }
   function toggle(id: string, visible: boolean) {
@@ -161,42 +202,38 @@ function EventPageForm({
       },
     });
   }
-  function remove() {
-    if (!selected) return;
-    const content = doc.draft.data.content.filter(
-      (block) => block.props.id !== selected.props.id,
-    );
+  function remove(id: string) {
+    const index = blocks.findIndex((block) => block.props.id === id);
+    if (index < 0) return;
+    const content = blocks.filter((block) => block.props.id !== id);
     updateData({
       ...doc.draft.data,
       content,
       root: {
         props: {
           ...doc.draft.data.root.props,
-          eventHiddenSections: hidden.filter((id) => id !== selected.props.id),
+          eventHiddenSections: hidden.filter((value) => value !== id),
         },
       },
     });
-    setUndo(doc.draft.data);
-    setPanel(content[0]?.props.id ?? "");
+    setUndo({ data: doc.draft.data, what: "section" });
+    showList(content[Math.min(index, content.length - 1)]?.props.id ?? "");
   }
-  function duplicate() {
-    if (!selected) return;
-    const block = structuredClone(selected);
+  function duplicate(id: string) {
+    const index = blocks.findIndex((block) => block.props.id === id);
+    if (index < 0 || full) return;
+    const block = structuredClone(blocks[index]);
     block.props.id = crypto.randomUUID();
-    const content = [...doc.draft.data.content];
-    content.splice(
-      content.findIndex((item) => item.props.id === panel) + 1,
-      0,
-      block,
-    );
+    const content = [...blocks];
+    content.splice(index + 1, 0, block);
     updateData({ ...doc.draft.data, content });
-    select(block.props.id);
+    if (panel) select(block.props.id);
+    else focus.current = { to: "row", id: block.props.id };
   }
   function applyLayout(id: EventLayoutId) {
-    const data = mergeEventLayout(doc.draft.data, id);
-    updateData(data);
-    setUndo(doc.draft.data);
-    select(data.content[0].props.id);
+    updateData(mergeEventLayout(doc.draft.data, id));
+    setUndo({ data: doc.draft.data, what: "layout" });
+    showList("");
     setAdding(false);
     setChoosingLayout(false);
   }
@@ -214,9 +251,6 @@ function EventPageForm({
                       ? "Matches published page"
                       : "Draft saved"}
                 </strong>
-                <span>
-                  Save keeps your work private. Publish updates the event page.
-                </span>
               </div>
               <div className="event-inline-actions">
                 <button
@@ -247,41 +281,61 @@ function EventPageForm({
                 )}
               </div>
             </div>
-            <nav className="event-designer-tabs" aria-label="Page design tools">
-              {[
-                ["content", "Content"],
-                ["layout", "Page layout"],
-                ["appearance", "Theme & appearance"],
-                ["settings", "Page settings"],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={tab === id ? "page" : undefined}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
-              {event.moduleKey === "website" && (
-                <button
-                  type="button"
-                  disabled={disabled || doc.draft.data.content.length > 70}
-                  onClick={() => setChoosingLayout(true)}
-                >
-                  Choose a layout
-                </button>
-              )}
-              <button
-                type="button"
-                className="event-preview-toggle"
-                aria-pressed={showPreview}
-                onClick={() => setShowPreview((value) => !value)}
+            <div className="event-designer-bar">
+              <nav
+                className="event-designer-tabs"
+                aria-label="Page design tools"
               >
-                <Icon name="desktop" />
-                {showPreview ? "Hide live preview" : "Show live preview"}
-              </button>
-            </nav>
+                {[
+                  ["content", "Content"],
+                  ["appearance", "Theme & appearance"],
+                  ["settings", "Page settings"],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={tab === id ? "page" : undefined}
+                    onClick={() =>
+                      id === "content" && tab === id ? showList() : setTab(id)
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              <div className="event-designer-tools">
+                {tab === "content" && (
+                  <button
+                    type="button"
+                    className="button button-outline button-small"
+                    disabled={disabled}
+                    onClick={() => setAdding(true)}
+                  >
+                    <Icon name="plus" />
+                    Add section
+                  </button>
+                )}
+                {layouts && tab !== "settings" && (
+                  <button
+                    type="button"
+                    className="button button-outline button-small"
+                    disabled={disabled || blocks.length > 70}
+                    onClick={() => setChoosingLayout(true)}
+                  >
+                    Choose a layout
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="event-preview-toggle"
+                  aria-pressed={showPreview}
+                  onClick={() => setShowPreview((value) => !value)}
+                >
+                  <Icon name="desktop" />
+                  {showPreview ? "Hide live preview" : "Show live preview"}
+                </button>
+              </div>
+            </div>
             {(doc.error || workspaceError) && (
               <Notice>
                 {doc.error || workspaceError}
@@ -301,136 +355,57 @@ function EventPageForm({
             )}
             {undo && (
               <div className="event-builder-undo" role="status">
-                Page layout changed.{" "}
+                {undo.what === "layout"
+                  ? "Page layout changed."
+                  : "Section removed."}{" "}
                 <button
                   type="button"
                   className="inline-button"
                   disabled={disabled}
                   onClick={() => {
-                    updateData(undo);
+                    updateData(undo.data);
                     setUndo(undefined);
                   }}
                 >
-                  Undo layout change
+                  {undo.what === "layout" ? "Undo layout change" : "Undo"}
                 </button>
               </div>
             )}
             <div
-              className={`event-builder-grid${showPreview ? " with-preview" : ""}${tab !== "content" ? " without-outline" : ""}`}
+              ref={grid}
+              className={`event-builder-grid${showPreview && beside ? " with-preview" : ""}`}
             >
-              {tab === "content" && (
-                <fieldset
-                  disabled={disabled}
-                  className="event-builder-outline-fieldset"
-                >
-                  <EventSectionOutline
-                    data={doc.draft.data}
-                    selected={panel}
-                    select={select}
-                    move={move}
-                    add={() => setAdding(true)}
-                  />
-                </fieldset>
-              )}
               <fieldset className="event-page-fieldset" disabled={disabled}>
                 {tab === "content" &&
                   (selected ? (
-                    <section
-                      className="event-page-panel"
-                      aria-label={`${sectionLabel(selected.type)} editor`}
-                    >
-                      <header>
-                        <p className="eyebrow">{sectionLabel(selected.type)}</p>
-                        <h2>{eventSectionTitle(selected)}</h2>
-                        <div className="event-selected-actions">
-                          <label className="event-visibility">
-                            <input
-                              type="checkbox"
-                              checked={!hidden.includes(selected.props.id)}
-                              onChange={(e) =>
-                                toggle(selected.props.id, e.target.checked)
-                              }
-                            />
-                            Show {sectionLabel(selected.type)}
-                          </label>
-                          <ActionsMenu
-                            key={selected.props.id}
-                            label="Section actions"
-                            disabled={disabled}
-                          >
-                            <button
-                              type="button"
-                              disabled={doc.draft.data.content.length >= 80}
-                              onClick={duplicate}
-                            >
-                              <Icon name="duplicate" />
-                              Duplicate section
-                            </button>
-                            <button type="button" onClick={remove}>
-                              <Icon name="trash" />
-                              Remove section
-                            </button>
-                          </ActionsMenu>
-                        </div>
-                      </header>
-                      {hidden.includes(selected.props.id) && (
-                        <Notice>
-                          This section is hidden from visitors. Its content is
-                          kept.
-                        </Notice>
-                      )}
-                      {selected.type === "EventHero" && (
-                        <p className="field-help">
-                          The name, description, date and venue come from Event
-                          details. Style the invitation here.
-                        </p>
-                      )}
-                      {selected.type === "EventPractical" && (
-                        <p className="field-help">
-                          Date and venue stay in sync with Event details. Add
-                          travel and access information below.
-                        </p>
-                      )}
-                      {selected.type === "EventImpact" && (
-                        <p className="field-help">
-                          These are your published project descriptions. Figures
-                          are entered by you; no payment totals are calculated.
-                        </p>
-                      )}
-                      {[
-                        "EventPackages",
-                        "EventPrizes",
-                        "EventWinners",
-                      ].includes(selected.type) && (
-                        <p className="field-help">
-                          Edit the collection in{" "}
-                          <Link
-                            href={`/admin/events/${event.id}?tab=${selected.type === "EventPackages" ? "packages" : "prizes"}`}
-                          >
-                            {selected.type === "EventPackages"
-                              ? "Packages"
-                              : "Prizes"}
-                          </Link>
-                          . This section controls where it appears.
-                        </p>
-                      )}
-                      <EventSectionFields
-                        onRefreshPreview={() =>
-                          setPreviewVersion((value) => value + 1)
-                        }
-                        key={selected.props.id}
-                        block={selected}
-                        sectionLinks={eventPageNavigation(doc.draft.data)}
-                        onChange={(next) =>
-                          updateData({
-                            ...doc.draft.data,
-                            content: doc.draft.data.content.map((block) =>
-                              block.props.id === next.props.id ? next : block,
-                            ),
-                          })
-                        }
-                      />
-                    </section>
+                    <EventSectionEditor
+                      eventId={event.id}
+                      data={doc.draft.data}
+                      block={selected}
+                      disabled={disabled}
+                      full={full}
+                      backButton={backButton}
+                      back={() => showList()}
+                      select={(id) => select(id, false)}
+                      toggle={toggle}
+                      duplicate={duplicate}
+                      remove={remove}
+                      change={updateData}
+                      refreshPreview={() =>
+                        setPreviewVersion((value) => value + 1)
+                      }
+                    />
+                  ) : blocks.length ? (
+                    <EventSectionList
+                      data={doc.draft.data}
+                      disabled={disabled}
+                      full={full}
+                      select={select}
+                      move={move}
+                      toggle={toggle}
+                      duplicate={duplicate}
+                      remove={remove}
+                    />
                   ) : (
                     <section className="event-page-panel event-builder-empty">
                       <Icon name="website" />
@@ -448,14 +423,6 @@ function EventPageForm({
                       </button>
                     </section>
                   ))}
-                {tab === "layout" && (
-                  <EventPageLayout
-                    data={doc.draft.data}
-                    change={updateData}
-                    edit={select}
-                    add={() => setAdding(true)}
-                  />
-                )}
                 {tab === "appearance" && (
                   <EventPageAppearance
                     design={
@@ -486,7 +453,7 @@ function EventPageForm({
                   />
                 )}
               </fieldset>
-              {(showPreview || fullPreview) && active && (
+              {((showPreview && beside) || fullPreview) && active && (
                 <UnsavedPreview
                   refreshVersion={previewVersion}
                   inline
@@ -504,12 +471,11 @@ function EventPageForm({
             </div>
             {adding && (
               <EventSectionLibrary
-                available={doc.draft.data.content.length >= 80 ? [] : available}
+                available={full ? [] : available}
                 add={add}
                 onClose={() => setAdding(false)}
                 applyLayout={
-                  event.moduleKey === "website" &&
-                  doc.draft.data.content.length <= 70
+                  layouts && blocks.length <= 70
                     ? () => {
                         setAdding(false);
                         setChoosingLayout(true);

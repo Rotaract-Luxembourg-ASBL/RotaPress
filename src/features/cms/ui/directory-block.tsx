@@ -170,8 +170,8 @@ export function PartnerPicker({
       {data && !error && !items.length && (
         <p className="field-help">
           {data.items.length
-            ? "No profiles match your filters. Try another search or category."
-            : "No published profiles yet. Publish a profile in Community directory to make it available here."}
+            ? "No profiles match your filters."
+            : "No published profiles yet."}
         </p>
       )}
       {value.length >= 40 && (
@@ -211,13 +211,8 @@ function PartnerPreview(props: PuckBlocks["PartnerCollection"]) {
       {!error && data && !items.length && (
         <p className="cms-block field-help">
           {props.selectionMode === "category"
-            ? "Published profiles in this category will appear automatically. Private drafts stay hidden."
-            : "Choose specific profiles in Content settings."}
-        </p>
-      )}
-      {props.selectionMode === "category" && items.length > 0 && (
-        <p className="cms-block field-help">
-          Automatic category · new publications appear here, up to 40 profiles.
+            ? "No published profiles in this category yet."
+            : "No profiles chosen yet."}
         </p>
       )}
     </>

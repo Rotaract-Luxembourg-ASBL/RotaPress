@@ -103,10 +103,7 @@ export function EventSectionLibrary({
   return (
     <Dialog title="Add a section" onClose={onClose}>
       <div className="event-library">
-        <p>
-          Choose a section, then make it yours. You can move or hide it at any
-          time.
-        </p>
+        <p>You can move or hide a section at any time.</p>
         <label>
           Find a section
           <input
@@ -120,10 +117,7 @@ export function EventSectionLibrary({
           <div className="event-layout-start">
             <div>
               <strong>Start with a complete event layout</strong>
-              <p>
-                Ten editable examples for galas, conferences, workshops and
-                more. Existing content is kept.
-              </p>
+              <p>Ten editable examples. Existing content is kept.</p>
             </div>
             <button
               type="button"

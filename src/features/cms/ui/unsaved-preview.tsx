@@ -40,7 +40,7 @@ export function UnsavedPreview({
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [inlineWidth, setInlineWidth] = useState(360);
+  const [inlineSize, setInlineSize] = useState({ width: 360, height: 520 });
   const serialized = JSON.stringify(payload);
   const previewInput = JSON.stringify([
     endpoint,
@@ -52,7 +52,10 @@ export function UnsavedPreview({
   useEffect(() => {
     if (!inline || fullScreen || !stage.current) return;
     const observer = new ResizeObserver(([entry]) => {
-      setInlineWidth(Math.max(1, entry.contentRect.width));
+      setInlineSize({
+        width: Math.max(1, entry.contentRect.width),
+        height: Math.max(1, entry.contentRect.height),
+      });
     });
     observer.observe(stage.current);
     return () => observer.disconnect();
@@ -194,9 +197,11 @@ export function UnsavedPreview({
               inline && !fullScreen && device === "desktop"
                 ? {
                     width: 1280,
-                    height: Math.ceil((520 * 1280) / inlineWidth),
+                    height: Math.ceil(
+                      (inlineSize.height * 1280) / inlineSize.width,
+                    ),
                     maxWidth: "none",
-                    transform: `scale(${inlineWidth / 1280})`,
+                    transform: `scale(${inlineSize.width / 1280})`,
                     transformOrigin: "top left",
                   }
                 : undefined

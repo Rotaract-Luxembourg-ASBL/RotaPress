@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { CanvasLink } from "./canvas-link";
 import { useTemplateContactForm } from "./template-contact-preview";
 import type { CustomField } from "@puckeditor/core";
 import { useResource } from "@/ui/api";
@@ -17,6 +19,34 @@ export const formField: CustomField<string> = {
     <FormPicker value={value} onChange={onChange} disabled={readOnly} />
   ),
 };
+
+/** Pages using an unpublished form cannot be published, so the preview says so. */
+export function FormDraftNote({
+  form,
+  children,
+}: {
+  form: FormDto;
+  children?: ReactNode;
+}) {
+  return (
+    <p className="field-help">
+      Form draft preview{children}
+      {!form.publishedVersionId && (
+        <>
+          {" · Not published"}
+          {(!form.event || form.event.canEdit) && (
+            <>
+              {" · "}
+              <CanvasLink href={`/admin/forms/${form.id}`}>
+                Open form ↗
+              </CanvasLink>
+            </>
+          )}
+        </>
+      )}
+    </p>
+  );
+}
 
 function PublishedFormPreview({ formId }: { formId: string }) {
   const { data, error, refresh } = useResource<PublicFormDto>(
@@ -63,10 +93,7 @@ function ClubFormPreview({ formId }: { formId: string }) {
     );
   return (
     <section className="cms-block" aria-label="Club form preview">
-      <p className="field-help">
-        Saved form draft · Publish its questions and design in Forms before
-        publishing this page.
-      </p>
+      <FormDraftNote form={data} />
       <DraftPreview key={data.draftRevision} definition={data.draft} embedded />
     </section>
   );
@@ -91,17 +118,14 @@ function EventFormPreview({
       <div className="cms-block cms-image-placeholder">
         {error ??
           (data
-            ? "Choose an event form in the Block settings. Create one in Registration & forms if the list is empty."
+            ? "Choose an event form in the block settings."
             : "Loading event forms…")}
       </div>
     );
   return (
     <section className="cms-block" aria-label="Event form preview">
       <DraftPreview key={form.draftRevision} definition={form.draft} embedded />
-      <p className="field-help">
-        Form draft preview · Publish the form questions separately. Preview
-        answers are never sent.
-      </p>
+      <FormDraftNote form={form} />
     </section>
   );
 }
@@ -126,8 +150,7 @@ export function FormEditorPreview({
   if (!features.forms)
     return (
       <div className="cms-block cms-image-placeholder">
-        Forms is turned off in Settings → Features. This block and its form reference are
-        retained.
+        Forms is turned off in Settings → Features.
       </div>
     );
   if (id) return <EventFormPreview formId={formId} eventId={id} />;

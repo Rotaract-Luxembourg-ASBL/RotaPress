@@ -458,8 +458,10 @@ export async function RenderContent({
                       block.props.selectionMode !== "category" &&
                       block.props.partnerIds.some((id) => !partners[id]) && (
                         <p className="field-help">
-                          A selected profile is not published. Publish it in
-                          Community directory before publishing this page.
+                          A selected profile is not published.{" "}
+                          <a className="text-link" href="/admin/partners">
+                            Open Community directory
+                          </a>
                         </p>
                       )}
                   </>

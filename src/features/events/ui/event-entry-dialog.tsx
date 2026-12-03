@@ -214,8 +214,7 @@ export function NewEntryDialog(props: Props) {
       }}
     >
       <p className="muted">
-        Use invented participants or saved test bookings. These entries stay
-        private and cannot award real prizes.
+        These entries stay private and cannot award real prizes.
       </p>
       <label>
         Starting point
@@ -422,9 +421,7 @@ export function ReviewEntryDialog({
       <Dialog title="Entry history" onClose={props.onClose}>
         <div className="entry-dialog-form">
           {details}
-          <p className="muted">
-            This record is read-only. Its decisions are retained.
-          </p>
+          <p className="muted">This record is read-only.</p>
           <button className="button button-outline" onClick={props.onClose}>
             Close history
           </button>
@@ -463,10 +460,7 @@ export function ReviewEntryDialog({
         </select>
       </label>
       {decision === "void" ? (
-        <Notice kind="info">
-          These entries will be excluded permanently. The participant record and
-          decision history will remain.
-        </Notice>
+        <Notice kind="info">These entries will be excluded permanently.</Notice>
       ) : (
         <label>
           Number of entries

@@ -46,10 +46,6 @@ export function BlockDesignPanel() {
   }
   return (
     <div className="form-stack editor-design-fields">
-      <p className="field-help">
-        Style this section. Theme defaults remain shared; only your overrides
-        are saved. Content stays the same when you change themes.
-      </p>
       <label>
         Screen size
         <select
@@ -63,12 +59,6 @@ export function BlockDesignPanel() {
           <option value="mobile">Phone · up to 600 px</option>
         </select>
       </label>
-      {breakpoint !== "base" && (
-        <p className="field-help">
-          Empty values inherit from larger screens. Use the matching canvas size
-          to check this layout.
-        </p>
-      )}
       {Object.entries(designOptions)
         .filter(
           ([key]) =>

@@ -82,9 +82,7 @@ export function PublicationDialog({
           </p>
         )}
         <p>
-          Only the saved revision is scheduled. Saving another draft, publishing
-          or unpublishing invalidates it. Your current session and publication
-          permissions must still be valid when it runs.
+          Saving, publishing or unpublishing again invalidates this schedule.
         </p>
         {(error || problem) && <Notice>{problem || error}</Notice>}
         {!data ? (
@@ -101,13 +99,6 @@ export function PublicationDialog({
                 ? `${review.jobId ? "Replace the existing schedule and publish" : "Publish"} this saved revision on ${new Date(review.dueAt!).toLocaleString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`
                 : "Cancel the selected pending publication. The current public website will stay unchanged."}
             </p>
-            {review.action === "schedule" && (
-              <p>
-                Content, media and referenced forms are checked again at
-                execution. A delayed or failed job does not count as
-                publication.
-              </p>
-            )}
             <label className="forms-check">
               <input
                 type="checkbox"

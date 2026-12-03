@@ -208,9 +208,7 @@ export function EditorOutline({
       });
       setPattern(false);
       setTitle("");
-      setMessage(
-        "Section saved as a draft. Insert an independent copy from Saved sections, or publish it for linked placements.",
-      );
+      setMessage("Section saved as a draft.");
     } catch (cause) {
       setProblem(errorMessage(cause));
     } finally {
@@ -241,11 +239,6 @@ export function EditorOutline({
           ))}
         </select>
       </label>
-      <p className="field-help">
-        Choose a block to edit, or check several to act on them together.
-        Shift-select a range. Use Control/Command+G to group,
-        Shift+Control/Command+G to ungroup, and Alt+Up/Down to move selections.
-      </p>
       {problem && !pattern && <Notice>{problem}</Notice>}
       {message && (
         <p role="status" className="field-help">
@@ -406,9 +399,7 @@ export function EditorOutline({
           </li>
         ))}
       </ol>
-      {!blocks.length && (
-        <p>No blocks in this group. Add a block or paste copied blocks.</p>
-      )}
+      {!blocks.length && <p>No blocks in this group.</p>}
       {pattern && (
         <Dialog
           title="Save selected blocks as a section"

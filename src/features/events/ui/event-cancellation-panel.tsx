@@ -29,10 +29,7 @@ export function EventCancellationPanel({
   if (event.cancelled)
     return (
       <Notice kind="info">
-        This event is cancelled. Its published pages show a cancellation notice,
-        new participation is closed and confirmed bookings were cancelled.
-        Content and response history are retained. Archive it to remove public
-        access.
+        This event is cancelled. Archive it to take its pages offline.
       </Notice>
     );
   if (event.archived || !event.capabilities.includes("events.cancel"))
@@ -106,7 +103,7 @@ export function EventCancellationPanel({
           title="Cancel this event?"
           item={event.title}
           detail={`${review.expectedConfirmed} confirmed ${review.expectedConfirmed === 1 ? "registration is" : "registrations are"} cancelled too`}
-          line="Registration closes and its pages show a cancellation notice. This cannot be undone."
+          line="Registration closes and its pages show a cancellation notice. Nobody is emailed or refunded."
           confirmLabel="Cancel event"
           cancelLabel="Keep event"
           busyLabel="Cancelling…"
@@ -144,14 +141,6 @@ export function EventCancellationPanel({
             />
             <span>I understand this cannot be undone.</span>
           </label>
-          <details className="dialog-details">
-            <summary>Details</summary>
-            <p>
-              Nobody is emailed and nothing is refunded: tell participants
-              yourself. Content, responses, media and the team are kept. To run
-              it again later, start from a copy of this event.
-            </p>
-          </details>
         </ConfirmDialog>
       )}
     </section>

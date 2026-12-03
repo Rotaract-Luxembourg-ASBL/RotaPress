@@ -411,10 +411,6 @@ html:has(> body > [data-puck-entry]) {
   letter-spacing: 0;
   margin-bottom: 6px;
 }
-.editor-section-heading p {
-  font-size: 11px;
-  color: #6c737d;
-}
 .editor-block-actions {
   display: flex;
   gap: 5px;
@@ -488,8 +484,12 @@ html:has(> body > [data-puck-entry]) {
   font-size: 10px;
   margin: -12px 0 24px;
 }
-.editor-saved-help {
+.editor-settings-links {
   margin: 0 20px 24px;
+  font-size: 12px;
+}
+.editor-settings-links a {
+  color: var(--editor-blue);
 }
 .editor-inspector-empty {
   padding: 44px 28px;

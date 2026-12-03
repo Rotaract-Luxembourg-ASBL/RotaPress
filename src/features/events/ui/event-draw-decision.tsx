@@ -88,8 +88,8 @@ export function DrawDecisionDialog({
             <>
               <p>
                 This selects {draw.snapshot.slots.length} winners from the
-                frozen entries. The result is saved once and stays private until
-                reviewed for publication.
+                frozen entries. It runs once and cannot be re-run; the result
+                stays private.
               </p>
               <p>{draw.snapshot.rules.purpose}</p>
               <p>
@@ -101,23 +101,17 @@ export function DrawDecisionDialog({
           )}
           {operation === "cancel" && (
             <p>
-              Withdraw any public winners and release this draw's reserved
-              prizes. The frozen entries, result and reason remain in history.
-              To practice again, prepare a new draw.
+              Public winners are withdrawn and the reserved prizes are released.
             </p>
           )}
           {operation === "unpublish" && (
-            <p>
-              Remove these names from the event website. Keep the saved result
-              and its prize reservations.
-            </p>
+            <p>The names leave the event website. The result is kept.</p>
           )}
           {operation === "publish" && (
             <>
               <p>
-                Enter only names or aliases approved for public display. Leave a
-                field empty to keep that winner private. Payment references and
-                private entry records are never included.
+                Enter only names approved for public display. An empty field
+                keeps that winner private.
               </p>
               {awards.map((award, index) => {
                 const key = `${award.prizeId}:${award.unit}`;

@@ -8,22 +8,6 @@
 .event-draws {
   min-width: 0;
 }
-.draw-workflow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-  padding: 0;
-  margin: 1.75rem 0;
-  list-style: none;
-}
-.draw-workflow li {
-  display: grid;
-  gap: 0.5rem;
-}
-.draw-workflow span {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
 .draw-setup-note {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -184,10 +168,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  .draw-workflow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
   .draw-steps {
     gap: 0.6rem;
   }
