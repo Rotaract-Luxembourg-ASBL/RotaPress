@@ -96,6 +96,7 @@ export class WebsiteSetupService {
       cms,
       authorization,
       new OrganizationRepository(db),
+      this.repository,
     );
   }
 
@@ -537,6 +538,10 @@ export class WebsiteSetupService {
 
   preview(actor: TrustedActor, input: unknown) {
     return this.previews.selected(actor, input);
+  }
+  /** The saved draft header, footer, menu and pages around a single-page preview. */
+  previewWebsite(actor: TrustedActor, input: unknown) {
+    return this.previews.website(actor, input);
   }
 
   async reviewPublication(

@@ -25,6 +25,7 @@ import { communityJourney } from "./community-journey";
 import { clubFeaturesJourney } from "./club-features-journey";
 import { pageSettingsJourney } from "./page-settings-journey";
 import { kitJourney } from "./kit-journey";
+import { previewDraftsJourney } from "./preview-drafts-journey";
 import { brandingJourney } from "./branding-journey";
 import { clubContentJourney } from "./club-content-journey";
 import { websitePublicationJourney } from "./website-publication-journey";
@@ -702,6 +703,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   await websitePublicationJourney(page, publicPage, origin);
   await clubContentJourney(page, publicPage);
   await projectsJourney(page, publicPage);
+  await previewDraftsJourney(page, publicPage, origin);
   await editorWorkflowJourney(page, publicPage, origin);
   await mediaLibraryJourney(page, publicPage, assetId);
   await mediaGalleryJourney(page, publicPage, origin);
