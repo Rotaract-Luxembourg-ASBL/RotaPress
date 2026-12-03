@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useResource } from "@/ui/api";
 import { StatusBadge, SummaryStats } from "@/ui/collection";
 import { Icon } from "@/ui/icon";
@@ -13,7 +13,11 @@ import {
   featureReadinessStatus,
 } from "./event-feature-catalogue";
 import { EventDateTile } from "./event-date-tile";
-import type { EventPublishPlan, EventWorkspaceData } from "./event-publish";
+import {
+  askToPublish,
+  type EventPublishPlan,
+  type EventWorkspaceData,
+} from "./event-publish";
 import { eventCountdown, eventWhenLine } from "./event-when";
 
 /** Every tool waits for these while the event is a draft; Publish covers both. */
@@ -33,22 +37,28 @@ function standing(
       tone: "neutral",
       line: "Kept for your records. Visitors cannot open it.",
     } as const;
+  const audience = workspace?.publishedVisibility ?? event.visibility;
   if (event.cancelled)
     return {
       label: "Cancelled",
       tone: "danger",
-      line: "Visitors see a cancellation notice and registration is closed.",
+      line: !event.published
+        ? "It was never published, so visitors see nothing."
+        : audience === "private"
+          ? "Only your team can open it. Registration is closed."
+          : "Visitors see a cancellation notice and registration is closed.",
     } as const;
+  const mayPublish = event.capabilities.includes("events.publish");
   if (!event.published)
     return {
       label: "Draft",
       tone: "warning",
-      line:
-        workspace && !plan.landing
+      line: !mayPublish
+        ? `Only your team can see it. ${askToPublish(event)}`
+        : workspace && !plan.landing
           ? "Only your team can see it. Add an event page to publish it."
           : "Only your team can see it until you publish.",
     } as const;
-  const audience = workspace?.publishedVisibility ?? event.visibility;
   return {
     label: "Published",
     tone: "success",
@@ -58,7 +68,13 @@ function standing(
         : audience === "unlisted"
           ? "Anyone with the link can open it."
           : "Only your team can open it."
-    }${plan.detailsChanged ? " Saved changes to the details are not published yet." : ""}`,
+    }${
+      plan.detailsChanged
+        ? ` Saved changes to the details are not published yet.${
+            mayPublish ? "" : ` ${askToPublish(event, "them")}`
+          }`
+        : ""
+    }`,
   } as const;
 }
 
@@ -123,9 +139,13 @@ export function EventOverview({
       : null,
   );
   const refreshNumbers = numbers.refresh;
+  // The first load comes from useResource; refresh on return, focus or a new version.
+  const mounted = useRef(false);
   useEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
     if (!active) return;
-    refreshNumbers();
+    if (!first) refreshNumbers();
     const events = ["focus", "event-registration-updated"];
     for (const name of events) window.addEventListener(name, refreshNumbers);
     return () => {
@@ -205,12 +225,18 @@ export function EventOverview({
         plan.first && plan.landing ? 2 : 1,
       );
       const reason = status.reasons.find((item) => !covered.includes(item));
+      const waits = status.tone === "attention" && !reason;
       return {
         key: module.key,
         feature,
-        // A tool that only waits for Publish is ready; Publish is one button.
+        // A tool that only waits for Publish is ready when Publish is on screen.
         todo: status.tone === "attention" && Boolean(reason),
-        label: status.tone === "attention" && !reason ? "Ready" : status.label,
+        waits,
+        label: waits
+          ? plan.canPublish
+            ? "Ready"
+            : "Not published yet"
+          : status.label,
         reason,
         mayOpen:
           (module.key !== "portal" ||
@@ -294,7 +320,15 @@ export function EventOverview({
             </div>
           ) : (
             <>
-              <h3>{todo.length ? "Still to do" : "Nothing left to set up"}</h3>
+              <h3>
+                {todo.length
+                  ? "Still to do"
+                  : plan.canPublish
+                    ? "Ready to publish"
+                    : tools.some((tool) => tool.waits)
+                      ? "Waiting to be published"
+                      : "Nothing left to set up"}
+              </h3>
               {todo.length > 0 && (
                 <ul className="event-overview-todo">
                   {todo.map((tool) => (

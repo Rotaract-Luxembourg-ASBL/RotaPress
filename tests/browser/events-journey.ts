@@ -254,6 +254,16 @@ export async function eventDraftJourney(
   await expect(
     manager.getByText("Event draft saved. It remains private."),
   ).toBeVisible();
+  // Without events.publish there is no Publish button; the overview says who can publish.
+  await manager.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(
+    manager.getByText(
+      /^Only your team can see it\. Ask .*to publish it\.$/,
+    ),
+  ).toBeVisible();
+  await expect(
+    manager.getByRole("button", { name: /^Publish/ }),
+  ).toHaveCount(0);
   const edited = (await manager.request
     .get(`/api/admin/events/${eventB}`)
     .then((response) => response.json())) as { version: number };
