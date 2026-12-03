@@ -30,6 +30,7 @@ import { removeOAuthConnection } from "./oauth-test-cleanup";
 import { oauthLifecycleChecks } from "./oauth-lifecycle-cases";
 import { oauthExportDownloadChecks } from "./oauth-export-download-cases";
 import { oauthAbuseChecks } from "./oauth-abuse-cases";
+import { oauthRenewalGuardChecks } from "./oauth-renewal-guard-cases";
 import { oauthRefusalChecks } from "./oauth-refusal-cases";
 
 const delivery = vi.hoisted(() => ({ code: "" }));
@@ -288,6 +289,7 @@ oauthConsentChecks(fixture);
 oauthConnectionChecks(fixture);
 oauthLifecycleChecks(fixture);
 oauthAbuseChecks(fixture);
+oauthRenewalGuardChecks(fixture);
 oauthRefusalChecks(fixture);
 
 describe("C14 Better Auth OAuth with a real OTP session and PostgreSQL", () => {

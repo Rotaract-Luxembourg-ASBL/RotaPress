@@ -131,11 +131,16 @@ name a client id are neither counted against the client nor able to hold its
 lock, while the client's own requests are, for confidential and public clients.
 A key or AI-app connection stops when its holder is no longer an owner or
 administrator and loses owner-only actions when an owner becomes an
-administrator. Only an owner, with a recent sign-in, lists and revokes another
-person's key or connection, without ever seeing a credential. A sign-in that
-outlasts the provider's two-minute signed request continues at the authorization
-endpoint inside the ten-minute pending-request window and ends after it; codes
-keep their two minutes. `oauth-refusal-cases.ts` checks that the server
+administrator. Only an owner lists another person's keys and connections;
+revoking one also needs a recent sign-in, and neither shows a credential.
+Revoking ends that access now, not for good: the holder can connect again while
+their role allows it, so ending someone's access for good means changing their
+role. Renewing after a demotion keeps to the new role and issues nothing
+once the holder may no longer hold a connection, and only the request body
+authenticates a client at the token endpoint (`oauth-renewal-guard-cases.ts`).
+A sign-in that outlasts the provider's two-minute signed request continues at
+the authorization endpoint inside the ten-minute pending-request window and
+ends after it; codes keep their two minutes. `oauth-refusal-cases.ts` checks that the server
 advertises only the code flow with S256 and no registration endpoint, that the
 provider's other endpoints are unreachable, that no code is issued without S256
 PKCE or for a callback that is not exactly the registered one, and that using a

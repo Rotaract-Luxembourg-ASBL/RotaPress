@@ -194,8 +194,9 @@ retry, sign in again or reload changed permissions.
   request, and an owner who becomes an administrator keeps the connection without
   its owner-only actions.
 - Owners see **Other people's connections** on this page and can revoke any
-  colleague's key or AI app there. The person can connect again if their role
-  still allows it.
+  colleague's key or AI app there. Revoking does not end their access for good:
+  they can connect again while their role allows it. To end it for good, change
+  their role.
 - **Revoke access** in **Existing connections** keeps the registration and requires
   fresh consent. **Remove connection** also removes the registration and requires
   new connection details in the assistant.
