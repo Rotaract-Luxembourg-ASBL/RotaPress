@@ -236,44 +236,80 @@
   display: grid;
   gap: 0.35rem;
 }
+/* The general field rule makes inputs full width and 45px tall; keep checkboxes native. */
+.editor-outline-workspace input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--editor-blue, var(--club-accent));
+}
 .editor-outline-workspace .checkbox-label {
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .editor-outline-bulk {
   display: flex;
-  gap: 0.35rem;
+  gap: 4px;
   flex-wrap: wrap;
 }
 .editor-outline-bulk > span {
   flex-basis: 100%;
+  font-size: 12px;
   font-weight: 600;
 }
 .editor-outline-bulk button,
 .editor-saved-pattern button {
-  font-size: 0.8rem;
+  min-height: 26px;
+  font-size: 12px;
+  line-height: 1.2;
   border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  padding: 0.4rem 0.55rem;
+  border-radius: 4px;
+  padding: 4px 8px;
 }
 .editor-outline-blocks {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0 -8px;
   display: grid;
-  gap: 0.4rem;
+  gap: 2px;
 }
 .editor-outline-blocks li {
   display: flex;
-  gap: 0.6rem;
+  gap: 2px;
   align-items: center;
+  min-width: 0;
+}
+/* A 24px hit area around the 16px checkbox. */
+.editor-outline-workspace .editor-outline-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
 }
 .editor-outline-blocks li button {
   flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-size: 13px;
   text-align: left;
-  padding: 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editor-outline-blocks li button:hover {
+  background: #f0f2f4;
 }
 .editor-saved-pattern {
   display: grid;
