@@ -88,7 +88,8 @@ export function DrawDecisionDialog({
             <>
               <p>
                 This selects {draw.snapshot.slots.length} winners from the
-                frozen entries. The result stays private.
+                frozen entries. It runs once and cannot be re-run; the result
+                stays private.
               </p>
               <p>{draw.snapshot.rules.purpose}</p>
               <p>

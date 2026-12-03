@@ -488,8 +488,7 @@ function Settings({
         )}
         {!eventPublished && (
           <p className="field-help">
-            Publish the event in Event page & publishing before guests can
-            register.
+            Publish the event from its Overview before guests can register.
           </p>
         )}
         <div className="form-actions">

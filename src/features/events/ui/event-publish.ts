@@ -39,6 +39,14 @@ function sameDetails(saved: EventFields, published: EventFields) {
   );
 }
 
+/** For someone who may edit but not publish: who can. */
+export function askToPublish(event: EventDraft, what = "it") {
+  const name = event.manager?.name.trim();
+  return name
+    ? `Ask ${name}, the event manager, to publish ${what}.`
+    : `Ask the event manager to publish ${what}.`;
+}
+
 /** What Publish would do now, read from the saved event and its pages. */
 export function eventPublishPlan(
   event: EventDraft,

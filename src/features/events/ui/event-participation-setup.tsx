@@ -103,7 +103,7 @@ export function EventPagePlacement({
       )}
       {!eventPublished && (
         <p className="field-help">
-          Publish the event details and page in Event page before sharing.
+          Publish the event from its Overview before sharing.
         </p>
       )}
     </section>

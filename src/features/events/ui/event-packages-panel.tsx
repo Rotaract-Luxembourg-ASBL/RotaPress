@@ -9,6 +9,7 @@ import { Loading, Notice } from "@/ui/primitives";
 import type { PackageWorkspace } from "../package_schemas";
 import { EventPackageForm } from "./event-package-form";
 import { EventPackageSources } from "./event-package-sources";
+import { EventCheckoutNotice } from "./event-checkout-notice";
 
 export type PackageMutation = (
   path: string,
@@ -26,12 +27,14 @@ function PackageManager({
   disabled,
   active,
   onDirtyChange,
+  onOpen,
 }: {
   eventId: string;
   initial: PackageWorkspace;
   disabled: boolean;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  onOpen?: (section: string) => void;
 }) {
   const [workspace, setWorkspace] = useState(initial);
   const [selectedId, setSelectedId] = useState(initial.packages[0]?.id ?? "");
@@ -151,19 +154,30 @@ function PackageManager({
       <p>
         Publish local offers with optional prices and links to Luma checkout.
         Add <strong>Published packages</strong> in the{" "}
-        <Link
-          className="text-link"
-          href={`/admin/events/${eventId}?tab=website`}
-        >
-          event page editor
-        </Link>{" "}
+        {onOpen ? (
+          <button
+            type="button"
+            className="inline-button"
+            onClick={() => onOpen("website")}
+          >
+            event page editor
+          </button>
+        ) : (
+          <Link
+            className="text-link"
+            href={`/admin/events/${eventId}?tab=website`}
+          >
+            event page editor
+          </Link>
+        )}{" "}
         to display them.
       </p>
       {!workspace.checkoutAvailable && (
-        <Notice kind="info">
-          External checkout is unavailable until this event's Luma registration
-          is published in Registration &amp; forms.
-        </Notice>
+        <EventCheckoutNotice
+          eventId={eventId}
+          active={active}
+          onOpen={onOpen}
+        />
       )}
       <button
         type="button"
@@ -249,11 +263,14 @@ export function EventPackagesPanel({
   disabled,
   active,
   onDirtyChange,
+  onOpen,
 }: {
   eventId: string;
   disabled: boolean;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  /** Opens another section of the event workspace. */
+  onOpen?: (section: string) => void;
 }) {
   const { data, error, refresh } = useResource<PackageWorkspace>(
     `/api/admin/events/${eventId}/packages`,
@@ -274,6 +291,7 @@ export function EventPackagesPanel({
       disabled={disabled}
       active={active}
       onDirtyChange={onDirtyChange}
+      onOpen={onOpen}
     />
   ) : (
     <Loading />

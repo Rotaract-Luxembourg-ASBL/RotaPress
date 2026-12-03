@@ -49,7 +49,8 @@ leaving; saving alone changes nothing public.
 details and the event's main page visible together. An event needs an event page
 before it can be published. Afterwards, saved details stay private until you
 choose **Publish changes**, and Overview says when saved details are waiting. A
-changed page is still published from the page editor.
+changed page is still published from the page editor. Event editors can prepare
+everything but cannot publish; Overview names the event manager who can.
 
 Publication reviews the exact event/page versions. Restoring history creates a
 private draft. Page language and availability, event visibility and feature state
