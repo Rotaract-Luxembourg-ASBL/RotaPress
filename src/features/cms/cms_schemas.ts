@@ -18,6 +18,7 @@ import {
 } from "./block_fields";
 import { sectionBlockSchemas } from "./section_schemas";
 import { donateBlockSchema } from "./donation";
+import { impactBlockSchema } from "./impact";
 import { storyDateBlockSchema } from "./news";
 import { captionLanguageSchema, videoCaptionCuesSchema } from "./video_captions";
 import { eventContentBlockSchemas } from "../events/event_content";
@@ -83,6 +84,7 @@ const leafBlockSchemas = [
   }),
   ...sectionBlockSchemas,
   donateBlockSchema,
+  impactBlockSchema,
   storyDateBlockSchema,
   ...eventContentBlockSchemas,
   block("Hero", {
