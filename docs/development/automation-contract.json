@@ -26,16 +26,16 @@
       "source": "14af9006b698e56562dd980915b04b99931930166959ca8eb6592a961d7a48cd"
     },
     "features/cms": {
-      "operations": "09e17c14201df5fc0023968ee0296eb5ee21497e9a8f1209c528788de5077974",
-      "source": "a2b558b9d1491cc738960330c8f2cf45c9f37a17730aa5aa0468a39e65b7f35f"
+      "operations": "4be3d1d80761e6d34079b551be0e6f4e65406179661d654388b7a7e341db4ca6",
+      "source": "453f19b6e7f4f9e6ba110007d106a3ebd3117f57b4b75c220834aad9b375e7af"
     },
     "features/events": {
       "operations": "09b1bca7ebab20f2d3b418fe2db683330d653547c79cf56d827eedec2c7e868b",
       "source": "211ca5af2fd2ad4c64aa424434394f9787c4ab612096eea7d7d3d4de8b99f1bb"
     },
     "features/forms": {
-      "operations": "cf1f2b847b94e9fd070be2e492af2c8e50dc233f3a51441f211cad2dceec0a67",
-      "source": "7c1dd349fa26b7c743c9f659f356d570639967f0abc8842cbe4b665d54b98bf2"
+      "operations": "277ba78d3eddcb778ccd751dff1d7eee6ba21325897a0f5e9ce29c978b1f0ca6",
+      "source": "edef54efa30b3a4e31c5df26e4745518d1f52e1b9a590d0551a374bcadfef38a"
     },
     "features/guests": {
       "operations": "bc30d333f0c71a198f90454fcd2ed3a291172ca0eff9ed69877a9f4e924a54ce",

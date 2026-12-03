@@ -24,7 +24,14 @@ export async function saveFormSettings(
   });
 }
 
-/** Deletes responses older than the saved period, after one confirmation. */
+const responses = (count: number) =>
+  `${count.toLocaleString()} ${count === 1 ? "response" : "responses"}`;
+
+/**
+ * Deletes responses older than the saved period, after one confirmation. The
+ * server deletes at most one batch at a time, so when more remain the button
+ * offers the next batch.
+ */
 function DeleteOldResponses({
   formId,
   title,
@@ -39,11 +46,13 @@ function DeleteOldResponses({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [remaining, setRemaining] = useState(0);
 
   async function run() {
     setBusy(true);
     setError(undefined);
     setMessage(undefined);
+    setRemaining(0);
     try {
       const preview = await request<RetentionPreview>(
         `/api/admin/forms/${formId}/retention`,
@@ -55,7 +64,7 @@ function DeleteOldResponses({
         return;
       }
       const confirmed = await confirmDialog({
-        title: `Delete ${preview.count} old ${preview.count === 1 ? "response" : "responses"}?`,
+        title: `Delete ${preview.count.toLocaleString()} old ${preview.count === 1 ? "response" : "responses"}?`,
         item: title,
         detail: `Received before ${new Date(preview.cutoff).toLocaleDateString()}`,
         line: "This cannot be undone.",
@@ -63,16 +72,25 @@ function DeleteOldResponses({
         tone: "danger",
       });
       if (!confirmed) return;
-      await request(`/api/admin/forms/${formId}/retention`, {
-        method: "POST",
-        body: JSON.stringify({
-          cutoff: preview.cutoff,
-          previewToken: preview.previewToken,
-          confirm: true,
-        }),
-      });
+      const { deleted } = await request<{ deleted: number }>(
+        `/api/admin/forms/${formId}/retention`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            cutoff: preview.cutoff,
+            previewToken: preview.previewToken,
+            confirm: true,
+          }),
+        },
+      );
+      const next = await request<RetentionPreview>(
+        `/api/admin/forms/${formId}/retention`,
+      );
+      setRemaining(next.count);
       setMessage(
-        `Deleted ${preview.count} ${preview.count === 1 ? "response" : "responses"}.`,
+        next.count
+          ? `Deleted ${responses(deleted)}. More are still older than ${next.retentionDays} days.`
+          : `Deleted ${responses(deleted)}.`,
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -95,7 +113,11 @@ function DeleteOldResponses({
         title={unsaved ? "Save your changes first" : undefined}
         onClick={run}
       >
-        {busy ? "Checking…" : "Delete old responses"}
+        {busy
+          ? "Checking…"
+          : remaining
+            ? `Delete the next ${responses(remaining)}`
+            : "Delete old responses"}
       </button>
     </div>
   );

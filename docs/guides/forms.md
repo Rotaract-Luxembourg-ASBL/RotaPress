@@ -280,8 +280,9 @@ capture inbox never sends messages to real recipients.
 
 ## Tell another app
 
-Staff who can manage connected apps see a **Developer** tab, the form editor's
-last. Its **Webhook** sends a
+Owners and administrators, who manage connected apps, see a **Developer** tab,
+the form editor's last. Event managers do not, and cannot read or change a
+webhook on their event's forms. Its **Webhook** sends a
 short notice to an address another app gives you (its webhook URL), for example
 a spreadsheet or chat tool. The notice holds the response's reference and a
 private link to it. It never holds answers, names or email addresses, so the
@@ -307,7 +308,8 @@ own list of recent notices.
 The addresses and their signing secrets can only be set in administration. The
 API and AI assistants can read whether a form, or the club, notifies another app
 and how recent notices went (`forms_webhook_get`, `forms_club_webhook_get`), but
-cannot change where they go.
+cannot change where they go. Both need the connected-apps permission
+(`integrations:read`) as well as form settings.
 
 | Notice `type` | Sent when |
 | --- | --- |

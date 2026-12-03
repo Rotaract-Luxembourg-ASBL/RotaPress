@@ -46,6 +46,19 @@ export async function eventRegistrationJourney(
   expect(
     (await visitor.request.get(`${origin}/api/forms/${formId}`)).status(),
   ).toBe(404);
+  // An event manager sets up the form, not where its notices go: no Developer
+  // tab, and the webhook itself is refused on the server.
+  await expect(
+    manager.getByRole("tab", { name: "Settings", exact: true }),
+  ).toBeVisible();
+  await expect(
+    manager.getByRole("tab", { name: "Developer", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    (
+      await manager.request.get(`${origin}/api/admin/forms/${formId}/webhook`)
+    ).status(),
+  ).toBe(403);
   // Saving wording remains draft-only and uses the same existing form editor.
   await manager
     .getByRole("textbox", { name: "Introduction", exact: true })
