@@ -24,6 +24,10 @@ vi.mock("@/core/config", async () => {
   };
 });
 const organizationId = "5b0f3a5e-8f3b-4d39-9a3e-2d3f7b1c9a01";
+/** What the key's holder may do now; a test changes it to demote them. */
+const holder = vi.hoisted(() => ({
+  capabilities: ["admin.access", "integrations.manage", "cms.edit"],
+}));
 const validKey = `rp_${"v".repeat(30)}`;
 const verifyApiKey = vi.hoisted(() =>
   vi.fn<(input: { body: { key: string } }) => Promise<unknown>>(),
@@ -73,10 +77,17 @@ const authenticate = (key: string, transport: "rest" | "mcp" = "rest") =>
   access.authenticate(request(key), { transport });
 
 beforeEach(() => {
+  holder.capabilities = ["admin.access", "integrations.manage", "cms.edit"];
   limiter = memoryLimiter();
   access = new AutomationAccess(
     {} as never,
-    { require: async () => ({ organizationId }) } as never,
+    {
+      require: async (_actor: unknown, capability: string) => {
+        if (!holder.capabilities.includes(capability))
+          throw new DomainError("ACCESS_DENIED", "Not permitted.");
+        return { organizationId, capabilities: holder.capabilities };
+      },
+    } as never,
     limiter as never,
     {
       // An MCP OAuth access token that has expired (they last 300 seconds).
@@ -104,7 +115,7 @@ beforeEach(() => {
               organizationId,
               sourceOrigins: [],
             },
-            permissions: { automation: ["website:read"] },
+            permissions: { automation: ["website:read", "members:read"] },
           },
         }
       : { valid: false, error: { code: "KEY_NOT_FOUND" }, key: null },
@@ -136,6 +147,30 @@ describe("C14 automation credentials without a trustworthy client address", () =
     expect(principal.keyId).toBe("key-1");
     // Nothing is counted before verification; the valid key has its own allowance.
     expect(limiter.calls).toEqual([["automation-request", "key-1"]]);
+  });
+
+  it("a key follows its holder's current role on every use", async () => {
+    state.proxy = "none";
+    // The key was granted two actions; the holder's role backs only one now.
+    expect((await authenticate(validKey)).scopes).toEqual(["website:read"]);
+    // An administrator made editor keeps the dashboard but may no longer hold
+    // keys: the key stops at once instead of working until it expires.
+    holder.capabilities = ["admin.access", "cms.edit"];
+    await expect(authenticate(validKey)).rejects.toMatchObject({
+      code: "ACCESS_DENIED",
+    });
+    // Nothing was counted for the refused use.
+    expect(limiter.calls).toEqual([["automation-request", "key-1"]]);
+    holder.capabilities = [
+      "admin.access",
+      "integrations.manage",
+      "cms.edit",
+      "members.review",
+    ];
+    expect((await authenticate(validKey)).scopes).toEqual([
+      "website:read",
+      "members:read",
+    ]);
   });
 
   it("behind the trusted proxy keeps one bucket per client address, checked before verification", async () => {

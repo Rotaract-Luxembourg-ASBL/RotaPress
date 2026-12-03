@@ -7,6 +7,10 @@ import { scopeDefinitions, type AutomationScope } from "./scopes";
 import { DomainError } from "@/core/DomainError";
 import type { OperationEffect } from "./operation_effects";
 import { ContentGeneration } from "@/core/content/ContentGeneration";
+import type {
+  Capability,
+  StaffAccess,
+} from "@/core/authorization/AuthorizationService";
 
 export type AutomationContext = {
   services: typeof services;
@@ -84,13 +88,19 @@ export async function authorizeOperation(
       `This connection needs ${missing}.`,
       403,
     );
-  const current = await context.services.authorization.require(
-    context.principal.actor,
-    definition.scope
-      ? scopeDefinitions[definition.scope].capability
-      : "admin.access",
+  // Every grant the operation needs must still be backed by the holder's role,
+  // not only the first one.
+  const capabilities = new Set<Capability>(
+    required.map((scope) => scopeDefinitions[scope].capability),
   );
-  if (current.organizationId !== context.principal.organizationId)
+  if (!capabilities.size) capabilities.add("admin.access");
+  let current: StaffAccess | undefined;
+  for (const capability of capabilities)
+    current = await context.services.authorization.require(
+      context.principal.actor,
+      capability,
+    );
+  if (current!.organizationId !== context.principal.organizationId)
     throw new DomainError(
       "AUTOMATION_ORGANIZATION_CHANGED",
       "Create a connection for the current club.",

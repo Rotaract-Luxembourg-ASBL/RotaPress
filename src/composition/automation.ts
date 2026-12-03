@@ -9,6 +9,7 @@ import { OAuthAccess } from "@/integrations/automation/oauth/OAuthAccess";
 import { AutomationAvailability } from "@/integrations/automation/AutomationAvailability";
 import type { AutomationTransport } from "@/integrations/automation/availability_schemas";
 import { AuditRepository } from "@/core/audit/AuditRepository";
+import { StaffConnections } from "@/integrations/automation/StaffConnections";
 
 export const automationAvailability = new AutomationAvailability(
   db,
@@ -32,6 +33,10 @@ export const automationAccess = new AutomationAccess(
   services.authorization,
   services.limiter,
   oauthAccess,
+);
+export const staffConnections = new StaffConnections(
+  db,
+  services.authorization,
 );
 export const contentImports = new ContentImportService(
   db,

@@ -90,9 +90,10 @@ against the cap. Keys anyone can invent share one small bucket instead.
 | Start Google sign-in           | 10 a minute                 | none (no target)                             | 60 a minute                |
 | Google callback                | 20 a minute                 | none (random state)                          | 120 a minute               |
 | Session read, sign-out         | 100 a minute                | none                                         | 600 a minute               |
-| OAuth authorize, token, revoke | 30, 20, 30 a minute         | the same per registered client               | 300, 200, 300 a minute     |
-| OAuth, unregistered client ids | (per address, above)        | 30 a minute for all of them together         | (counted in the row above) |
-| OAuth protocol, all steps      | 120 a minute                | per client, above                            | above                      |
+| OAuth authorize, token, revoke | 30, 20, 30 a minute         | none: a client id is public (below)          | none                       |
+| OAuth, authenticated client    | 30, 20, 30 a minute a client | 30, 20, 30 a minute a client                | none                       |
+| OAuth, unregistered client ids | (per address, above)        | 30 a minute for all of them together         | none                       |
+| OAuth protocol, all steps      | 120 a minute                | none                                         | none                       |
 | Automation credential check    | 240 a minute                | none before verification (own key limits)    | none                       |
 
 An inbox is the address trimmed and lowercased, without a `+tag`, and without
@@ -103,6 +104,23 @@ not it has an account, and the refusal has one wording, so neither reveals an
 account. Automation credentials are not counted before verification: a valid
 one keeps its own key and connection limits, and a refused or expired one always
 gets its 401 with the OAuth challenge that makes clients refresh.
+
+An OAuth client id travels in every authorization link, so it is not a secret.
+Nothing is counted, and no lock is taken, for a client because a request names
+it; otherwise anyone could keep a real AI app from signing in or renewing its
+access. A request counts against a client, and waits for that client's grant
+lock, only once the caller is authenticated: the signed-in holder of the
+connection at authorization; at the token and revocation endpoints the client
+secret or, for a public client, an authorization code, refresh token or access
+token this server issued to it. Each client has its own lock, so one app's
+traffic never makes another wait. Requests that fail the check are answered by
+the provider with no bucket and no lock. Without a trusted address Better Auth's
+own buckets for these three paths are off, because they count callers before
+they are authenticated and are shared by every AI app; the volume of anonymous
+OAuth requests there is bounded only by the host.
+[oauth-abuse-cases.ts](../../tests/critical/oauth-abuse-cases.ts) and
+[shared-hosting-limits.test.ts](../../tests/critical/shared-hosting-limits.test.ts)
+cover it.
 
 Email codes have eight digits and allow three guesses each. Without a trusted
 address the caps for the whole club bound guessing across accounts: at most

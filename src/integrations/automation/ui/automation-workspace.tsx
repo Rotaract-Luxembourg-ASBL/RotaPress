@@ -14,6 +14,7 @@ import { TokenSettings } from "./token-settings";
 import { AutomationDocs } from "./automation-docs";
 import { ClientInstructions } from "./client-instructions";
 import { TransportStatus, transportNames } from "./transport-status";
+import { StaffConnectionList } from "./staff-connections";
 
 export function AutomationWorkspace({
   transport,
@@ -21,12 +22,15 @@ export function AutomationWorkspace({
   operations,
   version,
   origin,
+  owner = false,
 }: {
   transport: AutomationTransport;
   initialTab?: string;
   operations: ReturnType<typeof operationCatalogue>;
   version: string;
   origin: string;
+  /** Owners also see, and can end, other people's connections. */
+  owner?: boolean;
 }) {
   const rest = transport === "rest";
   const [tab, setTab] = useState(
@@ -112,8 +116,8 @@ export function AutomationWorkspace({
               Create a connection below and choose what the assistant may do.
             </li>
             <li>
-              In your AI app, add RotaPress with the address below, then sign
-              in and approve.
+              In your AI app, add RotaPress with the address below, then sign in
+              and approve.
             </li>
             <li>
               Ask the assistant what it can do in RotaPress and compare that
@@ -201,8 +205,8 @@ export function AutomationWorkspace({
               <span>
                 <strong>Sign in and approve · recommended</strong>
                 <span>
-                  You approve the assistant in RotaPress. Works with ChatGPT
-                  and Claude (OAuth).
+                  You approve the assistant in RotaPress. Works with ChatGPT and
+                  Claude (OAuth).
                 </span>
               </span>
             </label>
@@ -264,6 +268,9 @@ export function AutomationWorkspace({
         >
           <ClientInstructions origin={origin} />
         </div>
+      )}
+      {owner && tab !== "docs" && tab !== "guide" && (
+        <StaffConnectionList transport={transport} />
       )}
       <div
         role="tabpanel"

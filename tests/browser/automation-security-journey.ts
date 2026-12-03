@@ -255,7 +255,9 @@ export async function automationSecurityJourney(
         },
         data: rpc("events_list"),
       });
-      expect((await denied.json()).result.isError).toBe(true);
+      // A holder who can no longer manage integrations has no working key at
+      // all: the call is refused before any tool runs.
+      expect(denied.status()).toBe(403);
       expect(
         (
           await owner.request.post("/api/admin/integrations/automation", {

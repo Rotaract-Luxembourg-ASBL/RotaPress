@@ -8,10 +8,18 @@ import {
   pendingOAuthCookie,
 } from "@/integrations/automation/oauth/pending";
 import { oauthErrorPath } from "@/integrations/automation/oauth/errors";
+import {
+  oauthHandoffSeconds,
+  restartExpiredOAuthRequest,
+} from "@/integrations/automation/oauth/handoff";
 
-function unavailableRequest() {
+/** An expired hand-off inside its window starts again; anything else is refused. */
+function unavailableRequest(query = "") {
   const response = NextResponse.redirect(
-    new URL(oauthErrorPath("invalid_request"), config.APP_URL),
+    new URL(
+      restartExpiredOAuthRequest(query) ?? oauthErrorPath("invalid_request"),
+      config.APP_URL,
+    ),
   );
   response.cookies.delete(pendingOAuthCookie);
   response.headers.set("Cache-Control", "no-store, private");
@@ -28,14 +36,14 @@ export function GET(request: Request) {
       const verified = await auth.api.readAutomationOAuthRequest({
         body: { oauth_query: query },
       });
-      if (!verified.query) return unavailableRequest();
+      if (!verified.query) return unavailableRequest(query);
     } catch (error) {
       if (
         error instanceof APIError &&
         error.statusCode >= 400 &&
         error.statusCode < 500
       )
-        return unavailableRequest();
+        return unavailableRequest(query);
       throw error;
     }
     let pending: string;
@@ -52,7 +60,7 @@ export function GET(request: Request) {
       secure: new URL(config.APP_URL).protocol === "https:",
       sameSite: "lax",
       path: "/",
-      maxAge: 600,
+      maxAge: oauthHandoffSeconds,
     });
     response.headers.set("Cache-Control", "no-store, private");
     response.headers.set("Referrer-Policy", "no-referrer");

@@ -18,6 +18,7 @@ import {
   automationScopeSchema,
   connectionInput,
   connectionMetadata,
+  currentlyHeldScopes,
   scopeDefinitions,
   type AutomationScope,
 } from "./scopes";
@@ -196,9 +197,12 @@ export class AutomationAccess {
       result.key.referenceId,
     );
     if (!current) this.unauthorized();
+    // A key is a delegation only someone who may hold keys can make. Check that
+    // on every use, not just at creation: a holder demoted since then (an
+    // administrator made editor) must not keep a working key until it expires.
     const access = await this.authorization.require(
       current.actor,
-      "admin.access",
+      "integrations.manage",
     );
     if (access.organizationId !== metadata.data.organizationId)
       this.unauthorized();
@@ -208,7 +212,10 @@ export class AutomationAccess {
       actor: current.actor,
       keyId: result.key.id,
       organizationId: access.organizationId,
-      scopes: permissions.data.automation,
+      scopes: currentlyHeldScopes(
+        permissions.data.automation,
+        access.capabilities,
+      ),
       sourceOrigins: metadata.data.sourceOrigins,
     };
   }
