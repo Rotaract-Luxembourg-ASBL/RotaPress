@@ -4,8 +4,9 @@
   isolation: isolate;
 }
 .cms-event-page .content-width {
-  width: calc(100% - 64px);
-  max-width: var(--cms-width);
+  /* The same side space as the header and footer rows. */
+  width: calc(100% - 2 * var(--cms-gutter));
+  max-width: var(--cms-page-width);
 }
 .cms-event-page .cms-content {
   padding-block: 28px 80px;
@@ -45,9 +46,6 @@
   outline-color: var(--club-accent);
 }
 @media (max-width: 640px) {
-  .cms-event-page .content-width {
-    width: calc(100% - 32px);
-  }
   .cms-event-page .cms-content {
     padding-block: 20px 48px;
   }

@@ -34,7 +34,9 @@ Open **Website → Templates** at `/admin/website?tab=templates`.
 3. Edit through the website sidebar: **Pages**, **Menus**, **Header & footer** and
    **Appearance**. New pages have one Page layout selector, including Blank page.
 4. **Preview website** combines the saved draft pages, menu, parts and appearance.
-   It does not accept form submissions. Unsaved editor input is not included.
+   Its news and project lists include saved drafts. It does not accept form
+   submissions. Unsaved editor input is not included. A single page's preview
+   shows the same saved draft header, menu and footer around the page.
 5. **Publish website** publishes the saved pages with the website settings in one
    step. The dialog lists the forms and private files that go live with them. Once
    published, **Publish the menu only** can update navigation without including
@@ -133,6 +135,14 @@ headings. Identity, site navigation and contact links occupy three columns of pl
 text links; menu links use two columns, and the layout stacks on smaller screens. These shared
 styles apply to the template website. Header/footer content and navigation remain
 editable through their CMS and menu controls.
+
+Every theme uses the whole screen. The header bar, the footer and each page section
+with a **Section background** run edge to edge, while their content stays in the page
+column. The column keeps the theme's width up to a 1440 px screen and widens by up to
+160 px on larger screens; reading text keeps its own line length. A section set to
+**Reading width** or **Soft** corners, or placed inside columns, stays a contained box.
+Text on a **Website width** photograph, cover or feature section lines up with the page
+column. Focused event pages keep their narrower width.
 
 Saved blocks can extend these starting layouts: **Website width** follows the
 website or editor canvas, a **Hero slider** can use a tall photo and overlaid panel,

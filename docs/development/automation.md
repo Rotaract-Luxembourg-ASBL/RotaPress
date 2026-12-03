@@ -88,11 +88,19 @@ manual when exposing it would disclose data or publish effects beyond the grant.
   stays false. Raw plugin management routes remain inaccessible over HTTP.
 - Creating keys requires current integration-management access and recent sign-in.
   Executing operations rechecks the real parent session and current Google policy.
-- OAuth uses predefined owner-bound clients, exact redirect/resource validation,
+- OAuth uses owner-bound clients, exact redirect/resource validation,
   authorization code plus S256 PKCE, scoped human consent and rotating refresh
   tokens. The provider owns token issuance and hashing. Current session, consent,
   membership and capability checks still run when executing operations. Do not
-  add anonymous registration, remote client-metadata fetching or token passthrough.
+  add token passthrough.
+- A client is made by an administrator (Developer → Client ID) or names itself
+  with a registration or a client document. A self-named app is accepted only
+  for a recognised callback (`known_apps.ts`), stores nothing until a signed-in
+  administrator approves it, becomes that person's own client row, is reviewed
+  every time and starts with reading only. Follow
+  [apps that name themselves](automation-security.md#apps-that-name-themselves);
+  do not add a vendor callback without its published source, and never trust a
+  declared name, logo or address for anything but display.
 - Access tokens last five minutes; refresh tokens last up to seven days and rotate
   under the provider's policy, bound to the originating valid staff session.
   There is no additional eight-hour consent cutoff. Credential creation still
@@ -107,8 +115,8 @@ manual when exposing it would disclose data or publish effects beyond the grant.
   provider authorization with registered scopes and forced visible consent. Verify
   the signed handoff and expected permission revision; preserve callback, resource,
   state and PKCE. This review alone never changes or grants access.
-- Refresh-only requests may omit resource, defaulting to the one fixed MCP
-  resource. Initial authorization/code exchange stay explicit; wrong or repeated
+- A request may omit resource, defaulting to the one fixed MCP resource (several
+  well-known apps never send it); wrong or repeated
   resources fail. A ten-second provider retry grace returns the same refresh
   response only for the same client, scopes and resource. Preserve library
   rotation and revocation; this grace grants no additional authority.
@@ -179,6 +187,19 @@ operations and scopes; no existing grant expands to include dependencies. See th
   implicit home page. These checks and archival share the CMS organization lock
   and transaction. Reuse CMS public-pointer/media-usage removal and audit behavior;
   retain history, with no direct unarchive or hard deletion.
+- Contract 2.3 closes gaps found by comparing every administration action with the
+  catalogue. `website_unpublish` takes one language of an ordinary club page
+  offline with the grants, organization lock, confirmation and revision check of
+  `website_archive`. Its reference rule (`website_unpublish_policy.ts`) runs in
+  the same transaction as the CMS unpublication and also refuses a page that is
+  not published. `events_unpublish` needs `events:publish` and `events:manage`
+  and reuses the event website service; the not-published check runs while
+  applying, never while authorizing, so a repeated request still finds its
+  receipt. `events_team` needs `events:read` and `members:read` and returns the
+  account ids the role operations take. `forms_duplicate` needs `forms:write` and
+  `forms:read`, so a write grant never reads a form. No scope was added: every
+  new change needs two existing grants together, and
+  `automation-coverage.json` names what stays manual for each feature and why.
 
 ## Drafts, images and event suggestions
 

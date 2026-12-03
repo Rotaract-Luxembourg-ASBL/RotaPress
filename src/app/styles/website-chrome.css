@@ -98,7 +98,7 @@
     width: 100%;
     max-width: none;
     margin-top: 64px;
-    padding: 40px max(24px, calc((100% - var(--cms-width)) / 2));
+    padding: 40px var(--cms-edge);
     background: color-mix(in srgb, var(--club-accent) 3%, #fff);
     color: var(--ink);
     border-top: 3px solid var(--club-accent);

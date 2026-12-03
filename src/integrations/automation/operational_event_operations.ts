@@ -14,6 +14,7 @@ import {
   revokeGuestSchema,
 } from "@/features/guests/guest_schemas";
 import type { Transaction } from "@/core/authorization/AuthorizationService";
+import { membershipStatuses } from "@schema/club";
 import { operation, type AutomationContext } from "./operation";
 import { executeReceipt, receiptFields } from "./receipt_service";
 import { exampleId } from "./examples";
@@ -57,6 +58,12 @@ const guestGrant = z.strictObject({
   available: z.boolean(),
 });
 const idResult = z.strictObject({ id: z.uuid() });
+const teamPerson = z.strictObject({
+  userId: z
+    .string()
+    .describe("The account id events_team_set and events_manager_set take."),
+  name: z.string().describe("The person's name, or email when no name is set."),
+});
 const eventInput = z.strictObject({ eventId: z.uuid() });
 const pagination = z.strictObject({
   total: z.int().nonnegative(),
@@ -496,6 +503,33 @@ export const operationalEventOperations = [
             tx,
           ),
       ),
+  ),
+  operation(
+    {
+      name: "events_team",
+      method: "GET",
+      path: "/events/{id}/team",
+      scope: "events:read",
+      requiredScopes: ["members:read"],
+      effect: "read",
+      description:
+        "List who holds a role on this event and which approved club members can be given one, each with the account id (userId) that events_team_set and events_manager_set need. Requires events:read and members:read. Candidates are listed only when this connection's holder may manage the event's team and the event is not archived. Returns names (or an email address where no name is set) and nothing else about a person.",
+      input: z.strictObject({ id: z.uuid() }),
+      output: z.strictObject({
+        members: z.array(
+          teamPerson.extend({
+            role: z.enum(["manager", "editor", "registration-manager"]),
+            status: z
+              .enum(membershipStatuses)
+              .describe("The person's club membership status."),
+          }),
+        ),
+        candidates: z.array(teamPerson),
+      }),
+      example: { id: exampleId },
+    },
+    ({ services, principal }, { id }) =>
+      services.events.team(principal.actor, id),
   ),
   operation(
     {

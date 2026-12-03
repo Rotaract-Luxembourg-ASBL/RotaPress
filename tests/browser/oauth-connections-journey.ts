@@ -56,9 +56,7 @@ async function changeOAuthConnection(
   name: string,
   action: "revoke" | "remove",
 ) {
-  await owner
-    .getByRole("tab", { name: "Existing connections", exact: true })
-    .click();
+  await owner.getByRole("tab", { name: "Connections", exact: true }).click();
   await owner.getByLabel(`More options for ${name}`, { exact: true }).click();
   await owner
     .getByRole("button", {
@@ -99,7 +97,7 @@ async function changeOAuthConnection(
     owner.getByText(
       action === "revoke"
         ? `Access revoked for ${name}. Reconnect from your AI app to review access again.`
-        : `Removed ${name}. Create a new connection to use this app again.`,
+        : `Removed ${name}. Connect the app again to use it.`,
       { exact: true },
     ),
   ).toBeVisible();
@@ -124,9 +122,11 @@ export async function oauthConnectionsJourney(
   await creationTab.focus();
   await owner.keyboard.press("ArrowRight");
   await expect(
-    owner.getByRole("tab", { name: "Existing connections", exact: true }),
+    owner.getByRole("tab", { name: "Developer", exact: true }),
   ).toBeFocused();
-  await expect(owner.getByText("Consent saved", { exact: true })).toBeVisible();
+  await owner.keyboard.press("ArrowLeft");
+  await expect(creationTab).toBeFocused();
+  await expect(owner.getByText("Approved", { exact: true })).toBeVisible();
   await capture(owner, "existing-connections");
   const trigger = owner.getByRole("button", {
     name: `Permissions for ${name}`,
@@ -287,7 +287,7 @@ export async function oauthConnectionsJourney(
   await expect(trigger).toBeFocused();
   await owner.reload();
   await expect(
-    owner.getByRole("tab", { name: "Existing connections", exact: true }),
+    owner.getByRole("tab", { name: "Connections", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     owner.getByText("Reconnect required", { exact: true }),
@@ -355,7 +355,7 @@ export async function oauthConnectionsJourney(
     .getByRole("searchbox", { name: "Search connections", exact: true })
     .fill("No such assistant");
   await expect(
-    owner.getByText("No matching connections", { exact: true }),
+    owner.getByText("No matching apps", { exact: true }),
   ).toBeVisible();
   await expect(owner).toHaveURL(/search=No\+such\+assistant/);
   await owner.reload();
@@ -363,7 +363,7 @@ export async function oauthConnectionsJourney(
     owner.getByRole("searchbox", { name: "Search connections", exact: true }),
   ).toHaveValue("No such assistant");
   await expect(
-    owner.getByText("No matching connections", { exact: true }),
+    owner.getByText("No matching apps", { exact: true }),
   ).toBeVisible();
   await owner
     .getByRole("button", { name: "Clear search", exact: true })

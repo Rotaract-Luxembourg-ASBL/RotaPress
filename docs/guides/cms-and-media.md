@@ -103,7 +103,10 @@ news** lists every published page that has a **Story date** block, newest first,
 Cards of dated pages show their date in either mode. A **Story date** block shows
 the story's date on its page; a blank date means the day the page was first
 published. The first publication is recorded once and kept when the page is
-unpublished and published again.
+unpublished and published again. Signed-in previews also list saved draft
+stories and pages, and the **Projects** block there shows saved project drafts,
+so you can review the lists before publishing. An unpublished story without a
+date shows today's date there. Visitors only ever see published items.
 Questions and answers hide a question until it has an answer.
 
 **Impact by year** (under **Information & activities**) shows results year by
@@ -178,7 +181,10 @@ connection test.
 
 Block **Content width** offers **Website width** for a background that reaches the
 website edges. It follows the actual page or editor canvas, including phone previews.
-Use the normal section or reading widths for copy inside columns.
+Use the normal section or reading widths for copy inside columns. On the page itself
+(not inside columns), a **Section background** colour reaches both screen edges and
+the section's content stays in the page column. A section with **Soft** corners stays a
+rounded box.
 
 **Story hero** keeps its existing photo and copy panel by default. Choose a tall
 photo area or an overlaid panel when the story needs a larger background. Each

@@ -537,8 +537,10 @@ export function oauthLifecycleChecks(context: () => RenewalContext) {
           `${flow.signed}&extra=unsigned`,
         ])
           assertRecovery(await GET(request(query)));
+        // Past the ten-minute hand-off window; inside it an expired request
+        // starts again instead (oauth-abuse-cases.ts).
         vi.useFakeTimers({ toFake: ["Date"] });
-        vi.setSystemTime(Date.now() + 121000);
+        vi.setSystemTime(Date.now() + 601000);
         assertRecovery(await GET(request(flow.signed)));
       } finally {
         vi.useRealTimers();

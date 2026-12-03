@@ -37,20 +37,25 @@ export async function automationSecurityJourney(
       data: rpc(name),
     });
     expect(rejected.status()).toBe(200);
-    const result = (await rejected.json()).result;
+    const answer = await rejected.json();
+    // A name that is no tool is a protocol error and reveals nothing else.
+    if (name === "credentials_read" || name === "__proto__") {
+      expect(answer.result).toBeUndefined();
+      expect(answer.error.code).toBe(-32602);
+      expect(answer.error.message).toContain("Unknown tool");
+      continue;
+    }
+    // A real tool this key was not granted names the missing grant, in words.
+    const result = answer.result;
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(result.content).toEqual([
       {
         type: "text",
-        text: JSON.stringify({
-          error:
-            name === "website_publish"
-              ? "This connection needs website:publish."
-              : name === "members_list"
-                ? "This connection needs members:read."
-                : "This operation is unavailable.",
-        }),
+        text:
+          name === "website_publish"
+            ? "This connection needs website:publish."
+            : "This connection needs members:read.",
       },
     ]);
   }
@@ -62,14 +67,18 @@ export async function automationSecurityJourney(
     ).status(),
   ).toBe(401);
   for (const path of ["/api/v1/capabilities", "/api/mcp"]) {
-    const method = path.endsWith("mcp") ? "POST" : "GET";
-    const data = method === "POST" ? rpc("automation_capabilities") : undefined;
-    const deniedHeaders: Record<string, string>[] = [
-      { origin: "null" },
-      { host: "untrusted.invalid" },
-      { "sec-fetch-site": "cross-site" },
+    const mcp = path.endsWith("mcp");
+    const method = mcp ? "POST" : "GET";
+    const data = mcp ? rpc("automation_capabilities") : undefined;
+    // AI apps call the MCP endpoint from their own origin with a key or token
+    // (a cookie is refused above); the REST API stays same-origin. The Host is
+    // checked on both.
+    const cases: [Record<string, string>, number][] = [
+      [{ origin: "null" }, mcp ? 200 : 403],
+      [{ host: "untrusted.invalid" }, 403],
+      [{ "sec-fetch-site": "cross-site" }, mcp ? 200 : 403],
     ];
-    for (const extra of deniedHeaders)
+    for (const [extra, status] of cases)
       expect(
         (
           await api.fetch(path, {
@@ -78,7 +87,8 @@ export async function automationSecurityJourney(
             data,
           })
         ).status(),
-      ).toBe(403);
+        `${path} ${JSON.stringify(extra)}`,
+      ).toBe(status);
   }
   expect(
     (
@@ -255,7 +265,9 @@ export async function automationSecurityJourney(
         },
         data: rpc("events_list"),
       });
-      expect((await denied.json()).result.isError).toBe(true);
+      // A holder who can no longer manage integrations has no working key at
+      // all: the call is refused before any tool runs.
+      expect(denied.status()).toBe(403);
       expect(
         (
           await owner.request.post("/api/admin/integrations/automation", {

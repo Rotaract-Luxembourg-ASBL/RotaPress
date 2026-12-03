@@ -4,7 +4,6 @@
   gap: 1.25rem;
   min-width: 0;
 }
-.oauth-existing-heading,
 .oauth-activity-heading {
   display: flex;
   flex-wrap: wrap;
@@ -12,11 +11,12 @@
   justify-content: space-between;
   gap: 1rem;
 }
-.oauth-existing-heading h2,
+.oauth-existing > h2 {
+  margin: 0;
+}
 .oauth-activity-heading h3 {
   margin: 0 0 0.4rem;
 }
-.oauth-existing-heading p,
 .oauth-activity-heading p {
   margin: 0;
 }
@@ -110,9 +110,6 @@
   .admin-dialog:has(.oauth-connection-editor) {
     padding: 1rem;
     width: calc(100vw - 1rem);
-  }
-  .oauth-existing-heading > .button {
-    width: 100%;
   }
   .oauth-connection-editor .integration-tabs button {
     padding-inline: 0.5rem;

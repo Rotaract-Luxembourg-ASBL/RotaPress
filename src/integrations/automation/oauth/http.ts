@@ -12,14 +12,21 @@ import { getActor } from "@/core/auth/actor";
 import { config } from "@/core/config";
 import { readBoundedBody } from "@/core/http";
 import { oauthAccess, automationAvailability } from "@/composition/automation";
-import { automationResource } from "@/core/auth/automation_oauth";
+import { services } from "@/composition/services";
+import {
+  automationIssuer,
+  automationResource,
+} from "@/core/auth/automation_oauth";
 import { db } from "@/infrastructure/database/client";
 import { withOAuthGrantLock } from "./grant_lock";
 import { oauthErrorPath } from "./errors";
+import { appIdentityKind } from "./app_identity";
+import { appAuthorization, appGrantClient } from "./app_requests";
+import { unnamedActionsParameter } from "./policy";
 
 const tokenInput = z.strictObject({
   grant_type: z.enum(["authorization_code", "refresh_token"]),
-  client_id: z.string().min(1).max(200).optional(),
+  client_id: z.string().min(1).max(1200).optional(),
   client_secret: z.string().min(1).max(300).optional(),
   code: z.string().min(1).max(500).optional(),
   code_verifier: z
@@ -34,41 +41,92 @@ const tokenInput = z.strictObject({
 const revokeInput = z.strictObject({
   token: z.string().min(1).max(500),
   token_type_hint: z.enum(["access_token", "refresh_token"]).optional(),
-  client_id: z.string().min(1).max(200).optional(),
+  client_id: z.string().min(1).max(1200).optional(),
   client_secret: z.string().min(1).max(300).optional(),
 });
 
 /**
- * Without the trusted proxy, each registered client has its own bucket per
- * protocol step, and every unregistered id shares one small bucket: invented ids
- * cannot fill Better Auth's installation-wide cap, checked afterwards, that
- * registered clients use. The answer for an unknown id is Better Auth's own.
+ * A client id is public: it travels in authorization links. Nothing is counted
+ * or locked for a client because a request names it, or anyone could keep a real
+ * AI app from signing in or renewing its access. Unregistered ids share one
+ * small bucket without the trusted proxy; a registered client is returned so the
+ * caller can be authenticated first.
  */
-async function limitClient(
-  path: keyof typeof oauthClientBuckets,
-  clientId: string | null | undefined,
-) {
-  if (!visitorLimits.perTarget) return;
+async function registeredClient(clientId: string | null | undefined) {
   const [client] = clientId
     ? await db
-        .select({ disabled: oauthClient.disabled })
+        .select({
+          disabled: oauthClient.disabled,
+          userId: oauthClient.userId,
+          scopes: oauthClient.scopes,
+        })
         .from(oauthClient)
         .where(eq(oauthClient.clientId, clientId))
     : [];
-  if (client && client.disabled !== true)
-    await visitorLimits.byTarget(clientId!, [oauthClientBuckets[path]]);
-  else await visitorLimits.byInstallation(unknownOAuthClients);
+  if (client && client.disabled !== true) return client;
+  await visitorLimits.byInstallation(unknownOAuthClients);
+  return undefined;
 }
 
-function problem(error = "invalid_request", status = 400) {
+/** One protocol step of a client whose caller has been authenticated. */
+async function countClient(
+  path: keyof typeof oauthClientBuckets,
+  clientId: string,
+) {
+  const bucket = oauthClientBuckets[path];
+  await services.limiter.consume(
+    bucket.scope,
+    clientId,
+    bucket.max,
+    bucket.window,
+  );
+}
+
+function problem(error = "invalid_request", status = 400, basic = false) {
   return Response.json(
     {
       error,
       error_description:
         "The OAuth request is invalid or no longer authorized. Start the connection again.",
     },
-    { status, headers: { "Cache-Control": "no-store", Pragma: "no-cache" } },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        Pragma: "no-cache",
+        "Access-Control-Allow-Origin": "*",
+        ...(basic ? { "WWW-Authenticate": 'Basic realm="RotaPress"' } : {}),
+      },
+    },
   );
+}
+
+/**
+ * Client credentials sent as HTTP Basic (RFC 6749 section 2.3.1): some apps
+ * only send them this way. Both parts are form-encoded before base64.
+ */
+function basicCredentials(header: string | null) {
+  if (!header || !/^Basic +/i.test(header)) return null;
+  let text: string;
+  try {
+    text = Buffer.from(header.replace(/^Basic +/i, ""), "base64").toString(
+      "utf8",
+    );
+  } catch {
+    return "invalid" as const;
+  }
+  const split = text.indexOf(":");
+  if (split < 1 || text.length > 1600) return "invalid" as const;
+  const decode = (value: string) => {
+    try {
+      return decodeURIComponent(value.replace(/\+/g, " "));
+    } catch {
+      return value;
+    }
+  };
+  const id = decode(text.slice(0, split));
+  const secret = decode(text.slice(split + 1));
+  return id && secret ? { id, secret } : ("invalid" as const);
 }
 
 /** Only protocol endpoints are forwarded. Management/consent stay behind our staff boundary. */
@@ -95,8 +153,14 @@ export async function oauthProtocolRequest(
       window: 60,
     });
     let forwarded: Request;
+    // The client this request is known to come from: its signed-in owner at
+    // authorization, the client itself at the token and revocation endpoints.
+    let authenticatedClient: string | undefined;
     if (path === "/oauth2/authorize" && request.method === "GET") {
       const params = url.searchParams;
+      // This server has one resource. An app that leaves it out still gets a
+      // token for it and nothing else.
+      if (!params.has("resource")) params.set("resource", automationResource);
       if (
         url.search.length > 6000 ||
         [...params.keys()].some((key) => params.getAll(key).length !== 1) ||
@@ -109,21 +173,65 @@ export async function oauthProtocolRequest(
         (params.has("scope") && !params.get("scope")?.trim())
       )
         return problem();
-      await limitClient(path, params.get("client_id"));
-      // An omitted scope uses Better Auth's registered client defaults. Never
-      // replace an explicitly requested subset with more allowed actions.
-      // Offer renewal even for clients that request only an application action.
-      // It remains visible and optional on consent; no application action is added.
-      if (params.has("scope")) {
-        const scopes = params.get("scope")!.split(/\s+/).filter(Boolean);
+      const actor = await getActor(headers);
+      // An app that names itself (a published document or a self-registration)
+      // is given the signed-in person's own connection for it.
+      const selfNamed = appIdentityKind(params.get("client_id")) !== null;
+      if (selfNamed) {
+        const mapped = await appAuthorization(params, headers, actor);
+        if ("response" in mapped) return mapped.response;
+        params.set("client_id", mapped.clientId);
+        // Such a request is reviewed every time (below), so one that asks for
+        // an answer without showing anything is told so. Its callback has
+        // been checked against the app by now.
+        if ((params.get("prompt") ?? "").split(/\s+/).includes("none")) {
+          const back = new URL(params.get("redirect_uri")!);
+          back.searchParams.set("error", "consent_required");
+          back.searchParams.set("state", params.get("state")!);
+          back.searchParams.set("iss", automationIssuer);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: back.href,
+              "Cache-Control": "no-store, private",
+              "Referrer-Policy": "no-referrer",
+            },
+          });
+        }
+      }
+      const client = await registeredClient(params.get("client_id"));
+      // Apps often ask for every scope this server publishes, or for names of
+      // their own: what the connection does not allow is left out rather than
+      // refused (RFC 6749 section 3.3), and the person still chooses on the
+      // review page. Offer renewal even for clients that request only an
+      // application action; it stays visible and optional there. A request
+      // that names no allowed action (no scope, `openid`, only renewal) lists
+      // every action the connection allows, Better Auth's registered
+      // defaults, with reading only ticked: nothing the app did not name.
+      const allowed = client ? new Set(client.scopes ?? []) : null;
+      const scopes = (params.get("scope") ?? "")
+        .split(/\s+/)
+        .filter((scope) => scope && (!allowed || allowed.has(scope)));
+      if (scopes.some((scope) => scope !== "offline_access")) {
         if (!scopes.includes("offline_access")) scopes.push("offline_access");
         params.set("scope", scopes.join(" "));
+      } else {
+        params.delete("scope");
+        params.set(unnamedActionsParameter, "none");
       }
       // Better Auth remembers matching scope/resource consent. Honor an explicit
       // client prompt, including consent/login/none, rather than forcing a review.
       // A changed browser/network must not reuse consent to bypass identity review.
-      const actor = await getActor(headers);
+      // An app that named itself shares its client ID with every installation of
+      // that app, so a remembered approval would let a link start a connection
+      // for somebody else's copy of it: such a request is always reviewed.
       if (actor?.sessionContextChanged) params.set("prompt", "login consent");
+      else if (selfNamed) params.set("prompt", "consent");
+      // Only the owner's own session can be issued a code for this client.
+      if (client && actor && client.userId === actor.userId) {
+        authenticatedClient = params.get("client_id")!;
+        await countClient(path, authenticatedClient);
+      }
       forwarded = new Request(url, { headers });
     } else if (
       ["/oauth2/token", "/oauth2/revoke"].includes(path) &&
@@ -143,17 +251,70 @@ export async function oauthProtocolRequest(
         path === "/oauth2/token"
           ? tokenInput.parse(input)
           : revokeInput.parse(input);
-      if ("grant_type" in parsed && !parsed.resource) {
-        if (parsed.grant_type !== "refresh_token") return problem();
-        // This server has exactly one MCP resource. The provider also checks
-        // the stored refresh grant and client-resource registration.
+      // This server has exactly one MCP resource. The provider also checks the
+      // stored grant and client-resource registration.
+      if ("grant_type" in parsed && !parsed.resource)
         parsed.resource = automationResource;
+      // Clients authenticate with a secret in the body, as HTTP Basic, or not
+      // at all (public clients with PKCE). Never with both forms at once. The
+      // header is read here and never forwarded: the provider sees only the
+      // body this handler counted and locked.
+      const basic = basicCredentials(headers.get("authorization"));
+      headers.delete("authorization");
+      if (basic === "invalid") return problem("invalid_client", 401, true);
+      if (basic) {
+        if (
+          parsed.client_secret !== undefined ||
+          (parsed.client_id !== undefined && parsed.client_id !== basic.id)
+        )
+          return problem();
+        parsed.client_id = basic.id;
+        parsed.client_secret = basic.secret;
       }
-      // Clients authenticate with client_secret_post or none: the id is in the body.
-      await limitClient(
-        path === "/oauth2/token" ? path : "/oauth2/revoke",
-        parsed.client_id,
-      );
+      if (appIdentityKind(parsed.client_id)) {
+        const mapped = await appGrantClient({
+          client_id: parsed.client_id!,
+          client_secret: parsed.client_secret,
+          ...("grant_type" in parsed
+            ? { code: parsed.code, refresh_token: parsed.refresh_token }
+            : { token: parsed.token }),
+        });
+        if ("error" in mapped)
+          // Revoking something this server does not hold is not an error.
+          return path === "/oauth2/revoke"
+            ? new Response(null, {
+                status: 200,
+                headers: {
+                  "Cache-Control": "no-store",
+                  "Access-Control-Allow-Origin": "*",
+                },
+              })
+            : problem(
+                mapped.error,
+                mapped.error === "invalid_client" ? 401 : 400,
+                mapped.error === "invalid_client" && Boolean(basic),
+              );
+        parsed.client_id = mapped.clientId;
+        delete parsed.client_secret;
+      }
+      if (await registeredClient(parsed.client_id)) {
+        const caller = await auth.api.authenticateAutomationOAuthCaller({
+          body: {
+            client_id: parsed.client_id!,
+            client_secret: parsed.client_secret,
+            ...("grant_type" in parsed
+              ? { code: parsed.code, refresh_token: parsed.refresh_token }
+              : { token: parsed.token }),
+          },
+        });
+        if (caller.authenticated) {
+          authenticatedClient = parsed.client_id!;
+          await countClient(
+            path === "/oauth2/token" ? path : "/oauth2/revoke",
+            authenticatedClient,
+          );
+        }
+      }
       headers.delete("cookie");
       headers.delete("content-length");
       headers.set("content-type", "application/x-www-form-urlencoded");
@@ -179,11 +340,13 @@ export async function oauthProtocolRequest(
       }
       return response;
     };
-    // Serialize remembered-consent code issuance and token exchange with grant
-    // changes so revocation cannot race a new code or replacement token.
+    // Serialize remembered-consent code issuance and token exchange with that
+    // client's grant changes, so revocation cannot race a new code or replacement
+    // token. A request that has not proved it comes from the client can be issued
+    // neither, so it is answered without the lock and cannot hold it.
     const response =
-      path === "/oauth2/token" || path === "/oauth2/authorize"
-        ? await withOAuthGrantLock(db, exchange)
+      authenticatedClient && path !== "/oauth2/revoke"
+        ? await withOAuthGrantLock(db, authenticatedClient, exchange)
         : await exchange();
     const resultHeaders = new Headers(response.headers);
     if (path === "/oauth2/authorize" && resultHeaders.has("location")) {
@@ -203,6 +366,9 @@ export async function oauthProtocolRequest(
     }
     resultHeaders.set("Cache-Control", "no-store, private");
     resultHeaders.set("Pragma", "no-cache");
+    // Token and revocation answers go to the app, which may run in a browser.
+    if (path !== "/oauth2/authorize")
+      resultHeaders.set("Access-Control-Allow-Origin", "*");
     return new Response(response.body, {
       status: response.status,
       headers: resultHeaders,
@@ -221,10 +387,30 @@ export async function oauthProtocolRequest(
 
 export async function oauthServerMetadata() {
   const document = await auth.api.getOAuthServerConfig();
-  return Response.json(document, {
-    headers: {
-      "Cache-Control": "public, max-age=300",
-      "Access-Control-Allow-Origin": "*",
+  return Response.json(
+    {
+      ...document,
+      // How an app gets a client ID here: one an administrator made for it, an
+      // https address it publishes its own description at, or by registering
+      // itself. The last two are limited to recognised apps (known_apps.ts).
+      client_id_metadata_document_supported: true,
+      registration_endpoint: `${automationIssuer}/oauth2/register`,
+      token_endpoint_auth_methods_supported: [
+        "none",
+        "client_secret_post",
+        "client_secret_basic",
+      ],
+      revocation_endpoint_auth_methods_supported: [
+        "none",
+        "client_secret_post",
+        "client_secret_basic",
+      ],
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "public, max-age=300",
+        "Access-Control-Allow-Origin": "*",
+      },
+    },
+  );
 }

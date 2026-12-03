@@ -2,6 +2,8 @@
 // by the connection's explicit grants; these names never grant new permissions.
 export const publicationTools = [
   "website_archive",
+  "website_unpublish",
+  "events_unpublish",
   "media_publish",
   "website_publish",
   "website_settings_publish",
@@ -121,8 +123,10 @@ export const contentTools = [
   "guests_list",
   "guests_grant",
   "guests_revoke",
+  "events_team",
   "events_team_set",
   "events_manager_set",
+  "forms_duplicate",
   "forms_settings_get",
   "forms_webhook_get",
   "forms_club_webhook_get",

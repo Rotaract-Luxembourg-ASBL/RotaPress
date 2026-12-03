@@ -8,7 +8,7 @@ import {
 } from "@/core/authorization/AuthorizationService";
 import type { RequestLimiter } from "@/core/RequestLimiter";
 import type { AutomationPrincipal } from "../AutomationAccess";
-import { automationScopeSchema } from "../scopes";
+import { automationScopeSchema, currentlyHeldScopes } from "../scopes";
 import {
   automationIssuer,
   automationResource,
@@ -95,9 +95,12 @@ export class OAuthAccess {
       actor: current.actor,
       keyId: `oauth:${claims.client_id}`,
       organizationId: access.organizationId,
-      scopes: z
-        .array(automationScopeSchema)
-        .parse(scopes.filter((scope) => scope !== "offline_access")),
+      scopes: currentlyHeldScopes(
+        z
+          .array(automationScopeSchema)
+          .parse(scopes.filter((scope) => scope !== "offline_access")),
+        access.capabilities,
+      ),
       sourceOrigins: metadata.sourceOrigins,
     };
   }

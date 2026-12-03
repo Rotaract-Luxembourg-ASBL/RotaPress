@@ -5,7 +5,7 @@ import { removeOAuthConnection } from "./oauth-connections-journey";
 /** Registers local clients only. No browser is sent to a real provider callback. */
 export async function oauthPresetsJourney(owner: Page) {
   const endpoint = "/api/admin/integrations/automation/oauth";
-  const panel = owner.getByRole("region", { name: "Connect an AI app" });
+  const panel = owner.getByRole("region", { name: "Create a client ID" });
   const app = panel.getByRole("combobox", { name: "AI app", exact: true });
   const callbacks = panel.getByRole("textbox", {
     name: "OAuth callback URLs",
@@ -43,7 +43,7 @@ export async function oauthPresetsJourney(owner: Page) {
         response.request().method() === "POST",
     );
     await panel
-      .getByRole("button", { name: "Create OAuth connection", exact: true })
+      .getByRole("button", { name: "Create client ID", exact: true })
       .click();
     expect((await created).status()).toBe(200);
     await expect(
@@ -101,7 +101,7 @@ export async function oauthPresetsJourney(owner: Page) {
       },
     );
     await removeOAuthConnection(owner, name);
-    await owner.getByRole("tab", { name: "Connections", exact: true }).click();
+    await owner.getByRole("tab", { name: "Developer", exact: true }).click();
   }
   await app.selectOption("chatgpt");
   await advanced.click();
@@ -126,7 +126,7 @@ export async function oauthPresetsJourney(owner: Page) {
   // Submitting a closed Advanced section must expose and focus the missing field.
   await advanced.click();
   await panel
-    .getByRole("button", { name: "Create OAuth connection", exact: true })
+    .getByRole("button", { name: "Create client ID", exact: true })
     .click();
   await expect(callbacks).toBeVisible();
   await expect(callbacks).toBeFocused();

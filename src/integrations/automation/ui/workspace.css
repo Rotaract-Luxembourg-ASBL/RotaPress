@@ -143,56 +143,8 @@
 .scope-picker-group .inline-button {
   min-height: 2rem;
 }
-.mcp-methods {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  border: 0;
-  padding: 0;
-  margin: 0 0 1.5rem;
-}
-.mcp-methods legend {
-  font-weight: 600;
-  margin-bottom: 0.75rem;
-}
-.mcp-methods label {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  border: 1px solid var(--line);
-  padding: 1rem;
-  border-radius: 0.75rem;
-  cursor: pointer;
-}
-.mcp-methods label:has(input:checked) {
-  background: var(--paper);
-  border-color: var(--club-accent);
-}
-.mcp-methods input {
-  width: 1.1rem;
-  height: 1.1rem;
-  min-height: 0;
-  margin-top: 0.2rem;
-  flex: 0 0 auto;
-}
-.mcp-methods span span {
-  display: block;
-  font-size: 0.875rem;
-  color: var(--muted);
-  margin-top: 0.35rem;
-}
 .automation-workspace details summary {
   cursor: pointer;
-}
-.automation-workspace .automation-guide {
-  display: grid;
-  gap: 1rem;
-}
-.automation-workspace .automation-guide ol {
-  padding-left: 1.5rem;
-}
-.automation-workspace .automation-guide li {
-  margin: 0.5rem 0;
 }
 .oauth-settings > p {
   margin-block: 0.65rem;
@@ -252,9 +204,12 @@
 @media (max-width: 720px) {
   .credential-fields,
   .oauth-setup-fields,
-  .scope-picker-groups,
-  .mcp-methods {
+  .scope-picker-groups {
     grid-template-columns: 1fr;
+  }
+  .developer-facts > div {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
   }
   .integration-tabs button {
     flex: 1 1 auto;
@@ -311,4 +266,123 @@
 .automation-result-items {
   max-height: 20rem;
   overflow-y: auto;
+}
+.ai-assistants-panel {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.ai-assistants .integration-endpoint {
+  margin: 0.9rem 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--paper);
+}
+.ai-assistants .integration-endpoint code {
+  font-size: 1rem;
+}
+.app-guides {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  min-width: 0;
+}
+.app-guide-chooser,
+.developer-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.app-guide-chooser button,
+.developer-sections button {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+.app-guide-chooser button[aria-pressed="true"],
+.developer-sections button[aria-selected="true"] {
+  border-color: var(--club-accent);
+  background: var(--admin-soft);
+  color: var(--club-accent);
+  font-weight: 650;
+}
+.app-guide-step {
+  display: grid;
+  gap: 0.6rem;
+  flex: 1;
+  min-width: 0;
+}
+.app-guide-snippet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.app-guide-snippet pre {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.automation-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.automation-list-heading h2 {
+  margin: 0;
+}
+.developer-facts {
+  display: grid;
+  margin: 0;
+}
+.developer-facts > div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.developer-facts > div:first-child {
+  border-top: 0;
+}
+.developer-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.developer-details .developer-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.developer-details .panel {
+  display: grid;
+  gap: 0.9rem;
+}
+.developer-details .panel h2,
+.developer-details .panel pre {
+  margin: 0;
+}
+.ai-assistants .integration-endpoint > div {
+  flex: 1 1 16rem;
+}
+.automation-list-empty {
+  margin: 0;
 }

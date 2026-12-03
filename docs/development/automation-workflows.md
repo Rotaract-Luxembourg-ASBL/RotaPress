@@ -64,7 +64,9 @@ operation with management and publication grants. It accepts only ordinary
 single-language club pages outside draft/published homepage, menu and Events
 selections and preserves history. The separate website_pages_restore action restores
 archived pages as private drafts with exact revisions and current publication
-authority. General page unpublication and hard deletion remain administration workflows.
+authority. `website_unpublish` takes one language of such a page offline under the
+same grants and reference rule, keeping its draft and history. Unpublishing shared
+parts or event pages, and hard deletion, remain administration workflows.
 
 Requested operational changes execute directly within explicitly chosen grants. New
 membership, role, private-response, export, registration, guest and communication
@@ -98,8 +100,10 @@ flowchart LR
 
 Use the maintained Better Auth OAuth provider with authorization-code/refresh
 flows and exact client registration. Do not hand-roll a token issuer or accept
-tokens minted for another service. Register clients through administration.
-Anonymous dynamic registration and remote client-metadata fetching are disabled.
+tokens minted for another service. Clients are made in administration, or an
+app names itself for a recognised callback and a signed-in administrator
+approves it; see
+[apps that name themselves](automation-security.md#apps-that-name-themselves).
 
 Publish resource and authorization-server metadata. Validate canonical resource,
 redirect URI, PKCE, grant type and requested scopes. Display the client identity,

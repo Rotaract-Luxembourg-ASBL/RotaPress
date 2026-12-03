@@ -32,9 +32,6 @@
   container-type: inline-size;
   container-name: cms-viewport;
 }
-.editor-canvas {
-  container-name: cms-viewport;
-}
 .cms-design[data-content-width="viewport"] {
   max-width: none;
   width: 100%;
@@ -65,15 +62,18 @@
   margin-inline: 0;
 }
 .cms-design[data-tone="paper"] {
-  background: var(--paper);
+  --cms-band: var(--paper);
+  background: var(--cms-band);
   color: var(--ink);
 }
 .cms-design[data-tone="soft"] {
-  background: var(--cms-soft, #e8ecdf);
+  --cms-band: var(--cms-soft, #e8ecdf);
+  background: var(--cms-band);
   color: var(--ink);
 }
 .cms-design[data-tone="dark"] {
-  background: var(--ink);
+  --cms-band: var(--ink);
+  background: var(--cms-band);
   color: white;
 }
 .cms-design[data-tone="dark"]
@@ -128,6 +128,12 @@
 }
 .cms-design[data-alignment="right"] .cms-hero-copy > p {
   margin-inline-start: auto;
+}
+.cms-design[data-alignment="center"] > .cms-callout {
+  justify-content: center;
+}
+.cms-design[data-alignment="right"] > .cms-callout {
+  justify-content: flex-end;
 }
 .cms-design[data-columns="two"] {
   --design-columns: 2;

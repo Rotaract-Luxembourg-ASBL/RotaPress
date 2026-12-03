@@ -1,0 +1,86 @@
+/* The public website uses the whole screen. The header, the footer and section
+   backgrounds run edge to edge; the content column keeps the theme width
+   (--cms-width) and widens a little on large screens. Reading text keeps its
+   own measure, set by each block. */
+.cms-public {
+  /* The theme width up to a 1440px screen, then up to 160px wider by 1840px. */
+  --cms-page-width: clamp(
+    var(--cms-width),
+    calc(var(--cms-width) + (100vw - 1440px) * 0.4),
+    calc(var(--cms-width) + var(--cms-width-grow, 160px))
+  );
+  /* The same side space as .content-width on desktops, tablets and phones. */
+  --cms-gutter: 48px;
+  --cms-edge: max(var(--cms-gutter), calc((100% - var(--cms-page-width)) / 2));
+}
+
+@media (max-width: 1100px) {
+  .cms-public {
+    --cms-gutter: 32px;
+  }
+}
+
+@media (max-width: 620px) {
+  .cms-public {
+    --cms-gutter: 20px;
+  }
+}
+
+/* Header and footer bars span the screen; their rows line up with the page. */
+.cms-public
+  :is(
+    .site-header,
+    .public-header,
+    .site-footer,
+    .public-footer
+  ).content-width {
+  width: 100%;
+  max-width: none;
+  padding-inline: var(--cms-edge);
+}
+
+/* A section background on the page is a band across the screen. Its content
+   stays in the page column, so cards and text line up with the blocks around
+   it. Reading-width sections, sections with soft corners and blocks inside
+   columns stay boxed. */
+.cms-public
+  .cms-content
+  .cms-design[data-tone]:not(
+    [data-content-width="reading"],
+    [data-content-width="viewport"],
+    [data-corners="soft"]
+  ):not(:is(.cms-block, .cms-design, .cms-columns) .cms-design) {
+  padding-inline: 0;
+  border-radius: 0;
+  border-image-source: linear-gradient(var(--cms-band), var(--cms-band));
+  border-image-slice: 0 fill;
+  border-image-outset: 0 100vw;
+}
+
+/* On a website-width photograph, cover or feature section, the content lines
+   up with the page column. In columns, and on reference event pages, where
+   blocks keep to the column, they keep their own padding. */
+.cms-public:not(.event-reference-page)
+  .cms-design[data-content-width="viewport"]:not(
+    :is(.cms-columns, .site-column) *
+  )
+  > .cms-hero-slider:is([data-height="tall"], [data-presentation="overlay"])
+  .cms-hero-slide,
+.cms-public:not(.event-reference-page)
+  .cms-design[data-content-width="viewport"]:not(
+    :is(.cms-columns, .site-column) *
+  )
+  > .cms-cover {
+  padding-inline: var(--cms-edge);
+}
+
+/* A narrow feature section stacks edge to edge, so only wider ones line up. */
+@container (min-width: 701px) {
+  .cms-public:not(.event-reference-page)
+    .cms-design[data-content-width="viewport"]:not(
+      :is(.cms-columns, .site-column) *
+    )
+    > .cms-feature-background {
+    padding-inline: var(--cms-edge);
+  }
+}

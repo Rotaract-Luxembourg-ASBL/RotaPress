@@ -24,7 +24,8 @@ import {
   type OAuthClient,
 } from "./connection-types";
 
-export function ExistingConnections({ onCreate }: { onCreate: () => void }) {
+/** The AI apps this person connected, with what each may do and a way to end it. */
+export function ExistingConnections() {
   const { params, change: changeLocation, page } = useCollectionLocation();
   const query = (params.get("search") ?? "").slice(0, 160);
   const setQuery = (search: string) => changeLocation({ search });
@@ -60,11 +61,11 @@ export function ExistingConnections({ onCreate }: { onCreate: () => void }) {
           confirmed: true,
         }),
       });
-      const name = change.client.name ?? "OAuth connection";
+      const name = change.client.name ?? "AI app";
       setReceipt(
         change.action === "revoke"
           ? `Access revoked for ${name}. Reconnect from your AI app to review access again.`
-          : `Removed ${name}. Create a new connection to use this app again.`,
+          : `Removed ${name}. Connect the app again to use it.`,
       );
       setChange(undefined);
       refresh();
@@ -76,167 +77,158 @@ export function ExistingConnections({ onCreate }: { onCreate: () => void }) {
     }
   }
   return (
-    <section className="oauth-existing" aria-labelledby="oauth-existing-title">
-      <header className="oauth-existing-heading">
-        <div>
-          <h2 id="oauth-existing-title">Your OAuth connections</h2>
-          <p className="muted">
-            Review access, change permissions and see what your assistants have
-            done.
-          </p>
-        </div>
-        <button className="button button-accent" onClick={onCreate}>
-          New OAuth connection
-        </button>
-      </header>
+    <section
+      className="panel oauth-existing"
+      aria-labelledby="oauth-existing-title"
+    >
+      <h2 id="oauth-existing-title">Connected apps</h2>
       {receipt && <Notice kind="success">{receipt}</Notice>}
-      <Collection
-        label="OAuth connections"
-        noun="Connection"
-        detailLabel="Last tool activity"
-        toolbar={
-          <CollectionToolbar
-            searchLabel="Search connections"
-            query={query}
-            onQuery={setQuery}
-          >
-            <button className="button button-outline" onClick={refresh}>
-              Refresh connections
-            </button>
-          </CollectionToolbar>
-        }
-        footer={
-          data &&
-          !error && (
-            <CollectionPagination
-              page={data.page}
-              pageSize={data.pageSize}
-              total={data.total}
-              noun="connections registered by you"
-              onPage={(next) => changeLocation({ page: next }, false)}
-            />
-          )
-        }
-      >
-        {error ? (
-          <Notice>
-            {error}{" "}
-            <button className="inline-button" onClick={refresh}>
-              Reload connections
-            </button>
-          </Notice>
-        ) : !data ? (
-          <Loading />
-        ) : !clients.length ? (
-          <CollectionEmpty
-            icon="controls"
-            title={
-              query ? "No matching connections" : "No OAuth connections yet"
-            }
-            description={
-              query
-                ? "Try another name or callback website."
-                : "Create a connection, then approve access from your AI app."
-            }
-          >
-            {query && (
-              <button
-                className="button button-outline"
-                onClick={() => setQuery("")}
-              >
-                Clear search
+      {data && !error && !query && data.total === 0 ? (
+        // Nothing to search or page through yet: one line says so.
+        <p className="muted automation-list-empty">No apps connected yet.</p>
+      ) : (
+        <Collection
+          label="Connected apps"
+          noun="App"
+          detailLabel="Last tool activity"
+          toolbar={
+            <CollectionToolbar
+              searchLabel="Search connections"
+              query={query}
+              onQuery={setQuery}
+            >
+              <button className="button button-outline" onClick={refresh}>
+                Refresh connections
               </button>
-            )}
-          </CollectionEmpty>
-        ) : (
-          <ul className="admin-collection-rows">
-            {clients.map((client) => (
-              <CollectionRow
-                key={client.clientId}
-                title={client.name ?? "OAuth connection"}
-                description={
-                  <>
-                    {client.scopes.length} allowed actions ·{" "}
-                    {client.approvedScopes.length} approved
-                    <br />
-                    <span>
-                      Created <ConnectionTime value={client.createdAt} />
-                    </span>
-                  </>
-                }
-                status={
-                  <StatusBadge
-                    tone={client.consentedAt ? "success" : "warning"}
-                  >
-                    {connectionStatus(client)}
-                  </StatusBadge>
-                }
-                detail={{
-                  label: "Last tool activity",
-                  value: (
-                    <ConnectionTime
-                      value={client.lastUsedAt}
-                      empty="No activity recorded"
-                    />
-                  ),
-                }}
-                actions={
-                  <>
-                    <button
-                      className="button button-outline button-small"
-                      disabled={client.disabled}
-                      aria-label={`Permissions for ${client.name ?? "OAuth connection"}`}
-                      onClick={() =>
-                        setSelected({ client, tab: "Permissions" })
-                      }
-                    >
-                      Permissions
-                    </button>
-                    <button
-                      className="button button-outline button-small"
-                      disabled={client.disabled}
-                      aria-label={`Activity for ${client.name ?? "OAuth connection"}`}
-                      onClick={() => setSelected({ client, tab: "Activity" })}
-                    >
-                      Activity
-                    </button>
-                    {!client.disabled && (
-                      <ActionsMenu
-                        label={`More options for ${client.name ?? "OAuth connection"}`}
-                      >
-                        <button
-                          aria-label={`Revoke access for ${client.name ?? "OAuth connection"}`}
-                          onClick={() => {
-                            setProblem(undefined);
-                            setProblemStatus(undefined);
-                            setChange({ client, action: "revoke" });
-                          }}
-                        >
-                          Revoke access
-                        </button>
-                        <button
-                          aria-label={`Remove ${client.name ?? "OAuth connection"}`}
-                          onClick={() => {
-                            setProblem(undefined);
-                            setProblemStatus(undefined);
-                            setChange({ client, action: "remove" });
-                          }}
-                        >
-                          Remove connection
-                        </button>
-                      </ActionsMenu>
-                    )}
-                  </>
-                }
+            </CollectionToolbar>
+          }
+          footer={
+            data &&
+            !error && (
+              <CollectionPagination
+                page={data.page}
+                pageSize={data.pageSize}
+                total={data.total}
+                noun="apps connected by you"
+                onPage={(next) => changeLocation({ page: next }, false)}
               />
-            ))}
-          </ul>
-        )}
-      </Collection>
-      <p className="small muted">
-        Consent saved means you approved access. Actual access also requires MCP
-        to be enabled and your sign-in and staff permissions to remain valid.
-      </p>
+            )
+          }
+        >
+          {error ? (
+            <Notice>
+              {error}{" "}
+              <button className="inline-button" onClick={refresh}>
+                Reload connections
+              </button>
+            </Notice>
+          ) : !data ? (
+            <Loading />
+          ) : !clients.length ? (
+            <CollectionEmpty
+              icon="controls"
+              title={query ? "No matching apps" : "No apps connected yet"}
+              description={
+                query
+                  ? "Try another name."
+                  : "Add the address above in your AI app, then sign in and approve."
+              }
+            >
+              {query && (
+                <button
+                  className="button button-outline"
+                  onClick={() => setQuery("")}
+                >
+                  Clear search
+                </button>
+              )}
+            </CollectionEmpty>
+          ) : (
+            <ul className="admin-collection-rows">
+              {clients.map((client) => (
+                <CollectionRow
+                  key={client.clientId}
+                  title={client.name ?? "AI app"}
+                  description={
+                    <>
+                      {client.scopes.length} allowed actions ·{" "}
+                      {client.approvedScopes.length} approved
+                      <br />
+                      <span>
+                        Created <ConnectionTime value={client.createdAt} />
+                      </span>
+                    </>
+                  }
+                  status={
+                    <StatusBadge
+                      tone={client.consentedAt ? "success" : "warning"}
+                    >
+                      {connectionStatus(client)}
+                    </StatusBadge>
+                  }
+                  detail={{
+                    label: "Last tool activity",
+                    value: (
+                      <ConnectionTime
+                        value={client.lastUsedAt}
+                        empty="No activity recorded"
+                      />
+                    ),
+                  }}
+                  actions={
+                    <>
+                      <button
+                        className="button button-outline button-small"
+                        disabled={client.disabled}
+                        aria-label={`Permissions for ${client.name ?? "AI app"}`}
+                        onClick={() =>
+                          setSelected({ client, tab: "Permissions" })
+                        }
+                      >
+                        Permissions
+                      </button>
+                      <button
+                        className="button button-outline button-small"
+                        disabled={client.disabled}
+                        aria-label={`Activity for ${client.name ?? "AI app"}`}
+                        onClick={() => setSelected({ client, tab: "Activity" })}
+                      >
+                        Activity
+                      </button>
+                      {!client.disabled && (
+                        <ActionsMenu
+                          label={`More options for ${client.name ?? "AI app"}`}
+                        >
+                          <button
+                            aria-label={`Revoke access for ${client.name ?? "AI app"}`}
+                            onClick={() => {
+                              setProblem(undefined);
+                              setProblemStatus(undefined);
+                              setChange({ client, action: "revoke" });
+                            }}
+                          >
+                            Revoke access
+                          </button>
+                          <button
+                            aria-label={`Remove ${client.name ?? "AI app"}`}
+                            onClick={() => {
+                              setProblem(undefined);
+                              setProblemStatus(undefined);
+                              setChange({ client, action: "remove" });
+                            }}
+                          >
+                            Remove connection
+                          </button>
+                        </ActionsMenu>
+                      )}
+                    </>
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </Collection>
+      )}
       {selected && (
         <ConnectionEditor
           key={selected.client.clientId}

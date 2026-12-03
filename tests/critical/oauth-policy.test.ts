@@ -11,35 +11,35 @@ import {
 } from "../../src/integrations/automation/oauth/pending";
 
 describe("C14 OAuth registration and consent boundaries", () => {
-  it("accepts exact HTTPS redirects and only local installations may use loopback HTTP", () => {
-    expect(
-      validOAuthRedirect(
-        "https://chatgpt.com/connector_platform_oauth_redirect",
-        "https://club.example.org",
-      ),
-    ).toBe(true);
-    expect(
-      validOAuthRedirect(
-        "http://127.0.0.1:49120/callback",
-        "http://127.0.0.1:3000",
-      ),
-    ).toBe(true);
+  it("accepts exact HTTPS redirects, and plain HTTP only on the person's own computer", () => {
     for (const uri of [
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+      // Desktop and command-line apps listen here (RFC 8252 section 7.3).
       "http://127.0.0.1:49120/callback",
+      "http://localhost:49120/callback",
+      "http://[::1]:49120/callback",
+      "http://127.0.0.1/callback",
+    ])
+      expect(validOAuthRedirect(uri), uri).toBe(true);
+    for (const uri of [
       "http://example.org/callback",
       "javascript:alert(1)",
       "https://user:secret@example.org/callback",
       "https://example.org/callback#fragment",
       "https://example.org/callback?next=elsewhere",
       "https://example.org\\@bad.example/callback",
-    ])
-      expect(validOAuthRedirect(uri, "https://club.example.org")).toBe(false);
-    for (const uri of [
+      // Addresses a URL parser reads as this computer but that do not say so.
       "http://127.1/callback",
       "http://2130706433/callback",
       "http://192.168.1.1/callback",
+      "http://localhost.example.org/callback",
+      "http://127.0.0.1.example.org/callback",
+      "http://user@127.0.0.1/callback",
+      "http://127.0.0.1:49120/callback?next=elsewhere",
+      "https://127.0.0.1/callback",
+      "https://localhost/callback",
     ])
-      expect(validOAuthRedirect(uri, "http://127.0.0.1:3000")).toBe(false);
+      expect(validOAuthRedirect(uri), uri).toBe(false);
   });
   it("accepts explicit publication scopes but rejects browser authority, unknown actions, client metadata fetch and machine grants", () => {
     const valid = {

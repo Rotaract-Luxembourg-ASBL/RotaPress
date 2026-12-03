@@ -98,7 +98,7 @@ export async function automationDocsJourney(
 
   await owner.goto("/admin/integrations/mcp?tab=guide");
   await expect(
-    owner.getByRole("heading", { name: "MCP setup guide", exact: true }),
+    owner.getByRole("heading", { name: "Technical details", exact: true }),
   ).toBeVisible();
   await expect(
     owner.getByText(

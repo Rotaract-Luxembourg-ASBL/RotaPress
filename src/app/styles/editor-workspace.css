@@ -241,10 +241,6 @@
   margin-right: 6px;
 }
 
-.editor-canvas {
-  box-shadow: 0 8px 30px #14213d0d;
-}
-
 .cms-form-editor-block {
   display: flow-root;
 }
@@ -328,9 +324,6 @@
   }
   .editor-inspector {
     flex-basis: 300px;
-  }
-  .editor-canvas-scroll {
-    padding-inline: 18px;
   }
 }
 

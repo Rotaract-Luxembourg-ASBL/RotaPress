@@ -81,7 +81,13 @@ export function automationContentPublicationChecks(
         actor: people.owner,
         keyId: "publication-domain-fixture",
         organizationId: people.scope.organizationId,
-        scopes: ["forms:publish", "events:publish", "directory:publish"],
+        // events:manage is the second grant events_unpublish needs.
+        scopes: [
+          "forms:publish",
+          "events:publish",
+          "events:manage",
+          "directory:publish",
+        ],
         sourceOrigins: [],
       };
       // Real domain services/actors; only unused transport dependencies are omitted.

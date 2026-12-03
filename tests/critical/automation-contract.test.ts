@@ -242,6 +242,98 @@ describe("C14 documented contracts and failure privacy", () => {
       }
     }
   });
+  it("offers each gap-closing operation over REST and MCP only with every grant it needs", async () => {
+    const offline = { readOnlyHint: false, destructiveHint: true };
+    const cases = [
+      {
+        name: "website_unpublish",
+        route: ["/api/v1/website/content/{id}/unpublish", "post"],
+        scopes: ["website:manage", "website:publish"],
+        annotations: offline,
+        required: ["id", "locale", "expectedRevisionId", "confirmed"],
+      },
+      {
+        name: "events_unpublish",
+        route: ["/api/v1/events/{id}/unpublish", "post"],
+        scopes: ["events:manage", "events:publish"],
+        annotations: offline,
+        required: ["id", "expectedVersion", "confirmed", "requestId"],
+      },
+      {
+        name: "events_team",
+        route: ["/api/v1/events/{id}/team", "get"],
+        scopes: ["events:read", "members:read"],
+        annotations: { readOnlyHint: true, destructiveHint: false },
+        required: ["id"],
+      },
+      {
+        name: "forms_duplicate",
+        route: ["/api/v1/forms/{id}/copies", "post"],
+        scopes: ["forms:read", "forms:write"],
+        annotations: { readOnlyHint: false, destructiveHint: false },
+        required: ["id", "expectedRevision", "requestId"],
+      },
+    ] as const;
+    const spec = openApiDocument();
+    for (const item of cases) {
+      const entry = operations.find((op) => op.name === item.name);
+      if (!entry) throw new Error(`Missing ${item.name} contract.`);
+      expect([...operationScopes(entry)].sort()).toEqual([...item.scopes]);
+      expect(spec.paths[item.route[0]][item.route[1]]).toMatchObject({
+        operationId: item.name,
+      });
+      expect(
+        entry.input.safeParse({ ...entry.example, unrelated: true }).success,
+      ).toBe(false);
+      for (const scopes of [[item.scopes[0]], [item.scopes[1]], item.scopes]) {
+        const server = createMcpServer({
+          principal: { scopes },
+        } as unknown as AutomationContext);
+        const client = new Client({
+          name: "gap-contract-fixture",
+          version: "1",
+        });
+        const [clientTransport, serverTransport] =
+          InMemoryTransport.createLinkedPair();
+        try {
+          await server.connect(serverTransport);
+          await client.connect(clientTransport);
+          const tool = (await client.listTools()).tools.find(
+            (candidate) => candidate.name === item.name,
+          );
+          expect(Boolean(tool), `${item.name}: ${scopes.join(" ")}`).toBe(
+            scopes.length === 2,
+          );
+          if (!tool) continue;
+          expect(tool.annotations).toMatchObject(item.annotations);
+          expect(tool.inputSchema.required).toEqual(
+            expect.arrayContaining([...item.required]),
+          );
+        } finally {
+          await client.close();
+          await server.close();
+        }
+      }
+    }
+    // Reading a team returns other people's names: the tool says so.
+    const server = createMcpServer({
+      principal: { scopes: ["events:read", "members:read"] },
+    } as unknown as AutomationContext);
+    const client = new Client({ name: "gap-notice-fixture", version: "1" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const team = (await client.listTools()).tools.find(
+        (candidate) => candidate.name === "events_team",
+      );
+      expect(team?.description).toContain("written by other people");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
   it("returns a generic MCP resource error rather than internal provider/database text", async () => {
     // Inject only the dependency used by this handler. No identity or database is forged.
     const context = {

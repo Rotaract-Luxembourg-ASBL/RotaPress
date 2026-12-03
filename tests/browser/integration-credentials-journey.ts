@@ -14,7 +14,7 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("heading", { name: "Other apps (API)", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect an AI app" }),
+    owner.getByRole("heading", { name: "Connect an app" }),
   ).toHaveCount(0);
   const scopes = owner.getByRole("group", {
     name: "Allowed actions",
@@ -169,9 +169,18 @@ export async function integrationCredentialsJourney(owner: Page) {
     owner.getByRole("button", { name: "Turn off AI assistants", exact: true }),
   ).toBeVisible();
   await expect(
-    owner.getByRole("heading", { name: "Connect an AI app", exact: true }),
+    owner.getByRole("heading", { name: "Connect an app", exact: true }),
   ).toBeVisible();
-  await owner.getByRole("radio", { name: /^Access key/ }).check();
+  // Keys are made under Developer; the list beside connected apps leads there.
+  await expect(
+    owner.getByText("No access keys yet.", { exact: true }),
+  ).toBeVisible();
+  await owner
+    .getByRole("button", { name: "New access key", exact: true })
+    .click();
+  await expect(
+    owner.getByRole("tab", { name: "Access key", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await owner
     .getByLabel("Name for this key", { exact: true })
     .fill("Synthetic MCP assistant");
@@ -223,10 +232,11 @@ export async function integrationCredentialsJourney(owner: Page) {
   await expect(
     owner.getByRole("region", { name: "Test response" }).getByRole("status"),
   ).toHaveText("Request succeeded · HTTP 200");
-  await owner.getByRole("tab", { name: "Connections", exact: true }).click();
+  await owner.getByRole("tab", { name: "Access key", exact: true }).click();
   await owner
     .getByRole("button", { name: "I saved the key", exact: true })
     .click();
+  await owner.getByRole("tab", { name: "Connections", exact: true }).click();
   const savedMcp = owner
     .getByRole("region", { name: "Access key results", exact: true })
     .locator(".admin-collection-rows > li")

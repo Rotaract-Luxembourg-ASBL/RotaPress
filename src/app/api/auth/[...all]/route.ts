@@ -83,6 +83,11 @@ async function dispatch(request: Request) {
         await import("@/integrations/automation/oauth/http");
       return oauthProtocolRequest(request);
     }
+    if (path === "/oauth2/register" && request.method === "POST") {
+      const { oauthRegistration } =
+        await import("@/integrations/automation/oauth/app_requests");
+      return oauthRegistration(request);
+    }
     if (
       path === "/.well-known/oauth-authorization-server" &&
       request.method === "GET"

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { count, eq, like } from "drizzle-orm";
+import { count, eq, like, or } from "drizzle-orm";
 import {
   afterAll,
   beforeAll,
@@ -316,38 +316,54 @@ describe("C02 email codes on shared hosting", () => {
 });
 
 describe("C14 OAuth clients and automation credentials on shared hosting", () => {
-  it("each registered client has its own bucket for authorize, token and revoke", async () => {
-    for (const [path, max] of [
-      ["/oauth2/authorize", 30],
-      ["/oauth2/token", 20],
-      ["/oauth2/revoke", 30],
+  it("naming a registered client counts nothing against it and never waits for its lock", async () => {
+    const { withOAuthGrantLock } =
+      await import("../../src/integrations/automation/oauth/grant_lock");
+    const { db } = await import("../../src/infrastructure/database/client");
+    for (const path of [
+      "/oauth2/authorize",
+      "/oauth2/token",
+      "/oauth2/revoke",
     ] as const) {
-      const flooded = await registeredClient();
-      for (let index = 0; index < max; index += 1)
-        expect((await oauth(path, flooded)).status).not.toBe(429);
-      const refused = await oauth(path, flooded);
-      expect(refused.status).toBe(429);
-      expect(await refused.json()).toMatchObject({
-        error: "temporarily_unavailable",
+      const named = await registeredClient();
+      // Well past what the client itself may send in a minute.
+      for (let index = 0; index < 45; index += 1)
+        expect([409, 429]).not.toContain((await oauth(path, named)).status);
+      // The same while the client's grants are being changed.
+      await withOAuthGrantLock(db, named, async () => {
+        expect([409, 429]).not.toContain((await oauth(path, named)).status);
       });
-      const other = await registeredClient();
-      expect((await oauth(path, other)).status).not.toBe(429);
     }
+    // Neither the client's allowance nor a bucket every AI app shares was used.
+    const [{ rows } = { rows: 0 }] = await migrator
+      .select({ rows: count() })
+      .from(rateLimit)
+      .where(
+        or(
+          like(rateLimit.key, "app:oauth-%"),
+          like(rateLimit.key, "%/oauth2/%"),
+        ),
+      );
+    expect(rows).toBe(0);
   });
 
-  it("invented client ids share one small bucket and cannot fill the cap registered clients use", async () => {
+  it("invented client ids share one small bucket that registered clients never use", async () => {
     for (let index = 0; index < 30; index += 1) {
       const response = await oauth("/oauth2/token", `random-${unique()}`);
       expect(response.status).not.toBe(429);
     }
     const invented = await oauth("/oauth2/token", `random-${unique()}`);
     expect(invented.status).toBe(429);
+    expect(
+      await bucket(appKey("oauth-unknown-client", "installation")),
+    ).toBeGreaterThanOrEqual(30);
     const client = await registeredClient();
     expect((await oauth("/oauth2/token", client)).status).not.toBe(429);
-    // Only 30 invented ids and the registered client reached Better Auth.
-    expect(await bucket(libraryKey("/oauth2/token"))).toBe(31);
-    await fill(libraryKey("/oauth2/token"), 200);
-    expect((await oauth("/oauth2/token", client)).status).toBe(429);
+    // Better Auth keeps no installation-wide bucket for these paths: it would
+    // count callers before they are authenticated, so anyone could fill it.
+    expect(await bucket(libraryKey("/oauth2/token"))).toBe(0);
+    await fill(libraryKey("/oauth2/token"), 1000);
+    expect((await oauth("/oauth2/token", client)).status).not.toBe(429);
   });
 
   it("refused automation credentials keep their 401 however many arrive", async () => {

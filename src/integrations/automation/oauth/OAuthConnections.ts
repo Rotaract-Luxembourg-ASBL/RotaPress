@@ -1,7 +1,9 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { jsonDocument, jsonText } from "@engine";
 import { z } from "zod";
 import { oauthClient, oauthConsent } from "@schema/oauth";
+import { APIError } from "better-auth/api";
 import { auth } from "@/core/auth/server";
 import type {
   AuthorizationService,
@@ -23,6 +25,7 @@ import {
   oauthScopeList,
   oauthPermissionsInput,
   oauthReviewInput,
+  unnamedActionsParameter,
   validOAuthRedirect,
 } from "./policy";
 import { replaceOAuthPermissions } from "./permission_store";
@@ -30,6 +33,10 @@ import { recentConnectionActivity } from "./activity";
 import { listOAuthConnections } from "./connection_list";
 import { withOAuthGrantLock } from "./grant_lock";
 import { oauthAuthorizationCodeIds } from "./authorization_codes";
+import { restartExpiredOAuthRequest } from "./handoff";
+import type { AppConnections } from "./app_connections";
+import { appForCallback } from "./known_apps";
+import { starterScopes } from "../permission_context";
 
 export class OAuthConnections {
   constructor(
@@ -37,6 +44,7 @@ export class OAuthConnections {
     private readonly authorization: AuthorizationService,
     private readonly limiter: RequestLimiter,
     private readonly availability: AutomationAvailability,
+    private readonly apps: AppConnections,
   ) {}
 
   async create(actor: TrustedActor, headers: Headers, input: unknown) {
@@ -46,14 +54,10 @@ export class OAuthConnections {
     );
     this.authorization.requireRecent(actor);
     const parsed = oauthClientInput.parse(input);
-    if (
-      parsed.redirectUris.some(
-        (uri) => !validOAuthRedirect(uri, config.APP_URL),
-      )
-    )
+    if (parsed.redirectUris.some((uri) => !validOAuthRedirect(uri)))
       throw new DomainError(
         "OAUTH_REDIRECT_INVALID",
-        "Use exact HTTPS callback URLs without query strings, credentials or fragments. Local installations also allow exact loopback HTTP callbacks.",
+        "Use exact HTTPS callback URLs without query strings, credentials or fragments. An app on your own computer may use http://127.0.0.1 or http://localhost; its port can differ each time.",
         422,
       );
     await this.checkScopes(actor, parsed.scopes);
@@ -71,6 +75,8 @@ export class OAuthConnections {
         and(
           eq(oauthClient.userId, actor.userId),
           eq(oauthClient.disabled, false),
+          // A request nobody approved yet is not a connection (app_connections.ts).
+          sql`${jsonText(jsonDocument(oauthClient.metadata), "pending")} is null`,
         ),
       );
     if (active.count >= 20)
@@ -126,7 +132,7 @@ export class OAuthConnections {
     expectedRevision: string,
   ) {
     this.authorization.requireRecent(actor);
-    return withOAuthGrantLock(this.db, async (tx) => {
+    return withOAuthGrantLock(this.db, clientId, async (tx) => {
       const client = await this.ownedClient(actor, clientId);
       this.requireRevision(
         client.metadata.permissionsRevision,
@@ -160,7 +166,7 @@ export class OAuthConnections {
     expectedRevision: string,
   ) {
     this.authorization.requireRecent(actor);
-    return withOAuthGrantLock(this.db, async (tx) => {
+    return withOAuthGrantLock(this.db, clientId, async (tx) => {
       const client = await this.ownedClient(actor, clientId);
       this.requireRevision(
         client.metadata.permissionsRevision,
@@ -202,7 +208,7 @@ export class OAuthConnections {
     await this.authorization.require(actor, "integrations.manage");
     this.authorization.requireRecent(actor);
     const parsed = oauthPermissionsInput.parse(input);
-    return withOAuthGrantLock(this.db, async (tx) => {
+    return withOAuthGrantLock(this.db, parsed.clientId, async (tx) => {
       const client = await this.ownedClient(actor, parsed.clientId);
       if (
         (client.metadata.permissionsRevision ?? "initial") !==
@@ -251,11 +257,9 @@ export class OAuthConnections {
   async details(actor: TrustedActor, headers: Headers, signedQuery: string) {
     await this.authorization.require(actor, "integrations.manage");
     await this.availability.requireEnabled("mcp");
-    const verified = await auth.api.readAutomationOAuthRequest({
-      headers,
-      body: { oauth_query: signedQuery },
-    });
-    const query = new URLSearchParams(verified.query);
+    const query = new URLSearchParams(
+      await this.signedRequest(headers, signedQuery),
+    );
     const client = await this.ownedClient(actor, query.get("client_id") ?? "");
     const scopes = oauthScopeList(query.get("scope") ?? "");
     if (
@@ -285,9 +289,32 @@ export class OAuthConnections {
         throw error;
       recentlyAuthenticated = false;
     }
+    // Named by where this request's answer goes, never by an earlier one.
+    const known = client.metadata.app
+      ? appForCallback(query.get("redirect_uri") ?? "")
+      : null;
+    const kept = scopes.filter((scope) => approvedScopes.includes(scope));
+    const starter = starterScopes(scopes);
     return {
       clientId: client.record.clientId,
-      name: client.record.name ?? "AI client",
+      name:
+        known && !known.local
+          ? known.label
+          : (client.record.name ?? "AI client"),
+      // An app that connected by itself, with no client ID made for it here.
+      app: client.metadata.app
+        ? { local: known?.local ?? false, firstTime: !approvedScopes.length }
+        : null,
+      // What is ticked to begin with: for such an app the earlier choice, or
+      // reading only; for a hand-made connection the actions the app named,
+      // or reading only when it named none (http.ts).
+      suggestedScopes: client.metadata.app
+        ? kept.some((scope) => scope !== "offline_access")
+          ? kept
+          : starter
+        : query.has(unnamedActionsParameter)
+          ? starter
+          : scopes,
       scopes,
       allowedScopes: (client.record.scopes ?? []).filter(
         (scope) =>
@@ -322,13 +349,11 @@ export class OAuthConnections {
         409,
       );
     await this.checkScopes(actor, details.allowedScopes);
-    const verified = await auth.api.readAutomationOAuthRequest({
-      headers,
-      body: { oauth_query: parsed.oauth_query },
-    });
     // Provider handoffs can repeat internal continuation parameters. Carry only
     // protocol bindings into a new authorization, never its signed handoff state.
-    const original = new URLSearchParams(verified.query);
+    const original = new URLSearchParams(
+      await this.signedRequest(headers, parsed.oauth_query),
+    );
     const query = new URLSearchParams();
     for (const key of [
       "response_type",
@@ -356,8 +381,17 @@ export class OAuthConnections {
   async consent(actor: TrustedActor, headers: Headers, input: unknown) {
     const parsed = oauthConsentInput.parse(input);
     await this.limiter.consume("oauth-consent", actor.userId, 20);
-    return withOAuthGrantLock(this.db, async (tx) => {
+    // The lock is this client's; the id is confirmed against the signed request.
+    const requested =
+      new URLSearchParams(parsed.oauth_query).get("client_id") ?? "";
+    return withOAuthGrantLock(this.db, requested, async (tx) => {
       const details = await this.details(actor, headers, parsed.oauth_query);
+      if (details.clientId !== requested)
+        throw new DomainError(
+          "OAUTH_REQUEST_INVALID",
+          "Start this connection again from your AI client.",
+          400,
+        );
       if (parsed.expectedRevision !== details.permissionsRevision)
         throw new DomainError(
           "OAUTH_PERMISSIONS_CHANGED",
@@ -394,7 +428,8 @@ export class OAuthConnections {
         ),
         body: {
           accept: parsed.accept,
-          scope: parsed.scopes.join(" "),
+          // Cancelling needs no selection, and must work with none ticked.
+          scope: parsed.accept ? parsed.scopes.join(" ") : undefined,
           oauth_query: parsed.oauth_query,
         },
       });
@@ -426,6 +461,12 @@ export class OAuthConnections {
         details.clientId,
         tx,
       );
+      // An app that connected by itself becomes a listed connection with its
+      // first approval, and leaves nothing behind when it is turned down.
+      if (details.app) {
+        if (parsed.accept) await this.apps.approved(details.clientId);
+        else await this.apps.discardPending(tx, details.clientId);
+      }
       return { url: redirect.url };
     });
   }
@@ -454,6 +495,31 @@ export class OAuthConnections {
         401,
       );
     return client.metadata;
+  }
+
+  /** The provider's own check of its signed, expiring request. */
+  private async signedRequest(headers: Headers, signedQuery: string) {
+    try {
+      const verified = await auth.api.readAutomationOAuthRequest({
+        headers,
+        body: { oauth_query: signedQuery },
+      });
+      if (verified.query) return verified.query;
+    } catch (error) {
+      if (!(error instanceof APIError) || error.statusCode >= 500) throw error;
+    }
+    // Reloading restarts a request that only ran out of time (handoff.ts).
+    throw restartExpiredOAuthRequest(signedQuery)
+      ? new DomainError(
+          "OAUTH_REQUEST_EXPIRED",
+          "This page was open too long. Reload it to continue; your AI app is still waiting.",
+          409,
+        )
+      : new DomainError(
+          "OAUTH_REQUEST_INVALID",
+          "Start this connection again from your AI client.",
+          400,
+        );
   }
 
   private async currentConsent(

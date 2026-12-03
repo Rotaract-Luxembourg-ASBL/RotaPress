@@ -8,8 +8,10 @@ export function GET() {
       resource: automationResource,
       resource_name: "RotaPress AI & API",
       authorization_servers: [automationIssuer],
-      // Actions vary by registered client. The authorization server documents
-      // supported scopes and defaults omitted scope to that client's selection.
+      // No scope list on purpose: what a connection may do is decided by the
+      // person who owns it, so an app that sends no scope gets that selection.
+      // The authorization server lists every action; a request for more than
+      // the connection allows is narrowed to it.
       bearer_methods_supported: ["header"],
     },
     {

@@ -23,6 +23,7 @@ export class ReferenceHttpTransport implements ReferenceTransport {
   constructor(
     private readonly resolve = (host: string) =>
       lookup(host, { all: true, family: 4 }),
+    private readonly accept = "text/html,text/plain,image/png,image/jpeg,image/webp",
   ) {}
   async read(raw: string, maxBytes: number) {
     const url = new URL(referenceUrlSchema.parse(raw));
@@ -60,7 +61,7 @@ export class ReferenceHttpTransport implements ReferenceTransport {
           lookup: (_host, _options, callback) =>
             callback(null, addresses[0].address, 4),
           headers: {
-            accept: "text/html,text/plain,image/png,image/jpeg,image/webp",
+            accept: this.accept,
             "accept-encoding": "identity",
             "user-agent": "RotaPress-Content/1",
           },

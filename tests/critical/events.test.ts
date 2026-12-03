@@ -48,6 +48,7 @@ import { emailScopeChecks } from "./email-scope-cases";
 import { automationContentPublicationChecks } from "./automation-content-publication-cases";
 import { operationalCollectionChecks } from "./operational-collection-cases";
 import { automationRuntimeChecks } from "./automation-runtime-cases";
+import { automationGapChecks } from "./automation-gap-cases";
 
 let databases: TestDatabases;
 let migrator: Database;
@@ -63,6 +64,7 @@ automationContentPublicationChecks(() => ({
   actor,
   club,
 }));
+automationGapChecks(() => ({ db, authorization, events, actor, club }));
 emailChecks(() => ({ db, authorization, events, actor, club }));
 emailScopeChecks(() => ({ db, authorization, events, actor, club }));
 calendarChecks(() => ({ db, authorization, events, actor, club }));
