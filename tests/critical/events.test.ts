@@ -417,12 +417,40 @@ describe("C06 event drafting and current event scope", () => {
       });
     expect((await events.detail(manager, event.id)).version).toBe(event.version);
     event = await events.changeEditor(manager, grant(` ${unnamed.email.toUpperCase()} `));
-    expect((await events.team(manager, event.id)).members).toContainEqual(
-      expect.objectContaining({ userId: unnamed.userId, role: "editor" }),
+    // A member without a name is never shown by email to a plain manager.
+    const seen = await events.team(manager, event.id);
+    expect(seen.members).toContainEqual(
+      expect.objectContaining({
+        userId: unnamed.userId,
+        name: "Member without a name",
+        role: "editor",
+      }),
+    );
+    expect(JSON.stringify(seen)).not.toContain("@");
+    expect((await events.team(owner, event.id)).members).toContainEqual(
+      expect.objectContaining({ userId: unnamed.userId, name: unnamed.email }),
     );
     expect((await events.detail(unnamed, event.id)).capabilities).toEqual([
       "events.edit",
     ]);
+    // Nor as the event's responsible manager, in its details or the event list.
+    event = await events.changeEditor(manager, grant(named.email));
+    event = await events.reassignManager(owner, {
+      id: event.id,
+      expectedVersion: event.version,
+      managerUserId: unnamed.userId,
+      confirmed: true,
+    });
+    const nameless = { userId: unnamed.userId, name: "Member without a name" };
+    expect((await events.detail(named, event.id)).manager).toEqual(nameless);
+    expect(
+      (await events.query(named, { status: "all", pageSize: 100 })).events.map(
+        (item) => item.manager,
+      ),
+    ).toEqual([nameless]);
+    expect((await events.detail(owner, event.id)).manager?.name).toBe(
+      unnamed.email,
+    );
   });
 
   it("limits a manager to their own event and revokes access with current membership or session policy", async () => {

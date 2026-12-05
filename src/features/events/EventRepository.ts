@@ -32,8 +32,18 @@ import { collectionPage, searchPattern } from "@/core/collections";
 import type { EventCollectionQuery } from "./event_collection";
 
 // This repository serves authorized event staff; public event fields omit people.
-const staffDisplayName = sql<string>`coalesce(nullif(${user.name}, ''), ${user.email})`;
-const projection = {
+export const unnamedMember = "Member without a name";
+/**
+ * A person's name for event staff. Only people who manage members (the
+ * directory) see an email address in place of a missing name.
+ */
+function staffName(directory: boolean) {
+  const name = sql`nullif(trim(${user.name}), '')`;
+  return directory
+    ? sql<string>`coalesce(${name}, ${user.email})`
+    : sql<string>`coalesce(${name}, ${unnamedMember})`;
+}
+const projection = (directory: boolean) => ({
   id: clubEvent.id,
   slug: clubEvent.slug,
   featured: clubEvent.featured,
@@ -49,8 +59,8 @@ const projection = {
   archivedAt: clubEvent.archivedAt,
   cancelledAt: clubEvent.cancelledAt,
   updatedAt: clubEvent.updatedAt,
-  manager: { userId: user.id, name: staffDisplayName },
-};
+  manager: { userId: user.id, name: staffName(directory) },
+});
 function dto(
   row: Omit<
     EventSummary,
@@ -81,7 +91,8 @@ export class EventRepository {
   async query(
     organizationId: string,
     input: EventCollectionQuery,
-    managerUserId?: string,
+    managerUserId: string | undefined,
+    directory: boolean,
   ) {
     return this.db.transaction(
       async (tx) => {
@@ -151,7 +162,7 @@ export class EventRepository {
           .where(scope);
         const page = collectionPage(matched.total, input.page, input.pageSize);
         const rows = await tx
-          .select(projection)
+          .select(projection(directory))
           .from(clubEvent)
           .leftJoin(
             eventManager,
@@ -214,10 +225,11 @@ export class EventRepository {
   async detail(
     id: string,
     organizationId: string,
+    directory: boolean,
     executor: DatabaseExecutor = this.db,
   ) {
     const [row] = await executor
-      .select(projection)
+      .select(projection(directory))
       .from(clubEvent)
       .leftJoin(
         eventManager,
@@ -234,9 +246,10 @@ export class EventRepository {
     return row ? dto(row) : null;
   }
 
+  /** Every approved member, for people who manage members. */
   async managers(organizationId: string) {
     return this.db
-      .select({ userId: user.id, name: staffDisplayName })
+      .select({ userId: user.id, name: staffName(true) })
       .from(membership)
       .innerJoin(user, eq(user.id, membership.userId))
       .where(
@@ -390,11 +403,12 @@ export class EventRepository {
     return row?.role;
   }
 
-  async team(id: string, organizationId: string) {
+  async team(id: string, organizationId: string, directory: boolean) {
+    const name = staffName(directory);
     return this.db
       .select({
         userId: user.id,
-        name: staffDisplayName,
+        name,
         role: eventManager.role,
         status: membership.status,
       })
@@ -413,7 +427,7 @@ export class EventRepository {
           eq(eventManager.organizationId, organizationId),
         ),
       )
-      .orderBy(staffDisplayName);
+      .orderBy(name);
   }
 
   async changeEditor(

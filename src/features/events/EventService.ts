@@ -72,6 +72,7 @@ export class EventService {
       scope.organizationId,
       eventCollectionSchema.parse(input),
       manager ? undefined : actor.userId,
+      scope.capabilities.includes("members.manage"),
     );
     return {
       ...result,
@@ -138,6 +139,7 @@ export class EventService {
     const event = await this.repository.detail(
       id,
       scope.organizationId,
+      scope.capabilities.includes("members.manage"),
       executor,
     );
     const role = await this.repository.role(
@@ -175,7 +177,7 @@ export class EventService {
       !event.archived && event.capabilities.includes("events.team.manage");
     const directory = capabilities.includes("members.manage");
     return {
-      members: await this.repository.team(id, organizationId),
+      members: await this.repository.team(id, organizationId, directory),
       candidates: !canAdd
         ? []
         : directory

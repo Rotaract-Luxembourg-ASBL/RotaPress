@@ -34,8 +34,9 @@ works only within that event; membership alone grants no editing permission.
 Sensitive team and lifecycle changes require current authorization and review.
 
 An event manager without member administration sees approved members by name
-only. To add someone else, they type that person's exact email address; any
-address that is not an approved member gets the same answer.
+only; someone without a name shows as "Member without a name". To add someone
+else, they type that person's exact email address; any address that is not an
+approved member gets the same answer.
 
 Use **Event features** to enable or suspend a tool later. Disabling a dependency
 requires review of affected features. Records remain retained; re-enabling the
