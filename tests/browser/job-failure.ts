@@ -21,6 +21,9 @@ function reportedJob(line: string): string | undefined {
   }
 }
 
+/** Snake-case job names and error codes; environment values are removed before. */
+const identifier = /^(?:[a-z]+(?:_[a-z0-9]+)+|[A-Z]+(?:_[A-Z0-9]+)+)$/;
+
 /** Removes environment values, credentials, addresses, tokens and query parameters. */
 export function redactJobLine(
   line: string,
@@ -36,7 +39,10 @@ export function redactJobLine(
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"']+/gi, "[address]")
     .replace(/[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi, "[email]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "[address]")
-    .replace(/[A-Za-z0-9+/_=-]{24,}/g, "[redacted]");
+    .replace(/[A-Za-z0-9+/_=-]{24,}/g, (token) =>
+      // Job names and error codes such as luma_reconciliations_processed stay.
+      identifier.test(token) ? token : "[redacted]",
+    );
   return safe.length > 240 ? `${safe.slice(0, 240)}…` : safe;
 }
 
@@ -53,14 +59,20 @@ export function jobFailureMessage(
     stdout?: unknown;
     stderr?: unknown;
   };
+  const code =
+    typeof failed.code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(failed.code)
+      ? failed.code
+      : undefined;
   const status =
     typeof failed.code === "number"
       ? `exit code ${failed.code}`
-      : failed.killed === true
-        ? `stopped after ${timeoutSeconds} s`
-        : typeof failed.code === "string" && /^[A-Z_]{1,32}$/.test(failed.code)
-          ? `not started (${failed.code})`
-          : `signal ${typeof failed.signal === "string" ? failed.signal : "unknown"}`;
+      : code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+        ? `stopped: output over the buffer limit (${code})`
+        : code
+          ? `not started (${code})`
+          : failed.killed === true
+            ? `stopped after ${timeoutSeconds} s`
+            : `signal ${typeof failed.signal === "string" ? failed.signal : "unknown"}`;
   const finished =
     lines(failed.stdout).map(reportedJob).filter(Boolean).at(-1) ?? "none";
   const last = lines(failed.stderr).at(-1) ?? lines(failed.stdout).at(-1);

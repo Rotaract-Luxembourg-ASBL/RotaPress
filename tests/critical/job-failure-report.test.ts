@@ -62,4 +62,28 @@ describe("C09 local job failures in browser journeys", () => {
     );
     for (const secret of secrets) expect(unexpected).not.toContain(secret);
   });
+
+  it("keeps job names and error codes and names an output overflow", () => {
+    const failed = jobFailureMessage(
+      {
+        code: 1,
+        stdout: '{"event":"luma_reconciliations_processed","processed":1}\n',
+        stderr: `{"event":"jobs_failed","code":"JOB_RUN_UNAVAILABLE","after":"luma_reconciliations_processed","reason":"ERR_CHILD_PROCESS_STDIO_MAXBUFFER"} ${environment.BETTER_AUTH_SECRET} ${"Zx9".repeat(10)}\n`,
+      },
+      environment,
+      30,
+    );
+    expect(failed).toContain("last job reported: luma_reconciliations_processed");
+    expect(failed).toContain('"after":"luma_reconciliations_processed"');
+    expect(failed).toContain('"reason":"ERR_CHILD_PROCESS_STDIO_MAXBUFFER"');
+    expect(failed).not.toContain("Zx9Zx9");
+    for (const secret of secrets) expect(failed).not.toContain(secret);
+    expect(
+      jobFailureMessage(
+        { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", killed: true, signal: "SIGTERM" },
+        environment,
+        30,
+      ),
+    ).toContain("stopped: output over the buffer limit (ERR_CHILD_PROCESS_STDIO_MAXBUFFER)");
+  });
 });

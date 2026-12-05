@@ -9,9 +9,33 @@ import { applyDatabaseMigrations } from "../../scripts/database_migrations.mjs";
  * neither the database nor TEMP, as on a hosted database. It is kept between runs
  * and migrated forward: DROP DATABASE forces an immediate checkpoint, which after the
  * rest of the critical suite took over a minute locally (every TRUNCATE leaves files
- * to sync). The test seeds its own synthetic rows each time.
+ * to sync). The test seeds its own synthetic rows each time. Only a database another
+ * branch migrated (history this checkout does not have) is dropped and recreated.
  */
 const database = "rotapress_reset_permissions";
+
+/** Whether the database's applied migrations are the first ones of this checkout. */
+async function historyMatches(target: string) {
+  const journal = JSON.parse(
+    await readFile("db/migrations/meta/_journal.json", "utf8"),
+  ) as { entries: { when: number }[] };
+  const client = new Client({ connectionString: target });
+  await client.connect();
+  try {
+    const ledger = await client.query<{ present: boolean }>(
+      "SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present",
+    );
+    if (!ledger.rows[0]?.present) return true;
+    const applied = await client.query<{ created_at: string }>(
+      "SELECT created_at::text AS created_at FROM drizzle.__drizzle_migrations ORDER BY created_at",
+    );
+    return applied.rows.every(
+      (row, index) => row.created_at === String(journal.entries[index]?.when),
+    );
+  } finally {
+    await client.end();
+  }
+}
 
 /** Match hosted ownership without changing either existing project database. */
 export async function withRestrictedResetDatabase(
@@ -39,10 +63,15 @@ export async function withRestrictedResetDatabase(
       [database],
     );
     // The database name is a constant: no caller-supplied SQL is interpolated.
-    if (existing.rowCount === 0)
-      await bootstrap.query(`CREATE DATABASE ${database} OWNER rotapress_bootstrap`);
-    else if (existing.rows[0]?.owner !== "rotapress_bootstrap")
+    let create = existing.rowCount === 0;
+    if (!create && existing.rows[0]?.owner !== "rotapress_bootstrap")
       throw new Error("The reset regression database has an unexpected owner.");
+    if (!create && !(await historyMatches(target.toString()))) {
+      await bootstrap.query(`DROP DATABASE ${database}`);
+      create = true;
+    }
+    if (create)
+      await bootstrap.query(`CREATE DATABASE ${database} OWNER rotapress_bootstrap`);
     await bootstrap.query(`REVOKE ALL ON DATABASE ${database} FROM PUBLIC`);
     await bootstrap.query(
       `GRANT CONNECT, CREATE ON DATABASE ${database} TO rotapress_migrator`,
