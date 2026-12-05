@@ -6,6 +6,7 @@ import type {
 } from "../../src/features/calendar/calendar_schemas";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { runLocalTestJobs } from "./local-jobs";
+import { expectLayoutsKeepPeriod, showMonthOf } from "./calendar-period";
 import { calendarEmailJourney } from "./email-scope-journey";
 
 /** Extends B02 with real owner/verified guest sessions and disposable club data. */
@@ -331,13 +332,16 @@ export async function calendarJourney(
   await expect(
     visitor.getByLabel("Member planning", { exact: true }),
   ).toHaveCount(0);
-  if (date.slice(0, 7) !== new Date().toISOString().slice(0, 7))
-    await visitor
-      .getByRole("button", { name: "Next period", exact: true })
-      .click();
-  await visitor.getByRole("button", { name: "Agenda", exact: true }).click();
+  // Switching layout keeps the month the visitor chose, then the activity's
+  // month is found from the period shown (the club's zone, not UTC).
+  const publicView = visitor.getByRole("region", {
+    name: "Community calendar",
+    exact: true,
+  });
+  await expectLayoutsKeepPeriod(publicView);
+  await showMonthOf(publicView, date);
   await expect(
-    visitor.getByRole("button", { name: new RegExp(title) }).first(),
+    publicView.getByRole("button", { name: new RegExp(title) }).first(),
   ).toBeVisible();
   for (const [name, width] of [
     ["desktop", 1440],
@@ -425,12 +429,13 @@ export async function calendarJourney(
   await expect(
     visitor.getByRole("heading", { name: "Community dates", exact: true }),
   ).toBeVisible();
-  if (date.slice(0, 7) !== new Date().toISOString().slice(0, 7))
-    await visitor
-      .getByRole("button", { name: "Next period", exact: true })
-      .click();
+  const blockView = visitor.getByRole("region", {
+    name: "Community calendar",
+    exact: true,
+  });
+  await showMonthOf(blockView, date);
   await expect(
-    visitor.getByRole("button", { name: new RegExp(title) }).first(),
+    blockView.getByRole("button", { name: new RegExp(title) }).first(),
   ).toBeVisible();
   await expect(
     visitor.getByText("Private member discussion", { exact: true }),
