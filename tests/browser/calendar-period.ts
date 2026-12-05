@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /*
  * Calendar period steps that hold on any date. The calendar starts at today in
@@ -43,6 +43,22 @@ export async function expectLayoutsKeepPeriod(calendar: Locator) {
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(period).toHaveText(chosen);
   }
+}
+
+/** The public page keeps the chosen month and layout while My subscriptions is open. */
+export async function expectTabsKeepPeriod(page: Page, calendar: Locator) {
+  const period = calendarPeriod(calendar);
+  const chosen = await period.innerText();
+  const layout = calendar.locator('.calendar-view-switch [aria-pressed="true"]');
+  const chosenLayout = await layout.innerText();
+  const tabs = page.getByRole("navigation", { name: "Calendar workspace", exact: true });
+  const subscriptions = tabs.getByRole("button", { name: "My subscriptions", exact: true });
+  await subscriptions.click();
+  await expect(subscriptions).toHaveAttribute("aria-current", "page");
+  await expect(calendar).toBeHidden();
+  await tabs.getByRole("button", { name: "Explore calendar", exact: true }).click();
+  await expect(period).toHaveText(chosen);
+  await expect(layout).toHaveText(chosenLayout);
 }
 
 /** Steps the calendar's period to the month of an ISO date. */

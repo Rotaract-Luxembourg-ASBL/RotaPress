@@ -6,7 +6,11 @@ import type {
 } from "../../src/features/calendar/calendar_schemas";
 import type { CmsDetail } from "../../src/features/cms/cms_schemas";
 import { runLocalTestJobs } from "./local-jobs";
-import { expectLayoutsKeepPeriod, showMonthOf } from "./calendar-period";
+import {
+  expectLayoutsKeepPeriod,
+  expectTabsKeepPeriod,
+  showMonthOf,
+} from "./calendar-period";
 import { calendarEmailJourney } from "./email-scope-journey";
 
 /** Extends B02 with real owner/verified guest sessions and disposable club data. */
@@ -332,13 +336,15 @@ export async function calendarJourney(
   await expect(
     visitor.getByLabel("Member planning", { exact: true }),
   ).toHaveCount(0);
-  // Switching layout keeps the month the visitor chose, then the activity's
-  // month is found from the period shown (the club's zone, not UTC).
+  // Switching layout or opening My subscriptions keeps the month the visitor
+  // chose, then the activity's month is found from the period shown (the club's
+  // zone, not UTC).
   const publicView = visitor.getByRole("region", {
     name: "Community calendar",
     exact: true,
   });
   await expectLayoutsKeepPeriod(publicView);
+  await expectTabsKeepPeriod(visitor, publicView);
   await showMonthOf(publicView, date);
   await expect(
     publicView.getByRole("button", { name: new RegExp(title) }).first(),
