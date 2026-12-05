@@ -32,6 +32,13 @@ never put credentials in this argument.
 - Do not add a separate jobs service. The supervisor executes existing bounded
   batches every 30 seconds after each completed batch. PostgreSQL leases and
   idempotency remain authoritative.
+- A batch (`scripts/jobs.ts`) logs only job names, counts and error codes. When
+  a job fails, or a database operation fails outside the job that started it,
+  the batch prints one `jobs_failed` line naming the last finished job and, when
+  known, the driver error code (never the query or its values) and exits 1; the
+  supervisor logs `jobs_batch_failed` and runs the next batch 30 seconds later.
+  A failure outside a job is deliberately not fatal: the batch's remaining jobs
+  still run, and leases and idempotency make the next batch's retry safe.
 
 The root supervisor provisions roles and applies Drizzle migrations before
 starting web/jobs as UID/GID 10001. Children receive only the restricted runtime

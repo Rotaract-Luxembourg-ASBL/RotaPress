@@ -4,7 +4,8 @@ Run local [setup](local-development.md) first. The development database is
 `rotapress`; critical and browser checks use the separate disposable
 `rotapress_test` database. Never point tests at a real club's installation.
 The PostgreSQL content reset regression also keeps a local `rotapress_reset_permissions`
-database owned by the bootstrap role, migrated forward on each run.
+database owned by the bootstrap role, migrated forward on each run. When another branch
+has migrated it, the next run drops and recreates it (that one run is slower).
 
 ## Commands
 
@@ -152,7 +153,9 @@ node scripts/pnpm.mjs mariadb:stop
 ```
 
 The build's `DATABASE_URL` is a placeholder; the smoke server passes the test
-database. The MariaDB critical run leaves out the PostgreSQL Docker hosting stack
+database. CI builds both engines with a placeholder password and fails when the
+build log shows a refused query ("Failed query", "Access denied" or "password
+authentication failed"): building must not query the database. The MariaDB critical run leaves out the PostgreSQL Docker hosting stack
 (C12) and the PostgreSQL content reset. CI runs the critical suite and B01/B02 on
 both engines.
 
