@@ -18,7 +18,11 @@ export function CalendarPageDesign({
   const [value, setValue] = useState(workspace.page.draft);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ text: string; failed: boolean }>();
+  // A save answers with the new version, so Publish never waits for the
+  // workspace reload; a reload that brings a later version still wins.
+  const [savedVersion, setSavedVersion] = useState(workspace.page.version);
+  const expectedVersion = Math.max(savedVersion, workspace.page.version);
   useEffect(() => onDirtyChange(dirty || busy), [dirty, busy, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
@@ -28,25 +32,31 @@ export function CalendarPageDesign({
   }, [dirty]);
   async function save(operation: "save" | "publish") {
     setBusy(true);
-    setMessage("");
+    setMessage(undefined);
     try {
-      await request("/api/admin/calendar/page", {
-        method: "POST",
-        body: JSON.stringify({
-          operation,
-          expectedVersion: workspace.page.version,
-          ...(operation === "save" ? { definition: value } : {}),
-        }),
-      });
+      const saved = await request<{ saved: true; version: number }>(
+        "/api/admin/calendar/page",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            operation,
+            expectedVersion,
+            ...(operation === "save" ? { definition: value } : {}),
+          }),
+        },
+      );
+      setSavedVersion(saved.version);
       setDirty(false);
       refresh();
-      setMessage(
-        operation === "save"
-          ? "Page draft saved. The public page is unchanged."
-          : "Calendar page published.",
-      );
+      setMessage({
+        text:
+          operation === "save"
+            ? "Page draft saved. The public page is unchanged."
+            : "Calendar page published.",
+        failed: false,
+      });
     } catch (e) {
-      setMessage(errorMessage(e));
+      setMessage({ text: errorMessage(e), failed: true });
     } finally {
       setBusy(false);
     }
@@ -66,7 +76,11 @@ export function CalendarPageDesign({
           </Link>{" "}
           and add a Calendar block.
         </p>
-        {message && <Notice kind="info">{message}</Notice>}
+        {message && (
+          <Notice kind={message.failed ? "error" : "success"}>
+            {message.text}
+          </Notice>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
