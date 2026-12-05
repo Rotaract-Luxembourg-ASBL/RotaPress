@@ -195,7 +195,17 @@ function createAuth(google: GoogleProviderConfiguration | null) {
 
 type Auth = ReturnType<typeof createAuth>;
 let shared: Auth | undefined;
-const sharedAuth = () => (shared ??= createAuth(null));
+function sharedAuth() {
+  if (shared) return shared;
+  const created = createAuth(null);
+  shared = created;
+  // A start that failed (the database was unavailable at first use) is not kept:
+  // the next request creates a new instance. Callers still receive the rejection.
+  created.$context.catch(() => {
+    if (shared === created) shared = undefined;
+  });
+  return created;
+}
 
 /**
  * Session/OTP operations share the same library, adapter, signing key and cookies.
