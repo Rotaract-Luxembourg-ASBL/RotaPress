@@ -109,7 +109,9 @@ The same policy applies platform-wide to sensitive credential, account and
 permission changes, for both email-code and Google sign-in. One sign-in allows
 these changes for **12 hours** by default. The owner can choose every 12 hours,
 once a day, once a week or never under **Settings → Sign-in options → Sign in again
-before sensitive changes**; the choice applies to every sensitive change. Never is
+before sensitive changes**; the choice applies to every sensitive change, including
+turning automatic updates off, domain and scheduled-task changes, backups, deleting
+a form or responses and downloading responses. Never is
 less safe if a device is lost or stolen. Changing the option needs a recent sign-in
 and is recorded in the audit log. Ordinary session refresh does not
 extend the window. Routine editing continues under the normal active-session policy.

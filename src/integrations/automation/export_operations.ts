@@ -25,7 +25,7 @@ export const exportOperations = [
       scope: "responses:export",
       effect: "export",
       description:
-        "Create the user's requested private CSV export of one form and exact status/date filter, maximum 5,000 responses and 10 MiB. Read bounded chunks with responses_export_read or download CSV from downloadUrl using this connection's Authorization header. The URL is never public and expires after ten minutes.",
+        "Create the user's requested private CSV export of one form and exact status/date filter, maximum 5,000 responses and 10 MiB. Requires recent identity. Read bounded chunks with responses_export_read or download CSV from downloadUrl using this connection's Authorization header. The URL is never public and expires after ten minutes.",
       input: submissionFilterSchema.safeExtend({
         formId: z.uuid(),
         ...receiptFields,

@@ -103,6 +103,17 @@ export function automationExportCases(
       },
     } as unknown as AutomationContext;
     const input = { formId: draft.id, requestId: randomUUID() };
+    // An export carries every answer out: an old session signs in again first.
+    const stale = {
+      ...context,
+      principal: {
+        ...context.principal,
+        actor: { ...owner, authenticatedAt: new Date(Date.now() - 13 * 3600000) },
+      },
+    } as AutomationContext;
+    await expect(
+      executeOperation(stale, "responses_export", { ...input, requestId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
     const exported = exportInfo.parse(
       await executeOperation(context, "responses_export", input),
     );

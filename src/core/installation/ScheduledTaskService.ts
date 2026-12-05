@@ -119,6 +119,7 @@ export class ScheduledTaskService {
   ): Promise<{ result: ScheduleResult; workspace: ScheduleWorkspace }> {
     const consent = addInput.parse(input);
     const scope = await this.authorization.require(actor, "ownership.manage");
+    this.authorization.requireRecent(actor);
     if (!this.schedule || !this.updates)
       throw new DomainError(
         "SCHEDULE_UNAVAILABLE",

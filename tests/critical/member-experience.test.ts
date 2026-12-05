@@ -392,6 +392,20 @@ it("C02 verifies exact domain ownership without activating origins and enforces 
     domains.change(owner, { id: setup.items[0].id, operation: "verify" }),
   ).rejects.toMatchObject({ status: 429 });
   expect(lookups).toBe(1);
+  // Domain changes need a recent sign-in; an outsider is still refused first.
+  const stale = { ...owner, authenticatedAt: new Date(Date.now() - 13 * 3600000) };
+  await expect(
+    domains.add(stale, { hostname: "stale.example.org" }),
+  ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+  await expect(
+    domains.change(stale, { id: setup.items[0].id, operation: "remove" }),
+  ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+  await expect(
+    domains.add({ ...outsider, authenticatedAt: stale.authenticatedAt }, {
+      hostname: "stale.example.org",
+    }),
+  ).rejects.toMatchObject({ status: 403 });
+  expect((await domains.workspace(owner)).items).toHaveLength(1);
   await expect(
     domains.change(outsider, { id: setup.items[0].id, operation: "remove" }),
   ).rejects.toMatchObject({ status: 403 });

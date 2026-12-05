@@ -196,7 +196,8 @@ that form's responses. It follows the status and dates chosen there, not the
 search. The per-form list at `/admin/forms/{formId}/submissions` offers the same
 download with its own status and date filters. The file preserves question
 labels and versions, neutralizes spreadsheet formulas and holds at most 5,000
-responses.
+responses. Downloading, and deleting a response or a form for good, asks for a
+recent sign-in under the club's **Sign in again before sensitive changes** option.
 
 Submission detail displays the preserved labels, help and consent wording,
 answers, published version and received time. A membership response also shows
@@ -300,9 +301,9 @@ other app reads the details through a signed-in link or the API.
 
 **One address for every form.** Owners and administrators can open **Forms →
 Connect another app** (**Webhook for every form**) and set one address that hears about new responses to every
-form, event forms included, with the same two choices. Saving it asks for a
-recent sign-in, like other connections to outside apps. A form's own address keeps
-working beside it, so a response can notify both. Each has its own secret and its
+form, event forms included, with the same two choices. Saving it, or a form's own
+address, asks for a recent sign-in, like other connections to outside apps. A
+form's own address keeps working beside it, so a response can notify both. Each has its own secret and its
 own list of recent notices.
 
 The addresses and their signing secrets can only be set in administration. The

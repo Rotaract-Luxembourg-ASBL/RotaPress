@@ -486,6 +486,14 @@ describe("C05 forms versions, private responses and durable notifications", () =
     await expect(submissions.detail(owner, randomUUID())).rejects.toMatchObject(
       { code: "SUBMISSION_NOT_FOUND" },
     );
+    // Exporting or deleting responses needs a recent sign-in.
+    const stale = { ...owner, authenticatedAt: new Date(Date.now() - 13 * 3600000) };
+    for (const attempt of [
+      () => submissions.exportCsv(stale, published.id),
+      () => submissions.delete(stale, receipt.id, { confirm: true }),
+    ])
+      await expect(attempt()).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+    expect((await submissions.detail(owner, receipt.id)).id).toBe(receipt.id);
     const csv = await submissions.exportCsv(owner, published.id);
     expect(csv).toContain('"\'=SUM(1,2)"');
     expect(csv).toContain('"\'@malicious"');
@@ -529,6 +537,13 @@ describe("C05 forms versions, private responses and durable notifications", () =
         confirm: true,
       }),
     ).rejects.toMatchObject({ code: "RETENTION_PREVIEW_CHANGED" });
+    await expect(
+      submissions.deleteRetained(stale, published.id, {
+        cutoff: preview.cutoff,
+        previewToken: preview.previewToken,
+        confirm: true,
+      }),
+    ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
     expect(
       await submissions.deleteRetained(owner, published.id, {
         cutoff: preview.cutoff,

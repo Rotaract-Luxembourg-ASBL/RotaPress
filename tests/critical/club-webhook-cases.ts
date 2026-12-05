@@ -191,8 +191,9 @@ export function registerClubWebhookCases(context: () => Context) {
     ).toHaveLength(0);
   });
 
-  it("guards the club webhook by both permissions and a recent sign-in", async () => {
-    const { db, hooks, authorization, cipher, club, endpoint } = context();
+  it("guards the club webhook and each form's webhook by both permissions and a recent sign-in", async () => {
+    const { db, hooks, authorization, cipher, club, contact, endpoint } =
+      context();
     const { owner } = await club();
     const settings = {
       expectedRevision: 0,
@@ -232,6 +233,11 @@ export function registerClubWebhookCases(context: () => Context) {
       authenticatedAt: new Date(Date.now() - 13 * 60 * 60_000),
     };
     await expect(hooks.save(stale, null, settings)).rejects.toMatchObject({
+      code: "RECENT_AUTH_REQUIRED",
+    });
+    // A form's own webhook sends its answers outside too.
+    const form = await contact(owner);
+    await expect(hooks.save(stale, form.id, settings)).rejects.toMatchObject({
       code: "RECENT_AUTH_REQUIRED",
     });
     expect(await db.select().from(formWebhook)).toHaveLength(0);

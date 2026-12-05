@@ -6,6 +6,7 @@ import { AuditRepository } from "../../core/audit/AuditRepository";
 import {
   AuthorizationService,
   DomainError,
+  requireRecentActor,
   type DatabaseExecutor,
   type TrustedActor,
   type Transaction,
@@ -57,6 +58,7 @@ export class FormDeletionService {
       const review = await this.reviewWith(actor, id, tx);
       if (review.blockedReason)
         throw new DomainError("FORM_DELETE_BLOCKED", review.blockedReason, 409);
+      requireRecentActor(actor);
       if (
         review.revision !== values.expectedRevision ||
         review.responses !== values.expectedResponses

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DomainError, type AuthorizationService, type TrustedActor } from "@/core/authorization/AuthorizationService";
+import { DomainError, requireRecentActor, type AuthorizationService, type TrustedActor } from "@/core/authorization/AuthorizationService";
 import type { AuditRepository } from "@/core/audit/AuditRepository";
 import { ScheduledTaskService } from "@/core/installation/ScheduledTaskService";
 import type { Database } from "@/infrastructure/database/client";
@@ -37,6 +37,7 @@ function service(capabilities: string[], env: Record<string, string> = { ROTAPRE
       if (!capabilities.includes(capability)) throw new DomainError("FORBIDDEN", "Not allowed.", 403);
       return { organizationId: "org-1", membershipId: "m-1", role: "owner", capabilities };
     }),
+    requireRecent: requireRecentActor,
   } as unknown as AuthorizationService;
   const updates = new UpdateFiles(data, release);
   return new ScheduledTaskService({} as Database, authorization, new HostingSchedule(data, updates, env), updates,
@@ -154,6 +155,19 @@ describe("C15 scheduled tasks in Settings → Updates", () => {
     expect(refused.result).toMatchObject({ outcome: "failed", message: "Your hosting refused the change, so nothing was added." });
     expect(record).toHaveBeenCalledWith({}, expect.objectContaining({ action: "update.scheduled_tasks_failed", targetId: "jobs,update" }));
     expect(fake.read()?.toString()).not.toContain("RotaPress");
+  });
+
+  it("needs a recent sign-in, under the club's option, to add the tasks", async () => {
+    const consent = await consentOf();
+    const stale = { ...actor, authenticatedAt: new Date(Date.now() - 13 * 60 * 60_000) };
+    await expect(service(owner).add(stale, consent)).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+    expect(fake.calls().filter((call) => call.args[0] === "-")).toEqual([]);
+    expect(record).not.toHaveBeenCalled();
+    // The owner's club-wide "never" choice applies here too; another browser still asks.
+    await expect(service(owner).add({ ...stale, recentSignInHours: 0, sessionContextChanged: true }, consent))
+      .rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+    expect((await service(owner).add({ ...stale, recentSignInHours: 0 }, consent)).result)
+      .toMatchObject({ outcome: "added" });
   });
 
   it("accepts only the owner's agreement in its exact shape", async () => {
