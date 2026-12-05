@@ -13,6 +13,7 @@ import {
   type TrustedActor,
 } from "../../core/authorization/AuthorizationService";
 import type { Database } from "../../infrastructure/database/client";
+import { RequestLimiter } from "../../core/RequestLimiter";
 import { EventRepository } from "./EventRepository";
 import { eventCollectionSchema } from "./event_collection";
 import {
@@ -27,15 +28,23 @@ import {
   type EventTeam,
 } from "./event_schemas";
 
+/**
+ * Adding by email tells whether an address belongs to an approved member, so
+ * each person gets a few tries, not a way to check a list of addresses.
+ */
+export const teamEmailLimit = { max: 10, windowSeconds: 10 * 60 };
+
 /** Current event scope and draft operations. Publication has a separate projection. */
 export class EventService {
   private readonly repository: EventRepository;
+  private readonly limiter: RequestLimiter;
   private readonly audit = new AuditRepository();
   constructor(
     private readonly db: Database,
     private readonly authorization: AuthorizationService,
   ) {
     this.repository = new EventRepository(db);
+    this.limiter = new RequestLimiter(db);
   }
 
   async hasAccess(actor: TrustedActor | null) {
@@ -206,6 +215,13 @@ export class EventService {
         "EVENT_EDITOR_INVALID",
         "Choose one approved club member.",
         422,
+      );
+    if (email)
+      await this.limiter.consume(
+        "event-team-email",
+        actor.userId,
+        teamEmailLimit.max,
+        teamEmailLimit.windowSeconds,
       );
     const apply = async (tx: Transaction) => {
       const { organizationId, event } = await this.lockEvent(actor, id, tx);

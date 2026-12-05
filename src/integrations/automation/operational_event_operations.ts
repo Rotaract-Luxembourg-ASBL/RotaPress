@@ -544,7 +544,7 @@ export const operationalEventOperations = [
       scope: "access:roles",
       effect: "access",
       description:
-        "Grant or revoke the requested event editor/registration-manager role with current event version. Name the person by userId from events_team, or for a grant by their exact email address. Cannot change the assistant account's own access or replace the manager.",
+        "Grant or revoke the requested event editor/registration-manager role with current event version. Name the person by userId from events_team, or for a grant by their exact email address (ten addresses per person every ten minutes). Cannot change the assistant account's own access or replace the manager.",
       input: eventEditorChangeSchema.extend(receiptFields),
       output: eventState,
       example: {

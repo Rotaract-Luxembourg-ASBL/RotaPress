@@ -36,7 +36,8 @@ Sensitive team and lifecycle changes require current authorization and review.
 An event manager without member administration sees approved members by name
 only; someone without a name shows as "Member without a name". To add someone
 else, they type that person's exact email address; any address that is not an
-approved member gets the same answer.
+approved member gets the same answer. Each person can try ten addresses every ten
+minutes.
 
 Use **Event features** to enable or suspend a tool later. Disabling a dependency
 requires review of affected features. Records remain retained; re-enabling the

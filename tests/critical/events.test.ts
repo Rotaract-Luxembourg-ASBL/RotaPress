@@ -17,6 +17,7 @@ import {
 import { InstallationService } from "../../src/core/installation/InstallationService";
 import { DatabaseInstallationStore } from "../../src/core/installation/DatabaseInstallationStore";
 import { EventService } from "../../src/features/events";
+import { teamEmailLimit } from "../../src/features/events/EventService";
 import type { EventDraft } from "../../src/features/events/event_schemas";
 import type { Database } from "../../src/infrastructure/database/client";
 import { eventWebsiteChecks } from "./event-website-cases";
@@ -451,6 +452,52 @@ describe("C06 event drafting and current event scope", () => {
     expect((await events.detail(owner, event.id)).manager?.name).toBe(
       unnamed.email,
     );
+  });
+
+  it("gives each person a few tries at adding by email, not a list of addresses", async () => {
+    const { owner, manager, scope } = await club();
+    const member = await actor("email-limit-member");
+    await db.insert(membership).values({
+      organizationId: scope.organizationId,
+      userId: member.userId,
+      status: "approved",
+      role: "member",
+    });
+    let event = await events.create(owner, {
+      ...fields,
+      managerUserId: manager.userId,
+    });
+    const grant = (email: string) => ({
+      id: event.id,
+      email,
+      expectedVersion: event.version,
+      operation: "grant",
+      role: "editor",
+      confirmed: true,
+    });
+    for (let tried = 0; tried < teamEmailLimit.max; tried++)
+      await expect(
+        events.changeEditor(manager, grant(`try-${tried}-${randomUUID()}@example.test`)),
+      ).rejects.toMatchObject({ code: "EVENT_EDITOR_INVALID" });
+    // Even a real member's address waits once the tries are used up.
+    await expect(
+      events.changeEditor(manager, grant(member.email)),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED", status: 429 });
+    expect((await events.team(manager, event.id)).members).toHaveLength(1);
+    // Choosing from the list still works, and other people have their own tries.
+    event = await events.changeEditor(manager, {
+      ...grant(member.email),
+      email: undefined,
+      userId: member.userId,
+    });
+    event = await events.changeEditor(manager, {
+      ...grant(member.email),
+      email: undefined,
+      userId: member.userId,
+      operation: "revoke",
+    });
+    event = await events.changeEditor(owner, grant(member.email));
+    expect((await events.team(owner, event.id)).members).toHaveLength(2);
   });
 
   it("limits a manager to their own event and revokes access with current membership or session policy", async () => {
