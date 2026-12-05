@@ -121,6 +121,10 @@ export function automationExportCases(
     expect(await executeOperation(context, "responses_export", input)).toEqual(
       exported,
     );
+    // Replaying the same request with an old session does not skip the check.
+    await expect(
+      executeOperation(stale, "responses_export", input),
+    ).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
     const chunkSchema = exportInfo.extend({
       offset: z.number(),
       data: z.string(),

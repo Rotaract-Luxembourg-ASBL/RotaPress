@@ -39,8 +39,10 @@ export const exportOperations = [
         "responses_export",
         input,
         exportInfo,
-        (tx) =>
-          new FormScopePolicy(
+        // Checked before a stored receipt is returned, so a replay needs it too.
+        async (tx) => {
+          context.services.authorization.requireRecent(context.principal.actor);
+          await new FormScopePolicy(
             context.services.automationRuntime.database,
             context.services.authorization,
           ).require(
@@ -48,7 +50,8 @@ export const exportOperations = [
             input.formId,
             "submissions.export",
             tx,
-          ),
+          );
+        },
         async (tx) => {
           const { formId } = input;
           const filter = submissionFilterSchema.strip().parse(input);
