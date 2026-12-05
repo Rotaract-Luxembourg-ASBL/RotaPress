@@ -34,6 +34,8 @@ export default defineConfig({
     cwd: "../..",
     url: `${smokeOrigin}/api/health`,
     reuseExistingServer: false,
+    // Shows the server's [smoke-watchdog] lines (paths only) next to a failing step.
+    stdout: "pipe",
     timeout: 60_000,
   },
 });
