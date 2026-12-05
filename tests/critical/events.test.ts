@@ -342,6 +342,89 @@ describe("C06 event drafting and current event scope", () => {
     expect((await events.team(editor, event.id)).candidates).toEqual([]);
   });
 
+  it("shows an event manager members by name only and adds anyone else by exact email", async () => {
+    const { owner, manager, scope } = await club();
+    const join = async (
+      label: string,
+      name: string | null,
+      status: "approved" | "pending" = "approved",
+    ) => {
+      const person = await actor(label);
+      if (name !== null)
+        await db.update(user).set({ name }).where(eq(user.id, person.userId));
+      await db.insert(membership).values({
+        organizationId: scope.organizationId,
+        userId: person.userId,
+        status,
+        role: "member",
+      });
+      return person;
+    };
+    const named = await join("named-member", null);
+    const unnamed = await join("unnamed-member", "");
+    const pending = await join("pending-member", null, "pending");
+    const stranger = await actor("no-membership");
+    let event = await events.create(owner, {
+      ...fields,
+      managerUserId: manager.userId,
+    });
+    // A plain member who manages the event sees names, never an address.
+    const team = await events.team(manager, event.id);
+    expect(team.addByEmail).toBe(true);
+    expect(team.candidates).toContainEqual({
+      userId: named.userId,
+      name: "Synthetic named-member",
+    });
+    const listed = team.candidates.map((person) => person.userId);
+    expect(listed).not.toContain(unnamed.userId);
+    expect(listed).not.toContain(pending.userId);
+    expect(JSON.stringify(team)).not.toContain("@");
+    // People who manage members keep the whole list, by name or email.
+    const full = await events.team(owner, event.id);
+    expect(full.addByEmail).toBe(false);
+    expect(full.candidates).toContainEqual({
+      userId: unnamed.userId,
+      name: unnamed.email,
+    });
+    // Only an exact approved member's address works; every other gets one answer.
+    const grant = (email: string) => ({
+      id: event.id,
+      email,
+      expectedVersion: event.version,
+      operation: "grant",
+      role: "editor",
+      confirmed: true,
+    });
+    for (const email of [
+      pending.email,
+      stranger.email,
+      `missing-${randomUUID()}@example.test`,
+      unnamed.email.replace("@", "+other@"),
+    ])
+      await expect(events.changeEditor(manager, grant(email))).rejects.toMatchObject({
+        code: "EVENT_EDITOR_INVALID",
+        message: "No approved club member uses this email address.",
+      });
+    await expect(
+      events.changeEditor(manager, grant(unnamed.email.split("@")[0]!)),
+    ).rejects.toThrow();
+    for (const input of [
+      { ...grant(unnamed.email), userId: named.userId },
+      { ...grant(unnamed.email), operation: "revoke" },
+    ])
+      await expect(events.changeEditor(manager, input)).rejects.toMatchObject({
+        code: "EVENT_EDITOR_INVALID",
+      });
+    expect((await events.detail(manager, event.id)).version).toBe(event.version);
+    event = await events.changeEditor(manager, grant(` ${unnamed.email.toUpperCase()} `));
+    expect((await events.team(manager, event.id)).members).toContainEqual(
+      expect.objectContaining({ userId: unnamed.userId, role: "editor" }),
+    );
+    expect((await events.detail(unnamed, event.id)).capabilities).toEqual([
+      "events.edit",
+    ]);
+  });
+
   it("limits a manager to their own event and revokes access with current membership or session policy", async () => {
     const { owner, manager, scope } = await club();
     const eventA = await events.create(owner, {

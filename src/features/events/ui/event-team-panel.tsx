@@ -6,6 +6,9 @@ import { errorMessage, request, useResource } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import type { EventDraft, EventTeam } from "../event_schemas";
 
+/** The picker's choice for someone found by their exact email address. */
+const byEmail = "email";
+
 export function EventTeamPanel({
   event,
   disabled,
@@ -20,11 +23,13 @@ export function EventTeamPanel({
   );
   const [role, setRole] = useState<"editor" | "registration-manager">("editor");
   const [userId, setUserId] = useState("");
+  const [email, setEmail] = useState("");
   const [review, setReview] = useState<{
     operation: "grant" | "revoke";
     role: "editor" | "registration-manager";
     userId: string;
     name: string;
+    email?: string;
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,7 +50,9 @@ export function EventTeamPanel({
         {
           method: "POST",
           body: JSON.stringify({
-            userId: review.userId,
+            ...(review.email
+              ? { email: review.email }
+              : { userId: review.userId }),
             role: review.role,
             operation: review.operation,
             expectedVersion: event.version,
@@ -54,6 +61,10 @@ export function EventTeamPanel({
         },
       );
       setReview(undefined);
+      if (review.email) {
+        setUserId("");
+        setEmail("");
+      }
       onSaved(saved);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -117,6 +128,15 @@ export function EventTeamPanel({
               className="form-stack"
               onSubmit={(submission) => {
                 submission.preventDefault();
+                const address = email.trim();
+                if (userId === byEmail && address)
+                  setReview({
+                    userId: "",
+                    name: address,
+                    email: address,
+                    role,
+                    operation: "grant",
+                  });
                 const candidate = candidates.find(
                   (person) => person.userId === userId,
                 );
@@ -151,8 +171,24 @@ export function EventTeamPanel({
                       {candidate.name}
                     </option>
                   ))}
+                  {data.addByEmail && (
+                    <option value={byEmail}>Someone else (by email)</option>
+                  )}
                 </select>
               </label>
+              {userId === byEmail && (
+                <label>
+                  Their email address
+                  <input
+                    type="email"
+                    required
+                    autoComplete="off"
+                    value={email}
+                    disabled={disabled || busy}
+                    onChange={(change) => setEmail(change.target.value)}
+                  />
+                </label>
+              )}
               <div>
                 <button
                   className="button button-outline"

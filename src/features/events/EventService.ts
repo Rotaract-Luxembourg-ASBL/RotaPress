@@ -24,6 +24,7 @@ import {
   eventRoleCapabilities,
   type EventCapability,
   type EventDraft,
+  type EventTeam,
 } from "./event_schemas";
 
 /** Current event scope and draft operations. Publication has a separate projection. */
@@ -161,15 +162,26 @@ export class EventService {
     };
   }
 
-  async team(actor: TrustedActor, id: string) {
+  /**
+   * Who is on the event's team and who can join it. People who manage members
+   * see every approved member as today; other event managers see names only and
+   * give a role to anyone else by their exact email address.
+   */
+  async team(actor: TrustedActor, id: string): Promise<EventTeam> {
     const event = await this.detail(actor, id);
-    const { organizationId } = await this.authorization.approved(actor);
+    const { organizationId, capabilities } =
+      await this.authorization.approved(actor);
+    const canAdd =
+      !event.archived && event.capabilities.includes("events.team.manage");
+    const directory = capabilities.includes("members.manage");
     return {
       members: await this.repository.team(id, organizationId),
-      candidates:
-        !event.archived && event.capabilities.includes("events.team.manage")
+      candidates: !canAdd
+        ? []
+        : directory
           ? await this.repository.managers(organizationId)
-          : [],
+          : await this.repository.namedMembers(organizationId),
+      addByEmail: canAdd && !directory,
     };
   }
 
@@ -182,14 +194,38 @@ export class EventService {
     const {
       id,
       expectedVersion,
-      userId,
+      userId: chosen,
+      email,
       operation,
       role: requestedRole,
     } = eventEditorChangeSchema.parse(input);
+    if (Boolean(chosen) === Boolean(email) || (email && operation !== "grant"))
+      throw new DomainError(
+        "EVENT_EDITOR_INVALID",
+        "Choose one approved club member.",
+        422,
+      );
     const apply = async (tx: Transaction) => {
       const { organizationId, event } = await this.lockEvent(actor, id, tx);
       this.requireCapability(event, "events.team.manage");
       this.requireEditableVersion(event, expectedVersion);
+      // An exact address only, and one answer for every address that is not an
+      // approved member, so nothing tells whether another account exists.
+      const userId =
+        chosen ??
+        (email
+          ? await this.repository.approvedMemberByEmail(
+              organizationId,
+              email,
+              tx,
+            )
+          : null);
+      if (!userId)
+        throw new DomainError(
+          "EVENT_EDITOR_INVALID",
+          "No approved club member uses this email address.",
+          422,
+        );
       const role = await this.repository.role(id, organizationId, userId, tx);
       if (role === "manager")
         throw new DomainError(

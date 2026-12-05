@@ -41,7 +41,9 @@ export const eventManagerChangeSchema = eventVersionSchema.extend({
 });
 export const eventEditorChangeSchema = eventVersionSchema.extend({
   role: z.enum(["editor", "registration-manager"]).default("editor"),
-  userId: z.string().min(1).max(100),
+  /** The person's account id; or, for a grant only, their exact email address. */
+  userId: z.string().min(1).max(100).optional(),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
   operation: z.enum(["grant", "revoke"]),
   confirmed: z.literal(true),
 });
@@ -109,6 +111,11 @@ export type EventTeam = {
     status: string;
   }[];
   candidates: { userId: string; name: string }[];
+  /**
+   * Set for event managers without member-management rights: they see named
+   * members only and give a role to anyone else by their exact email address.
+   */
+  addByEmail: boolean;
 };
 export type ManagerOption = {
   userId: string;

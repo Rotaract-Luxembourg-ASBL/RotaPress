@@ -547,6 +547,10 @@ export const toolFieldDescriptions: Record<string, Record<string, string>> = {
     expectedVersion: versions.event,
     role: "The event role to give to or take away from this person.",
     operation: "Whether to give the role or take it away.",
+    userId:
+      "The account id (userId) from events_team of the member whose event role changes; leave it out when passing email.",
+    email:
+      "For a grant only, instead of userId: the approved member's exact email address, as the user gave it.",
   },
   events_manager_set: { id: ids.event, expectedVersion: versions.event },
   events_packages: { id: ids.event },

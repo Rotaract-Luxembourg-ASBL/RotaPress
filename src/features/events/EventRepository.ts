@@ -247,6 +247,41 @@ export class EventRepository {
       );
   }
 
+  /** Approved members by name only: members without a name are not listed. */
+  async namedMembers(organizationId: string) {
+    return this.db
+      .select({ userId: user.id, name: user.name })
+      .from(membership)
+      .innerJoin(user, eq(user.id, membership.userId))
+      .where(
+        and(
+          eq(membership.organizationId, organizationId),
+          eq(membership.status, "approved"),
+          sql`trim(${user.name}) <> ''`,
+        ),
+      );
+  }
+
+  /** The approved member with exactly this email address, if there is one. */
+  async approvedMemberByEmail(
+    organizationId: string,
+    email: string,
+    tx: Transaction,
+  ): Promise<string | null> {
+    const [row] = await tx
+      .select({ userId: user.id })
+      .from(membership)
+      .innerJoin(user, eq(user.id, membership.userId))
+      .where(
+        and(
+          eq(membership.organizationId, organizationId),
+          eq(membership.status, "approved"),
+          eq(sql`lower(${user.email})`, email.toLowerCase()),
+        ),
+      );
+    return row?.userId ?? null;
+  }
+
   async approvedManager(
     organizationId: string,
     userId: string,

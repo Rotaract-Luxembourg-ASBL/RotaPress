@@ -251,10 +251,11 @@ requires a separate grant and request; its page and forms publish separately.
 
 `events_team` lists who holds a role on an event and which approved members can be
 given one, so a requested role change names the right person; it needs `events:read`
-and `members:read`. `events_packages` also lists the event's booking sources.
-`forms_duplicate` copies a form's saved draft into a new private form and needs
-`forms:write` and `forms:read`; answers, recipients, retention and publication are
-never copied.
+and `members:read`. Without member management it lists named members only, and
+`events_team_set` then takes the person's exact email address. `events_packages`
+also lists the event's booking sources. `forms_duplicate` copies a form's saved
+draft into a new private form and needs `forms:write` and `forms:read`; answers,
+recipients, retention and publication are never copied.
 
 ## Prepare project stories
 

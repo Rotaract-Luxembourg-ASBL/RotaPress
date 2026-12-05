@@ -222,6 +222,36 @@ export function automationGapChecks(
         role: "editor",
         status: "approved",
       });
+      // A grant can also name the member by exact email, but never the assistant itself.
+      expect(team.addByEmail).toBe(false);
+      const grantByEmail = async (email: string) =>
+        s.run(
+          "events_team_set",
+          {
+            id: s.event.id,
+            expectedVersion: (await s.events.detail(s.owner, s.event.id)).version,
+            email,
+            operation: "grant",
+            role: "registration-manager",
+            confirmed: true,
+            requestId: randomUUID(),
+          },
+          s.principal(["access:roles"]),
+        );
+      await expect(grantByEmail(` ${s.owner.email.toUpperCase()}`)).rejects.toMatchObject({
+        code: "AUTOMATION_SELF_ACCESS",
+      });
+      const registrar = await s.actor("event-registrar");
+      await s.db.insert(membership).values({
+        userId: registrar.userId,
+        organizationId: s.scope.organizationId,
+        status: "approved",
+        role: "member",
+      });
+      await grantByEmail(registrar.email.toUpperCase());
+      expect((await s.run("events_team", input, both)).members).toContainEqual(
+        expect.objectContaining({ userId: registrar.userId, role: "registration-manager" }),
+      );
 
       // Archived events name nobody to add.
       const archived = await s.events.archive(s.owner, {

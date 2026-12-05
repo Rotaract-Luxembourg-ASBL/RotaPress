@@ -30,8 +30,8 @@
       "source": "2a72bfb3052521186469fd00cf2a5c181c098934a4eef824a9d599316ac39a1d"
     },
     "features/events": {
-      "operations": "54ffc33f81e932339dd6d3ddf5ab8227e231584396c0782ed0691f7bd2685dda",
-      "source": "9b0edfaecf4cd9f9fca2605736b19d00c30f0d2f7ef5b7498dbf7032c0398330"
+      "operations": "bad55575e3de6ece4eb7e9127160df666bf97e780538ba38888d863d13e5e31d",
+      "source": "0b7ccd255a402c70514a102a009b4b76459b74dada070cd8df728b9f527a11fe"
     },
     "features/forms": {
       "operations": "ac08656c1028617efe3e6f681a928731b3c2d429fb60a169e461c7d1cde78ea4",
@@ -63,7 +63,7 @@
     },
     "integrations/automation": {
       "operations": "4c29ab91b7d60a3a0beb75953bdb3ebbbfec8550b58e372eda0b25470a4818d8",
-      "source": "c95f6e8d887665c45945a86d76c0d40cd62deae5259a9720ce3315774089e653"
+      "source": "327357523c6cf4920742fbba277063a23eb918a5b46539bee22b51db1cd0895a"
     },
     "integrations/email": {
       "operations": "4fc8dfb3ecb5a606205a394829a1c2685e5b4b4528fb4e4a23a65ebc872b3764",

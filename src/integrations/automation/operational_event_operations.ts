@@ -513,7 +513,7 @@ export const operationalEventOperations = [
       requiredScopes: ["members:read"],
       effect: "read",
       description:
-        "List who holds a role on this event and which approved club members can be given one, each with the account id (userId) that events_team_set and events_manager_set need. Requires events:read and members:read. Candidates are listed only when this connection's holder may manage the event's team and the event is not archived. Returns names (or an email address where no name is set) and nothing else about a person.",
+        "List who holds a role on this event and which approved club members can be given one, each with the account id (userId) that events_team_set and events_manager_set need. Requires events:read and members:read. Candidates are listed only when this connection's holder may manage the event's team and the event is not archived. A holder who may manage members sees every approved member by name, or by email address where no name is set; other event managers see named members only (addByEmail) and give a role to anyone else with events_team_set and that person's exact email. Returns nothing else about a person.",
       input: z.strictObject({ id: z.uuid() }),
       output: z.strictObject({
         members: z.array(
@@ -525,6 +525,11 @@ export const operationalEventOperations = [
           }),
         ),
         candidates: z.array(teamPerson),
+        addByEmail: z
+          .boolean()
+          .describe(
+            "True when candidates lists named members only: give a role to anyone else by their exact email.",
+          ),
       }),
       example: { id: exampleId },
     },
@@ -539,7 +544,7 @@ export const operationalEventOperations = [
       scope: "access:roles",
       effect: "access",
       description:
-        "Grant or revoke the requested event editor/registration-manager role with current event version. Cannot change the assistant account's own access or replace the manager.",
+        "Grant or revoke the requested event editor/registration-manager role with current event version. Name the person by userId from events_team, or for a grant by their exact email address. Cannot change the assistant account's own access or replace the manager.",
       input: eventEditorChangeSchema.extend(receiptFields),
       output: eventState,
       example: {
@@ -559,7 +564,10 @@ export const operationalEventOperations = [
         input,
         eventState,
         async (tx) => {
-          if (input.userId === context.principal.actor.userId)
+          if (
+            input.userId === context.principal.actor.userId ||
+            input.email === context.principal.actor.email.trim().toLowerCase()
+          )
             throw new DomainError(
               "AUTOMATION_SELF_ACCESS",
               "An assistant cannot change its own access.",
@@ -580,6 +588,7 @@ export const operationalEventOperations = [
               id: input.id,
               expectedVersion: input.expectedVersion,
               userId: input.userId,
+              email: input.email,
               operation: input.operation,
               role: input.role,
               confirmed: true,
