@@ -149,7 +149,8 @@ export class DomainService {
         "ownership.manage",
         tx,
       );
-      this.authorization.requireRecent(actor);
+      // Removing a domain is sensitive; checking its DNS again is not.
+      if (values.operation === "remove") this.authorization.requireRecent(actor);
       const [row] = await tx
         .select()
         .from(siteDomain)

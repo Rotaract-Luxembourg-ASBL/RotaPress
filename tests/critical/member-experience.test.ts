@@ -419,8 +419,9 @@ it("C02 verifies exact domain ownership without activating origins and enforces 
   ).toHaveLength(0);
   const failed = await domains.add(owner, { hostname: "club.example.org" });
   record = "wrong-proof";
+  // Checking DNS again needs no recent sign-in, unlike adding or removing.
   await expect(
-    domains.change(owner, { id: failed.items[0].id, operation: "verify" }),
+    domains.change(stale, { id: failed.items[0].id, operation: "verify" }),
   ).rejects.toMatchObject({ code: "DNS_NOT_VERIFIED" });
   expect((await domains.workspace(owner)).items[0].verifiedAt).toBeNull();
   const [event] = await insertReturning(db, schema.clubEvent, {
