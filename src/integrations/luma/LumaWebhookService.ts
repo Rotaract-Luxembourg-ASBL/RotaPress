@@ -40,8 +40,8 @@ export class LumaWebhookService {
     private readonly availability: LumaAvailabilityService,
     private readonly cipher: CredentialCipher,
     private readonly appUrl: string,
-    /** The club-wide limit, counted for verified deliveries only. */
-    private readonly countDelivery: () => Promise<void> = async () => {},
+    /** The club-wide limit, counted for verified deliveries only. Required. */
+    private readonly countDelivery: () => Promise<void>,
   ) {}
 
   private async row(organizationId: string, executor: DatabaseExecutor) {

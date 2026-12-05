@@ -63,6 +63,7 @@ export function lumaWebhookChecks(get: () => Context) {
       availability,
       cipher,
       "http://127.0.0.1:4100",
+      async () => undefined,
     );
     return { ...people, db, cipher, availability, service };
   }
