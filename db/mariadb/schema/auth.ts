@@ -119,9 +119,14 @@ export const verification = mysqlTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
-export const rateLimit = mysqlTable("rate_limit", {
-  id: identifier("id").primaryKey(),
-  key: identifier("key").notNull().unique(),
-  count: int("count").notNull(),
-  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
-});
+export const rateLimit = mysqlTable(
+  "rate_limit",
+  {
+    id: identifier("id").primaryKey(),
+    key: identifier("key").notNull().unique(),
+    count: int("count").notNull(),
+    lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+  },
+  // Better Auth deletes rows older than its longest window by last_request.
+  (t) => [index("rate_limit_last_request_idx").on(t.lastRequest)],
+);
