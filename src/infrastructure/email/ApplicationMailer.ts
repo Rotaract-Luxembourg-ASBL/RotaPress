@@ -19,12 +19,27 @@ import type {
   EmailTemplateTarget,
 } from "@/integrations/email/email_schemas";
 
+/**
+ * Runs a send without holding up the answer. A failure is logged by its outcome
+ * only: never the address, the code or a provider answer.
+ */
+function sendAfterAnswer(send: () => Promise<void>) {
+  void send().catch(() =>
+    console.error(
+      JSON.stringify({ event: "setup_sign_in_code", outcome: "undelivered" }),
+    ),
+  );
+}
+
 /** One application mailer for Better Auth, forms and Calendar; transport details stay outside features. */
 export class ApplicationMailer {
   constructor(
     private readonly db: Database,
     private readonly delivery: EmailDelivery,
     private readonly preferences: CalendarEmailPreferences,
+    private readonly afterAnswer: (
+      send: () => Promise<void>,
+    ) => void = sendAfterAnswer,
   ) {}
   private async send(
     email: string,
@@ -53,31 +68,39 @@ export class ApplicationMailer {
       club?.id ?? null,
     );
   }
+  /**
+   * Before setup, only the nominated owner gets a code, and only while the setup
+   * link is valid. Every address gets the same answer at the same speed: the
+   * owner's email leaves after the answer, so neither wording nor timing tells a
+   * visitor which address was nominated. Nothing here changes the setup link.
+   */
   async sendVerificationCode(email: string, code: string) {
     const [state] = await this.db
       .select()
       .from(installation)
       .where(eq(installation.id, 1));
-    if (!state?.completedAt) {
-      await this.delivery.senderInUse(null);
-      if (
-        !state?.claimHash ||
-        !state.claimExpiresAt ||
-        state.claimExpiresAt.getTime() <= Date.now() ||
-        state.nominatedEmail.toLowerCase() !== email.trim().toLowerCase()
-      )
-        throw new DomainError(
-          "SETUP_EMAIL_UNAVAILABLE",
-          "Owner sign-in is unavailable for this address or the setup claim has expired. Contact the server administrator.",
-          409,
-        );
-    }
-    return this.send(
-      email,
-      "verification",
-      `<signin-${randomUUID()}@rotapress.local>`,
-      { code },
-    );
+    const message = () =>
+      this.send(
+        email,
+        "verification",
+        `<signin-${randomUUID()}@rotapress.local>`,
+        { code },
+      );
+    if (state?.completedAt) return message();
+    await this.delivery.senderInUse(null);
+    if (
+      !state?.claimHash ||
+      !state.claimExpiresAt ||
+      state.claimExpiresAt.getTime() <= Date.now()
+    )
+      throw new DomainError(
+        "SETUP_EMAIL_UNAVAILABLE",
+        "Owner sign-in is unavailable because the setup link has expired. Contact the server administrator.",
+        409,
+      );
+    if (state.nominatedEmail.toLowerCase() !== email.trim().toLowerCase())
+      return;
+    this.afterAnswer(message);
   }
   /** A new owner setup link, from the account set up during installation (shared hosting, before setup). */
   async sendSetupLink(email: string, link: string) {
