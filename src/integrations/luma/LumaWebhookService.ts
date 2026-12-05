@@ -20,7 +20,10 @@ import {
 import type { Database } from "../../infrastructure/database/client";
 import { CredentialCipher } from "./CredentialCipher";
 import { LumaAvailabilityService } from "./LumaAvailabilityService";
-import { verifyLumaWebhook } from "./LumaWebhookSignature";
+import {
+  freshLumaSignature,
+  verifyLumaWebhook,
+} from "./LumaWebhookSignature";
 import { providerEventIdSchema } from "./sync_schemas";
 import {
   webhookActionSchema,
@@ -37,6 +40,8 @@ export class LumaWebhookService {
     private readonly availability: LumaAvailabilityService,
     private readonly cipher: CredentialCipher,
     private readonly appUrl: string,
+    /** The club-wide limit, counted for verified deliveries only. Required. */
+    private readonly countDelivery: () => Promise<void>,
   ) {}
 
   private async row(organizationId: string, executor: DatabaseExecutor) {
@@ -212,7 +217,11 @@ export class LumaWebhookService {
     });
   }
 
-  /** A verified notification is an inbox signal, never an import or eligibility decision. */
+  /**
+   * A verified notification is an inbox signal, never an import or eligibility
+   * decision. The club-wide limit counts a call only once its signature checks
+   * out, so unsigned or forged calls cannot use up what Luma's deliveries need.
+   */
   async receive(id: string, signature: string | null, body: Buffer) {
     if (!z.uuid().safeParse(id).success)
       throw new DomainError("WEBHOOK_UNKNOWN", "Webhook unavailable.", 404);
@@ -222,6 +231,9 @@ export class LumaWebhookService {
         "Webhook body is too large.",
         413,
       );
+    if (!freshLumaSignature(signature)) throw signatureRefused();
+    await this.verify(id, signature, body);
+    await this.countDelivery();
     return this.db.transaction(async (tx) => {
       const [scope] = await tx
         .select({ organizationId: lumaWebhook.organizationId })
@@ -255,12 +267,8 @@ export class LumaWebhookService {
         row.secret,
         `${scope.organizationId}:${row.id}:webhook`,
       );
-      if (!verifyLumaWebhook(secret, signature, body))
-        throw new DomainError(
-          "WEBHOOK_SIGNATURE",
-          "Webhook verification failed.",
-          401,
-        );
+      // Checked again under the lock: a secret replaced meanwhile wins.
+      if (!verifyLumaWebhook(secret, signature, body)) throw signatureRefused();
       let decoded: unknown;
       try {
         decoded = JSON.parse(body.toString("utf8"));
@@ -317,4 +325,32 @@ export class LumaWebhookService {
       return { accepted: true };
     });
   }
+
+  /** The signature check before any lock or limit: one read, no writes. */
+  private async verify(id: string, signature: string | null, body: Buffer) {
+    const [row] = await this.db
+      .select({
+        organizationId: lumaWebhook.organizationId,
+        enabled: lumaWebhook.enabled,
+        secret: lumaWebhook.secret,
+      })
+      .from(lumaWebhook)
+      .where(eq(lumaWebhook.id, id));
+    if (!row)
+      throw new DomainError("WEBHOOK_UNKNOWN", "Webhook unavailable.", 404);
+    if (!row.enabled || !row.secret)
+      throw new DomainError(
+        "WEBHOOK_PAUSED",
+        "Webhook reception is paused.",
+        503,
+      );
+    const secret = this.cipher.open(
+      row.secret,
+      `${row.organizationId}:${id}:webhook`,
+    );
+    if (!verifyLumaWebhook(secret, signature, body)) throw signatureRefused();
+  }
 }
+
+const signatureRefused = () =>
+  new DomainError("WEBHOOK_SIGNATURE", "Webhook verification failed.", 401);

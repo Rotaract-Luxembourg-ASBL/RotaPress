@@ -189,6 +189,8 @@ export class SubmissionService {
         "submissions.export",
         tx,
       );
+      // A spreadsheet carries every answer out of RotaPress.
+      this.authorization.requireRecent(actor);
       await this.forms.owned(formId, scope.organizationId, tx);
       const rows = await this.repository.rows(
         scope.organizationId,
@@ -285,6 +287,7 @@ export class SubmissionService {
           "Registration responses are retained with their booking history. Cancel the registration to release its place.",
           409,
         );
+      this.authorization.requireRecent(actor);
       await this.repository.owned(id, scope.organizationId, tx);
       await tx
         .delete(formSubmission)
@@ -430,6 +433,7 @@ export class SubmissionService {
           "Registration responses are retained with their booking history. Cancel the registration to release its place.",
           409,
         );
+      this.authorization.requireRecent(actor);
       const current = await this.forms.owned(formId, scope.organizationId, tx);
       if (
         !current.retentionDays ||

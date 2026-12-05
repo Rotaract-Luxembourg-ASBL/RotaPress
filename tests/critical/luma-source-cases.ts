@@ -308,6 +308,7 @@ export function lumaSourceChecks(get: () => Context) {
         s.availability,
         new CredentialCipher(randomBytes(32).toString("hex")),
         "http://127.0.0.1:4100",
+        async () => undefined,
       );
       const generated = await webhook.configure(
         s.owner,

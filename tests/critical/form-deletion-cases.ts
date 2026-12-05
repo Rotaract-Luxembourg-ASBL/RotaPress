@@ -100,6 +100,12 @@ export function formDeletionCases(
     await expect(
       db.delete(formVersion).where(eq(formVersion.formId, draft.id)),
     ).rejects.toThrow();
+    // Deleting for good needs a recent sign-in, under the club's option.
+    const stale = { ...owner, authenticatedAt: new Date(Date.now() - 13 * 3600000) };
+    await expect(deletion.delete(stale, draft.id, input)).rejects.toMatchObject({
+      code: "RECENT_AUTH_REQUIRED",
+    });
+    expect((await deletion.review(owner, draft.id)).responses).toBe(1);
     await deletion.delete(owner, draft.id, input);
     for (const table of [
       formSubmission,

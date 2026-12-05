@@ -73,12 +73,34 @@ export function installationEmailChecks(
       isDefault: true,
     });
     expect(await delivery.ready(null)).toBe(true);
+    const link = async () => {
+      const [row] = await db
+        .select({
+          claimHash: installation.claimHash,
+          claimExpiresAt: installation.claimExpiresAt,
+        })
+        .from(installation)
+        .where(eq(installation.id, 1));
+      return row;
+    };
+    const pending = await link();
+    // Any other address gets the owner's answer: no email and the setup link untouched.
     await expect(
       mailer.sendVerificationCode(outsider.email, "12345678"),
-    ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+    ).resolves.toBeUndefined();
     expect(send).not.toHaveBeenCalled();
-    await mailer.sendVerificationCode(owner.email, "12345678");
-    expect(send).toHaveBeenCalledOnce();
+    expect(await link()).toEqual(pending);
+    // The owner's code leaves after the answer, so the answer never waits for it.
+    let delivered = () => {};
+    send.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (delivered = resolve)),
+    );
+    await expect(
+      mailer.sendVerificationCode(owner.email, "12345678"),
+    ).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    delivered();
+    expect(await link()).toEqual(pending);
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "resend",
@@ -88,6 +110,20 @@ export function installationEmailChecks(
       expect.objectContaining({ to: owner.email }),
     );
     expect(await db.select().from(membership)).toHaveLength(0);
+    // A failed send gives the same answer and logs its outcome only.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    send.mockRejectedValueOnce(new Error("synthetic transport failure"));
+    try {
+      await expect(
+        mailer.sendVerificationCode(owner.email, "12345678"),
+      ).resolves.toBeUndefined();
+      await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
+      expect(logged).toHaveBeenCalledWith(
+        JSON.stringify({ event: "setup_sign_in_code", outcome: "undelivered" }),
+      );
+    } finally {
+      logged.mockRestore();
+    }
     // Sealed for "no club yet": the value cannot be opened for another scope.
     const [saved] = await db
       .select()
@@ -139,9 +175,10 @@ export function installationEmailChecks(
     expect(await disabled.ready(state!.organizationId)).toBe(false);
   });
 
-  it("C01 email: an expired claim stops bootstrap email even with an account saved", async () => {
+  it("C01 email: an expired claim stops bootstrap email even with an account saved, with one answer for every address", async () => {
     const { db, actor, prepareClaim } = get();
     const owner = await actor("email-expired");
+    const outsider = await actor("email-expired-outsider");
     const send = vi.fn(async () => {});
     const key = randomBytes(32).toString("hex");
     const delivery = new EmailDelivery(
@@ -176,9 +213,10 @@ export function installationEmailChecks(
       .update(installation)
       .set({ claimExpiresAt: new Date(0) })
       .where(eq(installation.id, 1));
-    await expect(
-      mailer.sendVerificationCode(owner.email, "12345678"),
-    ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+    for (const email of [owner.email, outsider.email])
+      await expect(
+        mailer.sendVerificationCode(email, "12345678"),
+      ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     expect(send).not.toHaveBeenCalled();
   });
 }

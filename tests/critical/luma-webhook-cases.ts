@@ -5,10 +5,11 @@ import { FeatureService } from "../../src/core/features/FeatureService";
 import { auditEntry, membership } from "@schema/club";
 import { lumaWebhook, lumaWebhookReceipt } from "@schema/luma-webhooks";
 import { lumaGuestProjection } from "@schema/luma-sync";
-import type {
-  AuthorizationService,
-  StaffAccess,
-  TrustedActor,
+import {
+  DomainError,
+  type AuthorizationService,
+  type StaffAccess,
+  type TrustedActor,
 } from "../../src/core/authorization/AuthorizationService";
 import type { Database } from "../../src/infrastructure/database/client";
 import { CredentialCipher } from "../../src/integrations/luma/CredentialCipher";
@@ -62,6 +63,7 @@ export function lumaWebhookChecks(get: () => Context) {
       availability,
       cipher,
       "http://127.0.0.1:4100",
+      async () => undefined,
     );
     return { ...people, db, cipher, availability, service };
   }
@@ -226,6 +228,58 @@ export function lumaWebhookChecks(get: () => Context) {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it("C08 counts the club-wide Luma limit only after a delivery's signature verifies", async () => {
+    const { db, owner, availability, cipher, secret, id, saved } =
+      await enabled();
+    const counted = vi.fn(async () => {});
+    const service = new LumaWebhookService(
+      db,
+      get().authorization,
+      availability,
+      cipher,
+      "http://127.0.0.1:4100",
+      counted,
+    );
+    const body = payload();
+    // Unsigned, malformed, stale and forged calls are refused without using the limit.
+    for (const signature of [
+      null,
+      "t=1,v1=0",
+      signed(secret, body, Math.floor(Date.now() / 1000) - 301),
+      signed("wrong-secret", body),
+    ])
+      await expect(service.receive(id, signature, body)).rejects.toMatchObject({
+        code: "WEBHOOK_SIGNATURE",
+      });
+    await expect(
+      service.receive(randomUUID(), signed(secret, body), body),
+    ).rejects.toMatchObject({ code: "WEBHOOK_UNKNOWN" });
+    expect(counted).not.toHaveBeenCalled();
+    await service.receive(id, signed(secret, body), body);
+    expect(counted).toHaveBeenCalledTimes(1);
+    // A full limit refuses a verified delivery before anything is written.
+    const next = Buffer.from(
+      JSON.stringify({
+        type: "event.updated",
+        data: { id: "evt-synthetic-limited" },
+      }),
+    );
+    counted.mockRejectedValueOnce(
+      new DomainError("RATE_LIMITED", "Too many requests.", 429),
+    );
+    await expect(
+      service.receive(id, signed(secret, next), next),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    expect(await db.select().from(lumaWebhookReceipt)).toHaveLength(1);
+    await service.receive(id, signed(secret, next), next);
+    expect(await db.select().from(lumaWebhookReceipt)).toHaveLength(2);
+    await service.configure(owner, "pause", action(saved.version));
+    await expect(
+      service.receive(id, signed(secret, body), body),
+    ).rejects.toMatchObject({ code: "WEBHOOK_PAUSED" });
+    expect(counted).toHaveBeenCalledTimes(3);
   });
 
   it("C08 persists duplicate-safe private notifications without importing guest or payment data", async () => {

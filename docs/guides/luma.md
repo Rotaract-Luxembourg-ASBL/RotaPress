@@ -73,7 +73,9 @@ reconciliation and provider writes are not supported.
 Luma configuration provides a callback URL, selected notifications and a separately
 stored provider signing secret. Updates from Luma can be received, paused or removed.
 The receiver verifies signatures over the raw body, validates signed timestamps,
-bounds requests and records duplicate deliveries safely in a private inbox.
+bounds requests and records duplicate deliveries safely in a private inbox. Only
+deliveries with a valid signature count towards the club-wide webhook limit, so
+unsigned calls cannot hold back Luma's own updates.
 
 A notification is a review signal. It cannot publish an event, import participants,
 grant guest access or establish a purchase or prize entitlement. Use the linked

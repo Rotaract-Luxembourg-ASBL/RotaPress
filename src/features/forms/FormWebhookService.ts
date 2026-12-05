@@ -125,6 +125,8 @@ export class FormWebhookService {
         z.uuid().parse(formId);
         await this.authorization.require(actor, "integrations.manage", tx);
         const locked = await this.scope.lock(actor, formId, "settings", tx);
+        // A form's own webhook also sends its answers to another app.
+        this.authorization.requireRecent(actor);
         if (locked.current.archived)
           throw new DomainError(
             "FORM_ARCHIVED",
