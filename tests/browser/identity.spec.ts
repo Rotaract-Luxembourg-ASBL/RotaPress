@@ -185,15 +185,37 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
     }),
   ).toBeVisible();
   await expect(page.getByText(/Mailpit/)).toHaveCount(0);
-  const refused = await page.request.post(
-    "/api/auth/email-otp/send-verification-otp",
-    {
-      headers: { origin: smokeOrigin },
-      data: { email: applicantEmail, type: "sign-in" },
-    },
+  // Before setup every address gets the owner's answer; only the owner gets email.
+  const delivered = new Set(
+    (
+      (await (
+        await fetch("http://127.0.0.1:18025/api/v1/messages")
+      ).json()) as { messages: MessageSummary[] }
+    ).messages.map((message) => message.ID),
   );
-  expect(refused.status()).toBe(409);
-  expect(await refused.text()).toContain("Owner sign-in is unavailable");
+  const answer = async (email: string) => {
+    const response = await page.request.post(
+      "/api/auth/email-otp/send-verification-otp",
+      {
+        headers: { origin: smokeOrigin },
+        data: { email, type: "sign-in" },
+      },
+    );
+    return { status: response.status(), body: await response.json() };
+  };
+  const applicantAnswer = await answer(applicantEmail);
+  expect(applicantAnswer.status).toBe(200);
+  expect(applicantAnswer).toEqual(await answer(ownerEmail));
+  // The owner's code, sent after the applicant asked, arrives; none for the applicant.
+  await mailboxCode(ownerEmail, delivered);
+  const mailbox = (await (
+    await fetch("http://127.0.0.1:18025/api/v1/messages")
+  ).json()) as { messages: MessageSummary[] };
+  expect(
+    mailbox.messages.filter((message) =>
+      message.To.some((recipient) => recipient.Address === applicantEmail),
+    ),
+  ).toEqual([]);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
