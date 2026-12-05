@@ -4,6 +4,7 @@ import { parseEnv, promisify } from "node:util";
 import { z } from "zod";
 import { testDatabaseUrls, testEngine } from "../support/database";
 import { startLumaFixture } from "./luma-provider-fixture.mjs";
+import { jobFailureMessage, unexpectedJobOutput } from "./job-failure";
 
 const receipt = z.object({
   event: z.string(),
@@ -27,47 +28,49 @@ export async function runLocalTestJobs(origin: string, lumaFixture = false) {
   )
     throw new Error("Browser fixture key is required.");
   const fixture = lumaFixture ? await startLumaFixture() : undefined;
+  const env = {
+    ...process.env,
+    ...local,
+    DATABASE_ENGINE: testEngine,
+    DATABASE_URL: runtime,
+    // tsx resolves @engine and @schema for the engine under test.
+    TSX_TSCONFIG_PATH:
+      testEngine === "mariadb" ? "db/mariadb/tsconfig.json" : "tsconfig.json",
+    APP_URL: origin,
+    LUMA_API_REQUESTS_ENABLED: "false",
+    FORM_WEBHOOK_REQUESTS_ENABLED: "false",
+    CALENDAR_FEED_REQUESTS_ENABLED: "false",
+    EMAIL_REMOTE_DELIVERY_ENABLED: "false",
+    ROTAPRESS_ENVIRONMENT: "test",
+    EMAIL_PROVIDER: "development",
+    LUMA_FIXTURE_ORIGIN: fixture?.origin,
+    INTEGRATION_ENCRYPTION_KEY: lumaFixture
+      ? process.env.ROTAPRESS_TEST_ENCRYPTION_KEY
+      : local.INTEGRATION_ENCRYPTION_KEY,
+  };
+  let result: { stdout: string } | { failure: string };
   try {
-    const result = await promisify(execFile)(
+    result = await promisify(execFile)(
       process.execPath,
       ["--conditions=react-server", "--import", "tsx", "scripts/jobs.ts"],
-      {
-        windowsHide: true,
-        timeout: 30_000,
-        env: {
-          ...process.env,
-          ...local,
-          DATABASE_ENGINE: testEngine,
-          DATABASE_URL: runtime,
-          // tsx resolves @engine and @schema for the engine under test.
-          TSX_TSCONFIG_PATH:
-            testEngine === "mariadb"
-              ? "db/mariadb/tsconfig.json"
-              : "tsconfig.json",
-          APP_URL: origin,
-          LUMA_API_REQUESTS_ENABLED: "false",
-          FORM_WEBHOOK_REQUESTS_ENABLED: "false",
-          CALENDAR_FEED_REQUESTS_ENABLED: "false",
-          EMAIL_REMOTE_DELIVERY_ENABLED: "false",
-          ROTAPRESS_ENVIRONMENT: "test",
-          EMAIL_PROVIDER: "development",
-          LUMA_FIXTURE_ORIGIN: fixture?.origin,
-          INTEGRATION_ENCRYPTION_KEY: lumaFixture
-            ? process.env.ROTAPRESS_TEST_ENCRYPTION_KEY
-            : local.INTEGRATION_ENCRYPTION_KEY,
-        },
-      },
+      { windowsHide: true, timeout: 30_000, env },
     );
-    return result.stdout
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => receipt.parse(JSON.parse(line)));
-  } catch {
-    // Node's exec errors can include the child environment; never propagate those.
-    throw new Error(
-      "The project job command failed during the guarded browser check.",
-    );
+  } catch (error) {
+    // Node's exec errors carry the child's command and output; never propagate
+    // them. Only a redacted summary leaves this function.
+    result = { failure: jobFailureMessage(error, env, 30) };
   } finally {
     fixture?.close();
   }
+  if ("failure" in result) throw new Error(result.failure);
+  return result.stdout
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => {
+      try {
+        return receipt.parse(JSON.parse(line));
+      } catch {
+        throw new Error(unexpectedJobOutput(line, env));
+      }
+    });
 }

@@ -114,9 +114,14 @@ export const verification = club.table(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
-export const rateLimit = club.table("rate_limit", {
-  id: text("id").primaryKey(),
-  key: text("key").notNull().unique(),
-  count: integer("count").notNull(),
-  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
-});
+export const rateLimit = club.table(
+  "rate_limit",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull().unique(),
+    count: integer("count").notNull(),
+    lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+  },
+  // Better Auth deletes rows older than its longest window by last_request.
+  (t) => [index("rate_limit_last_request_idx").on(t.lastRequest)],
+);

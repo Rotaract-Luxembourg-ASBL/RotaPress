@@ -503,18 +503,29 @@ export async function formsJourney({
   await expect(
     renderedForm.getByLabel("Your message", { exact: false }),
   ).toHaveValue(message);
-  const retried = publicPage.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `/api/forms/${form.id}/submit`,
+  const retry = renderedForm.getByRole("button", {
+    name: "Retry response",
+    exact: true,
+  });
+  await expect(retry).toBeEnabled();
+  // Retrying first waits for a fresh spam check solved in the browser: at least
+  // CHECK_MIN_FILL_MS (3 s) after its challenge plus the proof of work, which a
+  // busy CI runner can stretch past the 10 s action timeout. Wait for the POST
+  // itself, registered before the click, then for its answer.
+  const retried = publicPage.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === `/api/forms/${form.id}/submit`,
+    { timeout: 30_000 },
   );
-  await renderedForm
-    .getByRole("button", { name: "Retry response", exact: true })
-    .click();
-  const response = await retried;
+  await retry.click();
+  const retriedRequest = await retried;
+  const response = await retriedRequest.response();
+  if (!response) throw new Error("The retried response did not arrive.");
   expect(response.status()).toBe(200);
   const receipt = (await response.json()) as SubmissionReceipt;
   const input = formSubmitSchema.parse(
-    withoutCheck(response.request().postDataJSON()),
+    withoutCheck(retriedRequest.postDataJSON()),
   );
   expect(input).toEqual(originalInput);
   expect(receipt).toMatchObject({ id: committedReceipt?.id, duplicate: true });
