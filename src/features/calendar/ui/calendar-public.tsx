@@ -32,15 +32,15 @@ export function CalendarPublic({ design }: { design: CalendarPageDefinition }) {
           My subscriptions
         </button>
       </nav>
-      {subscriptions ? (
-        <CalendarSubscriptionsPanel />
-      ) : (
+      {subscriptions && <CalendarSubscriptionsPanel />}
+      {/* Hidden, not removed, so the chosen period, layout and filters stay. */}
+      <div hidden={subscriptions}>
         <CalendarView
           calendarIds={design.calendarIds}
           initialView={design.view}
           timezone={design.timezone}
         />
-      )}
+      </div>
     </div>
   );
 }

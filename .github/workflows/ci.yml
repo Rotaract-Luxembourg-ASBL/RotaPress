@@ -77,14 +77,20 @@ jobs:
       # Previews keep Chromium's sandbox, which needs unprivileged user namespaces
       # (Ubuntu 24.04 restricts them through AppArmor).
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - if: matrix.engine == 'postgresql'
-        run: node scripts/pnpm.mjs build
-      # Build-time placeholder only; the smoke server passes the test database.
-      - if: matrix.engine == 'mariadb'
-        run: node scripts/pnpm.mjs build
+      # Build-time placeholder only; the smoke server passes the test database. The
+      # password is wrong on purpose: a page that queries the database while it is
+      # built logs a refused query, and that fails the build.
+      - name: Build without database access
+        shell: bash
+        run: |
+          node scripts/pnpm.mjs build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          if grep -E "Failed query|Access denied|password authentication failed" "$RUNNER_TEMP/build.log"; then
+            echo "::error::The build queried the database."
+            exit 1
+          fi
         env:
-          DATABASE_ENGINE: mariadb
-          DATABASE_URL: mariadb://rotapress_app:unused@127.0.0.1:53306/rotapress_test
+          DATABASE_ENGINE: ${{ matrix.engine }}
+          DATABASE_URL: ${{ matrix.engine == 'mariadb' && 'mariadb://rotapress_app:unused@127.0.0.1:53306/rotapress_test' || 'postgresql://rotapress_app:unused@127.0.0.1:55432/rotapress_test' }}
       - run: node scripts/pnpm.mjs test:smoke
         env:
           DATABASE_ENGINE: ${{ matrix.engine }}
