@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DomainError, type AuthorizationService, type TrustedActor } from "@/core/authorization/AuthorizationService";
+import { DomainError, requireRecentActor, type AuthorizationService, type TrustedActor } from "@/core/authorization/AuthorizationService";
 import type { AuditRepository } from "@/core/audit/AuditRepository";
 import { UpdateService } from "@/core/installation/UpdateService";
 import type { Database } from "@/infrastructure/database/client";
@@ -29,6 +29,7 @@ function service(capabilities: string[], files: UpdateFiles | null = new UpdateF
       if (!capabilities.includes(capability)) throw new DomainError("FORBIDDEN", "Not allowed.", 403);
       return { organizationId: "org-1", membershipId: "m-1", role: "owner", capabilities };
     }),
+    requireRecent: requireRecentActor,
   } as unknown as AuthorizationService;
   return new UpdateService({} as Database, authorization, files, { record } as unknown as AuditRepository,
     () => new Date("2026-11-29T12:00:00.000Z"));
@@ -71,6 +72,18 @@ describe("C15 update controls for shared Node hosting", () => {
     expect(await service(owner).workspace(actor)).toMatchObject({ automatic: false });
     await service(owner).configure(actor, { automatic: true });
     expect(record).toHaveBeenLastCalledWith({}, expect.objectContaining({ action: "update.automatic_enabled" }));
+  });
+
+  it("needs a recent sign-in, under the club's option, to switch automatic updates off", async () => {
+    const stale = { ...actor, authenticatedAt: new Date(Date.now() - 13 * 60 * 60_000) };
+    await expect(service(owner).configure(stale, { automatic: false })).rejects.toMatchObject({ code: "RECENT_AUTH_REQUIRED" });
+    expect(await service(owner).workspace(actor)).toMatchObject({ automatic: true });
+    expect(record).not.toHaveBeenCalled();
+    // Turning them on keeps the club on new releases, so it never asks.
+    await service(owner).configure(stale, { automatic: true });
+    // The owner's club-wide "never" choice applies here too.
+    await service(owner).configure({ ...stale, recentSignInHours: 0 }, { automatic: false });
+    expect(await service(owner).workspace(actor)).toMatchObject({ automatic: false });
   });
 
   it("shows administrators the status but refuses their changes", async () => {

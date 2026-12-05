@@ -151,6 +151,8 @@ export class UpdateService {
   async configure(actor: TrustedActor, input: unknown) {
     const { automatic } = configureInput.parse(input);
     const scope = await this.authorization.require(actor, "ownership.manage");
+    // Turning updates off keeps the club on its current release: confirm it's the owner.
+    if (!automatic) this.authorization.requireRecent(actor);
     const files = this.available();
     await files.setAutomatic(automatic, actor.userId, this.now());
     await this.audit.record(this.db, {

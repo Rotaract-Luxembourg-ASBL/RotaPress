@@ -102,7 +102,9 @@ or key is sealed with the installation's encryption key (`credential_envelope.mj
 shared by the website and the release scripts), with no club yet until owner setup
 assigns it. The website reads senders only from the database and never returns a
 saved secret. Until installation completes, email codes can only be sent to the
-nominated owner with a valid claim. The owner can change or replace the account
+nominated owner with a valid claim; every other address gets the same answer at
+the same speed, because the owner's code is sent after the answer. The owner can
+change or replace the account
 after installation; a missing or failing account never falls back to development
 capture. The optional development provider is restricted to explicit
 development/test mode and loopback origins/databases.

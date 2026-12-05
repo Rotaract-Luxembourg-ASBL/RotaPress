@@ -82,6 +82,7 @@ export class DomainService {
         "ownership.manage",
         tx,
       );
+      this.authorization.requireRecent(actor);
       if (values.eventId) {
         const [event] = await tx
           .select({ id: clubEvent.id, archivedAt: clubEvent.archivedAt })
@@ -148,6 +149,8 @@ export class DomainService {
         "ownership.manage",
         tx,
       );
+      // Removing a domain is sensitive; checking its DNS again is not.
+      if (values.operation === "remove") this.authorization.requireRecent(actor);
       const [row] = await tx
         .select()
         .from(siteDomain)

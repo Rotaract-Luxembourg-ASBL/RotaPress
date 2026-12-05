@@ -240,6 +240,7 @@ const updateCheck =
 const calendarReader = new CalendarReader(db, () =>
   eventWebsite.publicList("en"),
 );
+const limiter = new RequestLimiter(db);
 export const services = {
   automationRuntime: new AutomationRuntime(db),
   projects,
@@ -341,6 +342,8 @@ export const services = {
     lumaAvailability,
     credentialCipher,
     config.APP_URL,
+    // One installation-wide key, counted only after the signature verifies.
+    () => limiter.consume("luma-webhook", "installation", 120),
   ),
   guests,
   lumaJobs,
@@ -456,5 +459,5 @@ export const services = {
     config.APP_URL,
   ),
   notifications: new FormNotificationRunner(db, mailer, config.APP_URL),
-  limiter: new RequestLimiter(db),
+  limiter,
 };

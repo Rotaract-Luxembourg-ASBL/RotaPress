@@ -176,6 +176,38 @@ export async function eventDraftJourney(
   await expect(
     manager.getByRole("button", { name: "Change manager", exact: true }),
   ).toHaveCount(0);
+  // Without member administration the picker shows names only; others go by exact email.
+  await manager.goto(`/admin/events/${eventA}?tab=team`);
+  const managerPicker = manager.getByRole("combobox", {
+    name: "Add event editor",
+    exact: true,
+  });
+  await expect(managerPicker.locator("option", { hasText: "@" })).toHaveCount(0);
+  await managerPicker.selectOption({ label: "Someone else (by email)" });
+  await manager
+    .getByLabel("Their email address", { exact: true })
+    .fill(identities.ownerEmail.toUpperCase());
+  await manager
+    .getByRole("button", { name: "Review editor access", exact: true })
+    .click();
+  const emailReview = manager.getByRole("dialog", {
+    name: "Give access to this event?",
+  });
+  await emailReview
+    .getByRole("button", { name: "Give access", exact: true })
+    .click();
+  await expect(emailReview).toHaveCount(0);
+  await manager
+    .getByRole("button", { name: "Remove editor", exact: true })
+    .click();
+  const emailRemoval = manager.getByRole("dialog", {
+    name: "Remove access to this event?",
+  });
+  await emailRemoval.getByRole("button", { name: "Remove access", exact: true }).click();
+  await expect(emailRemoval).toHaveCount(0);
+  await expect(
+    manager.getByRole("button", { name: "Remove editor", exact: true }),
+  ).toHaveCount(0);
   // The same real member session can be an editor on B without manager authority there.
   await owner.goto(`/admin/events/${eventB}?tab=team`);
   await owner

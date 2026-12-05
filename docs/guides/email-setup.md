@@ -125,9 +125,12 @@ the club details to become owner. Hosted links carry the installation claim;
 local source setup asks you to supply the separate claim. Neither the claim nor
 sender configuration bypasses email verification.
 
-If delivery fails, check the sender/domain status, provider credential, delivery
-flag and provider logs. RotaPress returns a safe error without provider details.
-There is no automatic fallback to another provider or development mailbox.
+Setup answers every address the same way and sends the owner's code after the
+answer, so it never shows whether an address was nominated. If no code arrives,
+check the sender/domain status, provider credential, delivery flag, provider logs
+and the website log, which records a failed send as `setup_sign_in_code` with
+outcome `undelivered` (never the address or code). There is no automatic
+fallback to another provider or development mailbox.
 
 For an expired hosted link, run `node scripts/host.mjs link` or replace the pending
 claim using your container platform's protected settings. Restarting with the same
