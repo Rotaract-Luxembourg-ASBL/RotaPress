@@ -306,6 +306,23 @@ export async function calendarJourney(
   await design
     .getByRole("combobox", { name: "Starting view", exact: true })
     .selectOption("month");
+  // Hold the workspace reload that the save starts, so Publish is pressed
+  // before it lands: Publish must use the version the save returned.
+  const workspaceReload = (url: URL) =>
+    url.pathname === "/api/admin/calendar" && url.searchParams.has("summary");
+  let reloadHeld = () => {};
+  const held = new Promise<void>((resolve) => (reloadHeld = resolve));
+  let landReload = () => {};
+  const landed = new Promise<void>((resolve) => (landReload = resolve));
+  await page.route(
+    workspaceReload,
+    async (route) => {
+      reloadHeld();
+      await landed;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await design
     .getByRole("button", { name: "Save page draft", exact: true })
     .click();
@@ -314,6 +331,7 @@ export async function calendarJourney(
       exact: true,
     }),
   ).toBeVisible();
+  await held;
   expect(
     await visitor.request.get("/calendar").then((r) => r.text()),
   ).not.toContain("Our community, together");
@@ -322,6 +340,28 @@ export async function calendarJourney(
     .click();
   await expect(
     page.getByText("Calendar page published.", { exact: true }),
+  ).toBeVisible();
+  landReload();
+  // A save from another tab still stops a publish from this one.
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/admin/calendar?tab=page");
+  await otherTab
+    .getByRole("button", { name: "Save page draft", exact: true })
+    .click();
+  await expect(
+    otherTab.getByText("Page draft saved. The public page is unchanged.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await otherTab.close();
+  await design
+    .getByRole("button", { name: "Publish page design", exact: true })
+    .click();
+  await expect(
+    design.getByRole("alert").filter({
+      hasText:
+        "This changed in another tab. Reload before saving; your entered values are still here.",
+    }),
   ).toBeVisible();
   await visitor.goto("/calendar");
   await expect(
