@@ -193,8 +193,28 @@ function createAuth(google: GoogleProviderConfiguration | null) {
   });
 }
 
-// Session/OTP operations share the same library, adapter, signing key and cookies.
-export const auth = createAuth(null);
+type Auth = ReturnType<typeof createAuth>;
+let shared: Auth | undefined;
+const sharedAuth = () => (shared ??= createAuth(null));
+
+/**
+ * Session/OTP operations share the same library, adapter, signing key and cookies.
+ * The instance is created on first use: Better Auth starts its plugins as soon as an
+ * instance exists, and the OAuth provider then reads and refreshes `oauth_resource`.
+ * Importing this module (`next build` collecting page data, a job run with nothing
+ * to do) must not query the database or leave that query running at shutdown.
+ */
+export const auth: Pick<Auth, "api" | "handler" | "$context"> = {
+  get api() {
+    return sharedAuth().api;
+  },
+  get handler() {
+    return sharedAuth().handler;
+  },
+  get $context() {
+    return sharedAuth().$context;
+  },
+};
 
 export async function authenticationHandler(
   request: Request,
