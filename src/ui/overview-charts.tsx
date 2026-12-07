@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { niceMax } from "./overview-model";
 
 /*
  * Small SVG charts for the administration Overview. Marks follow one recipe: thin
@@ -29,14 +30,6 @@ function useWidth<T extends HTMLElement>(fallback: number) {
     return () => observer.disconnect();
   }, []);
   return [ref, width] as const;
-}
-
-/** A clean axis maximum (1, 2, 5 × 10ⁿ) at or above the largest value. */
-export function niceMax(value: number) {
-  if (value <= 4) return 4;
-  const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 2.5, 5, 10].find((factor) => factor * power >= value)!;
-  return step * power;
 }
 
 /** A column path with a rounded top and a square base. */

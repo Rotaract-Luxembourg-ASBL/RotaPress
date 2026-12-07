@@ -61,7 +61,8 @@ underlying collection. Counts must follow the same authorization as the records.
 
 Overview is the page a club owner opens each day. Under the date, one quiet line says
 whether the website is published, whether RotaPress is up to date and when the last
-backup was made, each linking to its own page. A row of numbers follows: members,
+backup was made, each linking to its own page. A row of numbers follows: members
+(with the applications made in the last 30 days, as no approval date is kept),
 sign-ups and responses in the last 30 days (with the change from the 30 days before)
 and events this year, each with a small twelve-period chart. **To do** lists only what is waiting,
 with names: membership applications, new responses, upcoming events that are not
@@ -78,14 +79,14 @@ menu; empty sections say so in a few words with one next step.
 
 Every section uses existing authorized workspace reads and disappears when its
 feature or capability is unavailable; the server checks the same permissions again.
-The numbers and charts come from one read-only `GET /api/admin/overview`, which counts
-within the same scopes: responses as in Response center (contact and event forms;
+The numbers and charts come from one read-only `GET /api/admin/overview`, open to
+staff administration and event team members, which counts within the same scopes: responses as in Response center (contact and event forms;
 registrations count as sign-ups), sign-ups for events whose responses the person
 manages, applications and members only with `members.review`, and published events
 the person can open in Events. Weeks start on Monday and months on the first, in UTC.
 A series with no activity this year is left out rather than shown as zero.
-Sign-ups come from each event's own registration settings, so event team members see
-them only for events whose responses they manage. The status line's update and
+Sign-up totals for the next upcoming events come from the same read in one grouped
+count, so event team members see them only for events whose responses they manage. The status line's update and
 backup parts appear only to people who can open Settings on hosting that has them.
 Failed reads offer Try again instead of a zero. Names and activity come from the
 first page of each read; they are shortcuts, not a complete audit.

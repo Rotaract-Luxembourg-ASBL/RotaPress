@@ -1,6 +1,8 @@
 import "server-only";
 import {
   and,
+  asc,
+  count,
   eq,
   gte,
   inArray,
@@ -14,7 +16,7 @@ import { countWhere } from "@engine";
 import { membership } from "@schema/club";
 import { clubEvent, eventManager } from "@schema/events";
 import { form, formSubmission } from "@schema/forms";
-import { eventRegistration } from "@schema/registrations";
+import { eventRegistration, registrationSettings } from "@schema/registrations";
 import {
   AuthorizationService,
   DomainError,
@@ -28,6 +30,7 @@ import { InboxService } from "../forms/InboxService";
 import {
   isoDate,
   trendWindows,
+  type EventSignUps,
   type OverviewTrendsDto,
   type TrendSeries,
   type TrendWindow,
@@ -35,7 +38,9 @@ import {
 } from "./overview_trends";
 
 const within = (column: Column, window: TrendWindow) =>
-  and(gte(column, window.start), lt(column, window.end));
+  window.end
+    ? and(gte(column, window.start), lt(column, window.end))
+    : gte(column, window.start);
 
 /** One count per week, the two 30-day periods and this year. */
 function trendFields(column: Column, windows: TrendWindows) {
@@ -62,6 +67,12 @@ function toSeries(
     year: value("year"),
   };
 }
+
+/** Events whose sign-ups the person manages: every event for club-wide managers. */
+type SignUpScope = "all" | string[];
+
+/** Enough upcoming events to cover the Overview's first five in every scope. */
+const upcomingLimit = 10;
 
 /** A part the person may not read, or whose feature is off, is left out. */
 async function optional<T>(read: () => Promise<T | null>) {
@@ -97,12 +108,15 @@ export class OverviewTrendService {
     return this.db.transaction(
       async (tx) => {
         const access = await this.authorization.approved(actor, tx);
+        await this.requireStaff(actor, access, tx);
         const responses = await optional(() =>
           this.responses(actor, tx, windows),
         );
-        const signUps = await optional(() =>
-          this.signUps(actor, access, tx, windows),
-        );
+        const scope = await optional(() => this.signUpScope(actor, access, tx));
+        const signUps =
+          scope && (await this.signUps(scope, access, tx, windows));
+        const registrations =
+          scope && (await this.registrations(scope, access, tx, windows));
         const people = await optional(() => this.members(actor, tx, windows));
         const events = await optional(() =>
           this.calendar(actor, access, tx, windows),
@@ -113,6 +127,7 @@ export class OverviewTrendService {
           year: windows.year,
           responses,
           signUps,
+          registrations,
           applications: people?.applications ?? null,
           members: people?.members ?? null,
           events,
@@ -120,6 +135,45 @@ export class OverviewTrendService {
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
+  }
+
+  /** Staff administration, or an event team role, as for the Events workspace. */
+  private async requireStaff(
+    actor: TrustedActor,
+    access: StaffAccess,
+    tx: DatabaseExecutor,
+  ) {
+    if (access.capabilities.includes("admin.access")) return;
+    if (
+      (await this.authorization.features.enabled(
+        access.organizationId,
+        "events",
+        tx,
+      )) &&
+      (await this.assignments(actor, access, tx).limit(1)).length
+    )
+      return;
+    throw new DomainError(
+      "ACCESS_DENIED",
+      "Your current membership does not permit this operation.",
+    );
+  }
+
+  /** Events the person is assigned to, in any event team role. */
+  private assignments(
+    actor: TrustedActor,
+    access: StaffAccess,
+    tx: DatabaseExecutor,
+  ) {
+    return tx
+      .select({ id: eventManager.eventId })
+      .from(eventManager)
+      .where(
+        and(
+          eq(eventManager.organizationId, access.organizationId),
+          eq(eventManager.userId, actor.userId),
+        ),
+      );
   }
 
   private async responses(
@@ -149,15 +203,29 @@ export class OverviewTrendService {
     return toSeries(row, windows);
   }
 
-  private async signUps(
+  private async signUpScope(
     actor: TrustedActor,
+    access: StaffAccess,
+    tx: DatabaseExecutor,
+  ): Promise<SignUpScope | null> {
+    if (!access.capabilities.includes("events.manage")) {
+      const ids = await this.events.responseEventIds(actor, tx);
+      return ids.length ? ids : null;
+    }
+    await this.authorization.features.require(
+      access.organizationId,
+      "events",
+      tx,
+    );
+    return "all";
+  }
+
+  private async signUps(
+    scope: SignUpScope,
     access: StaffAccess,
     tx: DatabaseExecutor,
     windows: TrendWindows,
   ) {
-    const eventIds = await this.events.responseEventIds(actor, tx);
-    if (!eventIds.length) return null;
-    const manager = access.capabilities.includes("events.manage");
     const [row] = await tx
       .select(trendFields(eventRegistration.createdAt, windows))
       .from(eventRegistration)
@@ -165,11 +233,73 @@ export class OverviewTrendService {
         and(
           eq(eventRegistration.organizationId, access.organizationId),
           eq(eventRegistration.status, "confirmed"),
-          manager ? undefined : inArray(eventRegistration.eventId, eventIds),
+          scope === "all"
+            ? undefined
+            : inArray(eventRegistration.eventId, scope),
           gte(eventRegistration.createdAt, windows.earliest),
         ),
       );
     return toSeries(row, windows);
+  }
+
+  /** One grouped count for the next upcoming events in the same scope. */
+  private async registrations(
+    scope: SignUpScope,
+    access: StaffAccess,
+    tx: DatabaseExecutor,
+    windows: TrendWindows,
+  ): Promise<EventSignUps[]> {
+    const rows = await tx
+      .select({
+        eventId: registrationSettings.eventId,
+        capacity: registrationSettings.capacity,
+        open: registrationSettings.open,
+        confirmedCount: count(eventRegistration.id),
+      })
+      .from(registrationSettings)
+      .innerJoin(
+        clubEvent,
+        and(
+          eq(clubEvent.id, registrationSettings.eventId),
+          eq(clubEvent.organizationId, registrationSettings.organizationId),
+        ),
+      )
+      .leftJoin(
+        eventRegistration,
+        and(
+          eq(eventRegistration.eventId, registrationSettings.eventId),
+          eq(
+            eventRegistration.organizationId,
+            registrationSettings.organizationId,
+          ),
+          eq(eventRegistration.status, "confirmed"),
+        ),
+      )
+      .where(
+        and(
+          eq(registrationSettings.organizationId, access.organizationId),
+          eq(registrationSettings.authority, "native"),
+          isNull(clubEvent.archivedAt),
+          isNull(clubEvent.cancelledAt),
+          gte(clubEvent.startsAt, windows.now),
+          scope === "all" ? undefined : inArray(clubEvent.id, scope),
+        ),
+      )
+      .groupBy(
+        registrationSettings.eventId,
+        registrationSettings.capacity,
+        registrationSettings.open,
+        clubEvent.startsAt,
+      )
+      .orderBy(asc(clubEvent.startsAt), asc(registrationSettings.eventId))
+      .limit(upcomingLimit);
+    return rows.map((row) => ({
+      eventId: row.eventId,
+      authority: "native",
+      capacity: row.capacity,
+      open: Boolean(row.open),
+      confirmedCount: Number(row.confirmedCount),
+    }));
   }
 
   private async members(
@@ -182,21 +312,12 @@ export class OverviewTrendService {
       "members.review",
       tx,
     );
-    const approved = eq(membership.status, "approved");
     const fields: Record<string, SQL<number>> = {
       ...trendFields(membership.createdAt, windows),
-      approved: countWhere(approved),
-      joined30: countWhere(
-        and(approved, within(membership.createdAt, windows.last30)),
-      ),
-      joinedPrevious30: countWhere(
-        and(approved, within(membership.createdAt, windows.previous30)),
-      ),
+      approved: countWhere(eq(membership.status, "approved")),
     };
     windows.months.forEach((month, index) => {
-      fields[`m${index}`] = countWhere(
-        and(approved, within(membership.createdAt, month)),
-      );
+      fields[`m${index}`] = countWhere(within(membership.createdAt, month));
     });
     const [row] = await tx
       .select(fields)
@@ -207,9 +328,9 @@ export class OverviewTrendService {
       applications: toSeries(row, windows),
       members: {
         approved: value("approved"),
-        monthly: windows.months.map((_, index) => value(`m${index}`)),
-        last30: value("joined30"),
-        previous30: value("joinedPrevious30"),
+        applicationsMonthly: windows.months.map((_, index) =>
+          value(`m${index}`),
+        ),
       },
     };
   }
@@ -227,16 +348,7 @@ export class OverviewTrendService {
       tx,
     );
     const manager = access.capabilities.includes("events.manage");
-    const assigned = () =>
-      tx
-        .select({ id: eventManager.eventId })
-        .from(eventManager)
-        .where(
-          and(
-            eq(eventManager.organizationId, access.organizationId),
-            eq(eventManager.userId, actor.userId),
-          ),
-        );
+    const assigned = () => this.assignments(actor, access, tx);
     if (!manager && !(await assigned().limit(1)).length) return null;
     const year = {
       start: windows.calendar[0].start,

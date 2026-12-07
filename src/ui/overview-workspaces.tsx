@@ -435,8 +435,15 @@ export function OverviewActivity({ data }: { data: OverviewData }) {
     skipMembershipResponses: access.members,
   });
   const loading = allowed.some(([, source]) => !source.data && !source.error);
+  const failed = allowed.some(([, source]) => source.error);
   return (
     <Panel title="Recent activity" area="activity">
+      <Problems
+        sources={allowed.map(([label, source]): [string, OverviewSource] => [
+          label,
+          source,
+        ])}
+      />
       {loading ? (
         <Pending />
       ) : items.length ? (
@@ -456,7 +463,7 @@ export function OverviewActivity({ data }: { data: OverviewData }) {
             </li>
           ))}
         </ul>
-      ) : (
+      ) : failed ? null : (
         <Empty
           text="Nothing has happened yet."
           action={

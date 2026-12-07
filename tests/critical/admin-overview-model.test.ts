@@ -7,6 +7,7 @@ import {
   change,
   hasUnpublishedForm,
   names,
+  niceMax,
   recentActivity,
   shortDate,
   signUps,
@@ -86,6 +87,27 @@ describe("admin Overview wording", () => {
     });
     expect(change(5, 5).tone).toBe("same");
     expect(shortDate("2026-11-30")).toBe("30 Nov");
+  });
+
+  it("scales the chart axis so the middle gridline is a whole number", () => {
+    const cases = [
+      [0, 4],
+      [3, 4],
+      [5, 6],
+      [7, 8],
+      [9, 10],
+      [11, 20],
+      [21, 30],
+      [25, 30],
+      [31, 40],
+      [41, 60],
+      [61, 80],
+      [101, 200],
+    ] as const;
+    for (const [value, max] of cases) {
+      expect(niceMax(value)).toBe(max);
+      expect(Number.isInteger(niceMax(value) / 2)).toBe(true);
+    }
   });
 
   it("describes native sign-ups only", () => {

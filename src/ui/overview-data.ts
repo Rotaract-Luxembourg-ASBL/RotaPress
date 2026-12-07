@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { PageCollection } from "@/features/cms/cms_workspace_schemas";
 import type { FormCollection } from "@/features/forms/form_collection";
 import type { InboxPage } from "@/features/forms/inbox_schemas";
 import type { EventCollection } from "@/features/events/event_collection";
 import type { CalendarActivityCollection } from "@/features/calendar/calendar_collection";
-import type { RegistrationSettingsDto } from "@/features/events/registration_schemas";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
 import type { OverviewTrendsDto } from "@/features/overview/overview_trends";
-import { request, useResource } from "./api";
+import { useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
 import type { PendingMember } from "./overview-model";
 
@@ -30,14 +29,6 @@ export function useOverviewData() {
     website: can("cms.edit"),
     forms: features.forms && can("forms.edit"),
     events: features.events && can("events.access"),
-    /**
-     * Club-wide event managers read every event's sign-ups; event team members
-     * with response access read those of their own events (the server refuses
-     * the others, which are then left out).
-     */
-    signUps:
-      features.events &&
-      (can("events.manage") || can("events.responses.access")),
     createEvents: features.events && can("events.create"),
     calendar: features.calendar && can("calendar.manage"),
     settings: can("settings.manage"),
@@ -48,7 +39,11 @@ export function useOverviewData() {
   const members = useResource<{
     members: PendingMember[];
     counts: { pending: number };
-  }>(access.members ? "/api/admin/members?status=pending&pageSize=5" : null);
+  }>(
+    access.members
+      ? "/api/admin/members?status=pending&sort=newest&pageSize=5"
+      : null,
+  );
   const pages = useResource<PageCollection>(
     access.website ? "/api/admin/cms/pages?locale=en&pageSize=25" : null,
   );
@@ -83,9 +78,13 @@ export function useOverviewData() {
     () => (access.events ? events.data?.events : undefined) ?? [],
     [access.events, events.data],
   );
-  const signUps = useSignUps(
-    access.signUps ? upcoming.map((event) => event.id) : [],
-  );
+  /** Sign-up totals for upcoming events whose responses the person manages. */
+  const signUps = useMemo(() => {
+    const registrations = trends.data?.registrations;
+    return registrations
+      ? new Map(registrations.map((item) => [item.eventId, item]))
+      : undefined;
+  }, [trends.data]);
   return {
     access,
     responses,
@@ -102,42 +101,6 @@ export function useOverviewData() {
     upcoming,
     signUps,
   };
-}
-
-/** Sign-up totals for the shown upcoming events, read from each event's own registration settings. */
-function useSignUps(ids: string[]) {
-  const key = ids.join(",");
-  const [result, setResult] = useState<{
-    key: string;
-    values: Map<string, RegistrationSettingsDto>;
-  }>();
-  useEffect(() => {
-    if (!key) return;
-    let active = true;
-    void Promise.allSettled(
-      key
-        .split(",")
-        .map((id) =>
-          request<RegistrationSettingsDto>(
-            `/api/admin/events/${id}/registration`,
-          ).then((value) => [id, value] as const),
-        ),
-    ).then((settled) => {
-      if (!active) return;
-      setResult({
-        key,
-        values: new Map(
-          settled.flatMap((item) =>
-            item.status === "fulfilled" ? [item.value] : [],
-          ),
-        ),
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [key]);
-  return result?.key === key ? result.values : undefined;
 }
 
 export type OverviewData = ReturnType<typeof useOverviewData>;

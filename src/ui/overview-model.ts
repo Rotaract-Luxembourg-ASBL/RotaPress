@@ -76,8 +76,28 @@ export function hasUnpublishedForm(form: FormDto) {
   );
 }
 
+/**
+ * A clean axis maximum at or above the largest count. Its half, the middle
+ * gridline, is always a whole number: 4, 6, 8, 10, 20, 30, 40, 60, 80, 100…
+ */
+export function niceMax(value: number) {
+  if (value <= 4) return 4;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 3, 4, 6, 8, 10].find(
+    (factor) => factor * power >= value && (factor * power) % 2 === 0,
+  )!;
+  return step * power;
+}
+
 /** One line under an upcoming event; only for native sign-ups the person may manage. */
-export function signUps(settings: RegistrationSettingsDto | undefined) {
+export function signUps(
+  settings:
+    | Pick<
+        RegistrationSettingsDto,
+        "authority" | "capacity" | "open" | "confirmedCount"
+      >
+    | undefined,
+) {
   if (!settings || settings.authority !== "native") return undefined;
   const count = settings.confirmedCount;
   const taken = `${count} signed up`;

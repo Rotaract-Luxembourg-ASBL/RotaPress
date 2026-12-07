@@ -7,6 +7,8 @@ export const membershipQuerySchema = z.strictObject({
   search: z.string().trim().max(160).default(""),
   status: z.enum(["all", ...membershipStatuses]).default("all"),
   role: z.enum(["all", ...membershipRoles]).default("all"),
+  /** By name, or the most recent applications first. */
+  sort: z.enum(["name", "newest"]).default("name"),
 });
 export const membershipChangeSchema = z.strictObject({
   membershipId: z.uuid(),

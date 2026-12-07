@@ -24,14 +24,15 @@ export type OverviewTrendsDto = {
   responses: TrendSeries | null;
   /** Confirmed sign-ups for events whose responses the person may manage. */
   signUps: TrendSeries | null;
-  /** Membership applications, whatever their outcome. */
+  /** The same events' next upcoming ones with RotaPress registration, soonest first. */
+  registrations: EventSignUps[] | null;
+  /** Membership applications by the day they were made, whatever their outcome. */
   applications: TrendSeries | null;
   members: {
+    /** Approved members now. There is no approval date, so no "new members" figure. */
     approved: number;
-    /** Approved members by the month they applied, matching `months`. */
-    monthly: number[];
-    last30: number;
-    previous30: number;
+    /** Applications made each month, matching `months`. */
+    applicationsMonthly: number[];
   } | null;
   events: {
     /** Published events starting each month of this year, January first. */
@@ -41,7 +42,17 @@ export type OverviewTrendsDto = {
   } | null;
 };
 
-export type TrendWindow = { start: Date; end: Date };
+/** Sign-up totals for one upcoming event, as its registration settings give them. */
+export type EventSignUps = {
+  eventId: string;
+  authority: "native";
+  capacity: number | null;
+  open: boolean;
+  confirmedCount: number;
+};
+
+/** From `start`, up to `end` if set; a window that runs up to now has no end. */
+export type TrendWindow = { start: Date; end?: Date };
 
 const day = 86_400_000;
 
@@ -68,12 +79,12 @@ export function trendWindows(now: Date) {
     start: new Date(Date.UTC(year, index, 1)),
     end: new Date(Date.UTC(year, index + 1, 1)),
   }));
-  const last30 = { start: new Date(now.getTime() - 30 * day), end: now };
+  const last30: TrendWindow = { start: new Date(now.getTime() - 30 * day) };
   const previous30 = {
     start: new Date(now.getTime() - 60 * day),
     end: last30.start,
   };
-  const thisYear = { start: calendar[0].start, end: now };
+  const thisYear: TrendWindow = { start: calendar[0].start };
   const earliest = new Date(
     Math.min(
       weeks[0].start.getTime(),

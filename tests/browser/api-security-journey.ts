@@ -133,6 +133,7 @@ export async function apiSecurityJourney(
       `/api/admin/forms/${form.id}/submissions/export`,
       responsePath,
       "/api/admin/inbox",
+      "/api/admin/overview",
       "/api/admin/media",
       "/api/admin/partners",
       "/api/admin/partners/selection",

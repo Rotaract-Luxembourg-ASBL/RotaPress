@@ -40,21 +40,25 @@ export function OverviewStats({ data }: { data: OverviewData }) {
     );
   if (!trends) return null;
   const stats: Stat[] = [];
-  if (trends.members)
+  if (trends.members) {
+    // There is no approval date, so the trend is applications, not new members.
+    const applied = trends.applications?.last30 ?? 0;
+    const monthly = trends.members.applicationsMonthly;
     stats.push({
       key: "members",
       label: "Members",
       value: trends.members.approved,
-      delta: trends.members.last30
-        ? {
-            text: `${plural(trends.members.last30, "new member")} in 30 days`,
-            tone: "up",
-          }
-        : { text: "No new members in 30 days", tone: "same" },
-      spark: trends.members.monthly,
-      sparkLabel: `New members per month: ${trends.members.monthly.join(", ")}`,
+      delta: {
+        text: applied
+          ? `${plural(applied, "application")} in 30 days`
+          : "No applications in 30 days",
+        tone: "same",
+      },
+      spark: monthly,
+      sparkLabel: `Membership applications per month: ${monthly.join(", ")}`,
       href: "/admin/members",
     });
+  }
   if (active(trends.signUps))
     stats.push({
       key: "signups",
