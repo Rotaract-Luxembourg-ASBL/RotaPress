@@ -59,18 +59,25 @@ underlying collection. Counts must follow the same authorization as the records.
 | Response center     | Counts cover all matching result pages, including form, status, search and date filters. People are grouped only from the current result page.                                                          |
 | Settings            | On/off states describe features and connected apps, not successful provider delivery or live-provider verification.                                                                                      |
 
-Overview combines a compact status strip, **Needs attention**, **Continue editing**,
-**Coming up** and links to each setting's existing owner. New responses and pending
-applications open their review filters directly. Recent drafts link to their editor;
-events show their saved time zone and distinguish published details from private
-drafts. Calendar schedules are not presented as individual upcoming occurrences.
+Overview is the page a club owner opens each day. Under the date, one quiet line says
+whether the website is published, whether RotaPress is up to date and when the last
+backup was made, each linking to its own page. **To do** lists only what is waiting,
+with names: membership applications, new responses, upcoming events that are not
+published, pages and forms with unpublished changes, and calendar activities not
+published. Each row opens the matching filter or editor. **Coming up** shows the next
+events with their saved time zone and, where the person may read them, sign-ups and
+places left. **Recent activity** merges the latest responses, sign-ups per event,
+applications and page and form edits; pages one person saved in one sitting read as
+one line. There are no count tiles, counting notes or shortcut links that repeat the
+menu; empty sections say so in a few words with one next step.
 
-Every section uses existing authorized workspace results and disappears when its
-feature or capability is unavailable. Failed reads offer retry instead of a zero.
-Member, form and response totals cover all matching authorized records. Website
-counts cover the selected language. Recent-draft cards use the current bounded
-result page; they are shortcuts, not a complete content audit. An empty attention
-list is not a claim that every record in a larger installation was reviewed.
+Every section uses existing authorized workspace reads and disappears when its
+feature or capability is unavailable; the server checks the same permissions again.
+Sign-ups come from each event's own registration settings, so event team members see
+them only for events whose responses they manage. The status line's update and
+backup parts appear only to people who can open Settings on hosting that has them.
+Failed reads offer Try again instead of a zero. Names and activity come from the
+first page of each read; they are shortcuts, not a complete audit.
 
 Response center has a compact status/search/form toolbar. Purpose and date filters
 open under **More filters**; their active values remain visible when collapsed.

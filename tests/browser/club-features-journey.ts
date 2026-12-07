@@ -86,11 +86,14 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   expect((await visitor.request.get("/")).status()).toBe(200);
   await page.goto("/admin");
   await expect(
-    page.getByRole("region", { name: "Events overview", exact: true }),
-  ).toHaveCount(0);
+    page.getByRole("region", { name: "To do", exact: true }),
+  ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Forms overview", exact: true }),
+    page.getByRole("region", { name: "Coming up", exact: true }),
   ).toHaveCount(0);
+  await expect(page.getByText(/forms? with unpublished changes/)).toHaveCount(
+    0,
+  );
   await page.goto("/admin/settings/features");
   for (const [device, width] of [
     ["desktop", 1440],

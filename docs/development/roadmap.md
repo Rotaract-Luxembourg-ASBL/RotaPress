@@ -47,8 +47,9 @@ connected Club details blocks, club-name SEO titles and sandboxed custom HTML/JS
 See [website/media](../guides/cms-and-media.md) and
 [Google sign-in](../guides/google-authentication.md).
 
-Administration uses compact collection summaries and an action-focused Overview
-with review queues, recent drafts and upcoming events. Branding has focused editing
+Administration uses compact collection summaries and an Overview that leads with
+what is waiting (named applications, responses and drafts), upcoming events with
+sign-ups, recent club activity and one site status line. Branding has focused editing
 tabs with visible save state, and Response center keeps secondary filters collapsed.
 Media provides grid/list browsing, server-filtered pages, multiple-file uploads,
 attachment details and exact selected batches for visibility, tags, collections

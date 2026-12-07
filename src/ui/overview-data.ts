@@ -1,15 +1,23 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import type { PageCollection } from "@/features/cms/cms_workspace_schemas";
 import type { FormCollection } from "@/features/forms/form_collection";
 import type { InboxPage } from "@/features/forms/inbox_schemas";
 import type { EventCollection } from "@/features/events/event_collection";
-import type { CalendarWorkspace } from "@/features/calendar/calendar_schemas";
 import type { CalendarActivityCollection } from "@/features/calendar/calendar_collection";
-import { type Member, useResource } from "./api";
+import type { RegistrationSettingsDto } from "@/features/events/registration_schemas";
+import type { UpdateWorkspace } from "@/core/installation/UpdateService";
+import type { BackupWorkspace } from "@/core/installation/BackupService";
+import { request, useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
+import type { PendingMember } from "./overview-model";
 
-/** Reuses the authorized workspaces; this is not a separate analytics source. */
+/**
+ * Reuses the authorized workspace reads; this is not a separate analytics
+ * source. Each read happens only when the person's capabilities allow it, and
+ * the server checks the same capabilities again.
+ */
 export function useOverviewData() {
   const { capabilities, features } = useCurrentUser();
   const can = (capability: string) => capabilities.includes(capability);
@@ -21,62 +29,111 @@ export function useOverviewData() {
     website: can("cms.edit"),
     forms: features.forms && can("forms.edit"),
     events: features.events && can("events.access"),
+    /**
+     * Club-wide event managers read every event's sign-ups; event team members
+     * with response access read those of their own events (the server refuses
+     * the others, which are then left out).
+     */
+    signUps:
+      features.events &&
+      (can("events.manage") || can("events.responses.access")),
+    createEvents: features.events && can("events.create"),
     calendar: features.calendar && can("calendar.manage"),
+    settings: can("settings.manage"),
   };
   const responses = useResource<InboxPage>(
     access.responses ? "/api/admin/inbox" : null,
   );
   const members = useResource<{
-    members: Member[];
-    counts: { approved: number; pending: number; all: number };
-  }>(access.members ? "/api/admin/members" : null);
-  const website = useResource<PageCollection>(
-    access.website ? "/api/admin/cms/pages?locale=en&collection=all" : null,
+    members: PendingMember[];
+    counts: { pending: number };
+  }>(access.members ? "/api/admin/members?status=pending&pageSize=5" : null);
+  const pages = useResource<PageCollection>(
+    access.website ? "/api/admin/cms/pages?locale=en&pageSize=25" : null,
+  );
+  const site = useResource<{ published: unknown }>(
+    access.website ? "/api/admin/cms/site?locale=en" : null,
   );
   const forms = useResource<FormCollection>(
     access.forms ? "/api/admin/forms" : null,
   );
   const events = useResource<EventCollection>(
     access.events
-      ? "/api/admin/events?status=active&timing=upcoming&sort=starts&pageSize=4"
+      ? "/api/admin/events?status=active&timing=upcoming&sort=starts&pageSize=5"
       : null,
   );
-  const calendar = useResource<CalendarWorkspace>(
-    access.calendar ? "/api/admin/calendar?summary=true" : null,
+  const eventDrafts = useResource<EventCollection>(
+    access.events
+      ? "/api/admin/events?status=draft&timing=upcoming&sort=starts&pageSize=3"
+      : null,
   );
   const activities = useResource<CalendarActivityCollection>(
     access.calendar ? "/api/admin/calendar/schedules?pageSize=1" : null,
   );
-  const pages =
-    (access.website ? website.data?.items : undefined)?.filter(
-      (item) => item.kind === "page" && !item.archived,
-    ) ?? [];
-  const pageDrafts = pages.filter(
-    (item) => item.publishedRevisionId !== item.draftRevisionId,
+  const updates = useResource<UpdateWorkspace>(
+    access.settings ? "/api/admin/settings/updates" : null,
   );
-  const activeForms =
-    (access.forms ? forms.data?.forms : undefined)?.filter(
-      (item) => !item.archived,
-    ) ?? [];
-  const formDrafts = activeForms.filter(
-    (item) =>
-      item.publishedVersionNumber !== item.draftRevision &&
-      (!item.event || item.event.canEdit),
+  const backups = useResource<BackupWorkspace>(
+    access.settings ? "/api/admin/settings/backup" : null,
   );
-  const upcoming = (access.events ? events.data?.events : undefined) ?? [];
+  const upcoming = useMemo(
+    () => (access.events ? events.data?.events : undefined) ?? [],
+    [access.events, events.data],
+  );
+  const signUps = useSignUps(
+    access.signUps ? upcoming.map((event) => event.id) : [],
+  );
   return {
     access,
     responses,
     members,
-    website,
+    pages,
+    site,
     forms,
     events,
-    calendar,
+    eventDrafts,
     activities,
-    pageDrafts,
-    formDrafts,
+    updates,
+    backups,
     upcoming,
+    signUps,
   };
+}
+
+/** Sign-up totals for the shown upcoming events, read from each event's own registration settings. */
+function useSignUps(ids: string[]) {
+  const key = ids.join(",");
+  const [result, setResult] = useState<{
+    key: string;
+    values: Map<string, RegistrationSettingsDto>;
+  }>();
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    void Promise.allSettled(
+      key
+        .split(",")
+        .map((id) =>
+          request<RegistrationSettingsDto>(
+            `/api/admin/events/${id}/registration`,
+          ).then((value) => [id, value] as const),
+        ),
+    ).then((settled) => {
+      if (!active) return;
+      setResult({
+        key,
+        values: new Map(
+          settled.flatMap((item) =>
+            item.status === "fulfilled" ? [item.value] : [],
+          ),
+        ),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  return result?.key === key ? result.values : undefined;
 }
 
 export type OverviewData = ReturnType<typeof useOverviewData>;

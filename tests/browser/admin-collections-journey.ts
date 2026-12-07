@@ -112,25 +112,33 @@ export async function adminCollectionsJourney(page: Page) {
   ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin");
+  // The Overview leads with work waiting for the owner, then events and activity.
+  const inbox = (await page.request
+    .get("/api/admin/inbox")
+    .then((r) => r.json())) as { counts: { new: number } };
+  const todo = page.getByRole("region", { name: "To do", exact: true });
+  await expect(todo).toBeVisible();
   await expect(
-    page
-      .getByRole("region", { name: "Forms overview", exact: true })
-      .getByRole("definition")
-      .first(),
-  ).toHaveText(String(published.length));
-  await expect(
-    page.getByRole("region", { name: "Needs attention", exact: true }),
+    page.getByRole("region", { name: "Coming up", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Continue editing", exact: true }),
+    page.getByRole("region", { name: "Recent activity", exact: true }),
   ).toBeVisible();
-  const responseSummary = page.getByRole("region", {
-    name: "Response center overview",
-    exact: true,
-  });
   await expect(
-    responseSummary.getByRole("link", { name: /New responses/ }),
-  ).toBeVisible();
+    page.getByRole("navigation", { name: "Site status", exact: true }),
+  ).toContainText("Website");
+  // No counting explainers or a second copy of the menu.
+  await expect(page.getByText("About these counts")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Quick links" })).toHaveCount(
+    0,
+  );
+  const newResponses = todo.getByRole("link", { name: /new response/ });
+  if (inbox.counts.new)
+    await expect(newResponses).toContainText(
+      `${inbox.counts.new} new response`,
+    );
+  else await expect(newResponses).toHaveCount(0);
+  await expect(todo.getByText("Loading…")).toHaveCount(0);
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
@@ -148,7 +156,8 @@ export async function adminCollectionsJourney(page: Page) {
       mask: [page.locator(".admin-account")],
     });
   }
-  await responseSummary.getByRole("link", { name: /New responses/ }).click();
+  if (inbox.counts.new) await newResponses.click();
+  else await page.goto("/admin/inbox?status=new");
   await expect(
     page
       .getByRole("group", { name: "Filter responses by status" })
