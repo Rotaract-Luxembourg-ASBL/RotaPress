@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { ilike, insertIgnoringDuplicates, textOrder } from "@engine";
 import { user } from "@schema/auth";
 import {
@@ -172,7 +172,11 @@ export class MembershipRepository {
           .from(membership)
           .innerJoin(user, eq(user.id, membership.userId))
           .where(where)
-          .orderBy(asc(textOrder(user.name)), asc(membership.id))
+          .orderBy(
+            ...(input.sort === "newest"
+              ? [desc(membership.createdAt), desc(membership.id)]
+              : [asc(textOrder(user.name)), asc(membership.id)]),
+          )
           .limit(input.pageSize)
           .offset((page - 1) * input.pageSize);
         return {

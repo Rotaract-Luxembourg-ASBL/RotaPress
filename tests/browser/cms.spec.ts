@@ -698,7 +698,7 @@ test("B02: Puck editing, private media, reusable forms and submissions", async (
   await emailJourney(page, publicPage);
   await formEmailJourney(page, publicPage, origin);
   await calendarJourney(page, publicPage, browser, origin, home.id);
-  await adminCollectionsJourney(page);
+  await adminCollectionsJourney(page, publicPage, origin);
   await formStudioJourney(page, publicPage);
   await websitePublicationJourney(page, publicPage, origin);
   await clubContentJourney(page, publicPage);

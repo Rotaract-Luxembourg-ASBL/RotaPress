@@ -1,9 +1,47 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import type { FormDto } from "../../src/features/forms/form_types";
 import type { PartnerDto } from "../../src/features/partners/partner_schemas";
+import { withSubmissionCheck } from "./submission-check";
+
+/** A visitor's enquiry on a fresh contact form, so a new response is waiting. */
+async function freshResponse(page: Page, visitor: Page, origin: string) {
+  const created = await page.request.post("/api/admin/forms", {
+    headers: { origin },
+    data: { kind: "contact", title: "Synthetic Overview enquiries" },
+  });
+  expect(created.status()).toBe(201);
+  const form = (await created.json()) as FormDto;
+  const published = await page.request.post(
+    `/api/admin/forms/${form.id}/publish`,
+    { headers: { origin }, data: { expectedRevision: form.draftRevision } },
+  );
+  expect(published.status()).toBe(200);
+  const submitted = await visitor.request.post(`/api/forms/${form.id}/submit`, {
+    headers: { origin },
+    data: await withSubmissionCheck(
+      visitor.request,
+      { form: form.id },
+      {
+        versionId: ((await published.json()) as FormDto).publishedVersionId,
+        requestId: randomUUID(),
+        answers: {
+          name: "Synthetic Overview visitor",
+          email: "overview-visitor@example.test",
+          message: "Synthetic enquiry for the Overview",
+        },
+      },
+    ),
+  });
+  expect(submitted.status()).toBe(201);
+}
 
 /** Extends B02: real collection counts, recoverable filters and mobile actions. */
-export async function adminCollectionsJourney(page: Page) {
+export async function adminCollectionsJourney(
+  page: Page,
+  visitor: Page,
+  origin: string,
+) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin/forms");
   const { forms } = (await page.request
@@ -111,26 +149,39 @@ export async function adminCollectionsJourney(page: Page) {
     ),
   ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await freshResponse(page, visitor, origin);
   await page.goto("/admin");
+  // The Overview leads with work waiting for the owner, then events and activity.
+  const inbox = (await page.request
+    .get("/api/admin/inbox")
+    .then((r) => r.json())) as { counts: { new: number } };
+  const todo = page.getByRole("region", { name: "To do", exact: true });
+  await expect(todo).toBeVisible();
   await expect(
-    page
-      .getByRole("region", { name: "Forms overview", exact: true })
-      .getByRole("definition")
-      .first(),
-  ).toHaveText(String(published.length));
-  await expect(
-    page.getByRole("region", { name: "Needs attention", exact: true }),
+    page.getByRole("region", { name: "Coming up", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Continue editing", exact: true }),
+    page.getByRole("region", { name: "Recent activity", exact: true }),
   ).toBeVisible();
-  const responseSummary = page.getByRole("region", {
-    name: "Response center overview",
+  await expect(
+    page.getByRole("navigation", { name: "Site status", exact: true }),
+  ).toContainText("Website");
+  // Headline numbers come from the authorized trends read, with a sparkline each.
+  const numbers = page.getByRole("list", {
+    name: "Club in numbers",
     exact: true,
   });
-  await expect(
-    responseSummary.getByRole("link", { name: /New responses/ }),
-  ).toBeVisible();
+  await expect(numbers.getByRole("link", { name: /^Members/ })).toBeVisible();
+  await expect(numbers.getByRole("img").first()).toBeVisible();
+  // No counting explainers or a second copy of the menu.
+  await expect(page.getByText("About these counts")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Quick links" })).toHaveCount(
+    0,
+  );
+  expect(inbox.counts.new).toBeGreaterThan(0);
+  const newResponses = todo.getByRole("link", { name: /new response/ });
+  await expect(newResponses).toContainText(`${inbox.counts.new} new response`);
+  await expect(todo.getByText("Loading…")).toHaveCount(0);
   for (const [device, width] of [
     ["desktop", 1440],
     ["phone", 390],
@@ -148,7 +199,7 @@ export async function adminCollectionsJourney(page: Page) {
       mask: [page.locator(".admin-account")],
     });
   }
-  await responseSummary.getByRole("link", { name: /New responses/ }).click();
+  await newResponses.click();
   await expect(
     page
       .getByRole("group", { name: "Filter responses by status" })

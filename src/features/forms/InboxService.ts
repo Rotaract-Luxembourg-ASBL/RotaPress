@@ -39,7 +39,8 @@ export class InboxService {
     private readonly authorization: AuthorizationService,
   ) {}
 
-  private async scope(actor: TrustedActor, executor: DatabaseExecutor) {
+  /** Responses the person may read; the Overview counts within the same scope. */
+  async scope(actor: TrustedActor, executor: DatabaseExecutor) {
     const scope = await this.authorization.approved(actor, executor);
     await this.authorization.features.require(
       scope.organizationId,
