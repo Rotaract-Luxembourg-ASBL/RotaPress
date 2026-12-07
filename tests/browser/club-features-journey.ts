@@ -94,6 +94,11 @@ export async function clubFeaturesJourney(page: Page, visitor: Page) {
   await expect(page.getByText(/forms? with unpublished changes/)).toHaveCount(
     0,
   );
+  await expect(
+    page
+      .getByRole("list", { name: "Club in numbers", exact: true })
+      .getByText(/^(Sign-ups|Responses|Events in)/),
+  ).toHaveCount(0);
   await page.goto("/admin/settings/features");
   for (const [device, width] of [
     ["desktop", 1440],

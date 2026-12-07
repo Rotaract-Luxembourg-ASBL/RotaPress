@@ -4,9 +4,11 @@ import type { FormDto } from "../../src/features/forms/form_types";
 import type { InboxMessage } from "../../src/features/forms/inbox_schemas";
 import type { RegistrationSettingsDto } from "../../src/features/events/registration_schemas";
 import {
+  change,
   hasUnpublishedForm,
   names,
   recentActivity,
+  shortDate,
   signUps,
   whenInline,
   type PendingMember,
@@ -71,6 +73,19 @@ describe("admin Overview wording", () => {
     expect(whenInline(ago(52), now)).toBe("52 minutes ago");
     expect(whenInline(ago(26 * 60), now)).toBe("yesterday");
     expect(whenInline("2026-11-20T09:00:00Z", now)).toBe("on 20 Nov");
+  });
+
+  it("states the change against the 30 days before", () => {
+    expect(change(36, 9)).toEqual({
+      text: "↑ 27 from the 30 days before",
+      tone: "up",
+    });
+    expect(change(11, 15)).toEqual({
+      text: "↓ 4 from the 30 days before",
+      tone: "down",
+    });
+    expect(change(5, 5).tone).toBe("same");
+    expect(shortDate("2026-11-30")).toBe("30 Nov");
   });
 
   it("describes native sign-ups only", () => {

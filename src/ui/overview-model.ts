@@ -228,3 +228,25 @@ function editBursts(pages: PageRow[]) {
   }
   return groups;
 }
+
+/** "↑ 12 from the 30 days before", "↓ 3 …", "Same as the 30 days before". */
+export function change(current: number, previous: number) {
+  const difference = current - previous;
+  if (!difference)
+    return { text: "Same as the 30 days before", tone: "same" as const };
+  return difference > 0
+    ? { text: `↑ ${difference} from the 30 days before`, tone: "up" as const }
+    : {
+        text: `↓ ${-difference} from the 30 days before`,
+        tone: "down" as const,
+      };
+}
+
+/** "16 Nov" for a week or month start given as an ISO date. */
+export function shortDate(iso: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(iso));
+}

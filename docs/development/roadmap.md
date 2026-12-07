@@ -49,7 +49,8 @@ See [website/media](../guides/cms-and-media.md) and
 
 Administration uses compact collection summaries and an Overview that leads with
 what is waiting (named applications, responses and drafts), upcoming events with
-sign-ups, recent club activity and one site status line. Branding has focused editing
+sign-ups, club numbers with twelve-period trends, a weekly activity chart,
+highlights, recent club activity and one site status line. Branding has focused editing
 tabs with visible save state, and Response center keeps secondary filters collapsed.
 Media provides grid/list browsing, server-filtered pages, multiple-file uploads,
 attachment details and exact selected batches for visibility, tags, collections

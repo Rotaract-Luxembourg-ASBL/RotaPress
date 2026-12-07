@@ -38,31 +38,23 @@
   background: #c98a1b;
 }
 
-/* To do and Recent activity on the left, Coming up on the right. */
+/* To do, the chart and Recent activity on the left; Coming up and Highlights on the right. */
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(20rem, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    "todo coming"
-    "activity coming";
   align-items: start;
   gap: 1.25rem;
 }
-.overview-grid:not(:has(.is-coming)) {
+.overview-grid:not(:has(.is-side > *)) {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "todo"
-    "activity";
 }
-.overview-panel.is-todo {
-  grid-area: todo;
+.overview-column {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
 }
-.overview-panel.is-coming {
-  grid-area: coming;
-}
-.overview-panel.is-activity {
-  grid-area: activity;
+.overview-column:empty {
+  display: none;
 }
 
 .overview-panel {
@@ -226,12 +218,27 @@
 
 @media (max-width: 72rem) {
   .overview-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-template-areas:
-      "todo"
-      "coming"
-      "activity";
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .overview-column {
+    display: contents;
+  }
+  .overview-panel.is-todo {
+    order: 1;
+  }
+  .overview-panel.is-coming {
+    order: 2;
+  }
+  .overview-panel.is-chart {
+    order: 3;
+  }
+  .overview-panel.is-highlights {
+    order: 4;
+  }
+  .overview-panel.is-activity {
+    order: 5;
   }
 }
 @media (max-width: 45rem) {
@@ -247,5 +254,255 @@
   }
   .overview-soon {
     display: none;
+  }
+}
+
+/* Charts: thin marks, hairline grid, text in text colours. Light admin surface only. */
+.overview {
+  --viz-signups: #2855ce;
+  --viz-responses: #f47230;
+  --viz-applications: #00b894;
+  --viz-context: #c5cdd8;
+  --viz-grid: #e8ecf1;
+  --viz-axis: #c2c9d2;
+  --viz-track: #dfe6f8;
+  --viz-up: #1d6b34;
+  --viz-down: #a8432f;
+}
+.overview-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Stat row: number, change and a twelve-period sparkline. */
+.overview-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.overview-stats {
+  margin-top: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-stat {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label label"
+    "value spark"
+    "delta delta";
+  align-items: end;
+  gap: 0.2rem 0.75rem;
+  padding: 0.9rem 1.125rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  color: var(--ink);
+}
+a.overview-stat:hover {
+  border-color: #b8c4d6;
+}
+.overview-stat > span:first-child {
+  grid-area: label;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.overview-stat > strong {
+  grid-area: value;
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+}
+.overview-stat > small {
+  grid-area: delta;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.overview-stat > small.is-up {
+  color: var(--viz-up);
+}
+.overview-stat > small.is-down {
+  color: var(--viz-down);
+}
+.overview-stat > svg {
+  grid-area: spark;
+  align-self: end;
+}
+.overview-spark path {
+  fill: var(--viz-context);
+}
+.overview-spark path.is-current {
+  fill: var(--viz-signups);
+}
+.overview-spark line {
+  stroke: var(--viz-axis);
+  stroke-width: 1;
+}
+
+/* Activity chart. */
+.overview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0 1.125rem 0.5rem;
+  list-style: none;
+}
+.overview-panel .overview-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.overview-legend strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.overview-legend i,
+.overview-chart-tip i {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+.overview-chart {
+  position: relative;
+  padding: 0.25rem 1.125rem 1rem 0.5rem;
+}
+.overview-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.overview-chart-grid line {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+.overview-chart-grid text,
+.overview-chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-chart-grid text {
+  text-anchor: end;
+}
+.overview-chart-label {
+  text-anchor: middle;
+}
+.overview-chart-hit {
+  fill: transparent;
+}
+.overview-chart g[tabindex]:focus {
+  outline: none;
+}
+.overview-chart g.is-active .overview-chart-hit,
+.overview-chart g[tabindex]:focus-visible .overview-chart-hit {
+  fill: #f1f4f9;
+}
+.overview .is-signups {
+  fill: var(--viz-signups);
+  background: var(--viz-signups);
+}
+.overview .is-responses {
+  fill: var(--viz-responses);
+  background: var(--viz-responses);
+}
+.overview .is-applications {
+  fill: var(--viz-applications);
+  background: var(--viz-applications);
+}
+.overview-chart-tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 0.2rem;
+  min-width: 8.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgb(24 34 48 / 0.12);
+  color: var(--muted);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+.overview-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.overview-chart-tip-row i {
+  width: 0.75rem;
+  height: 2px;
+  border-radius: 1px;
+}
+.overview-chart-tip strong {
+  color: var(--ink);
+}
+
+/* Places taken against capacity. */
+.overview-meter {
+  display: block;
+  width: min(100%, 14rem);
+  height: 6px;
+  margin-top: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--viz-track);
+}
+.overview-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--viz-signups);
+}
+
+/* Highlights: a few plain facts; only some link somewhere. */
+.overview-panel li > .overview-highlight {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.8rem 1.125rem;
+}
+.overview-stats-problem {
+  margin-bottom: 1.25rem;
+}
+
+/* Phones: numbers two by two, wrapped change lines, a smaller sparkline. */
+@media (max-width: 45rem) {
+  .overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .overview-stat {
+    padding: 0.75rem 0.85rem 0.85rem;
+  }
+  .overview-stat > strong {
+    font-size: 1.5rem;
+  }
+  .overview-stat > small {
+    white-space: normal;
+  }
+  .overview-stat > svg {
+    width: 3.5rem;
+    height: 1.5rem;
+  }
+  .overview-legend {
+    padding-inline: 0.9rem;
+  }
+  .overview-chart {
+    padding-right: 0.9rem;
   }
 }

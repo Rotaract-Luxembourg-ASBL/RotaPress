@@ -9,6 +9,7 @@ import type { CalendarActivityCollection } from "@/features/calendar/calendar_co
 import type { RegistrationSettingsDto } from "@/features/events/registration_schemas";
 import type { UpdateWorkspace } from "@/core/installation/UpdateService";
 import type { BackupWorkspace } from "@/core/installation/BackupService";
+import type { OverviewTrendsDto } from "@/features/overview/overview_trends";
 import { request, useResource } from "./api";
 import { useCurrentUser } from "./admin-shell";
 import type { PendingMember } from "./overview-model";
@@ -76,6 +77,8 @@ export function useOverviewData() {
   const backups = useResource<BackupWorkspace>(
     access.settings ? "/api/admin/settings/backup" : null,
   );
+  /** The server leaves out each part the person may not read. */
+  const trends = useResource<OverviewTrendsDto>("/api/admin/overview");
   const upcoming = useMemo(
     () => (access.events ? events.data?.events : undefined) ?? [],
     [access.events, events.data],
@@ -95,6 +98,7 @@ export function useOverviewData() {
     activities,
     updates,
     backups,
+    trends,
     upcoming,
     signUps,
   };

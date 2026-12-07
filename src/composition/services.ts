@@ -74,6 +74,7 @@ import { EventCancellationService } from "@/features/events/EventCancellationSer
 import { CmsEventCopyService } from "@/features/cms/CmsEventCopyService";
 import { FormEventCopyService } from "@/features/forms/FormEventCopyService";
 import { InboxService } from "@/features/forms/InboxService";
+import { OverviewTrendService } from "@/features/overview/OverviewTrendService";
 import { FormWebhookService } from "@/features/forms/FormWebhookService";
 import { FormDeletionService } from "@/features/forms/FormDeletionService";
 import { FormWebhookRunner } from "@/features/forms/FormWebhookRunner";
@@ -446,6 +447,7 @@ export const services = {
   submissions: new SubmissionService(db, authorization, members),
   submissionCheck: new SubmissionCheck(config.BETTER_AUTH_SECRET),
   inbox: new InboxService(db, authorization),
+  overview: new OverviewTrendService(db, authorization),
   formWebhooks: new FormWebhookService(
     db,
     authorization,

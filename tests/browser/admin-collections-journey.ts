@@ -127,6 +127,13 @@ export async function adminCollectionsJourney(page: Page) {
   await expect(
     page.getByRole("navigation", { name: "Site status", exact: true }),
   ).toContainText("Website");
+  // Headline numbers come from the authorized trends read, with a sparkline each.
+  const numbers = page.getByRole("list", {
+    name: "Club in numbers",
+    exact: true,
+  });
+  await expect(numbers.getByRole("link", { name: /^Members/ })).toBeVisible();
+  await expect(numbers.getByRole("img").first()).toBeVisible();
   // No counting explainers or a second copy of the menu.
   await expect(page.getByText("About these counts")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Quick links" })).toHaveCount(

@@ -7,6 +7,7 @@ import { eventCountdown, eventWhenLine } from "@/features/events/ui/event-when";
 import { Icon } from "./icon";
 import { Arrow } from "./primitives";
 import { StatusBadge } from "./collection";
+import { Meter } from "./overview-charts";
 import type { OverviewData, OverviewSource } from "./overview-data";
 import {
   hasUnpublishedForm,
@@ -120,14 +121,14 @@ export function OverviewStatus({ data }: { data: OverviewData }) {
   );
 }
 
-function Panel({
+export function Panel({
   title,
   area,
   link,
   children,
 }: {
   title: string;
-  area: "todo" | "coming" | "activity";
+  area: "todo" | "coming" | "activity" | "chart" | "highlights";
   link?: { href: string; label: string };
   children: ReactNode;
 }) {
@@ -147,7 +148,7 @@ function Panel({
   );
 }
 
-function Problems({ sources }: { sources: [string, OverviewSource][] }) {
+export function Problems({ sources }: { sources: [string, OverviewSource][] }) {
   const failed = sources.filter(([, source]) => source.error);
   if (!failed.length) return null;
   return (
@@ -169,7 +170,7 @@ function Problems({ sources }: { sources: [string, OverviewSource][] }) {
   );
 }
 
-function Pending() {
+export function Pending() {
   return (
     <p className="overview-quiet" role="status">
       Loading…
@@ -358,7 +359,8 @@ export function OverviewComingUp({ data }: { data: OverviewData }) {
         (data.upcoming.length ? (
           <ul className="overview-events">
             {data.upcoming.map((event) => {
-              const line = signUps(data.signUps?.get(event.id));
+              const settings = data.signUps?.get(event.id);
+              const line = signUps(settings);
               const soon = eventCountdown(event, now);
               return (
                 <li key={event.id}>
@@ -385,6 +387,13 @@ export function OverviewComingUp({ data }: { data: OverviewData }) {
                           )}
                         </span>
                       )}
+                      {line && settings?.capacity ? (
+                        <Meter
+                          value={settings.confirmedCount}
+                          limit={settings.capacity}
+                          label={`Places taken for ${event.title}`}
+                        />
+                      ) : null}
                     </span>
                     {soon && <small className="overview-soon">{soon}</small>}
                   </Link>

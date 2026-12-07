@@ -167,6 +167,10 @@
     "operations": ["members_list", "members_decide", "members_role_set"],
     "manual": "Separate opt-in grants cover private member metadata, membership decisions, staff roles and owner access. Current authority, exact membership version and recent identity are required for changes; no self-escalation or last-owner removal. Authentication policy and credentials remain administration-only."
   },
+  "features/overview": {
+    "operations": [],
+    "manual": "Overview charts are counts of records that the responses, events and members operations already return within the same grants; the administration view reads them through the staff session and adds no automation access."
+  },
   "features/partners": {
     "operations": [
       "directory_list",
