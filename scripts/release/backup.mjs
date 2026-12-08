@@ -198,13 +198,23 @@ function readManifest(folder) {
   return manifest;
 }
 
-async function assertRestorable(connection, manifest) {
+/** A backup this release cannot restore; `message` is a plain sentence. */
+export class BackupIncompatible extends Error {}
+
+/** Refuses a backup whose database history is not the start of this release's. */
+export function assertCompatibleBackup(manifest) {
   const migrations = readMariaDbMigrations();
+  if (!Array.isArray(manifest?.migrations) || !manifest.migrations.length)
+    throw new BackupIncompatible("This backup's database history is missing.");
   manifest.migrations.forEach((entry, index) => {
     const migration = migrations[index];
-    if (!migration || migration.tag !== entry.tag || migration.checksum !== entry.checksum)
-      throw new Error("This backup comes from a newer or different release. Restore it with that release.");
+    if (!migration || migration.tag !== entry?.tag || migration.checksum !== entry?.checksum)
+      throw new BackupIncompatible("This backup comes from a newer or different release. Restore it with that release.");
   });
+}
+
+async function assertRestorable(connection, manifest) {
+  assertCompatibleBackup(manifest);
   for (const { name } of await rows(connection,
     "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'")) {
     if (schemaTables.has(name)) continue;
@@ -226,7 +236,13 @@ async function loadRows(connection, folder, manifest) {
   let batch = [];
   const lines = createInterface({ input: createReadStream(join(folder, "database.jsonl")), crlfDelay: Infinity });
   for await (const line of lines) {
-    const { t: name, r: row } = JSON.parse(line);
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      throw new Error("The backup's database file is damaged."); // Never quotes the line.
+    }
+    const { t: name, r: row } = parsed;
     if (!Object.hasOwn(manifest.database.tables, name)) throw new Error("The backup contains an unexpected table.");
     if (name === "content_generation") {
       generations.push(row.map(decode));
@@ -252,43 +268,63 @@ async function loadRows(connection, folder, manifest) {
 
 /**
  * Restores into an empty database, an empty uploads folder and absent settings.
- * The new database accounts replace the backup's; its keys are kept.
+ * The new database accounts replace the backup's; its keys are kept. `step`
+ * reports "load" (the database) and "files" (uploads and settings, written last).
+ * `resume` (the installer's Try again) records that this backup's rows were
+ * loaded into this database, so a restore that stopped afterwards continues
+ * instead of refusing the database it filled itself; without it, as in Terminal,
+ * every restore needs an empty database.
+ * @param {{ files: ReturnType<typeof import("./settings.mjs").dataFiles>, folder: string, migratorUrl: string,
+ *   runtimeUrl: string, appUrl?: string, step?: (id: string, work: () => Promise<any>) => Promise<any>,
+ *   resume?: { loaded: (manifest: object) => boolean, save: (manifest: object) => void } }} options
  */
-export async function restoreBackup({ files, folder, migratorUrl, runtimeUrl, appUrl }) {
+export async function restoreBackup({ files, folder, migratorUrl, runtimeUrl, appUrl, step = (_id, work) => work(), resume }) {
   const manifest = readManifest(folder);
   if (existsSync(files.runtime)) throw new Error("Move the existing settings away before restoring. Nothing was changed.");
-  if (uploadsIn(files.uploads).length) throw new Error("Restore needs an empty uploads folder. Nothing was changed.");
-  let connection = await open(migratorUrl);
-  try {
-    await assertRestorable(connection, manifest);
-  } finally {
-    await connection.end();
-  }
-  await applyMariaDbMigrations(migratorUrl, { through: manifest.migrations.at(-1).tag });
-  connection = await open(migratorUrl);
-  try {
-    await connection.query("SET SESSION foreign_key_checks = 0");
-    await connection.beginTransaction();
-    try {
-      await loadRows(connection, folder, manifest);
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    }
-  } finally {
-    await connection.query("SET SESSION foreign_key_checks = 1").catch(() => undefined);
-    await connection.end();
-  }
-  await applyMariaDbMigrations(migratorUrl);
-  ensurePrivateDirectory(files.uploads);
-  for (const upload of manifest.uploads) copyFileSync(join(folder, "uploads", upload.name), join(files.uploads, upload.name));
-  const saved = readSettings(join(folder, "settings", "rotapress.env"));
-  const site = appUrl ?? saved.APP_URL;
-  const cronKey = /Bearer ([A-Za-z0-9_-]{43})/u.exec(readFileSync(join(folder, "settings", "cron.curl"), "utf8"))?.[1];
-  if (!cronKey) throw new Error("The backup's cron settings are incomplete.");
-  writePrivate(files.migrator, envText({ MIGRATION_DATABASE_URL: migratorUrl }));
-  writePrivate(files.cron, cronConfig(site, cronKey));
-  writePrivate(files.runtime, envText({ ...saved, DATABASE_URL: runtimeUrl, APP_URL: site, ROTAPRESS_DATA_DIR: settingsPath(files.directory) }));
-  return { tables: Object.keys(manifest.database.tables).length, uploads: manifest.uploads.length };
+  const resumed = Boolean(resume?.loaded(manifest));
+  const listed = new Set(manifest.uploads.map((upload) => upload.name));
+  // A continued restore may find the uploads it copied before it stopped.
+  if (uploadsIn(files.uploads).some((upload) => !resumed || !listed.has(upload.name)))
+    throw new Error("Restore needs an empty uploads folder. Nothing was changed.");
+  await step("load", async () => {
+    if (!resumed) {
+      let connection = await open(migratorUrl);
+      try {
+        await assertRestorable(connection, manifest);
+      } finally {
+        await connection.end();
+      }
+      await applyMariaDbMigrations(migratorUrl, { through: manifest.migrations.at(-1).tag });
+      connection = await open(migratorUrl);
+      try {
+        await connection.query("SET SESSION foreign_key_checks = 0");
+        await connection.beginTransaction();
+        try {
+          await loadRows(connection, folder, manifest);
+          await connection.commit();
+        } catch (error) {
+          await connection.rollback();
+          throw error;
+        }
+      } finally {
+        await connection.query("SET SESSION foreign_key_checks = 1").catch(() => undefined);
+        await connection.end();
+      }
+      resume?.save(manifest);
+    } else assertCompatibleBackup(manifest);
+    await applyMariaDbMigrations(migratorUrl);
+  });
+  return step("files", async () => {
+    ensurePrivateDirectory(files.uploads);
+    for (const upload of manifest.uploads) copyFileSync(join(folder, "uploads", upload.name), join(files.uploads, upload.name));
+    const saved = readSettings(join(folder, "settings", "rotapress.env"));
+    const site = appUrl ?? saved.APP_URL;
+    const cronKey = /Bearer ([A-Za-z0-9_-]{43})/u.exec(readFileSync(join(folder, "settings", "cron.curl"), "utf8"))?.[1];
+    if (!cronKey) throw new Error("The backup's cron settings are incomplete.");
+    writePrivate(files.migrator, envText({ MIGRATION_DATABASE_URL: migratorUrl }));
+    writePrivate(files.cron, cronConfig(site, cronKey));
+    // Written last: its presence switches server.js from the installer to the website.
+    writePrivate(files.runtime, envText({ ...saved, DATABASE_URL: runtimeUrl, APP_URL: site, ROTAPRESS_DATA_DIR: settingsPath(files.directory) }));
+    return { tables: Object.keys(manifest.database.tables).length, uploads: manifest.uploads.length };
+  });
 }

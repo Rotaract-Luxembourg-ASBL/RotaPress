@@ -91,6 +91,10 @@ The key works once and expires after a day. If the file is missing or the key
 expired, restart the application in Setup Node.js App: a new key is saved in the
 same file.
 
+After the checks, **Continue** asks how you want to start. **Start fresh** sets
+up a new club (the steps below). **Restore a backup** brings back a club from a
+file downloaded in Settings → Backups ([Restore a backup](#restore-a-backup)).
+
 ### 5. Describe your club
 
 Enter the website address, the club's name, the owner's email and your email
@@ -307,7 +311,7 @@ keys encrypted; the download includes that key because a restored website must
 read them to send sign-in codes. Backups taken before email accounts moved into
 the database hold the email password in their settings instead; `restore` moves it
 into the database right away and removes it from the restored settings. It also holds the scheduled-jobs key, which a
-[restore](#advanced-operation) reuses. It leaves out everyone's sign-in sessions,
+[restore](#restore-a-backup) reuses. It leaves out everyone's sign-in sessions,
 sign-in codes and connection tokens and Google's tokens for linked accounts, so
 members sign in again after a restore; it also leaves out the database passwords
 and the installer account, which a restore creates anew. Keep downloads offline
@@ -322,6 +326,37 @@ never cached; nothing is placed under `public_html`.
 
 Docker installations do not show Backups; they use the
 [hosting guide's backup and restore](hosting.md#updates-and-backups).
+
+## Restore a backup
+
+The installer restores a backup downloaded in [Settings → Backups](#back-up),
+without Terminal, on new hosting or after the website's data was lost. It runs
+only while `rotapress-data/rotapress.env` does not exist, and it never writes into
+a database that holds data.
+
+1. Install the release and open the installer as in [Install](#install), steps
+   1 to 4, then choose **Restore a backup**.
+2. Choose the `rotapress-backup-<date>.tar.gz` file and **Upload backup**. If the
+   upload stops, choose the same file again: it continues where it stopped.
+   RotaPress checks the whole file before anything is created: that it is a
+   download from Settings → Backups, complete and unchanged, and that this
+   release can read it. A backup from a newer release needs that release or a
+   later one.
+3. Check the backup's date and contents, enter the website address and choose
+   **Continue**.
+4. The review shows the database and accounts, as for a new installation. Choose
+   **Create and restore**, or **Check and restore** with a database you created
+   ([Without cPanel's database tools](#without-cpanels-database-tools)). Each step
+   shows as it runs; **Try again** continues safely where a step stopped.
+5. The last page shows the scheduled task as in [Finish](#7-finish). Then sign in
+   with your usual email address. Backups leave out sign-in sessions, so everyone
+   signs in again; no setup link is needed.
+
+The upload is kept in the private `rotapress-data/restore` folder, never under
+`public_html`, and removed once the restore finishes or you choose **Choose
+another file**. RotaPress checks the free disk space before the upload and again
+before unpacking the backup. Backup folders on the server, such as one taken
+before an update, are restored with [Terminal](#advanced-operation).
 
 ## Move to a new domain
 
@@ -441,7 +476,10 @@ Terminal also turns sign-in with an email code back on if the club allowed only
 Google. It never creates an owner or changes permissions. Without Terminal, see
 [Recover owner access](#recover-owner-access).
 
-**Restore** goes into an **empty** database with fresh accounts (create them as in
+**Restore** in Terminal takes a backup folder, such as one in
+`rotapress-data/backups`; a downloaded backup can also be restored from the
+installer ([Restore a backup](#restore-a-backup)). It goes into an **empty**
+database with fresh accounts (create them as in
 [Without cPanel's database tools](#without-cpanels-database-tools)), an empty
 uploads folder and no existing settings:
 
@@ -483,6 +521,9 @@ an experienced operator.
 | "RotaPress is finishing an update" for more than 15 minutes | The update task is missing or its database update stopped. Check Settings → Updates (if it opens), the owner's email and the task in Cron Jobs ([automatic updates](automatic-updates.md#when-an-update-fails)) |
 | Settings → Backups says there is not enough free disk space | The backup needs about the size of the uploads plus twice the database, and 100 MB more. Download old backups and delete them in File Manager (`rotapress-data/backups`), or ask your host for more space |
 | A requested backup does not start | The update task makes it on its next run; while an update runs, it waits. Check that Settings → Updates does not say the task has stopped |
+| Restoring says "This backup comes from a newer or different release" | Upload that release or a later one ([Install](#install), step 1), then restore again |
+| Restoring says "This file is not a RotaPress backup" | Upload the `.tar.gz` file exactly as downloaded from Settings → Backups, not one extracted and packed again |
+| Restoring says there is not enough free disk space | Delete files you no longer need in File Manager or ask your host for more space, then choose **Try again** or upload the file again |
 | Settings → Updates says "A scheduled task needs attention" | A Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address. If the line is gone, the page can add it again |
 | "This hosting account does not let RotaPress use crontab" or "does not let RotaPress read the scheduled tasks" | The host does not let applications change Cron Jobs. Add the lines yourself in Cron Jobs; the page shows them |
 | "… runs from Cron Jobs, but its last run did not finish" | The line exists but the task fails. RotaPress does not add another line; compare the line in Cron Jobs with the command shown and read the error cPanel emailed |
@@ -522,12 +563,14 @@ setup links or email codes.
   shown, nothing is added and the page asks again; a change made in cPanel in the
   same instant as RotaPress's (crontab has no lock) could still be lost, so check
   Cron Jobs if you edited it at that moment.
-- Restores still need Terminal or SSH. Owner recovery
-  ([Recover owner access](#recover-owner-access)), backups on demand
-  ([Settings → Backups](#back-up)) and updates
-  ([automatic updates](automatic-updates.md)) run from the update task. A new
-  setup link before the club is set up does not need either
-  ([If the setup link expired](#if-the-setup-link-expired)). Recovery from the
+- Owner recovery ([Recover owner access](#recover-owner-access)), backups on
+  demand ([Settings → Backups](#back-up)) and updates
+  ([automatic updates](automatic-updates.md)) run from the update task, and a
+  downloaded backup is restored from the installer
+  ([Restore a backup](#restore-a-backup)). A new setup link before the club is
+  set up needs neither ([If the setup link expired](#if-the-setup-link-expired)).
+  The installer accepts only downloads from Settings → Backups; a backup folder on
+  the server is restored with `restore` in Terminal. Recovery from the
   page is only for the owner email entered in the installer; another owner, or
   an owner who lost that mailbox, needs `recover-owner` in Terminal.
 - The free-space check reads the server's disk; a hosting plan's quota may be

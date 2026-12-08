@@ -33,6 +33,24 @@ export async function readForm(request, limit) {
   return Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString("utf8")));
 }
 
+/** A small JSON body from the installer's own script; status 415, 413 or 400 otherwise. */
+export async function readJson(request, limit) {
+  if (!/^application\/json\b/u.test(request.headers["content-type"] ?? ""))
+    throw Object.assign(new Error("json"), { status: 415 });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) throw Object.assign(new Error("json"), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw Object.assign(new Error("json"), { status: 400 });
+  }
+}
+
 export function sameOrigin(request) {
   const origin = request.headers.origin;
   if (!origin) return request.headers["sec-fetch-site"] !== "cross-site";

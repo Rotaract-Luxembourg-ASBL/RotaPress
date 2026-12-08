@@ -80,9 +80,10 @@ and accounts through cPanel, checks the hosting in the browser and shows install
 progress, a cron endpoint with a status page, backup, restore, gated deployment
 and signed automatic updates run by the scheduled task is described in
 [shared hosting](../guides/shared-hosting.md); live acceptance on the maintainers'
-`dev` site is next, and no signed release has been published yet. Owners make
-and download backups in Settings → Backups through the same scheduled task.
-Restores on shared hosting still need Terminal or SSH. An expired setup link
+`dev` site is next. A signed release is published on every merge to `main`, and
+`dev` installs it. Owners make and download backups in Settings → Backups through
+the same scheduled task and restore a download from the installer, without
+Terminal or SSH. An expired setup link
 before the first owner is renewed from the status page, and the recorded owner
 recovers access from `/recovery` by email, finished by the update task.
 The installer and Settings → Updates can add both scheduled tasks to Cron Jobs

@@ -193,7 +193,9 @@ release brings the settings back; the next update task run moves them again.
 | The update did not finish | The database changed, but the switch stopped | Visitors see a maintenance page. RotaPress tries again every 15 minutes; if the website is not back within an hour, ask your hosting support or the maintainers |
 | The website did not answer after the update | The new version runs on the changed database but does not answer | Wait for the next email; if the website is not back within an hour, ask for help and mention the backup named in the email |
 
-A backup can only be restored with Terminal or SSH (see
+A backup downloaded in Settings → Backups can be restored from the installer
+([Restore a backup](shared-hosting.md#restore-a-backup)). When the website no
+longer opens, a backup folder on the server needs Terminal or SSH (see
 [advanced operation](shared-hosting.md#advanced-operation)); ask your hosting
 support if your plan has neither. The same update task also makes the backups
 the owner asks for in [Settings → Backups](shared-hosting.md#back-up) and finishes
@@ -317,7 +319,8 @@ Installations that updated to it trust both; then replace the secret
   built the release) are installed. The first version with automatic updates is
   uploaded by hand ([Move to automatic updates](#move-to-automatic-updates)).
 - Going back is automatic only when the database was not changed. Recovery after
-  a database change is a restore, which needs Terminal, SSH or hosting support.
+  a database change is a restore: of a downloaded backup from the installer, or
+  of a backup folder on the server with Terminal, SSH or hosting support.
 - Update emails need the database: the email account is kept only there.
 - The updater checks the website through its public address. Hosts that block a
   server from opening its own address cannot use automatic updates; the

@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { pipeline } from "node:stream/promises";
+import { parseEnv } from "node:util";
 import mysql from "mysql2/promise";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createDatabaseByHand, existingCrontab, startInstaller, type Installer } from "./harness";
@@ -11,7 +14,8 @@ import { createDatabaseByHand, existingCrontab, startInstaller, type Installer }
  * resources, installation progress and the finished status. Covers missing cPanel
  * tools, a refused cPanel step with retry, existing resources, an interrupted
  * installation and successful installations, with the scheduled tasks added to a
- * stand-in crontab after the owner's consent, or shown as Cron Jobs steps.
+ * stand-in crontab after the owner's consent, or shown as Cron Jobs steps, and a
+ * club restored from the backup file downloaded in Settings → Backups.
  */
 
 const club = {
@@ -64,6 +68,8 @@ async function enterKey(page: Page, current: Installer) {
 
 async function enterDetails(page: Page, checkEmailForm = false) {
   await page.getByRole("link", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "How do you want to start?" })).toBeVisible();
+  await page.getByRole("link", { name: "Start fresh" }).click();
   await expect(page.getByRole("heading", { name: "Tell RotaPress about your club" })).toBeVisible();
   if (checkEmailForm) {
     // Only the chosen email service's fields show; the test email reports in place.
@@ -263,4 +269,80 @@ test("explains cPanel tools that cannot run from the application, with technical
   await page.getByText("Technical details").click();
   await expect(page.locator("main")).toContainText("synthetic failure before answering");
   await shot(page, info, "2-manual-with-details");
+});
+
+/** Row counts of every club table in one of the installer's databases. */
+async function tableCounts(current: Installer) {
+  const [tables] = await current.admin.query(
+    "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME",
+    [current.names.database]);
+  const counts: Record<string, number> = {};
+  for (const { name } of tables as { name: string }[]) {
+    if (name === "rotapress_migration") continue;
+    const [[row]] = await current.admin.query(`SELECT COUNT(*) AS total FROM \`${current.names.database}\`.\`${name}\``) as unknown as [[{ total: number }]];
+    counts[name] = Number(row.total);
+  }
+  return counts;
+}
+
+test("restores a club from the backup file downloaded in Settings → Backups", async ({ page }, info) => {
+  // The club to restore, installed here and backed up as the scheduled task does for Settings → Backups.
+  installer = await startInstaller();
+  await enterKey(page, installer);
+  await enterDetails(page);
+  await page.getByRole("button", { name: "Create and install" }).click();
+  await expect(page.getByRole("heading", { name: "RotaPress is installed" })).toBeVisible({ timeout: 240_000 });
+  // ES modules that read import.meta: loaded by Node itself, not compiled with this file.
+  const { createBackup } = await import("../../scripts/release/backup.mjs");
+  const { backupArchive, withheldTables } = await import("../../scripts/release/backup_archive.mjs");
+  const { dataFiles, readSettings } = await import("../../scripts/release/settings.mjs");
+  const source = dataFiles(installer.data);
+  mkdirSync(source.uploads, { recursive: true });
+  writeFileSync(join(source.uploads, `${randomUUID()}.webp`), Buffer.alloc(60_000, 7));
+  const made = await createBackup({ files: source, migratorUrl: readSettings(source.migrator).MIGRATION_DATABASE_URL,
+    release: { version: "0.9.0" }, reason: "owner" });
+  const download = await backupArchive(source.backups, made.folder.split(/[\\/]/u).at(-1)!);
+  const archive = info.outputPath(download.filename);
+  await pipeline(download.stream, createWriteStream(archive));
+  const notes = info.outputPath("notes.tar.gz");
+  writeFileSync(notes, "These are meeting notes, not a backup.");
+  const original = await tableCounts(installer);
+  const secret = parseEnv(readFileSync(source.runtime, "utf8")).BETTER_AUTH_SECRET!;
+  await installer.dispose();
+
+  // A new hosting account: the owner chooses to restore instead of starting fresh.
+  installer = await startInstaller();
+  await enterKey(page, installer);
+  await page.getByRole("link", { name: "Continue", exact: true }).click();
+  await page.getByRole("link", { name: "Restore a backup" }).click();
+  await expect(page.getByRole("heading", { name: "Restore a backup" })).toBeVisible();
+  await page.getByLabel("Backup file").setInputFiles(notes);
+  await page.getByRole("button", { name: "Upload backup" }).click();
+  await expect(page.getByRole("alert")).toContainText("This file is not a RotaPress backup.");
+  await shot(page, info, "1-not-a-backup");
+  await page.getByLabel("Backup file").setInputFiles(archive);
+  await page.getByRole("button", { name: "Upload backup" }).click();
+  await expect(page.getByText(download.filename)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("main")).toContainText("RotaPress 0.9.0");
+  await expect(page.locator("main")).toContainText("1 file");
+  await shot(page, info, "2-backup-checked");
+  await page.getByLabel("Website address").fill(club["Website address"]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Review and restore" })).toBeVisible();
+  await expect(page.locator("main")).toContainText(installer.names.database);
+  await shot(page, info, "3-review");
+  await page.getByRole("button", { name: "Create and restore" }).click();
+  await expect(page.getByRole("heading", { name: "Your club is restored" })).toBeVisible({ timeout: 240_000 });
+  await expect(page.locator("main")).toContainText("Everyone signs in again after a restore.");
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `${club["Website address"]}/sign-in`);
+  await expect(page.locator("#cron-command")).toContainText("cron.curl");
+  await shot(page, info, "4-restored");
+  await expect(page.locator("body")).not.toContainText(secret);
+  expect(await installer.exited()).toBe(0);
+  // Every club table as before, without sign-in sessions; the club's keys with the new database account.
+  const restored = await tableCounts(installer);
+  for (const [table, total] of Object.entries(original)) expect([table, restored[table]]).toEqual([table, withheldTables.has(table) ? 0 : total]);
+  const settings = parseEnv(readFileSync(join(installer.data, "rotapress.env"), "utf8"));
+  expect(settings.BETTER_AUTH_SECRET).toBe(secret);
+  expect(settings.DATABASE_URL).toContain(installer.names.runtime);
 });
