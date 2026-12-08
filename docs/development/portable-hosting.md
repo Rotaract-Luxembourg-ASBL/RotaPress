@@ -16,8 +16,8 @@ On cPanel the installer checks the hosting in the browser, then creates the
 database and both accounts through the panel's `uapi`; that path is rehearsed
 against a local stand-in only. Installations update themselves from signed GitHub
 releases through a second cron task that runs outside the website. On the `dev`
-site the move, the update task and version switches work; no signed release has
-been published yet.
+site the move, the update task and version switches work, and `dev` installs the
+signed release published on every merge to `main`.
 No live host has been accepted yet: Phase 1's live proofs and Phase 4 remain.
 Docker hosting with PostgreSQL 17 stays the default path.
 
@@ -419,6 +419,22 @@ Implemented in `scripts/release`, rehearsed locally with `node scripts/pnpm.mjs 
   and `release:check`.
 - **Backup and restore** (`backup.mjs`): one consistent snapshot of every table,
   uploads and keys; restore into an empty database only.
+- **Restore from the installer** (`restore_upload.mjs`, `restore_archive.mjs`,
+  `restore_steps.mjs`): on a fresh installation the owner chooses Restore a backup
+  and uploads a Settings → Backups download in 4 MiB pieces (installer session,
+  form token in a header, same origin, 240 requests a minute, at most 8 GB, free
+  space checked) to the private `restore/` folder; a stopped upload continues at
+  the size received. The archive is accepted only in the download's shape: one
+  `rotapress-backup-<stamp>` folder with `manifest.json` first, then only
+  `database.jsonl`, `uploads/<uuid>.<ext>` and `settings/rotapress.env` and
+  `cron.curl`, regular files and folders only, no other names, duplicates or data
+  after the end. Sizes are bounded before writing, every file is checked against
+  the manifest's digest while unpacking, and the migration history must be the
+  start of this release's. The job unpacks first (nothing is created before), then
+  creates or checks the database as an installation does and runs `restoreBackup`,
+  which refuses data it did not load itself (a Try again after the rows loaded
+  continues) and writes `rotapress.env` last. Owners then sign in with their own
+  accounts.
 - **Activation** (`deploy.mjs`), run from the new release: backs up (a retry keeps
   the first backup), applies its migrations with the installer account, moves the
   release into `releases/`, switches `current.json`, writes `tmp/restart.txt` and

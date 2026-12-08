@@ -13,14 +13,20 @@ import {
   readPending,
   savePending,
   secretFields,
+  siteAddress,
+  siteAddressError,
   validateDatabaseAccess,
   validateSite,
 } from "./install_steps.mjs";
-import { insecureForm, pageHeaders, readForm, sameOrigin, sessions } from "./installer_http.mjs";
-import { detailsPage, manualPage, messagePage, reviewPage } from "./installer_pages.mjs";
-import { checksPage, closedPage, donePage, progressPage } from "./installer_status_pages.mjs";
+import { insecureForm, pageHeaders, readForm, readJson, sameOrigin, sessions } from "./installer_http.mjs";
+import { detailsPage, manualPage, messagePage, restorePage, reviewPage, startPage } from "./installer_pages.mjs";
+import { checksPage, closedPage, donePage, progressPage, restoredPage } from "./installer_status_pages.mjs";
 import { layoutOf } from "./layout.mjs";
 import { applyProvisioning, finishProvisioning, planProvisioning } from "./provisioning.mjs";
+import { completeRestore, tidyRestore, unpackUpload } from "./restore_steps.mjs";
+import {
+  appendPiece, beginUpload, discardUpload, loadStarted, pieceBytes, readUpload, restorePaths, startedMessage, UploadRefused,
+} from "./restore_upload.mjs";
 import {
   cronCommand,
   dataDirectory,
@@ -48,6 +54,8 @@ const maximumKeyFailures = 10;
 const provisionWindowMs = 15 * 60_000;
 const maximumProvisionAttempts = 6;
 const maximumEmailTests = 10;
+// Backup upload requests (pieces of 4 MiB) a minute; the page waits and continues beyond.
+const maximumUploadRequests = 240;
 const freshness = { server: 60_000, full: 120_000 };
 // "Check again" waits this long after the last start: before the key, longer, as a rate limit.
 const recheckGapMs = { server: 10_000, full: 2_000 };
@@ -145,6 +153,15 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const runs = { server: null, full: null };
   const attempts = [];
   const emailTests = [];
+  const uploadRequests = [];
+  /** Counts a request in a sliding window; true once the window is full. */
+  const limited = (list, windowMs, maximum) => {
+    const now = Date.now();
+    while (list.length && list[0] < now - windowMs) list.shift();
+    if (list.length >= maximum) return true;
+    list.push(now);
+    return false;
+  };
   let failures = 0;
   let exiting = false;
 
@@ -202,31 +219,80 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   const publicChecks = (request, errors) =>
     checksPage({ run: checks("server", hostOf(request)), full: false, keyFile, errors });
 
+  /**
+   * Only with the owner's consent, and never failing the installation: otherwise the
+   * last page shows how to add the task in cPanel.
+   */
+  async function addScheduledTasks(step, consent) {
+    if (!consent) return null;
+    const scheduled = await step("schedule", () => addToCrontab({ tasks: scheduledTasks(), consent, dataDirectory: files.directory, by: "installer", env }))
+      // addToCrontab never throws once it may have written: this is a failure before.
+      .catch(() => ({ outcome: "failed", reason: "RotaPress could not prepare the change.", detail: null }));
+    return {
+      outcome: scheduled.outcome, added: scheduled.added ?? [], lines: scheduled.lines ?? [],
+      message: describeOutcome(scheduled), detail: scheduled.detail ?? null,
+    };
+  }
+  // Leave room to show the result; then the next process serves the website.
+  const closeLater = () => {
+    if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();
+  };
+
   async function finishInstall(step, site, access, names, consent) {
     const { failed, result } = await completeInstallation(files, site, access, step);
     if (failed.length) throw new InstallFailure(failed);
     clearPending(files);
     finishProvisioning(files);
+    // A backup uploaded before the owner chose to start fresh instead.
+    discardUpload(files);
     // Never fails the installation: the link is also shown once and saved privately.
     const setupEmail = await step("email", () => sendSetupEmail(site, result.setupLink));
-    // Only with the owner's consent, and never failing the installation: otherwise the
-    // last page shows how to add the task in cPanel.
-    const scheduled = consent
-      ? await step("schedule", () => addToCrontab({ tasks: scheduledTasks(), consent, dataDirectory: files.directory, by: "installer", env }))
-        // addToCrontab never throws once it may have written: this is a failure before.
-        .catch(() => ({ outcome: "failed", reason: "RotaPress could not prepare the change.", detail: null }))
-      : null;
-    // Leave room to show the result; then the next process serves the website.
-    if (exitAfterInstall) setTimeout(() => process.exit(0), 15 * 60_000).unref();
+    const schedule = await addScheduledTasks(step, consent);
+    closeLater();
     return {
       names, cron: result.cron, health: result.health, appUrl: site.appUrl,
       setupEmail: { sent: setupEmail.ok, message: setupEmail.message, to: site.ownerEmail },
-      schedule: scheduled && {
-        outcome: scheduled.outcome, added: scheduled.added ?? [], lines: scheduled.lines ?? [],
-        message: describeOutcome(scheduled), detail: scheduled.detail ?? null,
-      },
+      schedule,
     };
   }
+
+  /** The restore of the uploaded backup; the owner then signs in with their own account. */
+  async function finishRestore(step, site, access, names, consent) {
+    const { failed, result } = await completeRestore(files, site, access, step);
+    if (failed.length) throw new InstallFailure(failed);
+    // rotapress.env exists, so the website takes over: tidying up never fails the restore.
+    const warnings = [...result.warnings];
+    const tidy = (work, warning) => {
+      try {
+        work();
+      } catch {
+        warnings.push(warning);
+      }
+    };
+    tidy(() => clearPending(files), `Delete ${displayPath(files.pending)} in File Manager.`);
+    tidy(() => finishProvisioning(files),
+      `Delete ${displayPath(files.provisioning)} in File Manager. It holds the database passwords the installer created.`);
+    const schedule = await addScheduledTasks(step, consent);
+    closeLater();
+    return {
+      restored: true, names, cron: result.cron, health: result.health, appUrl: site.appUrl,
+      summary: result.summary, tables: result.tables, uploads: result.uploads, schedule, warnings,
+    };
+  }
+  /** The installation's work for the chosen path, once the database accounts exist. */
+  const finish = (pending) => (pending.mode === "restore" ? finishRestore : finishInstall);
+  /** A restore checks and unpacks the whole backup before anything is created. */
+  const checkedFirst = (pending, work) => async (step) => {
+    if (pending.mode === "restore") await step("backup", () => unpackUpload(files));
+    return work(step);
+  };
+  const kindOf = (pending, kind) => (pending.mode === "restore" ? `restore-${kind}` : kind);
+  /** The uploaded backup a restore will use, or null (then the owner uploads it first). */
+  const restoreOf = (pending) => {
+    if (pending?.mode !== "restore") return null;
+    const upload = readUpload(files);
+    return upload?.complete && upload.summary ? upload : null;
+  };
   const begin = (kind, labels, schedule, work) => {
     try {
       startJob(files, { kind, labels, schedule }, work);
@@ -274,21 +340,22 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   async function review(response, current, pending, extra = {}) {
     const csrf = session.csrf(current);
     const [setup, schedule] = await Promise.all([automaticSetup(files, env), scheduleOffer()]);
-    const offer = { schedule, chosen: Boolean(pending.schedule) };
+    const offer = { schedule, chosen: Boolean(pending.schedule), restore: restoreOf(pending) };
     if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf, ...offer }), extra);
     return send(response, 200, reviewPage({ plan: setup.plan, values: pending.values, csrf, ...offer }), extra);
   }
 
+  const tooManyAttempts = (response) =>
+    send(response, 429, messagePage("Install", "Too many attempts", "Wait 15 minutes, then open the installer again. Nothing else was changed."));
+
   async function provision(response, current, form, pending) {
     const csrf = session.csrf(current);
     if (readJob(files)?.state === "running") return redirect(response, "/install/progress");
-    const now = Date.now();
-    while (attempts.length && attempts[0] < now - provisionWindowMs) attempts.shift();
-    if (attempts.length >= maximumProvisionAttempts)
-      return send(response, 429, messagePage("Install", "Too many attempts", "Wait 15 minutes, then open the installer again. Nothing else was changed."));
-    attempts.push(now);
+    const restore = restoreOf(pending);
+    if (pending.mode === "restore" && !restore) return redirect(response, "/install/restore");
+    if (limited(attempts, provisionWindowMs, maximumProvisionAttempts)) return tooManyAttempts(response);
     const consent = consentFrom(form, pending);
-    const offer = async () => ({ schedule: await scheduleOffer(), chosen: Boolean(consent) });
+    const offer = async () => ({ schedule: await scheduleOffer(), chosen: Boolean(consent), restore });
     const setup = await automaticSetup(files, env);
     if (setup.reason) return send(response, 200, manualPage({ values: manualDefaults, reason: setup.reason, detail: setup.detail, csrf, ...await offer() }));
     const { cpanel, plan } = setup;
@@ -297,23 +364,85 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     if (plan.database.action === "reuse" && form.reuse !== "yes")
       return again(400, [`Confirm that RotaPress may use the existing empty database ${plan.names.database}.`]);
     // Kept for Try again, which shows no consent field.
-    savePending(files, current.nonce, pending.site, pending.values, consent);
-    begin("automatic", labelsFor(plan), Boolean(consent), async (step) => {
+    savePending(files, current.nonce, pending.site, pending.values, consent, pending.mode);
+    begin(kindOf(pending, "automatic"), labelsFor(plan), Boolean(consent), checkedFirst(pending, async (step) => {
       const access = await applyProvisioning(cpanel, files, plan, { reuseApproved: form.reuse === "yes", address, step });
-      return finishInstall(step, pending.site, access, plan.names, consent);
-    });
+      return finish(pending)(step, pending.site, access, plan.names, consent);
+    }));
     return redirect(response, "/install/progress");
   }
 
   async function manual(response, current, form, pending) {
     const values = { ...manualDefaults, ...publicValues(form) };
     const consent = consentFrom(form, pending);
+    const restore = restoreOf(pending);
+    if (pending.mode === "restore" && !restore) return redirect(response, "/install/restore");
     const { errors, access } = validateDatabaseAccess(form);
     if (errors.length)
-      return send(response, 400, manualPage({ values, errors, csrf: session.csrf(current), schedule: await scheduleOffer(), chosen: Boolean(consent) }));
-    savePending(files, current.nonce, pending.site, pending.values, consent);
-    begin("manual", {}, Boolean(consent), (step) => finishInstall(step, pending.site, access, null, consent));
+      return send(response, 400, manualPage({ values, errors, csrf: session.csrf(current), schedule: await scheduleOffer(), chosen: Boolean(consent), restore }));
+    if (readJob(files)?.state === "running") return redirect(response, "/install/progress");
+    if (restore && limited(attempts, provisionWindowMs, maximumProvisionAttempts)) return tooManyAttempts(response);
+    savePending(files, current.nonce, pending.site, pending.values, consent, pending.mode);
+    begin(kindOf(pending, "manual"), {}, Boolean(consent),
+      checkedFirst(pending, (step) => finish(pending)(step, pending.site, access, null, consent)));
     return redirect(response, "/install/progress");
+  }
+
+  /**
+   * The backup upload, in pieces from the restore page's script: always JSON, with
+   * the installer session, its form token in a header, the same origin and a limit.
+   */
+  async function upload(request, response, current, url) {
+    const reply = (status, body) => send(response, status, JSON.stringify(body), {
+      "Content-Type": "application/json; charset=utf-8", ...(current ? { "Set-Cookie": session.cookie(current.nonce) } : {}),
+    });
+    const elsewhere = "Open the installer directly in your browser, then try again.";
+    if (!sameOrigin(request)) return reply(403, { error: elsewhere });
+    if (!current) return reply(401, { error: "Your installer session ended. Open the installer and enter the install key again." });
+    if (!session.same(String(request.headers["x-installer-csrf"] ?? ""), session.csrf(current))) return reply(403, { error: elsewhere });
+    if (limited(uploadRequests, 60_000, maximumUploadRequests)) {
+      // The page waits this many seconds, then continues where the file has reached.
+      const wait = Math.max(1, Math.ceil((uploadRequests[0] + 60_000 - Date.now()) / 1000));
+      return reply(429, { error: "Too many upload requests at once.", wait });
+    }
+    const running = () => readJob(files)?.state === "running";
+    if (running()) return reply(409, { error: "A restore or installation is running. Wait until it finishes." });
+    const view = (state) => (state?.error ? { error: state.error } : { received: state?.received ?? 0, complete: Boolean(state?.complete) });
+    try {
+      if (url.pathname === "/install/restore/upload") {
+        const body = await readJson(request, 4096);
+        return reply(200, view(beginUpload(files, { name: body?.name, size: body?.size }, { busy: running })));
+      }
+      if (!/^application\/octet-stream\b/u.test(request.headers["content-type"] ?? "") || Number(request.headers["content-length"]) > pieceBytes)
+        return reply(413, { error: "The upload sent more than expected. Choose Upload backup again." });
+      const offset = /^\d{1,15}$/u.test(url.searchParams.get("offset") ?? "") ? Number(url.searchParams.get("offset")) : -1;
+      return reply(200, view(await appendPiece(files, offset, request)));
+    } catch (error) {
+      if (error instanceof UploadRefused) return reply(error.status, { error: error.message, ...error.extra });
+      if (Number.isInteger(error?.status)) return reply(error.status, { error: "Choose Upload backup again." });
+      throw error;
+    }
+  }
+
+  /** After the upload: the address the restored website will use, then the database step. */
+  async function restoreForm(response, current, path, form, pending) {
+    const csrf = session.csrf(current);
+    if (readJob(files)?.state === "running")
+      return send(response, 409, messagePage("Restore a backup", "A restore is running", "Open the installer again to follow its progress."));
+    const upload = readUpload(files);
+    if (path === "/install/restore/discard") {
+      // Rows of this backup may already be in the database: only this file may follow them.
+      if (loadStarted(files))
+        return send(response, 409, restorePage({ upload, csrf, siteUrl: pending?.site?.appUrl ?? "", errors: [startedMessage], piece: pieceBytes, started: true }));
+      discardUpload(files);
+      return redirect(response, "/install/restore");
+    }
+    if (!upload?.complete || !upload.summary) return redirect(response, "/install/restore");
+    const appUrl = siteAddress(form.siteUrl);
+    if (!appUrl)
+      return send(response, 400, restorePage({ upload, csrf, siteUrl: String(form.siteUrl ?? ""), errors: [siteAddressError], piece: pieceBytes }));
+    savePending(files, current.nonce, { appUrl }, { siteUrl: appUrl }, pending?.mode === "restore" ? pending.schedule : null, "restore");
+    return redirect(response, "/install/review");
   }
 
   async function show(request, response, current, url) {
@@ -332,12 +461,22 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return job ? send(response, 200, progressPage({ job, csrf }), extra) : redirect(response, "/install/review", extra);
     if (job?.state === "running") return redirect(response, "/install/progress", extra);
     const pending = readPending(files, current.nonce);
+    if (path === "/install/start") return send(response, 200, startPage(), extra);
+    if (path === "/install/restore")
+      return send(response, 200, restorePage({
+        upload: readUpload(files), csrf, piece: pieceBytes, started: loadStarted(files),
+        siteUrl: pending?.mode === "restore" ? pending.site.appUrl : `https://${host}`,
+      }), extra);
     if (path === "/install/details")
-      return send(response, 200, detailsPage({ values: pending?.values ?? { siteUrl: `https://${host}`, emailProvider: "smtp" }, csrf }), extra);
+      return send(response, 200, detailsPage({
+        values: pending?.mode !== "restore" && pending?.values ? pending.values : { siteUrl: `https://${host}`, emailProvider: "smtp" }, csrf,
+      }), extra);
     if (path === "/install/review" || path === "/install/manual") {
-      if (!pending) return redirect(response, "/install/details", extra);
+      if (!pending) return redirect(response, "/install/start", extra);
+      const restore = restoreOf(pending);
+      if (pending.mode === "restore" && !restore) return redirect(response, "/install/restore", extra);
       if (path === "/install/manual")
-        return send(response, 200, manualPage({ values: manualDefaults, csrf, schedule: await scheduleOffer(), chosen: Boolean(pending.schedule) }), extra);
+        return send(response, 200, manualPage({ values: manualDefaults, csrf, schedule: await scheduleOffer(), chosen: Boolean(pending.schedule), restore }), extra);
       return review(response, current, pending, extra);
     }
     if (path !== "/install") return redirect(response, "/install", extra);
@@ -347,11 +486,23 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   /** After the settings exist: the result once, then the website takes over. */
   function installed(request, response, current, path) {
     const job = readJob(files);
-    if (job?.state === "running") // The last step is still finishing.
-      return send(response, 200, current ? progressPage({ job, csrf: session.csrf(current) }) : closedPage());
-    exitSoon(response);
+    const finishing = job?.state === "running"; // The last step is still finishing.
+    if (!finishing) {
+      // A restore that stopped between its settings and tidying up leaves its folder behind.
+      if (existsSync(restorePaths(files).folder)) tidyRestore(files);
+      exitSoon(response);
+    }
+    if (request.method === "POST") {
+      // Nothing more to upload, discard or start: the installation is finished.
+      if (path === "/install/restore/upload" || path === "/install/restore/piece")
+        return send(response, 409, JSON.stringify({ error: "RotaPress is already installed." }), { "Content-Type": "application/json; charset=utf-8" });
+      return send(response, 409, messagePage("Install", "Already installed", "RotaPress is already installed. Open the website to sign in."));
+    }
+    if (finishing) return send(response, 200, current ? progressPage({ job, csrf: session.csrf(current) }) : closedPage());
     if (request.method === "GET" && path === "/api/health")
       return send(response, 503, JSON.stringify({ status: "starting" }), { "Content-Type": "application/json" });
+    if (current && job?.state === "succeeded" && request.method === "GET" && job.result?.restored)
+      return send(response, 200, restoredPage({ result: job.result, files, displayPath }));
     if (current && job?.state === "succeeded" && request.method === "GET" && job.result) {
       let setupLink = "";
       try {
@@ -377,7 +528,10 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return send(response, 200, httpsToken(signing, nonce), { "Content-Type": "text/plain; charset=utf-8" });
     }
     if (request.method === "GET") return show(request, response, current, url);
-    const posts = ["/install/key", "/install/again", "/install/settings", "/install/test-email", "/install/provision", "/install/manual"];
+    const posts = ["/install/key", "/install/again", "/install/settings", "/install/test-email", "/install/provision", "/install/manual",
+      "/install/restore/discard", "/install/restore/continue"];
+    if (request.method === "POST" && (path === "/install/restore/upload" || path === "/install/restore/piece"))
+      return upload(request, response, current, url);
     if (request.method !== "POST" || !posts.includes(path))
       return send(response, 404, messagePage("Not found", "Not found", "This address is not part of the installer."));
     if (!sameOrigin(request))
@@ -400,7 +554,8 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
       return redirect(response, "/install/review");
     }
     const pending = readPending(files, current.nonce);
-    if (!pending) return redirect(response, "/install/details");
+    if (path.startsWith("/install/restore/")) return restoreForm(response, current, path, form, pending);
+    if (!pending) return redirect(response, "/install/start");
     if (path === "/install/provision") return provision(response, current, form, pending);
     return manual(response, current, form, pending);
   }

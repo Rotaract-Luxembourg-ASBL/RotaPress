@@ -21,10 +21,16 @@ export const stepLabels = {
   save: "Save settings",
   email: "Email the setup link to the owner",
   schedule: "Add the scheduled tasks to Cron Jobs",
+  // Restoring a backup uploaded to the installer.
+  backup: "Check the backup",
+  load: "Restore the club's data",
+  files: "Restore files and settings",
 };
 const steps = {
   automatic: ["database", "accounts", "permissions", "check", "migrate", "save", "email"],
   manual: ["check", "migrate", "save", "email"],
+  "restore-automatic": ["backup", "database", "accounts", "permissions", "check", "load", "files"],
+  "restore-manual": ["backup", "check", "load", "files"],
 };
 const heartbeatMs = 5_000;
 export const staleMs = 45_000;
@@ -37,12 +43,16 @@ const retryAdvice = {
   check: "Nothing inside the database was changed. Fix the item above, then try again.",
   migrate: "The tables prepared so far are kept. Try again continues where it stopped.",
   save: "The database is ready. Try again finishes saving the settings.",
+  backup: "Nothing was changed. Choose the backup file again, or another backup.",
+  load: "Try again continues safely where the restore stopped.",
+  files: "The club's data is restored. Try again finishes restoring its files and settings.",
 };
 
 /**
  * @typedef {{ step?: string, messages: string[], advice: string }} JobFailure
  * @typedef {{ id: string, label: string, status: "pending" | "running" | "done" | "failed" }} JobStep
- * @typedef {{ id: string, kind: "automatic" | "manual", pid: number,
+ * @typedef {"automatic" | "manual" | "restore-automatic" | "restore-manual"} JobKind
+ * @typedef {{ id: string, kind: JobKind, pid: number,
  *   state: "running" | "succeeded" | "failed" | "interrupted", startedAt: string, heartbeatAt: string,
  *   steps: JobStep[], failure: JobFailure | null, result: Record<string, unknown> | null }} Job
  */
@@ -149,7 +159,7 @@ function acquire(files, now) {
  * example when an existing database is reused); `schedule` adds the step that
  * adds the scheduled tasks. Resolves `finished` when it ends.
  * @param {{ progress: string, lock: string }} files
- * @param {{ kind: "automatic" | "manual", labels?: Record<string, string>, schedule?: boolean }} options
+ * @param {{ kind: JobKind, labels?: Record<string, string>, schedule?: boolean }} options
  * @param {(step: (id: string, task: () => Promise<any>) => Promise<any>) => Promise<object>} work
  */
 export function startJob(files, { kind, labels = {}, schedule = false }, work, now = Date.now()) {
@@ -212,7 +222,8 @@ export function startJob(files, { kind, labels = {}, schedule = false }, work, n
       job.failure = {
         step: failed?.id,
         messages: error instanceof InstallFailure ? error.messages : [failureMessage(error)],
-        advice: retryAdvice[failed?.id] ?? "Try again continues safely.",
+        // A refusal that knows what the owner must change says so instead of Try again.
+        advice: (typeof error?.advice === "string" && error.advice) || (retryAdvice[failed?.id] ?? "Try again continues safely."),
       };
     } finally {
       clearInterval(timer);

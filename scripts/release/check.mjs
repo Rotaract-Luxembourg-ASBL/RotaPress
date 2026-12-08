@@ -8,6 +8,7 @@ import { parseArgs, parseEnv } from "node:util";
 import mysql from "mysql2/promise";
 import { crontabStandIn } from "../../tests/release/crontab-stand-in.mjs";
 import { backupArchive, listBackups, withheldTables } from "./backup_archive.mjs";
+import { rehearseInstallerRestore } from "./check_restore.mjs";
 import { rehearseUpdates } from "./check_updates.mjs";
 
 /*
@@ -16,7 +17,8 @@ import { rehearseUpdates } from "./check_updates.mjs";
  * accounts: installer (adding the scheduled tasks to a stand-in crontab after the
  * owner's consent), website start, health, cron, status, backup, a backup
  * requested in Settings and made by the scheduled task, a fresh restore of its
- * download, refusals and automatic updates (check_updates.mjs). The site is the
+ * download in Terminal and from the browser through the installer
+ * (check_restore.mjs), refusals and automatic updates (check_updates.mjs). The site is the
  * release archive extracted as the stable application folder. Synthetic data only;
  * servers bind to loopback; generated credentials are never printed.
  * Usage: node scripts/pnpm.mjs release:check [--keep]
@@ -352,6 +354,9 @@ try {
   check(Array.isArray(upgrade.applied) && upgrade.applied.length === 0, "upgrade with no pending migrations changes nothing");
   server.child.kill();
   await server.exited;
+  // Restores from the browser, as an owner without Terminal would (after owner setup: see check_restore.mjs).
+  await rehearseInstallerRestore({ archive: join(downloads, download.filename), filename: download.filename,
+    data: join(work, "restored-in-browser"), sourceData: data, siteUrl, origin, admin, start, provision, counts, check, pass, waitFor, waitForPage });
 
   // Automatic updates through the real updater command, which runs the new
   // release's activation (shared with the Deploy dev workflow).

@@ -110,9 +110,10 @@ async function main() {
       migratorUrl,
       runtimeUrl,
       appUrl: process.env.ROTAPRESS_RESTORE_SITE_URL,
+      // A backup from before email accounts moved into the database brings its email
+      // settings back; they move into the database before rotapress.env exists.
+      settle: (path) => importEmailSettings({ files: { runtime: path }, migratorUrl }),
     });
-    // A backup from before email accounts moved into the database brings its email settings back.
-    await importEmailSettings({ files, migratorUrl });
     return print({ ...result, next: "Restart the Node.js application, then add the cron command if it is missing." });
   }
   if (command === "recover-owner" && argument) {

@@ -36,19 +36,25 @@ export const secretFields = new Set(["migratorPassword", "runtimePassword", "smt
  * @param {Record<string, string>} input
  * @returns {{ errors: string[], site?: { appUrl: string, ownerEmail: string, sender: import("./email_accounts.mjs").Sender } }}
  */
+/** The website's address as https://domain, or null. */
+export function siteAddress(text) {
+  try {
+    const site = new URL(String(text ?? "").trim());
+    if (site.protocol !== "https:" || site.username || site.password || site.search || site.hash ||
+        site.pathname !== "/" || !site.hostname.includes(".") || /^(localhost|127\.|\[)/u.test(site.hostname))
+      return null;
+    return site.origin;
+  } catch {
+    return null;
+  }
+}
+export const siteAddressError = "Enter the website address as https://your-domain, without a path.";
+
 export function validateSite(input) {
   const errors = [];
   const value = (name) => String(input[name] ?? "").trim();
-  let appUrl = "";
-  try {
-    const site = new URL(value("siteUrl"));
-    if (site.protocol !== "https:" || site.username || site.password || site.search || site.hash ||
-        site.pathname !== "/" || !site.hostname.includes(".") || /^(localhost|127\.|\[)/u.test(site.hostname))
-      throw new Error();
-    appUrl = site.origin;
-  } catch {
-    errors.push("Enter the website address as https://your-domain, without a path.");
-  }
+  const appUrl = siteAddress(value("siteUrl")) ?? "";
+  if (!appUrl) errors.push(siteAddressError);
   const clubName = value("clubName");
   const provider = value("emailProvider");
   const ownerEmail = value("ownerEmail").toLowerCase();
@@ -109,10 +115,11 @@ export function validateDatabaseAccess(input) {
 /**
  * Settings entered before the database step, bound to one installer session.
  * `schedule` is the owner's consent to add the scheduled tasks (task names and a
- * digest of their lines), kept for Try again.
+ * digest of their lines), kept for Try again. `mode` is "fresh", or "restore" when
+ * the owner restores an uploaded backup (then `site` holds only the address).
  */
-export function savePending(files, nonce, site, values, schedule = null) {
-  writePrivate(files.pending, `${JSON.stringify({ nonce, site, values, schedule, savedAt: new Date().toISOString() })}\n`);
+export function savePending(files, nonce, site, values, schedule = null, mode = "fresh") {
+  writePrivate(files.pending, `${JSON.stringify({ nonce, mode, site, values, schedule, savedAt: new Date().toISOString() })}\n`);
 }
 export function readPending(files, nonce) {
   if (!existsSync(files.pending)) return null;

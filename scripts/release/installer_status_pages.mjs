@@ -1,5 +1,5 @@
 import { accountChecks, serverChecks } from "./hosting_checks.mjs";
-import { csrfField, errorList, escape, page, technicalDetails } from "./installer_pages.mjs";
+import { backupChips, csrfField, errorList, escape, page, technicalDetails } from "./installer_pages.mjs";
 
 /*
  * Pages that show state: the hosting checks (step 1), installation progress
@@ -89,7 +89,7 @@ export function checksPage({ run, full, keyFile, errors, csrf }) {
     const again = full
       ? `<form method="post" action="/install/again" class="inline">${csrfField(csrf)}<button type="submit" class="secondary">Check again</button></form>`
       : `<a class="button secondary" href="/install?again=1">Check again</a>`;
-    const proceed = full && !blocked ? `<a class="button" href="/install/details">Continue</a>` : "";
+    const proceed = full && !blocked ? `<a class="button" href="/install/start">Continue</a>` : "";
     next = `<div class="summary summary-${kind}" role="status"><p><strong>${escape(text)}</strong></p></div>
 <div class="actions">${proceed}${again}</div>`;
   }
@@ -113,18 +113,23 @@ export function progressPage({ job, csrf }) {
     { done: "Done", failed: "Stopped", running: "In progress", pending: "Waiting" }[item.status],
   )}</div></li>`;
   const current = job.steps.find((item) => item.status === "running");
-  const status = running ? `Installing: ${current?.label ?? "starting"}…` : "";
-  const failure = job.failure && !running ? `${errorList(job.failure.messages, job.state === "interrupted" ? "The installation was interrupted:" : "The installation stopped:")}
+  const restore = job.kind.startsWith("restore");
+  const words = restore ? { doing: "Restoring", noun: "restore" } : { doing: "Installing", noun: "installation" };
+  const status = running ? `${words.doing}: ${current?.label ?? "starting"}…` : "";
+  const another = restore && job.failure?.step === "backup" ? `<a href="/install/restore">Choose another file</a>` : "";
+  const failure = job.failure && !running ? `${errorList(job.failure.messages, `The ${words.noun} ${job.state === "interrupted" ? "was interrupted" : "stopped"}:`)}
 <p><strong>Can I try again?</strong> ${escape(job.failure.advice)}</p>
-<div class="actions">${job.kind === "automatic"
+<div class="actions">${job.kind.endsWith("automatic")
     ? `<form method="post" action="/install/provision" class="inline">${csrfField(csrf)}<button type="submit">Try again</button></form><a href="/install/review">Back to review</a>`
     : `<a class="button" href="/install/manual">Enter the database details again</a>`}
-<a href="/install">Check your hosting again</a></div>` : "";
-  const heading = running ? "Installing RotaPress" : job.state === "interrupted" ? "Installation interrupted" : "Installation stopped";
+${another}<a href="/install">Check your hosting again</a></div>` : "";
+  const heading = restore
+    ? running ? "Restoring your club" : job.state === "interrupted" ? "Restore interrupted" : "Restore stopped"
+    : running ? "Installing RotaPress" : job.state === "interrupted" ? "Installation interrupted" : "Installation stopped";
   return page(heading, `<p class="hint">Step 4 of 4</p>
 <h1>${escape(heading)}</h1>
-${running ? `<p data-poll-status role="status">${escape(status)}</p><p class="hint">Keep this page open; it updates by itself. This can take a minute.</p>` : ""}
-<section aria-label="Installation steps"><ol class="steps"${running ? " data-poll" : ""}>${job.steps.map(step).join("")}</ol></section>
+${running ? `<p data-poll-status role="status">${escape(status)}</p><p class="hint">Keep this page open; it updates by itself. This can take ${restore ? "a few minutes" : "a minute"}.</p>` : ""}
+<section aria-label="${restore ? "Restore steps" : "Installation steps"}"><ol class="steps"${running ? " data-poll" : ""}>${job.steps.map(step).join("")}</ol></section>
 ${failure}`, { poll: running });
 }
 
@@ -188,6 +193,38 @@ ${mail?.sent
 <div class="copy-row"><pre id="setup-link">${escape(setupLink)}</pre><button type="button" class="secondary" data-copy="setup-link" hidden>Copy</button></div>
 <p class="hint">Do not share it. It is also saved in <code>${escape(displayPath(files.setupLink))}</code> as a backup.</p>
 <p><strong>Link expired?</strong> Open <a href="${escape(statusUrl)}">${escape(statusUrl)}</a> and choose <strong>Email a new setup link</strong>. RotaPress emails a new link to the owner email; earlier links then stop working.</p>
+</section>
+<p class="hint">The installer has closed, and the website starts on your next visit. If it shows an error, open Setup Node.js App and select Restart.</p>`);
+}
+
+/** The restored club: status, the scheduled task and signing in with an existing account. */
+export function restoredPage({ result, files, displayPath }) {
+  const health = (result.health ?? []).map((item) => `<li>${escape(item)}</li>`).join("");
+  const added = result.schedule?.outcome === "added";
+  const signIn = `${result.appUrl}/sign-in`;
+  // What the installer could not remove once the website's settings existed.
+  const tidying = result.warnings?.length
+    ? `<li class="check"><div class="check-head"><span class="check-title">Files to remove</span>${badge("attention", "Needs you")}</div>
+${result.warnings.map((warning) => `<p class="todo">${escape(warning)}</p>`).join("")}</li>
+`
+    : "";
+  return page("Restored", `<h1>Your club is restored</h1>
+<section aria-labelledby="status-heading">
+<h2 id="status-heading">Status</h2>
+<ul class="checks">
+<li class="check"><div class="check-head"><span class="check-title">Backup</span>${badge("pass", "Restored")}</div>
+${result.summary ? backupChips({ summary: result.summary }) : ""}</li>
+<li class="check"><div class="check-head"><span class="check-title">Database health</span>${badge("pass")}</div><ul>${health}</ul></li>
+<li class="check"><div class="check-head"><span class="check-title">Scheduled task</span>${added ? badge("waiting", "Added, not run yet") : badge("attention", "Not set up yet")}</div></li>
+${tidying}</ul>
+</section>
+<section aria-labelledby="cron-heading">
+${cronSection({ result, files, displayPath, statusUrl: `${result.appUrl}/install` })}
+</section>
+<section aria-labelledby="sign-in-heading">
+<h2 id="sign-in-heading">2. Sign in</h2>
+<p>Sign in with your usual email address. Everyone signs in again after a restore.</p>
+<p><a class="button" href="${escape(signIn)}">Sign in</a></p>
 </section>
 <p class="hint">The installer has closed, and the website starts on your next visit. If it shows an error, open Setup Node.js App and select Restart.</p>`);
 }
