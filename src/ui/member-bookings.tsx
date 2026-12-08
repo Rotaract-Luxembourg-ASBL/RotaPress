@@ -7,6 +7,7 @@ import type { CollectionPage } from "@/core/collections";
 import type { RegistrationDto } from "@/features/events/registration_schemas";
 import type { GuestInvitation } from "@/features/guests/guest_schemas";
 import { GuestEvent } from "@/features/guests/ui/guest-portal";
+import { BookingCodeButton } from "@/features/events/ui/booking-code";
 import { errorMessage, request, useResource } from "./api";
 import { useCollectionLocation } from "./collection-location";
 import { CollectionPagination } from "./collection-pagination";
@@ -316,6 +317,12 @@ function MemberRegistrations() {
                 </span>
               </span>
               <span className="member-row-action">
+                {row.status === "confirmed" && (
+                  <BookingCodeButton
+                    registrationId={row.id}
+                    eventTitle={row.eventTitle}
+                  />
+                )}
                 {row.status === "confirmed" && (
                   <button
                     type="button"

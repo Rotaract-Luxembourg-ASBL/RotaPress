@@ -64,5 +64,7 @@ export type GuestPortal = {
     source: "native" | "luma";
     status: string;
     observedAt: string | null;
+    /** A confirmed native booking's own id, for its QR code at the door. */
+    registrationId?: string;
   };
 };

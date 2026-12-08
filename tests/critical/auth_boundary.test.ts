@@ -171,6 +171,7 @@ describe("Authentication transport and provider policy", () => {
       `/forms/${id}`,
       `/events/${id}/en/registration`,
       `/events/${id}/fr/website`,
+      "/check-in/AbCdEfGhIjKlMnOpQrSt-_",
       // Booking and invitation lists keep their page, filter and search.
       "/registrations?bookingsPage=2&bookingsStatus=cancelled&bookingsSearch=a+b",
       "/guest?invitationsPage=2&invitationsSearch=",
@@ -205,6 +206,9 @@ describe("Authentication transport and provider policy", () => {
       `/guest/${id}/${id}?returnTo=%2F%2Funtrusted.example`,
       `/guest/${id}/${id}?returnTo=%2Fadmin`,
       `/guest/${id}/../${id}`,
+      "/check-in/short",
+      "/check-in/AbCdEfGhIjKlMnOpQrSt-_?next=//untrusted.example",
+      "/check-in/AbCdEfGhIjKlMnOpQrSt-_/..",
     ]) {
       expect(signInDestination(path)).toBe("/membership");
       if (

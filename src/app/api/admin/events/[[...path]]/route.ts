@@ -104,6 +104,17 @@ export async function GET(request: Request, context: Context) {
       return json(await services.registrations.workspace(current, path[0]));
     if (path.length === 2 && path[1] === "registration-preview")
       return json(await services.registrations.editorPreview(current, path[0]));
+    if (path.length === 2 && path[1] === "check-in") {
+      // Two phones at one door poll this every few seconds.
+      await services.limiter.consume("check-in-read", current.userId, 120);
+      return json(
+        await services.checkIn.list(
+          current,
+          path[0],
+          Object.fromEntries(new URL(request.url).searchParams),
+        ),
+      );
+    }
     if (path.length === 2 && path[1] === "registrations") {
       const result = await services.registrations.query(
         current,
@@ -276,6 +287,12 @@ export async function POST(request: Request, context: Context) {
       return json(
         await services.registrations.configure(current, path[0], body),
       );
+    if (path.length === 3 && path[1] === "check-in") {
+      await services.limiter.consume("check-in-write", current.userId, 240);
+      return json(
+        await services.checkIn.mark(current, path[0], path[2], body),
+      );
+    }
     if (
       path.length === 4 &&
       path[1] === "registrations" &&

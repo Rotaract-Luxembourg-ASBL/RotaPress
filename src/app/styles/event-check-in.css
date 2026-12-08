@@ -1,0 +1,192 @@
+/* Check-in at the door: a phone-first list with large tap targets. */
+.check-in {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.check-in-count {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+.check-in-count p {
+  margin: 0;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.check-in-count strong {
+  font-size: 2rem;
+  line-height: 1;
+}
+.check-in-bar {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--admin-soft, #edf2ff);
+  overflow: hidden;
+}
+.check-in-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2f7a4a;
+  transition: width 0.2s ease;
+}
+.check-in-updated {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.check-in-updated.is-stale {
+  color: #76541c;
+  font-weight: 600;
+}
+.check-in-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.check-in .admin-search input {
+  min-height: 3rem;
+  font-size: 1rem;
+}
+.check-in-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  overflow: hidden;
+}
+.check-in-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.check-in-list .check-in-row:first-child {
+  border-top: 0;
+}
+.check-in-row.is-arrived {
+  background: #f3f8f2;
+}
+.check-in-person {
+  display: grid;
+  min-width: 0;
+}
+.check-in-person strong {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.check-in-person > span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.check-in-person .check-in-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #306040;
+  font-weight: 600;
+}
+.check-in-state svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.check-in-action {
+  flex: none;
+  min-width: 7.5rem;
+  min-height: 3rem;
+  justify-content: center;
+  font-size: 1rem;
+}
+.check-in-scanned {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 2px solid var(--club-accent);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+.check-in-row.is-large {
+  display: grid;
+  justify-content: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.check-in-row.is-large .check-in-person strong {
+  font-size: 1.375rem;
+}
+.check-in-row.is-large .check-in-action {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+.check-in-scanned-missing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: #76541c;
+  font-weight: 600;
+}
+.check-in-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.75rem;
+}
+.check-in-empty p {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .check-in-count {
+    padding: 0.875rem 1rem;
+  }
+  .check-in-row {
+    padding: 0.625rem 0.75rem;
+    gap: 0.75rem;
+  }
+  .check-in-action {
+    min-width: 6.75rem;
+  }
+}
+/* A booking's QR code, shown to the attendee. */
+.booking-code-button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.booking-code {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+.booking-code img {
+  width: min(100%, 18rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+.booking-code p {
+  margin: 0;
+  font-weight: 600;
+}

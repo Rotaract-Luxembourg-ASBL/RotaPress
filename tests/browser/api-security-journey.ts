@@ -144,6 +144,7 @@ export async function apiSecurityJourney(
       "/api/admin/cms/site/preview",
       "/api/admin/events",
       "/api/admin/events/directory",
+      `/api/admin/events/${randomUUID()}/check-in`,
       "/api/admin/calendar",
       "/api/admin/calendar/sources",
       "/api/admin/integrations/features",
@@ -177,9 +178,22 @@ export async function apiSecurityJourney(
       "/api/account",
       "/api/guest",
       "/api/registrations",
+      `/api/registrations/${randomUUID()}/pass`,
       "/api/calendar/subscriptions",
     ])
       await denied(await anonymous.request.get(path), 401);
+    // A scanned door code only means something to signed-in staff of that event.
+    const scan = `/check-in/${"A".repeat(22)}`;
+    const toSignIn = await anonymous.request.get(scan, { maxRedirects: 0 });
+    expect(toSignIn.status()).toBe(307);
+    expect(toSignIn.headers().location).toContain(`/sign-in?next=${scan}`);
+    expect((await member.request.get(scan, { maxRedirects: 0 })).status()).toBe(
+      404,
+    );
+    await denied(
+      await member.request.get(`/api/registrations/${randomUUID()}/pass`),
+      404,
+    );
     await denied(
       await member.request.post("/api/admin/forms", {
         headers: { ...headers, ...spoofed },
@@ -220,6 +234,7 @@ export async function apiSecurityJourney(
       ["POST", "/api/admin/media"],
       ["POST", "/api/admin/events"],
       ["POST", "/api/admin/events/directory"],
+      ["POST", `/api/admin/events/${randomUUID()}/check-in/${randomUUID()}`],
       ["POST", "/api/admin/calendar"],
       ["POST", "/api/admin/email-templates"],
       ["POST", "/api/admin/integrations/google"],

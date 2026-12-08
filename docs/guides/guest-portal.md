@@ -41,7 +41,8 @@ both the results and their total. Returning from event details keeps the search.
 
 `/guest/<eventId>/<grantId>` displays published event title, description, venue and
 schedule, plus the guest's own booking status. Native guests can open **My
-registrations** to use the existing cancellation workflow. Luma guests see the
+registrations** to use the existing cancellation workflow, and a confirmed native
+booking shows its **QR code** for [check-in](event-registration.md#check-in-at-the-door). Luma guests see the
 observed status and timestamp. Provider observations are not proof of payment or
 prize eligibility. Guest sign-in never creates a club membership or staff grant.
 

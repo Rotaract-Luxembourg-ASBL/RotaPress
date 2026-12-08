@@ -38,6 +38,7 @@ import {
 } from "./event-publish";
 import { EventPackagesPanel } from "./event-packages-panel";
 import { EventPrizesPanel } from "./event-prizes-workspace";
+import { EventCheckInPanel } from "./event-check-in-panel";
 
 const sections: {
   key: string;
@@ -83,6 +84,12 @@ const sections: {
     description:
       "Prepare your questions, open registration and review responses.",
     icon: "forms",
+  },
+  {
+    key: "check-in",
+    label: "Check-in",
+    description: "",
+    icon: "check",
   },
   {
     key: "guests",
@@ -155,11 +162,13 @@ function DraftForm({
   initialTab,
   initialPageId,
   initialLocale,
+  initialAttendee,
 }: {
   initial: EventDraft;
   initialTab: string;
   initialPageId?: string;
   initialLocale?: CmsLocale;
+  initialAttendee?: string;
 }) {
   const { capabilities } = useCurrentUser();
   const [changingManager, setChangingManager] = useState(false);
@@ -176,11 +185,15 @@ function DraftForm({
     sections.some((item) => item.key === initialTab) &&
       (initialTab !== "guests" ||
         initial.capabilities.includes("events.guests.manage")) &&
+      (initialTab !== "check-in" ||
+        initial.capabilities.includes("events.responses.manage")) &&
       (!["packages", "prizes"].includes(initialTab) ||
         initial.capabilities.includes("events.edit"))
       ? initialTab
       : "overview",
   );
+  // A booking opened from its QR code; leaving check-in forgets it.
+  const [attendee, setAttendee] = useState(initialAttendee);
   const workspace = useResource<EventWorkspaceData>(
     `/api/admin/events/${saved.id}/website`,
   );
@@ -224,6 +237,13 @@ function DraftForm({
       !saved.capabilities.includes("events.guests.manage")
     )
       return false;
+    if (section.key === "check-in")
+      return (
+        saved.capabilities.includes("events.responses.manage") &&
+        (activeSection === "check-in" ||
+          (used(["registration"]) &&
+            workspace.data?.registrationAuthority !== "luma"))
+      );
     if (section.key === activeSection) return true;
     if (section.key === "website")
       return (
@@ -238,6 +258,10 @@ function DraftForm({
     setActiveSection(key);
     const next = new URL(window.location.href);
     next.searchParams.set("tab", key);
+    if (key !== "check-in") {
+      next.searchParams.delete("attendee");
+      setAttendee(undefined);
+    }
     window.history.replaceState(null, "", `${next.pathname}${next.search}`);
     requestAnimationFrame(() => {
       document.querySelector(".event-studio-content")?.scrollTo({ top: 0 });
@@ -430,7 +454,13 @@ function DraftForm({
             },
             {
               label: "Participation",
-              keys: ["packages", "prizes", "participation", "guests"],
+              keys: [
+                "packages",
+                "prizes",
+                "participation",
+                "check-in",
+                "guests",
+              ],
             },
             { label: "Manage", keys: ["team", "history", "features"] },
           ].map((group) => (
@@ -583,6 +613,22 @@ function DraftForm({
           />
         </StudioPanel>
       )}
+      {saved.capabilities.includes("events.responses.manage") && (
+        <StudioPanel section="check-in" active={activeSection}>
+          <EventCheckInPanel
+            eventId={saved.id}
+            timeZone={saved.timezone}
+            active={activeSection === "check-in"}
+            attendeeId={attendee}
+            onCloseAttendee={() => {
+              setAttendee(undefined);
+              const next = new URL(window.location.href);
+              next.searchParams.delete("attendee");
+              window.history.replaceState(null, "", `${next.pathname}${next.search}`);
+            }}
+          />
+        </StudioPanel>
+      )}
       {saved.capabilities.includes("events.guests.manage") && (
         <StudioPanel section="guests" active={activeSection}>
           <GuestAccessPanel
@@ -650,11 +696,13 @@ export function EventWorkspace({
   initialTab = "overview",
   initialPageId,
   initialLocale,
+  initialAttendee,
 }: {
   id: string;
   initialTab?: string;
   initialPageId?: string;
   initialLocale?: CmsLocale;
+  initialAttendee?: string;
 }) {
   const { data, error, refresh } = useResource<EventDraft>(
     `/api/admin/events/${id}`,
@@ -675,6 +723,7 @@ export function EventWorkspace({
       initialTab={initialTab}
       initialPageId={initialPageId}
       initialLocale={initialLocale}
+      initialAttendee={initialAttendee}
     />
   ) : (
     <main id="main-content">

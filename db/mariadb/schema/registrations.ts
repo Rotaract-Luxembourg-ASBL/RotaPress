@@ -126,3 +126,43 @@ export const eventRegistration = mysqlTable(
     ),
   ],
 );
+
+// Mirrors db/schema/registrations.ts eventCheckIn.
+export const eventCheckIn = mysqlTable(
+  "event_check_in",
+  {
+    registrationId: uuid("registration_id").primaryKey(),
+    eventId: uuid("event_id").notNull(),
+    organizationId: uuid("organization_id").notNull(),
+    registrationUserId: identifier("registration_user_id").notNull(),
+    code: varchar("code", { length: 22 }).notNull(),
+    arrivedAt: instant("arrived_at"),
+    arrivedBy: identifier("arrived_by").references(() => user.id),
+    updatedAt: recordedAt("updated_at"),
+  },
+  (t) => [
+    foreignKey({
+      name: "event_check_in_registration_scope",
+      columns: [
+        t.registrationId,
+        t.eventId,
+        t.organizationId,
+        t.registrationUserId,
+      ],
+      foreignColumns: [
+        eventRegistration.id,
+        eventRegistration.eventId,
+        eventRegistration.organizationId,
+        eventRegistration.userId,
+      ],
+    }),
+    uniqueIndex("event_check_in_code").on(t.code),
+    index("event_check_in_event").on(t.eventId, t.arrivedAt),
+    index("event_check_in_arrived_by").on(t.arrivedBy),
+    check(
+      "event_check_in_arrival",
+      sql`${t.arrivedAt} is null = (${t.arrivedBy} is null)`,
+    ),
+    check("event_check_in_code_length", sql`char_length(${t.code}) = 22`),
+  ],
+);

@@ -236,10 +236,12 @@ export function guestAccessChecks(get: () => Context) {
       .where(eq(clubEvent.id, s.event.id));
     const own = await s.guests.portal(s.first, s.event.id, a.id);
     expect(own.event.description).toBe(fields.description);
+    // The guest's own confirmed booking id lets them open its door QR code.
     expect(own.booking).toEqual({
       source: "native",
       status: "confirmed",
       observedAt: null,
+      registrationId: s.firstBooking.id,
     });
     expect(JSON.stringify(own)).not.toMatch(
       /SECRET DRAFT|private answer|email|userId|submissionId/,

@@ -9,6 +9,7 @@ const paths = {
   calendar: "M3 5h18v16H3zM3 10h18M7 3v4M17 3v4M7 14h3M14 14h3",
   ticket:
     "M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v3M15 11v2M15 16v3",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v.01M14 20v.01M17 17v4h4v-4z",
   back: "m14 5-7 7 7 7M7 12h14",
   plus: "M12 5v14M5 12h14",
   edit: "m16 3 5 5-12 12-6 1 1-6zM14 5l5 5",

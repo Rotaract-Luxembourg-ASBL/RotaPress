@@ -330,6 +330,9 @@ export class GuestAccessService {
           source: source.kind,
           status: source.status,
           observedAt: source.observedAt,
+          ...(source.kind === "native" && source.available
+            ? { registrationId: source.id }
+            : {}),
         },
       };
     });

@@ -7,6 +7,7 @@ import { useResource, request, errorMessage } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import { useCollectionLocation } from "@/ui/collection-location";
 import { CollectionPagination } from "@/ui/collection-pagination";
+import { BookingCodeButton } from "./booking-code";
 import type { CollectionPage } from "@/core/collections";
 export function MyRegistrations({ embedded = false }: { embedded?: boolean }) {
   const { params, change } = useCollectionLocation();
@@ -112,6 +113,12 @@ export function MyRegistrations({ embedded = false }: { embedded?: boolean }) {
                   Booked {new Date(row.createdAt).toLocaleDateString()}
                 </p>
               </div>
+              {row.status === "confirmed" && (
+                <BookingCodeButton
+                  registrationId={row.id}
+                  eventTitle={row.eventTitle}
+                />
+              )}
               {row.status === "confirmed" && (
                 <button
                   className="button button-outline button-small"
