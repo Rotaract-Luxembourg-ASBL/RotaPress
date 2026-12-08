@@ -297,6 +297,11 @@ test("restores a club from the backup file downloaded in Settings → Backups", 
   const { backupArchive, withheldTables } = await import("../../scripts/release/backup_archive.mjs");
   const { dataFiles, readSettings } = await import("../../scripts/release/settings.mjs");
   const source = dataFiles(installer.data);
+  // The owner finished setup (synthetic: the club and its completed installation); a backup from before holds no club.
+  const schema = `\`${installer.names.database}\``;
+  await installer.admin.query(`INSERT INTO ${schema}.organization (id, name) VALUES (UUID(), 'Fictional Browser Club')`);
+  await installer.admin.query(`UPDATE ${schema}.installation SET organization_id = (SELECT id FROM ${schema}.organization), ` +
+    "completed_at = UTC_TIMESTAMP(3), claim_hash = NULL, claim_expires_at = NULL");
   mkdirSync(source.uploads, { recursive: true });
   writeFileSync(join(source.uploads, `${randomUUID()}.webp`), Buffer.alloc(60_000, 7));
   const made = await createBackup({ files: source, migratorUrl: readSettings(source.migrator).MIGRATION_DATABASE_URL,
@@ -341,7 +346,9 @@ test("restores a club from the backup file downloaded in Settings → Backups", 
   expect(await installer.exited()).toBe(0);
   // Every club table as before, without sign-in sessions; the club's keys with the new database account.
   const restored = await tableCounts(installer);
-  for (const [table, total] of Object.entries(original)) expect([table, restored[table]]).toEqual([table, withheldTables.has(table) ? 0 : total]);
+  for (const [table, total] of Object.entries(original)) expect([table, restored[table]])
+    // The audit log records the restore itself.
+    .toEqual([table, withheldTables.has(table) ? 0 : table === "audit_entry" ? total + 1 : total]);
   const settings = parseEnv(readFileSync(join(installer.data, "rotapress.env"), "utf8"));
   expect(settings.BETTER_AUTH_SECRET).toBe(secret);
   expect(settings.DATABASE_URL).toContain(installer.names.runtime);

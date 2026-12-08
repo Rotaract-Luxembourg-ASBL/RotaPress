@@ -23,8 +23,10 @@ import { detailsPage, manualPage, messagePage, restorePage, reviewPage, startPag
 import { checksPage, closedPage, donePage, progressPage, restoredPage } from "./installer_status_pages.mjs";
 import { layoutOf } from "./layout.mjs";
 import { applyProvisioning, finishProvisioning, planProvisioning } from "./provisioning.mjs";
-import { completeRestore, unpackUpload } from "./restore_steps.mjs";
-import { appendPiece, beginUpload, discardUpload, pieceBytes, readUpload, UploadRefused } from "./restore_upload.mjs";
+import { completeRestore, tidyRestore, unpackUpload } from "./restore_steps.mjs";
+import {
+  appendPiece, beginUpload, discardUpload, loadStarted, pieceBytes, readUpload, restorePaths, startedMessage, UploadRefused,
+} from "./restore_upload.mjs";
 import {
   cronCommand,
   dataDirectory,
@@ -52,7 +54,7 @@ const maximumKeyFailures = 10;
 const provisionWindowMs = 15 * 60_000;
 const maximumProvisionAttempts = 6;
 const maximumEmailTests = 10;
-// Backup upload requests (pieces of 4 MiB) a minute: far above any upload speed.
+// Backup upload requests (pieces of 4 MiB) a minute; the page waits and continues beyond.
 const maximumUploadRequests = 240;
 const freshness = { server: 60_000, full: 120_000 };
 // "Check again" waits this long after the last start: before the key, longer, as a rate limit.
@@ -258,13 +260,23 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   async function finishRestore(step, site, access, names, consent) {
     const { failed, result } = await completeRestore(files, site, access, step);
     if (failed.length) throw new InstallFailure(failed);
-    clearPending(files);
-    finishProvisioning(files);
+    // rotapress.env exists, so the website takes over: tidying up never fails the restore.
+    const warnings = [...result.warnings];
+    const tidy = (work, warning) => {
+      try {
+        work();
+      } catch {
+        warnings.push(warning);
+      }
+    };
+    tidy(() => clearPending(files), `Delete ${displayPath(files.pending)} in File Manager.`);
+    tidy(() => finishProvisioning(files),
+      `Delete ${displayPath(files.provisioning)} in File Manager. It holds the database passwords the installer created.`);
     const schedule = await addScheduledTasks(step, consent);
     closeLater();
     return {
       restored: true, names, cron: result.cron, health: result.health, appUrl: site.appUrl,
-      summary: result.summary, tables: result.tables, uploads: result.uploads, schedule,
+      summary: result.summary, tables: result.tables, uploads: result.uploads, schedule, warnings,
     };
   }
   /** The installation's work for the chosen path, once the database accounts exist. */
@@ -388,14 +400,18 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     if (!sameOrigin(request)) return reply(403, { error: elsewhere });
     if (!current) return reply(401, { error: "Your installer session ended. Open the installer and enter the install key again." });
     if (!session.same(String(request.headers["x-installer-csrf"] ?? ""), session.csrf(current))) return reply(403, { error: elsewhere });
-    if (limited(uploadRequests, 60_000, maximumUploadRequests))
-      return reply(429, { error: "Too many upload requests. Wait a minute, then choose Upload backup again." });
-    if (readJob(files)?.state === "running") return reply(409, { error: "A restore or installation is running. Wait until it finishes." });
+    if (limited(uploadRequests, 60_000, maximumUploadRequests)) {
+      // The page waits this many seconds, then continues where the file has reached.
+      const wait = Math.max(1, Math.ceil((uploadRequests[0] + 60_000 - Date.now()) / 1000));
+      return reply(429, { error: "Too many upload requests at once.", wait });
+    }
+    const running = () => readJob(files)?.state === "running";
+    if (running()) return reply(409, { error: "A restore or installation is running. Wait until it finishes." });
     const view = (state) => (state?.error ? { error: state.error } : { received: state?.received ?? 0, complete: Boolean(state?.complete) });
     try {
       if (url.pathname === "/install/restore/upload") {
         const body = await readJson(request, 4096);
-        return reply(200, view(beginUpload(files, { name: body?.name, size: body?.size })));
+        return reply(200, view(beginUpload(files, { name: body?.name, size: body?.size }, { busy: running })));
       }
       if (!/^application\/octet-stream\b/u.test(request.headers["content-type"] ?? "") || Number(request.headers["content-length"]) > pieceBytes)
         return reply(413, { error: "The upload sent more than expected. Choose Upload backup again." });
@@ -411,12 +427,16 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   /** After the upload: the address the restored website will use, then the database step. */
   async function restoreForm(response, current, path, form, pending) {
     const csrf = session.csrf(current);
-    if (readJob(files)?.state === "running") return redirect(response, "/install/progress");
+    if (readJob(files)?.state === "running")
+      return send(response, 409, messagePage("Restore a backup", "A restore is running", "Open the installer again to follow its progress."));
+    const upload = readUpload(files);
     if (path === "/install/restore/discard") {
+      // Rows of this backup may already be in the database: only this file may follow them.
+      if (loadStarted(files))
+        return send(response, 409, restorePage({ upload, csrf, siteUrl: pending?.site?.appUrl ?? "", errors: [startedMessage], piece: pieceBytes, started: true }));
       discardUpload(files);
       return redirect(response, "/install/restore");
     }
-    const upload = readUpload(files);
     if (!upload?.complete || !upload.summary) return redirect(response, "/install/restore");
     const appUrl = siteAddress(form.siteUrl);
     if (!appUrl)
@@ -444,7 +464,7 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
     if (path === "/install/start") return send(response, 200, startPage(), extra);
     if (path === "/install/restore")
       return send(response, 200, restorePage({
-        upload: readUpload(files), csrf, piece: pieceBytes,
+        upload: readUpload(files), csrf, piece: pieceBytes, started: loadStarted(files),
         siteUrl: pending?.mode === "restore" ? pending.site.appUrl : `https://${host}`,
       }), extra);
     if (path === "/install/details")
@@ -466,9 +486,19 @@ export function startInstaller({ env = process.env, listen = true, exitAfterInst
   /** After the settings exist: the result once, then the website takes over. */
   function installed(request, response, current, path) {
     const job = readJob(files);
-    if (job?.state === "running") // The last step is still finishing.
-      return send(response, 200, current ? progressPage({ job, csrf: session.csrf(current) }) : closedPage());
-    exitSoon(response);
+    const finishing = job?.state === "running"; // The last step is still finishing.
+    if (!finishing) {
+      // A restore that stopped between its settings and tidying up leaves its folder behind.
+      if (existsSync(restorePaths(files).folder)) tidyRestore(files);
+      exitSoon(response);
+    }
+    if (request.method === "POST") {
+      // Nothing more to upload, discard or start: the installation is finished.
+      if (path === "/install/restore/upload" || path === "/install/restore/piece")
+        return send(response, 409, JSON.stringify({ error: "RotaPress is already installed." }), { "Content-Type": "application/json; charset=utf-8" });
+      return send(response, 409, messagePage("Install", "Already installed", "RotaPress is already installed. Open the website to sign in."));
+    }
+    if (finishing) return send(response, 200, current ? progressPage({ job, csrf: session.csrf(current) }) : closedPage());
     if (request.method === "GET" && path === "/api/health")
       return send(response, 503, JSON.stringify({ status: "starting" }), { "Content-Type": "application/json" });
     if (current && job?.state === "succeeded" && request.method === "GET" && job.result?.restored)

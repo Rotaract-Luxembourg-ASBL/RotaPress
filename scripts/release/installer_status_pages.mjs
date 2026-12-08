@@ -202,6 +202,12 @@ export function restoredPage({ result, files, displayPath }) {
   const health = (result.health ?? []).map((item) => `<li>${escape(item)}</li>`).join("");
   const added = result.schedule?.outcome === "added";
   const signIn = `${result.appUrl}/sign-in`;
+  // What the installer could not remove once the website's settings existed.
+  const tidying = result.warnings?.length
+    ? `<li class="check"><div class="check-head"><span class="check-title">Files to remove</span>${badge("attention", "Needs you")}</div>
+${result.warnings.map((warning) => `<p class="todo">${escape(warning)}</p>`).join("")}</li>
+`
+    : "";
   return page("Restored", `<h1>Your club is restored</h1>
 <section aria-labelledby="status-heading">
 <h2 id="status-heading">Status</h2>
@@ -210,7 +216,7 @@ export function restoredPage({ result, files, displayPath }) {
 ${result.summary ? backupChips({ summary: result.summary }) : ""}</li>
 <li class="check"><div class="check-head"><span class="check-title">Database health</span>${badge("pass")}</div><ul>${health}</ul></li>
 <li class="check"><div class="check-head"><span class="check-title">Scheduled task</span>${added ? badge("waiting", "Added, not run yet") : badge("attention", "Not set up yet")}</div></li>
-</ul>
+${tidying}</ul>
 </section>
 <section aria-labelledby="cron-heading">
 ${cronSection({ result, files, displayPath, statusUrl: `${result.appUrl}/install` })}

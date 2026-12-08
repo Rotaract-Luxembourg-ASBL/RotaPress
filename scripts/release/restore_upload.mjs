@@ -1,4 +1,4 @@
-import { closeSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { singleLine } from "./email_accounts.mjs";
@@ -13,7 +13,9 @@ import { freeBytes } from "./update_steps.mjs";
  * again. One upload at a time, kept in the private data folder's restore/ folder,
  * which is removed when the restore finishes or the owner starts again. When the
  * last piece arrives, the manifest is read at once, so a wrong file or a backup
- * from a newer release is refused before the database step.
+ * from a newer release is refused before the database step. Once the restore
+ * starts loading the backup's rows, the upload stays until the restore finishes:
+ * another file must not follow rows that may already be in the database.
  */
 
 // UPLOAD_CHUNK_BYTES of the website's media uploads (src/features/media/media_schemas.ts).
@@ -40,7 +42,8 @@ export const restorePaths = (files) => {
     archive: join(folder, "backup.tar.gz"),
     lock: join(folder, "upload.lock"),
     unpacked: join(folder, "backup"),
-    loaded: join(folder, "loaded.json"),
+    // Written before the backup's rows are loaded; removed only after a load that changed nothing.
+    started: join(folder, "started.json"),
   };
 };
 
@@ -52,6 +55,13 @@ const regularSize = (path) => {
     return null;
   }
 };
+
+/** Whether a restore began loading this upload's rows (see restore_steps.mjs). */
+export const loadStarted = (files) => existsSync(restorePaths(files).started);
+export const markStarted = (files) => writePrivate(restorePaths(files).started, `${JSON.stringify({ at: new Date().toISOString() })}
+`);
+export const clearStarted = (files) => rmSync(restorePaths(files).started, { force: true });
+export const startedMessage = "This backup is already being restored, so another file cannot be used. Choose Continue to finish restoring it.";
 
 /**
  * The upload as the owner should see it, or null. Once unpacked for a restore,
@@ -90,15 +100,21 @@ export function markUnpacked(files) {
 
 /**
  * Starts an upload of `name` (`size` bytes), or continues the one of the same file.
+ * `busy` says whether an installation or restore is running, checked again here
+ * because the request's body arrived after the installer's own check.
+ * @param {{ free?: typeof freeBytes, busy?: () => boolean }} [options]
  * @returns {ReturnType<typeof readUpload>}
  */
-export function beginUpload(files, { name, size }, free = freeBytes) {
+export function beginUpload(files, { name, size }, options = {}) {
+  const { free = freeBytes, busy = () => false } = options;
   // The file name is only shown back to the owner: one line of at most 255 characters.
   if (!singleLine(name, 255) || !Number.isSafeInteger(size) || size <= 0)
     throw new UploadRefused(400, "Choose the backup file to upload.");
   if (size > maxArchiveBytes) throw new UploadRefused(413, "This backup is larger than 8 GB, more than RotaPress can restore here.");
+  if (busy()) throw new UploadRefused(409, "A restore or installation is running. Wait until it finishes.");
   const current = readUpload(files);
   if (current && current.name === name && current.size === size) return current;
+  if (loadStarted(files)) throw new UploadRefused(409, startedMessage);
   discardUpload(files);
   const available = free(files.directory);
   if (available !== null && available < size + spareBytes)

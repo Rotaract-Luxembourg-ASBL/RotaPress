@@ -1,11 +1,11 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { gzipSync } from "node:zlib";
 import { readMariaDbMigrations } from "../../scripts/mariadb/migrations.mjs";
 import { backupArchive } from "../../scripts/release/backup_archive.mjs";
-import { readArchive, writeSyntheticBackup } from "./backup-fixture";
+import { readArchive, syntheticSettings, writeSyntheticBackup } from "./backup-fixture";
 
 /*
  * Downloads in the exact format of Settings → Backups, from synthetic backups with
@@ -14,12 +14,16 @@ import { readArchive, writeSyntheticBackup } from "./backup-fixture";
  */
 
 export const cronKey = randomBytes(32).toString("base64url");
+/** The website's settings in a download: the synthetic ones with the hash of `key` for the cron endpoint. */
+export const settingsWithCronKey = (key = cronKey) =>
+  `${syntheticSettings.runtime}\nROTAPRESS_CRON_KEY_SHA256="${createHash("sha256").update(key).digest("hex")}"\n`;
 
 /** The download (.tar.gz) of a synthetic backup, with its entries in archive order. */
 export async function syntheticDownload(backups: string, name = "rotapress-20261130T120000Z", uploads = 2) {
   const made = writeSyntheticBackup(backups, name, { uploads });
   writeFileSync(join(made.folder, "settings", "cron.curl"),
     `url = "https://club.example.org/api/jobs"\nheader = "Authorization: Bearer ${cronKey}"\n`);
+  writeFileSync(join(made.folder, "settings", "rotapress.env"), settingsWithCronKey());
   const manifestPath = join(made.folder, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   manifest.migrations = readMariaDbMigrations().map(({ tag, checksum }, position) => ({ tag, position, checksum }));

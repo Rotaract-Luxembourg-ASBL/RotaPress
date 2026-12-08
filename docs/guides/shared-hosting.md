@@ -347,16 +347,21 @@ a database that holds data.
 4. The review shows the database and accounts, as for a new installation. Choose
    **Create and restore**, or **Check and restore** with a database you created
    ([Without cPanel's database tools](#without-cpanels-database-tools)). Each step
-   shows as it runs; **Try again** continues safely where a step stopped.
+   shows as it runs; **Try again** continues safely where a step stopped, also
+   after the club's data is already in the database.
 5. The last page shows the scheduled task as in [Finish](#7-finish). Then sign in
    with your usual email address. Backups leave out sign-in sessions, so everyone
-   signs in again; no setup link is needed.
+   signs in again; no setup link is needed. Setup and recovery links emailed
+   before the backup stop working.
 
 The upload is kept in the private `rotapress-data/restore` folder, never under
 `public_html`, and removed once the restore finishes or you choose **Choose
-another file**. RotaPress checks the free disk space before the upload and again
-before unpacking the backup. Backup folders on the server, such as one taken
-before an update, are restored with [Terminal](#advanced-operation).
+another file**. Once the restore starts loading the club's data, the file stays
+until the restore finishes. RotaPress checks the free disk space before the
+upload and again before unpacking the backup. A backup made before the owner set
+up the club holds nothing to restore; choose **Start fresh** instead. Backup
+folders on the server, such as one taken before an update, are restored with
+[Terminal](#advanced-operation).
 
 ## Move to a new domain
 
@@ -524,6 +529,8 @@ an experienced operator.
 | Restoring says "This backup comes from a newer or different release" | Upload that release or a later one ([Install](#install), step 1), then restore again |
 | Restoring says "This file is not a RotaPress backup" | Upload the `.tar.gz` file exactly as downloaded from Settings → Backups, not one extracted and packed again |
 | Restoring says there is not enough free disk space | Delete files you no longer need in File Manager or ask your host for more space, then choose **Try again** or upload the file again |
+| Restoring says "Restore needs an empty database" or the database "was prepared for a newer release" | The database holds another club or a newer installation's tables. Create a new database, or remove every table from this one in phpMyAdmin, then choose **Try again** |
+| The restored page lists files to remove | The installer could not delete its private copy of the backup. Delete the files it names in File Manager |
 | Settings → Updates says "A scheduled task needs attention" | A Cron Jobs line was removed or fails; cPanel emails its error to the Cron Email address. If the line is gone, the page can add it again |
 | "This hosting account does not let RotaPress use crontab" or "does not let RotaPress read the scheduled tasks" | The host does not let applications change Cron Jobs. Add the lines yourself in Cron Jobs; the page shows them |
 | "… runs from Cron Jobs, but its last run did not finish" | The line exists but the task fails. RotaPress does not add another line; compare the line in Cron Jobs with the command shown and read the error cPanel emailed |

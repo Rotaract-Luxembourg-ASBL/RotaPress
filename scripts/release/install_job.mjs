@@ -222,7 +222,8 @@ export function startJob(files, { kind, labels = {}, schedule = false }, work, n
       job.failure = {
         step: failed?.id,
         messages: error instanceof InstallFailure ? error.messages : [failureMessage(error)],
-        advice: retryAdvice[failed?.id] ?? "Try again continues safely.",
+        // A refusal that knows what the owner must change says so instead of Try again.
+        advice: (typeof error?.advice === "string" && error.advice) || (retryAdvice[failed?.id] ?? "Try again continues safely."),
       };
     } finally {
       clearInterval(timer);

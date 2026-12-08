@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,18 +9,22 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { restoreBackup } from "../../scripts/release/backup.mjs";
 import { startInstaller } from "../../scripts/release/installer.mjs";
 import { BackupRefused, noSpace, readBackupArchive } from "../../scripts/release/restore_archive.mjs";
-import { pieceBytes, readUpload, restorePaths } from "../../scripts/release/restore_upload.mjs";
+import {
+  beginUpload, markStarted, pieceBytes, readUpload, restorePaths, startedMessage, UploadRefused,
+} from "../../scripts/release/restore_upload.mjs";
 import { dataFiles } from "../../scripts/release/settings.mjs";
 import { syntheticSettings } from "../support/backup-fixture";
-import { cronKey, syntheticDownload, tarGzip, type TarEntry } from "../support/backup-download";
+import { cronKey, settingsWithCronKey, syntheticDownload, tarGzip, type TarEntry } from "../support/backup-download";
 
 /*
  * C15 restoring a backup in the shared-hosting installer: the uploaded download is
  * untrusted and accepted only in the exact shape Settings → Backups writes (no
  * links, names outside its folder, extra or oversized members, changed contents or
  * backups from a newer release); the upload endpoints need the installer session,
- * its form token and the same origin, are rate limited and bounded; a restore never
- * overwrites existing settings or uploads. The database round trip is M12.
+ * its form token and the same origin, are rate limited and bounded, and refuse
+ * once a job runs or the installation is finished; another file never replaces
+ * one whose rows may be in the database; a restore never overwrites existing
+ * settings or uploads. The database round trip is M12.
  */
 
 const notBackup = /not a RotaPress backup/u;
@@ -126,6 +131,29 @@ describe("C15 backup archives uploaded to the installer", () => {
     expect(await refusal(variant((entries) => entries, Buffer.from("trailing data")))).toMatch(unexpected);
   });
 
+  it("refuses what a download never holds, a club not yet set up and settings that do not belong together", async () => {
+    const manifest = JSON.parse(String(download.entries[1]!.body));
+    const withTable = (name: string, rows: number, extra: object = {}) => Buffer.from(JSON.stringify({ ...manifest, ...extra,
+      database: { ...manifest.database, tables: { ...manifest.database.tables, [name]: { ...manifest.database.tables[name], rows } } } }));
+    // Packed by hand with an empty download note: the sessions it lists are refused.
+    expect(await refusal(variant((entries) => replace(entries, "manifest.json", withTable("session", 1, { download: {} })))))
+      .toMatch(unexpected);
+    expect(await refusal(variant((entries) => replace(entries, "manifest.json", withTable("organization", 0)))))
+      .toBe("This backup was made before the club was set up, so it holds nothing to restore. Choose Start fresh instead.");
+    // The cron key must be the one whose hash the website's settings hold.
+    const otherKey = settingsWithCronKey(randomBytes(32).toString("base64url"));
+    expect(await refusal(variant((entries) => replace(entries, "settings/rotapress.env", Buffer.from(otherKey))))).toMatch(damaged);
+    // Email settings from before they moved into the database must be complete enough to move.
+    const email = `${settingsWithCronKey()}EMAIL_PROVIDER="smtp"\n`;
+    expect(await refusal(variant((entries) => replace(entries, "settings/rotapress.env", Buffer.from(email)))))
+      .toBe("The email settings saved in this backup are incomplete, so it cannot be restored here.");
+  });
+
+  it("accepts tar's record padding after the end, but no more than 10 KiB of it", async () => {
+    expect(await refusal(variant((entries) => entries, Buffer.alloc(8 * 1024)))).toBeNull();
+    expect(await refusal(variant((entries) => entries, Buffer.alloc(64 * 1024)))).toMatch(unexpected);
+  });
+
   it("stops before writing more than the free space allows", async () => {
     expect(await refusal(save(download.archive), { target: join(work, "unpacked"), budget: 2048 })).toBe(noSpace);
   });
@@ -208,11 +236,72 @@ describe("C15 installer upload endpoints", () => {
     expect(await (await piece(0, Buffer.from("plain text 1"))).json()).toEqual({ error: expect.stringMatching(notBackup) });
   });
 
-  it("limits upload requests", async () => {
+  it("limits upload requests, telling the page how long to wait before it continues", async () => {
     const statuses: number[] = [];
-    for (let index = 0; index < 241; index += 1) statuses.push((await begin(1000)).status);
-    expect(statuses.slice(0, 240).every((status) => status === 200)).toBe(true);
-    expect(statuses[240]).toBe(429);
+    for (let index = 0; index < 240; index += 1) statuses.push((await begin(1000)).status);
+    expect(statuses.every((status) => status === 200)).toBe(true);
+    const limited = await begin(1000);
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: expect.any(String), wait: expect.any(Number) });
+  });
+
+  const form = (path: string) => fetch(`${base}${path}`, { method: "POST", redirect: "manual",
+    headers: { cookie, origin: base, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ csrf, siteUrl: "https://club.example.org" }) });
+  const everyRequest = async () => [await begin(download.archive.length), await piece(0, download.archive.subarray(0, 10)),
+    await form("/install/restore/discard"), await form("/install/restore/continue")].map((response) => response.status);
+
+  it("answers 409 to uploads, pieces, discards and continues while a job runs and once installed", async () => {
+    expect((await begin(download.archive.length)).status).toBe(200);
+    const now = new Date().toISOString();
+    writeFileSync(files.progress, JSON.stringify({ id: "job", kind: "restore-manual", pid: process.pid, state: "running",
+      startedAt: now, heartbeatAt: now, steps: [], failure: null, result: null }));
+    expect(await everyRequest()).toEqual([409, 409, 409, 409]);
+    expect(readUpload(files)).toMatchObject({ received: 0, complete: false });
+    rmSync(files.progress);
+    writeFileSync(files.runtime, 'APP_URL="https://club.example.org"\n');
+    expect(await everyRequest()).toEqual([409, 409, 409, 409]);
+    // Once installed, the restore folder is removed: it would hold a copy of the backup.
+    expect(existsSync(restorePaths(files).folder)).toBe(false);
+  });
+
+  it("keeps the uploaded backup once a restore began loading its rows", async () => {
+    const archive = download.archive;
+    expect((await begin(archive.length)).status).toBe(200);
+    expect(await (await piece(0, archive)).json()).toEqual({ received: archive.length, complete: true });
+    markStarted(files);
+    const discard = await form("/install/restore/discard");
+    expect(discard.status).toBe(409);
+    expect(await discard.text()).toContain(startedMessage);
+    const other = await call("/install/restore/upload", JSON.stringify({ name: "another.tar.gz", size: 1000 }));
+    expect([other.status, await other.json()]).toEqual([409, { error: startedMessage }]);
+    const page = await (await fetch(`${base}/install/restore`, { headers: { cookie } })).text();
+    expect(page).not.toContain("Choose another file");
+    expect(readUpload(files)).toMatchObject({ complete: true });
+  });
+});
+
+describe("C15 one upload at a time", () => {
+  /** The refusal `work` throws, or null. */
+  const refusedBy = (work: () => unknown) => {
+    try {
+      work();
+      return null;
+    } catch (error) {
+      expect(error).toBeInstanceOf(UploadRefused);
+      return error as UploadRefused;
+    }
+  };
+
+  it("never replaces an upload once a job started after the request's own check", () => {
+    const files = dataFiles(join(work, "rotapress-data"));
+    mkdirSync(files.directory, { recursive: true });
+    const free = () => null;
+    expect(beginUpload(files, { name: "first.tar.gz", size: 100 }, { free })).toMatchObject({ name: "first.tar.gz", received: 0 });
+    // A second tab's body arrived after the installer checked; a restore has started meanwhile.
+    expect(refusedBy(() => beginUpload(files, { name: "second.tar.gz", size: 200 }, { free, busy: () => true })))
+      .toMatchObject({ status: 409 });
+    expect(readUpload(files)).toMatchObject({ name: "first.tar.gz" });
   });
 });
 

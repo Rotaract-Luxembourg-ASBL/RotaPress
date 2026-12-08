@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { createGunzip } from "node:zlib";
 import { assertCompatibleBackup, BackupIncompatible } from "./backup.mjs";
-import { backupFormat, uploadNamePattern } from "./backup_archive.mjs";
-import { envText } from "./settings.mjs";
+import { backupFormat, uploadNamePattern, withheldTables } from "./backup_archive.mjs";
+import { senderFromSettings } from "./email_accounts.mjs";
+import { hasEmailSettings } from "./email_import.mjs";
+import { envText, sha256 } from "./settings.mjs";
 
 /*
  * Reads a backup download (the .tar.gz from Settings → Backups) that an owner
@@ -31,6 +33,8 @@ export const archiveLimits = Object.freeze({
   tables: 1_000,
   // Everything inside the archive once unpacked.
   unpacked: 32 * GiB,
+  // Zero bytes after the end of the archive: tar pads to its 10 KiB record.
+  padding: 10 * KiB,
 });
 
 /** A backup the installer will not use; `message` is a plain sentence. */
@@ -59,38 +63,51 @@ function reader(path) {
   source.on("error", (error) => gunzip.destroy(error));
   source.pipe(gunzip);
   const iterator = gunzip[Symbol.asyncIterator]();
-  let buffer = Buffer.alloc(0);
+  // Unread pieces, joined only when one block spans several: a large manifest is copied once.
+  const pending = [];
+  let buffered = 0;
   let total = 0;
   const more = async () => {
     const { value, done } = await iterator.next();
     if (done) return false;
     total += value.length;
     if (total > archiveLimits.unpacked) refuse(tooLarge);
-    buffer = buffer.length ? Buffer.concat([buffer, value]) : value;
+    pending.push(value);
+    buffered += value.length;
     return true;
+  };
+  /** Removes the first `length` buffered bytes (at most what is buffered). */
+  const shift = (length) => {
+    if (pending[0].length < length) pending.splice(0, pending.length, Buffer.concat(pending, buffered));
+    const first = pending[0];
+    if (first.length === length) pending.shift();
+    else pending[0] = first.subarray(length);
+    buffered -= length;
+    return first.subarray(0, length);
   };
   return {
     async take(length) {
-      while (buffer.length < length) if (!(await more())) refuse(damaged);
-      const taken = buffer.subarray(0, length);
-      buffer = buffer.subarray(length);
-      return taken;
+      while (buffered < length) if (!(await more())) refuse(damaged);
+      return length ? shift(length) : Buffer.alloc(0);
     },
     async *chunks(length) {
       let left = length;
       while (left > 0) {
-        if (!buffer.length && !(await more())) refuse(damaged);
-        const piece = buffer.subarray(0, Math.min(left, buffer.length));
-        buffer = buffer.subarray(piece.length);
+        if (!buffered && !(await more())) refuse(damaged);
+        const piece = shift(Math.min(left, pending[0].length));
         left -= piece.length;
         yield piece;
       }
     },
-    /** After the end of the archive only zero padding may follow, up to gzip's end. */
+    /** After the end of the archive only a little zero padding may follow, up to gzip's end. */
     async rest() {
+      let padding = 0;
       for (;;) {
-        if (buffer.some((byte) => byte !== 0)) refuse(unexpected);
-        buffer = Buffer.alloc(0);
+        for (const piece of pending) if (piece.some((byte) => byte !== 0)) refuse(unexpected);
+        padding += buffered;
+        pending.length = 0;
+        buffered = 0;
+        if (padding > archiveLimits.padding) refuse(unexpected);
         if (!(await more())) return;
       }
     },
@@ -176,6 +193,11 @@ export function checkManifest(text) {
   const settings = manifest.settings;
   if (!Array.isArray(settings) || settings.length !== settingsNames.length || !settingsNames.every((name) => settings.includes(name)))
     refuse(notBackup);
+  // What every download leaves out (sign-in sessions, codes and tokens) must be absent.
+  if ([...withheldTables].some((name) => Object.hasOwn(tables, name) && tables[name].rows !== 0)) refuse(unexpected);
+  // A backup from before the owner set up the club holds nothing to restore.
+  if (tables.organization?.rows !== 1)
+    refuse("This backup was made before the club was set up, so it holds nothing to restore. Choose Start fresh instead.");
   // Refuses a backup from a newer or different release in its own words.
   try {
     assertCompatibleBackup(manifest);
@@ -186,22 +208,33 @@ export function checkManifest(text) {
   return manifest;
 }
 
-/** The backup's settings must give the restored website its keys. */
-function checkSettings(name, content) {
+/**
+ * The backup's settings must give the restored website its keys: `found` collects
+ * them, and settingsMatch compares the cron key with the website's hash of it.
+ */
+function checkSettings(name, content, found) {
   const text = content.toString("utf8");
   if (name === "cron.curl") {
-    if (!/Bearer [A-Za-z0-9_-]{43}/u.test(text)) refuse(damaged);
+    found.cronKey = /Bearer ([A-Za-z0-9_-]{43})/u.exec(text)?.[1];
+    if (!found.cronKey) refuse(damaged);
     return;
   }
   const values = parseEnv(text);
-  if (!values.BETTER_AUTH_SECRET || !values.INTEGRATION_ENCRYPTION_KEY || (values.DATABASE_ENGINE ?? "mariadb") !== "mariadb")
+  if (!values.BETTER_AUTH_SECRET || !values.INTEGRATION_ENCRYPTION_KEY || (values.DATABASE_ENGINE ?? "mariadb") !== "mariadb" ||
+      !hex.test(values.ROTAPRESS_CRON_KEY_SHA256 ?? ""))
     refuse(damaged);
   try {
     envText(values);
   } catch {
     refuse(damaged);
   }
+  // Email settings from before they moved into the database are moved while restoring.
+  if (hasEmailSettings(values) && senderFromSettings(values).problems.length)
+    refuse("The email settings saved in this backup are incomplete, so it cannot be restored here.");
+  found.cronHash = values.ROTAPRESS_CRON_KEY_SHA256;
 }
+
+const settingsMatch = (found) => typeof found.cronKey === "string" && found.cronHash === sha256(found.cronKey);
 
 /** What the owner sees about a backup before restoring it. */
 export function summarize(manifest) {
@@ -249,6 +282,7 @@ export async function readBackupArchive(archive, { target, budget = Number.POSIT
     await writeNew(join(target, "manifest.json"), text);
     const expected = new Map(manifest.uploads.map((upload) => [upload.name, upload]));
     const seen = new Set();
+    const found = {};
     let written = second.size;
     for (;;) {
       const entry = header(await input.take(512));
@@ -273,7 +307,7 @@ export async function readBackupArchive(archive, { target, budget = Number.POSIT
       if (at.kind !== "database") folder(at.kind === "upload" ? "uploads" : "settings");
       if (at.kind === "setting") {
         const content = await input.take(entry.size);
-        checkSettings(at.name, content);
+        checkSettings(at.name, content, found);
         await writeNew(path, content);
       } else {
         const hash = createHash("sha256");
@@ -292,7 +326,7 @@ export async function readBackupArchive(archive, { target, budget = Number.POSIT
     if ((await input.take(512)).some((byte) => byte !== 0)) refuse(unexpected);
     await input.rest();
     if (!seen.has("database:") || !settingsNames.every((name) => seen.has(`setting:${name}`)) ||
-        manifest.uploads.some((upload) => !seen.has(`upload:${upload.name}`)))
+        manifest.uploads.some((upload) => !seen.has(`upload:${upload.name}`)) || !settingsMatch(found))
       refuse(damaged);
     folder("uploads");
     folder("settings");

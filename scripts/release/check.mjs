@@ -354,9 +354,9 @@ try {
   check(Array.isArray(upgrade.applied) && upgrade.applied.length === 0, "upgrade with no pending migrations changes nothing");
   server.child.kill();
   await server.exited;
-  // The same download restored from the browser, as an owner without Terminal would.
+  // Restores from the browser, as an owner without Terminal would (after owner setup: see check_restore.mjs).
   await rehearseInstallerRestore({ archive: join(downloads, download.filename), filename: download.filename,
-    data: join(work, "restored-in-browser"), sourceData: data, siteUrl, origin, start, provision, counts, check, pass, waitFor, waitForPage });
+    data: join(work, "restored-in-browser"), sourceData: data, siteUrl, origin, admin, start, provision, counts, check, pass, waitFor, waitForPage });
 
   // Automatic updates through the real updater command, which runs the new
   // release's activation (shared with the Deploy dev workflow).

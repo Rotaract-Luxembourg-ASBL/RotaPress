@@ -1,11 +1,13 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { restoreBackup } from "./backup.mjs";
 import { importEmailSettings } from "./email_import.mjs";
 import { ChecksFailed, installationChecks } from "./install_steps.mjs";
 import { BackupRefused, noSpace, readBackupArchive } from "./restore_archive.mjs";
-import { discardUpload, markUnpacked, readUpload, restorePaths, spareBytes } from "./restore_upload.mjs";
-import { cronCommand, writePrivate } from "./settings.mjs";
+import {
+  clearStarted, discardUpload, markStarted, markUnpacked, readUpload, restorePaths, spareBytes,
+} from "./restore_upload.mjs";
+import { cronCommand, displayPath } from "./settings.mjs";
 import { freeBytes } from "./update_steps.mjs";
 
 /*
@@ -14,35 +16,9 @@ import { freeBytes } from "./update_steps.mjs";
  * then, once the database accounts exist (created by the installer or entered by
  * the owner), runs the same host and database checks as a new installation
  * ("check") and the Terminal restore (backup.mjs restoreBackup, "load" and
- * "files") with its refusal of a database that holds data.
+ * "files") with its refusal of a database that holds data. Try again continues
+ * after a load that committed, because the database itself records it.
  */
-
-/** The database a restore wrote into, without its account or password. */
-const databaseOf = (migratorUrl) => {
-  const url = new URL(migratorUrl);
-  return `${url.hostname}:${url.port || "3306"}${url.pathname}`;
-};
-
-/**
- * Lets Try again continue a restore that stopped after loading the backup's rows:
- * only this backup, into this same database, as recorded by this installer.
- */
-export function loadedRecord(files, migratorUrl) {
-  const path = restorePaths(files).loaded;
-  const database = databaseOf(migratorUrl);
-  return {
-    loaded: (manifest) => {
-      if (!existsSync(path)) return false;
-      try {
-        const saved = JSON.parse(readFileSync(path, "utf8"));
-        return saved?.database === database && saved.backup === manifest.database.sha256;
-      } catch {
-        return false;
-      }
-    },
-    save: (manifest) => writePrivate(path, `${JSON.stringify({ database, backup: manifest.database.sha256, loadedAt: new Date().toISOString() })}\n`),
-  };
-}
 
 /** Unpacks the uploaded backup once, checking it entirely; a retry reuses the result. */
 export async function unpackUpload(files, free = freeBytes) {
@@ -67,12 +43,16 @@ export async function unpackUpload(files, free = freeBytes) {
 
 /**
  * Restores the uploaded backup with the new accounts. Returns failed host or
- * database checks instead of continuing, like completeInstallation.
+ * database checks instead of continuing, like completeInstallation. Once
+ * rotapress.env exists the website takes over: nothing after it fails the
+ * restore, and what could not be tidied is returned in `warnings`.
  * @param {{ appUrl: string }} site
  * @param {{ migratorUrl: string, runtimeUrl: string }} access
- * @param {{ checks?: typeof installationChecks }} [deps] the host and database checks (replaced in tests)
+ * @param {{ checks?: typeof installationChecks, importSettings?: typeof importEmailSettings }} [deps]
+ *   the host and database checks and the email settings import (replaced in tests)
  */
-export async function completeRestore(files, site, access, step = (_id, work) => work(), { checks = installationChecks } = {}) {
+export async function completeRestore(files, site, access, step = (_id, work) => work(),
+  { checks = installationChecks, importSettings = importEmailSettings } = {}) {
   // Already unpacked by the job's first step; reused without reading the archive again.
   const backup = await unpackUpload(files);
   let health;
@@ -92,17 +72,27 @@ export async function completeRestore(files, site, access, step = (_id, work) =>
     migratorUrl: access.migratorUrl,
     runtimeUrl: access.runtimeUrl,
     appUrl: site.appUrl,
-    resume: loadedRecord(files, access.migratorUrl),
-    // A backup from before email accounts moved into the database brings its email settings back, as in Terminal.
-    step: (id, work) => step(id, id !== "files" ? work : async () => {
-      const result = await work();
-      await importEmailSettings({ files, migratorUrl: access.migratorUrl });
-      return result;
-    }),
+    step,
+    // Checked file by file as it was unpacked.
+    verified: true,
+    resume: { loading: () => markStarted(files), rolledBack: () => clearStarted(files) },
+    // A backup from before email accounts moved into the database brings its email
+    // settings; they move into the database before the settings take effect.
+    settle: (path) => importSettings({ files: { runtime: path }, migratorUrl: access.migratorUrl }),
   });
-  discardUpload(files);
-  return {
-    failed: [],
-    result: { ...restored, summary: backup.summary, health: [...health, "Tables match this release"], cron: cronCommand(files) },
-  };
+  return { failed: [], result: { ...restored, summary: backup.summary, health: [...health, "Tables match this release"],
+    cron: cronCommand(files), warnings: tidyRestore(files) } };
+}
+
+/**
+ * Removes the restore folder, which holds a full copy of the backup, keys
+ * included. Never throws: returns what the owner should remove by hand.
+ */
+export function tidyRestore(files) {
+  try {
+    discardUpload(files);
+    return [];
+  } catch {
+    return [`Delete the folder ${displayPath(restorePaths(files).folder)} in File Manager. It holds a full copy of the backup, including its keys.`];
+  }
 }

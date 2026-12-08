@@ -34,7 +34,7 @@ up.addEventListener("submit",function(e){e.preventDefault();var f=file.files&&fi
 go.disabled=true;file.disabled=true;box.hidden=false;var tries=0;
 var begin=function(){post("/install/restore/upload",JSON.stringify({name:f.name,size:f.size}),"application/json").then(send,retry)};
 var retry=function(){if(++tries>5){stop("The upload stopped. Choose Upload backup to continue where it stopped.",true);return}setTimeout(begin,3000)};
-var send=function(r){if(r.busy){setTimeout(begin,2000);return}if(r.error){stop(r.error);return}
+var send=function(r){if(r.busy){setTimeout(begin,2000);return}if(r.wait){said.textContent="Waiting a moment…";setTimeout(begin,r.wait*1000);return}if(r.error){stop(r.error);return}
 bar.max=f.size;bar.value=r.received;said.textContent=Math.floor(r.received*100/f.size)+"% uploaded";
 if(r.complete){said.textContent="Uploaded";location.href="/install/restore";return}
 post("/install/restore/piece?offset="+r.received,f.slice(r.received,Math.min(r.received+piece,f.size)),"application/octet-stream").then(function(n){tries=0;send(n)},retry)};
@@ -242,7 +242,7 @@ export function startPage() {
  * Step 2 when restoring: upload the backup file in pieces (the page's script), then
  * confirm the website address. `upload` is the current upload, if any.
  */
-export function restorePage({ upload, csrf, siteUrl, errors, piece }) {
+export function restorePage({ upload, csrf, siteUrl, errors, piece, started = false }) {
   const head = `<p class="hint">Step 2 of 4</p>
 <h1>Restore a backup</h1>`;
   if (upload?.complete && upload.summary)
@@ -250,7 +250,7 @@ export function restorePage({ upload, csrf, siteUrl, errors, piece }) {
 ${errorList(errors)}
 <section aria-label="Backup file">
 <div class="file-head"><h2>${escape(upload.name)}</h2>
-<form method="post" action="/install/restore/discard" class="inline">${csrfField(csrf)}<button type="submit" class="secondary">Choose another file</button></form></div>
+${started ? "" : `<form method="post" action="/install/restore/discard" class="inline">${csrfField(csrf)}<button type="submit" class="secondary">Choose another file</button></form>`}</div>
 ${backupChips(upload)}
 </section>
 <form method="post" action="/install/restore/continue">
