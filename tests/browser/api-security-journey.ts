@@ -144,7 +144,6 @@ export async function apiSecurityJourney(
       "/api/admin/cms/site/preview",
       "/api/admin/events",
       "/api/admin/events/directory",
-      `/api/admin/events/${randomUUID()}/check-in`,
       "/api/admin/calendar",
       "/api/admin/calendar/sources",
       "/api/admin/integrations/features",
@@ -173,6 +172,23 @@ export async function apiSecurityJourney(
         401,
       );
       await denied(await member.request.get(path, { headers: spoofed }), 403);
+    }
+    // Per-event reads hide an event the person cannot open, like the event itself.
+    const hiddenEvent = randomUUID();
+    for (const path of [
+      `/api/admin/events/${hiddenEvent}`,
+      `/api/admin/events/${hiddenEvent}/check-in`,
+    ]) {
+      await denied(
+        await anonymous.request.get(path, {
+          headers: {
+            ...spoofed,
+            cookie: "better-auth.session_token=forged.invalid",
+          },
+        }),
+        401,
+      );
+      await denied(await member.request.get(path, { headers: spoofed }), 404);
     }
     for (const path of [
       "/api/account",
