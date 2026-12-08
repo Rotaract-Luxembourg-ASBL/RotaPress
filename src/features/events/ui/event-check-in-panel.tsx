@@ -5,7 +5,7 @@ import { errorMessage } from "@/ui/api";
 import { CollectionToolbar, FilterTabs } from "@/ui/collection";
 import { Icon } from "@/ui/icon";
 import { Loading, Notice } from "@/ui/primitives";
-import type { CheckInAttendee } from "../check_in_schemas";
+import type { CheckInAttendee, CheckInScanned } from "../check_in_schemas";
 import { markArrival, searchKey, useCheckInList } from "./use-check-in";
 
 type Show = "all" | "waiting" | "arrived";
@@ -27,6 +27,7 @@ export function EventCheckInPanel({
   timeZone,
   active,
   attendeeId,
+  closed,
   onCloseAttendee,
 }: {
   eventId: string;
@@ -34,12 +35,14 @@ export function EventCheckInPanel({
   active: boolean;
   /** A booking opened from its QR code. */
   attendeeId?: string;
+  /** Archived and cancelled events keep their list but take no check-ins. */
+  closed?: "archived" | "cancelled";
   onCloseAttendee: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [serverSearch, setServerSearch] = useState("");
-  const list = useCheckInList(eventId, active, serverSearch);
+  const list = useCheckInList(eventId, active, serverSearch, attendeeId);
   // Each person's own request; tapping the next person need not wait.
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string>();
@@ -62,9 +65,8 @@ export function EventCheckInPanel({
       return words.every((word) => haystack.includes(word));
     });
   }, [attendees, query, show]);
-  const scanned = attendeeId
-    ? attendees.find((person) => person.id === attendeeId)
-    : undefined;
+  const scanned = attendeeId ? list.data?.scanned : undefined;
+  const onMark = closed ? undefined : mark;
 
   async function mark(person: CheckInAttendee, arrived: boolean) {
     setPending((current) => new Set(current).add(person.id));
@@ -127,23 +129,20 @@ export function EventCheckInPanel({
         {announcement}
       </p>
       {problem && <Notice>{problem}</Notice>}
+      {closed && (
+        <Notice kind="info">This event is {closed}, so check-in is closed.</Notice>
+      )}
       {attendeeId && (
         <section className="check-in-scanned" aria-label="Scanned booking">
-          {scanned ? (
-            <AttendeeRow
-              person={scanned}
-              timeZone={timeZone}
-              pending={pending.has(scanned.id)}
-              onMark={mark}
-              large
-            />
+          {scanned === undefined ? (
+            <Loading />
           ) : (
-            <p className="check-in-scanned-missing">
-              <Icon name="alert" />
-              {limited
-                ? "Search for this person by name."
-                : "This booking is cancelled, so it cannot be checked in."}
-            </p>
+            <ScannedBooking
+              scanned={scanned}
+              timeZone={timeZone}
+              pending={Boolean(scanned && pending.has(scanned.attendee.id))}
+              onMark={onMark}
+            />
           )}
           <button
             type="button"
@@ -183,7 +182,7 @@ export function EventCheckInPanel({
                   person={person}
                   timeZone={timeZone}
                   pending={pending.has(person.id)}
-                  onMark={mark}
+                  onMark={onMark}
                 />
               ))}
             </ul>
@@ -223,6 +222,52 @@ export function EventCheckInPanel({
   );
 }
 
+/** The person a QR code opened; a cancelled booking only says why it cannot check in. */
+function ScannedBooking({
+  scanned,
+  timeZone,
+  pending,
+  onMark,
+}: {
+  scanned: CheckInScanned | null;
+  timeZone: string;
+  pending: boolean;
+  onMark?: (person: CheckInAttendee, arrived: boolean) => void;
+}) {
+  if (!scanned)
+    return (
+      <p className="check-in-scanned-missing">
+        <Icon name="alert" />
+        This booking is unavailable.
+      </p>
+    );
+  const { attendee, cancelled } = scanned;
+  return (
+    <>
+      {cancelled && !attendee.arrivedAt ? (
+        <p className="check-in-scanned-person">
+          <strong>{attendee.name}</strong>
+        </p>
+      ) : (
+        // An arrival recorded before a cancellation can still be undone.
+        <AttendeeRow
+          person={attendee}
+          timeZone={timeZone}
+          pending={pending}
+          onMark={onMark}
+          large
+        />
+      )}
+      {cancelled && (
+        <p className="check-in-scanned-missing">
+          <Icon name="alert" />
+          This booking is cancelled, so it cannot be checked in.
+        </p>
+      )}
+    </>
+  );
+}
+
 function AttendeeRow({
   person,
   timeZone,
@@ -233,7 +278,8 @@ function AttendeeRow({
   person: CheckInAttendee;
   timeZone: string;
   pending: boolean;
-  onMark: (person: CheckInAttendee, arrived: boolean) => void;
+  /** Left out when the event takes no check-ins. */
+  onMark?: (person: CheckInAttendee, arrived: boolean) => void;
   large?: boolean;
 }) {
   const Tag = large ? "div" : "li";
@@ -253,7 +299,7 @@ function AttendeeRow({
           <span>{person.email}</span>
         )}
       </span>
-      {person.arrivedAt ? (
+      {!onMark ? null : person.arrivedAt ? (
         <button
           type="button"
           className="button button-outline check-in-action"

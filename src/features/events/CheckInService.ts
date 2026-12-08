@@ -1,9 +1,9 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, count, eq, max, sql, type SQL } from "drizzle-orm";
-import { alias, ilike, sqlNow, textOrder } from "@engine";
+import { alias, ilike, lockRows, sqlClock, textOrder } from "@engine";
 import { z } from "zod";
-import { installation } from "@schema/club";
+import { installation, organization } from "@schema/club";
 import { user } from "@schema/auth";
 import { eventCheckIn, eventRegistration } from "@schema/registrations";
 import { AuditRepository } from "../../core/audit/AuditRepository";
@@ -27,6 +27,7 @@ import {
   type CheckInCounts,
   type CheckInList,
   type CheckInMarked,
+  type CheckInScanned,
   type CheckInUnchanged,
 } from "./check_in_schemas";
 
@@ -46,6 +47,7 @@ export class CheckInService {
     private readonly authorization: AuthorizationService,
     private readonly events: EventService,
     private readonly appUrl: string,
+    private readonly listLimit = checkInListLimit,
   ) {}
 
   /** The scan address a booking's QR code opens. */
@@ -65,8 +67,11 @@ export class CheckInService {
       async (tx) => {
         const confirmed = this.confirmed(organizationId, eventId);
         const counts = await this.counts(tx, confirmed);
+        const scanned = input.attendee
+          ? await this.scanned(tx, organizationId, eventId, input.attendee)
+          : undefined;
         const revision = createHash("sha256")
-          .update(JSON.stringify([counts, input.search ?? ""]))
+          .update(JSON.stringify([counts, input.search ?? "", scanned ?? null]))
           .digest("hex")
           .slice(0, 16);
         if (input.since === revision)
@@ -82,15 +87,16 @@ export class CheckInService {
                 )
               : undefined,
           ),
-          checkInListLimit + 1,
+          this.listLimit + 1,
         );
         return {
           revision,
           unchanged: false as const,
           expected: counts.expected,
           arrived: counts.arrived,
-          attendees: rows.slice(0, checkInListLimit),
-          limited: rows.length > checkInListLimit,
+          attendees: rows.slice(0, this.listLimit),
+          limited: rows.length > this.listLimit,
+          ...(input.attendee ? { scanned: scanned ?? null } : {}),
         };
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -107,7 +113,19 @@ export class CheckInService {
     const registrationId = z.uuid().parse(rawRegistrationId);
     const { arrived } = checkInMarkSchema.parse(raw);
     return this.db.transaction(async (tx) => {
-      const { organizationId } = await this.staff(actor, eventId, tx);
+      const club = await this.authorization.approved(actor, tx);
+      // Revoking a role or membership takes the club row for update: a mark
+      // cannot commit with authority that was just withdrawn. Doors only share it.
+      await lockRows(
+        tx,
+        organization,
+        eq(organization.id, club.organizationId),
+        "share",
+      );
+      const { event, organizationId } = await this.staff(actor, eventId, tx);
+      this.events.requireActive(event);
+      if (event.archived)
+        throw new DomainError("EVENT_ARCHIVED", "This event is archived.", 409);
       // The row lock orders this mark with cancellation and with another door.
       const [registration] = await tx
         .select()
@@ -137,10 +155,11 @@ export class CheckInService {
         .from(eventCheckIn)
         .where(eq(eventCheckIn.registrationId, registrationId));
       if (arrived && !current?.arrivedAt) {
+        // Statement time, so a later commit never carries an earlier change time.
         const arrival = {
-          arrivedAt: sqlNow(),
+          arrivedAt: sqlClock(),
           arrivedBy: actor.userId,
-          updatedAt: sqlNow(),
+          updatedAt: sqlClock(),
         };
         if (current)
           await tx
@@ -159,7 +178,7 @@ export class CheckInService {
       } else if (!arrived && current?.arrivedAt) {
         await tx
           .update(eventCheckIn)
-          .set({ arrivedAt: null, arrivedBy: null, updatedAt: sqlNow() })
+          .set({ arrivedAt: null, arrivedBy: null, updatedAt: sqlClock() })
           .where(eq(eventCheckIn.registrationId, registrationId));
       } else {
         // Already as requested (another door got there first): report the current state.
@@ -177,7 +196,8 @@ export class CheckInService {
 
   /**
    * Where a scanned code leads for this person, or null. Unknown codes, other
-   * events and missing staff scope all give the same null.
+   * events and missing staff scope all give the same null. Archived and
+   * cancelled events still open, read-only.
    */
   async resolve(actor: TrustedActor, rawCode: unknown) {
     const code = checkInCodeSchema.safeParse(rawCode);
@@ -196,7 +216,10 @@ export class CheckInService {
       if (error instanceof DomainError) return null;
       throw error;
     }
-    return row;
+    return {
+      ...row,
+      destination: `/admin/events/${row.eventId}?tab=check-in&attendee=${row.registrationId}`,
+    };
   }
 
   /** The attendee's own scan address for a confirmed booking; the code is made once. */
@@ -256,6 +279,29 @@ export class CheckInService {
       executor,
     );
     return { event, organizationId };
+  }
+
+  /** One booking of this event, whatever its status, for a scanned code. */
+  private async scanned(
+    executor: DatabaseExecutor,
+    organizationId: string,
+    eventId: string,
+    registrationId: string,
+  ): Promise<CheckInScanned | null> {
+    const own = and(
+      eq(eventRegistration.organizationId, organizationId),
+      eq(eventRegistration.eventId, eventId),
+      eq(eventRegistration.id, registrationId),
+    );
+    const [row] = await executor
+      .select({ status: eventRegistration.status })
+      .from(eventRegistration)
+      .where(own);
+    if (!row) return null;
+    const [attendee] = await this.attendees(executor, own, 1);
+    return attendee
+      ? { attendee, cancelled: row.status !== "confirmed" }
+      : null;
   }
 
   private confirmed(organizationId: string, eventId: string) {

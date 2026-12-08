@@ -4,7 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { services } from "@/composition/services";
 import { getActor } from "@/core/auth/actor";
 import { DomainError } from "@/core/DomainError";
+import { cmsLocaleSchema, emptyCmsData } from "@/features/cms/cms_schemas";
 import { checkInCodeSchema } from "@/features/events/check_in_schemas";
+import { CmsPublicPage } from "@/ui/cms-public-page";
 
 export const metadata: Metadata = {
   title: "Check-in",
@@ -26,15 +28,43 @@ export default async function CheckInScan({
   if (!code.success) notFound();
   const actor = await getActor(await headers());
   if (!actor) redirect(`/sign-in?next=/check-in/${code.data}`);
-  let target: { eventId: string; registrationId: string } | null = null;
+  let target: { destination: string } | null = null;
   try {
     await services.limiter.consume("check-in-scan", actor.userId, 60);
     target = await services.checkIn.resolve(actor, code.data);
   } catch (error) {
     if (!(error instanceof DomainError)) throw error;
+    if (error.code === "RATE_LIMITED") return <TooManyScans />;
   }
   if (!target) notFound();
-  redirect(
-    `/admin/events/${target.eventId}?tab=check-in&attendee=${target.registrationId}`,
+  redirect(target.destination);
+}
+
+async function TooManyScans() {
+  const club = await services.organization.publicIdentity();
+  const locale = cmsLocaleSchema.parse(club?.locale ?? "en");
+  return (
+    <CmsPublicPage
+      club={club}
+      site={await services.cms.publicSite(locale)}
+      showTitle={false}
+      page={{
+        id: "check-in-busy",
+        kind: "page",
+        locale,
+        title: "Too many scans",
+        slug: "",
+        description: "",
+        socialImageId: null,
+        data: emptyCmsData,
+        sections: {},
+      }}
+      beforeContent={
+        <section className="cms-block cms-page-intro">
+          <h1>Too many scans</h1>
+          <p>Wait a minute, then scan the code again.</p>
+        </section>
+      }
+    />
   );
 }

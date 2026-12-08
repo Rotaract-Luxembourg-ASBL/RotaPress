@@ -46,16 +46,19 @@ checked the person in, and both actions are written to the audit log.
 
 The list refreshes every few seconds while it is open, so several people working
 one door see each other's check-ins without reloading. It shows up to 2,000 people
-at once; with more, search finds the rest. Cancelled bookings leave the list and
-cannot be checked in. If a booking is cancelled after its arrival, staff can still
-undo that arrival.
+at once; with more, search finds the rest, and a scanned code always opens its
+person. Cancelled bookings leave the list and cannot be checked in. If a booking is
+cancelled after its arrival, staff can still undo that arrival. When the event is
+archived or cancelled, the list stays readable but no one can be checked in or
+undone.
 
 Each confirmed booking has a **QR code** under **Bookings** in the
 [member portal](member-portal.md), and in the [guest portal](guest-portal.md) for
 native guests. The code holds a link with a random reference, never the booking's
 identifier. Scanning it with a phone camera opens that booking in **Check-in** for
 signed-in staff who may check people in for that event. Anyone else gets a
-not-found page. The server draws the code itself; no outside service sees it.
+not-found page, and more than 60 scans a minute asks the person to wait. The server
+draws the code itself; no outside service sees it.
 
 Check-in covers native bookings only: Luma bookings are checked in with Luma. It is
 not offered through the API or MCP tools because it happens in person at the event.

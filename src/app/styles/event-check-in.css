@@ -136,6 +136,10 @@
   min-height: 3.5rem;
   font-size: 1.125rem;
 }
+.check-in-scanned-person {
+  margin: 0;
+  font-size: 1.375rem;
+}
 .check-in-scanned-missing {
   display: flex;
   align-items: center;
@@ -156,6 +160,10 @@
   margin: 0;
 }
 @media (max-width: 760px) {
+  /* The last row clears the floating search button (1rem + 2.75rem high). */
+  .check-in {
+    padding-bottom: 4.5rem;
+  }
   .check-in-count {
     padding: 0.875rem 1rem;
   }

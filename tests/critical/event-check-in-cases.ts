@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { auditEntry, membership } from "@schema/club";
 import { clubEvent } from "@schema/events";
+import { clubFeature } from "@schema/features";
 import { eventCheckIn } from "@schema/registrations";
 import type {
   AuthorizationService,
@@ -16,6 +17,7 @@ import { EventService } from "../../src/features/events/EventService";
 import { EventModuleService } from "../../src/features/events/EventModuleService";
 import { RegistrationService } from "../../src/features/events/RegistrationService";
 import { CheckInService } from "../../src/features/events/CheckInService";
+import { EventCancellationService } from "../../src/features/events/EventCancellationService";
 import type {
   CheckInList,
   CheckInUnchanged,
@@ -139,6 +141,8 @@ export function eventCheckInChecks(get: () => Context) {
         .where(and(eq(auditEntry.action, action), eq(auditEntry.targetId, targetId)));
     return {
       db,
+      authorization,
+      events,
       ...people,
       registrations,
       checkIn,
@@ -249,11 +253,177 @@ export function eventCheckInChecks(get: () => Context) {
       .from(eventCheckIn)
       .where(eq(eventCheckIn.registrationId, ana.id));
     expect(kept).toMatchObject({ code: stored.code, arrivedAt: null, arrivedBy: null });
-    // The organization's event manager can check in too.
+    // The event's manager can check in too, and so can a club owner who
+    // manages every event without being assigned to this one.
     expect(
       (await s.checkIn.mark(s.manager, s.door.id, ben.id, { arrived: true }))
         .arrived,
     ).toBe(1);
+    const byOwner = await s.checkIn.mark(s.owner, s.door.id, ana.id, {
+      arrived: true,
+    });
+    expect(byOwner).toMatchObject({
+      arrived: 2,
+      attendee: { arrivedBy: "Synthetic event-owner" },
+    });
+  });
+
+  it("C07 records one arrival when two doors check in the same person at once", async () => {
+    const s = await setup();
+    const reviewer = await s.member("race-reviewer");
+    await s.grant(s.door.id, reviewer, "registration-manager");
+    const gil = await s.book(s.door, "check-in-gil");
+    const results = await Promise.all([
+      s.checkIn.mark(reviewer, s.door.id, gil.id, { arrived: true }),
+      s.checkIn.mark(s.manager, s.door.id, gil.id, { arrived: true }),
+    ]);
+    expect(results.map((result) => result.arrived)).toEqual([1, 1]);
+    expect(results[0].attendee.arrivedAt).toBe(results[1].attendee.arrivedAt);
+    expect(
+      await s.db
+        .select()
+        .from(eventCheckIn)
+        .where(eq(eventCheckIn.registrationId, gil.id)),
+    ).toHaveLength(1);
+    expect(await s.audits("event.check_in.arrived", gil.id)).toHaveLength(1);
+  });
+
+  it("C07 keeps an archived or cancelled event's list readable and refuses check-in and undo", async () => {
+    const s = await setup();
+    const reviewer = await s.member("closed-reviewer");
+    await s.grant(s.door.id, reviewer, "registration-manager");
+    await s.grant(s.other.id, reviewer, "registration-manager");
+    const hana = await s.book(s.door, "check-in-hana");
+    const ivo = await s.book(s.door, "check-in-ivo");
+    await s.checkIn.mark(reviewer, s.door.id, hana.id, { arrived: true });
+    const code = /\/check-in\/(.+)$/.exec(await s.checkIn.pass(ivo.guest, ivo.id))![1];
+    await s.events.archive(s.owner, {
+      id: s.door.id,
+      expectedVersion: (await s.events.detail(s.owner, s.door.id)).version,
+    });
+    for (const [id, arrived] of [
+      [ivo.id, true],
+      [hana.id, false],
+    ] as const)
+      await expect(
+        s.checkIn.mark(reviewer, s.door.id, id, { arrived }),
+      ).rejects.toMatchObject({ code: "EVENT_ARCHIVED", status: 409 });
+    expect(s.full(await s.checkIn.list(reviewer, s.door.id))).toMatchObject({
+      expected: 2,
+      arrived: 1,
+    });
+    expect(await s.checkIn.resolve(reviewer, code)).toMatchObject({
+      registrationId: ivo.id,
+    });
+
+    const jo = await s.book(s.other, "check-in-jo");
+    const kim = await s.book(s.other, "check-in-kim");
+    await s.checkIn.mark(reviewer, s.other.id, jo.id, { arrived: true });
+    await new EventCancellationService(
+      s.db,
+      s.authorization,
+      s.events,
+      s.registrations,
+    ).cancel(s.manager, {
+      id: s.other.id,
+      expectedVersion: (await s.events.detail(s.manager, s.other.id)).version,
+      expectedConfirmed: 2,
+      confirmed: true,
+    });
+    for (const [id, arrived] of [
+      [kim.id, true],
+      [jo.id, false],
+    ] as const)
+      await expect(
+        s.checkIn.mark(reviewer, s.other.id, id, { arrived }),
+      ).rejects.toMatchObject({ code: "EVENT_CANCELLED", status: 409 });
+    expect(s.full(await s.checkIn.list(reviewer, s.other.id))).toMatchObject({
+      expected: 0,
+      arrived: 0,
+    });
+    const [kept] = await s.db
+      .select()
+      .from(eventCheckIn)
+      .where(eq(eventCheckIn.registrationId, jo.id));
+    expect(kept.arrivedBy).toBe(reviewer.userId);
+  });
+
+  it("C07 closes check-in and scans while the Events feature is off", async () => {
+    const s = await setup();
+    const reviewer = await s.member("feature-reviewer");
+    await s.grant(s.door.id, reviewer, "registration-manager");
+    const lea = await s.book(s.door, "check-in-lea");
+    const code = /\/check-in\/(.+)$/.exec(await s.checkIn.pass(lea.guest, lea.id))![1];
+    expect(await s.checkIn.resolve(reviewer, code)).not.toBeNull();
+    await s.db.insert(clubFeature).values({
+      organizationId: s.scope.organizationId,
+      key: "events",
+      enabled: false,
+      version: 1,
+      lastDisabledAt: new Date(),
+    });
+    for (const person of [reviewer, s.owner]) {
+      await expect(s.checkIn.list(person, s.door.id)).rejects.toMatchObject({
+        code: "FEATURE_DISABLED",
+      });
+      await expect(
+        s.checkIn.mark(person, s.door.id, lea.id, { arrived: true }),
+      ).rejects.toMatchObject({ code: "FEATURE_DISABLED" });
+      expect(await s.checkIn.resolve(person, code)).toBeNull();
+    }
+    expect(await s.db.select().from(eventCheckIn)).toEqual([
+      expect.objectContaining({ registrationId: lea.id, arrivedAt: null }),
+    ]);
+  });
+
+  it("C07 always returns a scanned booking, even past the list limit", async () => {
+    const s = await setup();
+    const reviewer = await s.member("limit-reviewer");
+    await s.grant(s.door.id, reviewer, "registration-manager");
+    // A list limit of one stands in for a door list longer than 2,000 people.
+    const short = new CheckInService(
+      s.db,
+      s.authorization,
+      s.events,
+      "https://club.example.test",
+      1,
+    );
+    await s.book(s.door, "check-in-amy");
+    const zed = await s.book(s.door, "check-in-zed");
+    const yan = await s.book(s.door, "check-in-yan");
+    const elsewhere = await s.book(s.other, "check-in-far");
+    await s.registrations.cancel(yan.guest, yan.id, { confirmed: true });
+
+    const list = s.full(
+      await short.list(reviewer, s.door.id, { attendee: zed.id }),
+    );
+    expect(list).toMatchObject({ expected: 2, limited: true });
+    expect(list.attendees.map((row) => row.id)).not.toContain(zed.id);
+    expect(list.scanned).toMatchObject({
+      cancelled: false,
+      attendee: { id: zed.id, name: "Synthetic check-in-zed", arrivedAt: null },
+    });
+    const marked = await short.mark(reviewer, s.door.id, zed.id, {
+      arrived: true,
+    });
+    expect(marked.attendee.id).toBe(zed.id);
+    const after = s.full(
+      await short.list(reviewer, s.door.id, {
+        attendee: zed.id,
+        since: list.revision,
+      }),
+    );
+    expect(after.scanned?.attendee.arrivedBy).toBe("Synthetic limit-reviewer");
+    expect(
+      s.full(await short.list(reviewer, s.door.id, { attendee: yan.id }))
+        .scanned,
+    ).toMatchObject({ cancelled: true, attendee: { id: yan.id } });
+    // Another event's booking is not this event's to show.
+    expect(
+      s.full(await short.list(reviewer, s.door.id, { attendee: elsewhere.id }))
+        .scanned,
+    ).toBeNull();
+    expect(s.full(await short.list(reviewer, s.door.id)).scanned).toBeUndefined();
   });
 
   it("C07 refuses check-in for cancelled bookings and drops them from the count", async () => {
@@ -318,7 +488,12 @@ export function eventCheckInChecks(get: () => Context) {
       status: 404,
     });
 
-    const target = { eventId: s.door.id, registrationId: eva.id };
+    // Scoped staff go on to that booking on the event's Check-in page.
+    const target = {
+      eventId: s.door.id,
+      registrationId: eva.id,
+      destination: `/admin/events/${s.door.id}?tab=check-in&attendee=${eva.id}`,
+    };
     expect(await s.checkIn.resolve(reviewer, code)).toEqual(target);
     expect(await s.checkIn.resolve(s.manager, code)).toEqual(target);
     for (const person of [editor, otherReviewer, eva.guest, finn.guest])

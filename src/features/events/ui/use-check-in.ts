@@ -20,6 +20,8 @@ export function useCheckInList(
   eventId: string,
   active: boolean,
   search: string,
+  /** A scanned booking: the answer always includes it, even past the list limit. */
+  attendee?: string,
 ) {
   const [data, setData] = useState<CheckInList>();
   const [error, setError] = useState<string>();
@@ -29,13 +31,14 @@ export function useCheckInList(
   const inFlight = useRef<string | undefined>(undefined);
 
   const load = useCallback(async () => {
-    const key = `${eventId}:${search}`;
+    const key = `${eventId}:${attendee ?? ""}:${search}`;
     if (inFlight.current === key) return;
     inFlight.current = key;
     const started = generation.current;
     const query = new URLSearchParams();
     if (revision.current) query.set("since", revision.current);
     if (search) query.set("search", search);
+    if (attendee) query.set("attendee", attendee);
     try {
       const result = await request<CheckInList | CheckInUnchanged>(
         `/api/admin/events/${eventId}/check-in?${query}`,
@@ -50,12 +53,12 @@ export function useCheckInList(
     } finally {
       if (inFlight.current === key) inFlight.current = undefined;
     }
-  }, [eventId, search]);
+  }, [eventId, search, attendee]);
 
-  // A list asked for under another search or event must not land after this one.
+  // A list asked for under another search, scan or event must not land after this one.
   useEffect(() => {
     generation.current += 1;
-  }, [eventId, search]);
+  }, [eventId, search, attendee]);
 
   useEffect(() => {
     if (!active) return;
@@ -86,6 +89,10 @@ export function useCheckInList(
             attendees: current.attendees.map((person) =>
               person.id === marked.attendee.id ? marked.attendee : person,
             ),
+            scanned:
+              current.scanned?.attendee.id === marked.attendee.id
+                ? { ...current.scanned, attendee: marked.attendee }
+                : current.scanned,
           }
         : current,
     );

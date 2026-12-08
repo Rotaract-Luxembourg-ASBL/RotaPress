@@ -620,6 +620,13 @@ function DraftForm({
             timeZone={saved.timezone}
             active={activeSection === "check-in"}
             attendeeId={attendee}
+            closed={
+              saved.archived
+                ? "archived"
+                : saved.cancelled
+                  ? "cancelled"
+                  : undefined
+            }
             onCloseAttendee={() => {
               setAttendee(undefined);
               const next = new URL(window.location.href);

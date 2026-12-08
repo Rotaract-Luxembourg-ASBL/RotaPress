@@ -9,6 +9,9 @@ export async function eventRegistrationJourney(
   manager: Page,
   browser: Browser,
   eventId: string,
+  ownerDoorCode: (
+    eventId: string,
+  ) => Promise<{ code: string; registrationId: string }>,
 ) {
   const anonymous = await browser.newContext();
   const visitor = await anonymous.newPage();
@@ -194,6 +197,34 @@ export async function eventRegistrationJourney(
     name: "Your bookings",
     exact: true,
   });
+  // The booking's QR code opens that person's check-in for the event's staff.
+  await bookings.getByRole("button", { name: /^Show QR code: / }).click();
+  const qrDialog = owner.getByRole("dialog");
+  const qr = qrDialog.getByRole("img", { name: /^QR code for / });
+  await expect
+    .poll(() => qr.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await qrDialog.getByRole("button", { name: "Done", exact: true }).click();
+  const door = await ownerDoorCode(eventId);
+  const destination = `/admin/events/${eventId}?tab=check-in&attendee=${door.registrationId}`;
+  const scan = await manager.request.get(`${origin}/check-in/${door.code}`, {
+    maxRedirects: 0,
+  });
+  expect(scan.status()).toBe(307);
+  expect(scan.headers().location).toContain(destination);
+  await manager.goto(`/check-in/${door.code}`);
+  await expect(manager).toHaveURL((url) => `${url.pathname}${url.search}` === destination);
+  const scanned = manager.getByRole("region", {
+    name: "Scanned booking",
+    exact: true,
+  });
+  await scanned.getByRole("button", { name: /^Check in / }).click();
+  const undo = scanned.getByRole("button", { name: /^Undo check-in for / });
+  await expect(undo).toBeVisible();
+  await undo.click();
+  await expect(
+    scanned.getByRole("button", { name: /^Check in / }),
+  ).toBeVisible();
   const cancelBooking = bookings.getByRole("button", {
     name: /^Cancel booking: /,
   });

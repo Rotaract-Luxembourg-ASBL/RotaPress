@@ -20,6 +20,7 @@ import {
   domainSettingsJourney,
 } from "./member-workspace-journey";
 import {
+  checkInCodeFor,
   openBrowserDatabase,
   resetInstallation,
   type BrowserDatabase,
@@ -404,6 +405,7 @@ test("B01: verified owner setup, approval, live revocation and saved identity", 
     browser,
     signIn,
     { ownerEmail, managerEmail: applicantEmail },
+    (eventId, email) => checkInCodeFor(database, eventId, email),
   );
 
   // Same authenticated session is denied as soon as current membership is suspended.

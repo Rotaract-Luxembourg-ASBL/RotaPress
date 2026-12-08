@@ -8,6 +8,8 @@ export const checkInCodeSchema = z
 export const checkInListSchema = z.strictObject({
   since: z.string().regex(/^[0-9a-f]{16}$/).optional(),
   search: z.string().trim().max(200).optional(),
+  /** A scanned booking, returned whether or not it is among the listed people. */
+  attendee: z.uuid().optional(),
 });
 
 export const checkInMarkSchema = z.strictObject({
@@ -25,12 +27,16 @@ export type CheckInAttendee = {
   arrivedBy: string | null;
 };
 export type CheckInCounts = { expected: number; arrived: number };
+/** A scanned booking of this event; a cancelled one cannot be checked in. */
+export type CheckInScanned = { attendee: CheckInAttendee; cancelled: boolean };
 export type CheckInList = CheckInCounts & {
   revision: string;
   unchanged: false;
   attendees: CheckInAttendee[];
   /** True when more people match than the list returns. */
   limited: boolean;
+  /** Present when an attendee was asked for; null when it is not this event's. */
+  scanned?: CheckInScanned | null;
 };
 export type CheckInUnchanged = { revision: string; unchanged: true };
 export type CheckInMarked = CheckInCounts & { attendee: CheckInAttendee };
