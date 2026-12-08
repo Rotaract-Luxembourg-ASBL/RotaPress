@@ -212,6 +212,8 @@ export async function eventRegistrationJourney(
   });
   expect(scan.status()).toBe(307);
   expect(scan.headers().location).toContain(destination);
+  // The steps below expect the manager back on the page they had open.
+  const managerPage = manager.url();
   await manager.goto(`/check-in/${door.code}`);
   await expect(manager).toHaveURL((url) => `${url.pathname}${url.search}` === destination);
   const scanned = manager.getByRole("region", {
@@ -225,6 +227,7 @@ export async function eventRegistrationJourney(
   await expect(
     scanned.getByRole("button", { name: /^Check in / }),
   ).toBeVisible();
+  await manager.goto(managerPage);
   const cancelBooking = bookings.getByRole("button", {
     name: /^Cancel booking: /,
   });
