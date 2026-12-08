@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Database } from "@engine";
 import { rateLimit, user, verification } from "@schema/auth";
 import {
@@ -8,6 +8,7 @@ import {
   membership,
   organization,
 } from "@schema/club";
+import { eventCheckIn } from "@schema/registrations";
 import { openTestDatabases, truncateCascade } from "../support/database";
 
 /*
@@ -63,4 +64,22 @@ export async function userIdFor(database: Database, email: string) {
     .where(eq(user.email, email));
   if (!row) throw new Error("The synthetic account does not exist.");
   return row.id;
+}
+
+/** The door code a booking's QR image carries, once its booker has opened it. */
+export async function checkInCodeFor(
+  database: Database,
+  eventId: string,
+  email: string,
+) {
+  const [row] = await database
+    .select({
+      code: eventCheckIn.code,
+      registrationId: eventCheckIn.registrationId,
+    })
+    .from(eventCheckIn)
+    .innerJoin(user, eq(user.id, eventCheckIn.registrationUserId))
+    .where(and(eq(eventCheckIn.eventId, eventId), eq(user.email, email)));
+  if (!row) throw new Error("The synthetic booking has no door code yet.");
+  return row;
 }

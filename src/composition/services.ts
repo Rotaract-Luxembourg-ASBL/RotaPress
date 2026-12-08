@@ -61,6 +61,7 @@ import { mailer, emailDelivery, calendarEmailPreferences } from "./email";
 import { EmailSettingsService } from "@/integrations/email/EmailSettingsService";
 import { ScopedEmailTemplateService } from "@/integrations/email/ScopedEmailTemplateService";
 import { RegistrationService } from "@/features/events/RegistrationService";
+import { CheckInService } from "@/features/events/CheckInService";
 import { GuestAccessService } from "@/features/guests/GuestAccessService";
 import { GuestPurchaseService } from "@/features/guests/GuestPurchaseService";
 import { EventEntryService } from "@/features/events/EventEntryService";
@@ -394,6 +395,7 @@ export const services = {
     registrations,
   ),
   registrations,
+  checkIn: new CheckInService(db, authorization, events, config.APP_URL),
   authorization,
   events,
   eventModules,

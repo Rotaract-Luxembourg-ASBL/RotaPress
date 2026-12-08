@@ -48,6 +48,7 @@ export const clearedTables = [
   "cms_variant",
   "email_template_override",
   "event",
+  "event_check_in",
   "event_draw",
   "event_draw_result",
   "event_draw_review",

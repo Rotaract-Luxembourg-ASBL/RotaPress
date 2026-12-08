@@ -44,6 +44,10 @@
   display: flex;
   justify-content: end;
 }
+.member-row-action {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 /* Rows with buttons keep their status chips in one column. */
 @media (min-width: 640px) {
   .member-rows-actions .member-row-action {

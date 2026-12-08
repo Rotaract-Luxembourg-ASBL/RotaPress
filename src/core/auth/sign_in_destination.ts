@@ -36,7 +36,9 @@ export function signInDestination(
     (new RegExp(`^/forms/${uuid}$`).test(next) ||
       new RegExp(`^/events/${uuid}/(en|fr|lb)/(registration|website)$`).test(
         next,
-      ))
+      ) ||
+      // A booking's QR code, scanned by event staff who still have to sign in.
+      /^\/check-in\/[A-Za-z0-9_-]{22}$/.test(next))
   )
     return next;
   return (next ? listDestination(next) : null) ?? fallback;

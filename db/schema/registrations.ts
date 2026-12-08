@@ -108,3 +108,49 @@ export const eventRegistration = club.table(
     ),
   ],
 );
+
+/**
+ * Arrival at the door for one native booking, and the opaque code its QR carries.
+ * The row is created when the attendee first opens their code or staff first mark
+ * them; undo clears the arrival and keeps the code.
+ */
+export const eventCheckIn = club.table(
+  "event_check_in",
+  {
+    registrationId: uuid("registration_id").primaryKey(),
+    eventId: uuid("event_id").notNull(),
+    organizationId: uuid("organization_id").notNull(),
+    registrationUserId: text("registration_user_id").notNull(),
+    code: text("code").notNull(),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+    arrivedBy: text("arrived_by").references(() => user.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "event_check_in_registration_scope",
+      columns: [
+        t.registrationId,
+        t.eventId,
+        t.organizationId,
+        t.registrationUserId,
+      ],
+      foreignColumns: [
+        eventRegistration.id,
+        eventRegistration.eventId,
+        eventRegistration.organizationId,
+        eventRegistration.userId,
+      ],
+    }),
+    uniqueIndex("event_check_in_code").on(t.code),
+    index("event_check_in_event").on(t.eventId, t.arrivedAt),
+    index("event_check_in_arrived_by").on(t.arrivedBy),
+    check(
+      "event_check_in_arrival",
+      sql`(${t.arrivedAt} is null) = (${t.arrivedBy} is null)`,
+    ),
+    check("event_check_in_code_length", sql`char_length(${t.code}) = 22`),
+  ],
+);

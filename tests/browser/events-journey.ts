@@ -14,6 +14,10 @@ export async function eventDraftJourney(
   browser: Browser,
   signIn: SignInGuest,
   identities: { ownerEmail: string; managerEmail: string },
+  doorCode: (
+    eventId: string,
+    email: string,
+  ) => Promise<{ code: string; registrationId: string }>,
 ) {
   await owner.goto("/admin/events");
   await owner.getByRole("button", { name: "New event", exact: true }).click();
@@ -222,9 +226,9 @@ export async function eventDraftJourney(
   await expect(
     teamReview.getByText(/Publishing and other events stay closed to them/),
   ).toBeVisible();
-  expect(
-    (await manager.request.get(`/api/admin/events/${eventB}`)).status(),
-  ).toBe(404);
+  // A real event this member has no role on stays hidden, check-in included.
+  for (const path of [`/api/admin/events/${eventB}`, `/api/admin/events/${eventB}/check-in`])
+    expect((await manager.request.get(path)).status(), path).toBe(404);
   await teamReview
     .getByRole("button", { name: "Give access", exact: true })
     .click();
@@ -235,6 +239,10 @@ export async function eventDraftJourney(
   await expect(
     owner.getByText("Event team updated.", { exact: true }),
   ).toBeVisible();
+  // An event editor sees the event but cannot check people in.
+  expect(
+    (await manager.request.get(`/api/admin/events/${eventB}/check-in`)).status(),
+  ).toBe(403);
   await owner.setViewportSize({ width: 1440, height: 1000 });
   await owner.getByRole("button", { name: "Team", exact: true }).click();
   await owner
@@ -398,7 +406,9 @@ export async function eventDraftJourney(
   ).toBe(404);
   await anonymous.close();
   await eventWebsiteJourney(owner, manager, browser, eventA);
-  await eventRegistrationJourney(owner, manager, browser, eventA);
+  await eventRegistrationJourney(owner, manager, browser, eventA, (eventId) =>
+    doorCode(eventId, identities.ownerEmail),
+  );
   await guestAccessJourney(manager, browser, eventA, signIn);
   await eventTemplateJourney(owner, manager, browser, eventA);
   await eventLumaJourney(

@@ -127,6 +127,13 @@
       "when": 1796430625439,
       "tag": "0017_rate_limit_last_request_index",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1796740060703,
+      "tag": "0018_event_check_in",
+      "breakpoints": true
     }
   ]
 }

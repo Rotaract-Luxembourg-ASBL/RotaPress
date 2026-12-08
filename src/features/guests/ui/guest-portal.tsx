@@ -6,6 +6,7 @@ import { useResource, request, errorMessage } from "@/ui/api";
 import { Loading, Notice } from "@/ui/primitives";
 import type { GuestInvitation, GuestPortal } from "../guest_schemas";
 import { GuestPurchases } from "./guest-purchases";
+import { BookingCodeButton } from "../../events/ui/booking-code";
 import { useCollectionLocation } from "@/ui/collection-location";
 import { CollectionPagination } from "@/ui/collection-pagination";
 import type { CollectionPage } from "@/core/collections";
@@ -211,6 +212,12 @@ export function GuestEvent({
             {data.booking.source === "native" ? (
               <>
                 <p>Your free registration is managed by this club.</p>
+                {data.booking.registrationId && (
+                  <BookingCodeButton
+                    registrationId={data.booking.registrationId}
+                    eventTitle={data.event.title}
+                  />
+                )}
                 <Link
                   href={
                     embedded ? "/membership?tab=bookings" : "/registrations"

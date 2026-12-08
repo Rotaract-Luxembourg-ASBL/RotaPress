@@ -36,13 +36,41 @@ Attendee confirmation/cancellation emails are deferred; confirmation appears on
 screen and in the registration list. [Guest access](guest-portal.md) uses separate
 explicit grants.
 
+## Check-in at the door
+
+Open the event and choose **Check-in** under Participation. It appears once native
+registration is on. The page lists every confirmed booking by name with a count of
+who has arrived. Find a name, filter **Not arrived** or **Arrived**, and tap
+**Check in**. **Undo** corrects a mistake. Each arrival records the time and who
+checked the person in, and both actions are written to the audit log.
+
+The list refreshes every few seconds while it is open, so several people working
+one door see each other's check-ins without reloading. It shows up to 2,000 people
+at once; with more, search finds the rest, and a scanned code always opens its
+person. Cancelled bookings leave the list and cannot be checked in. If a booking is
+cancelled after its arrival, staff can still undo that arrival. When the event is
+archived or cancelled, the list stays readable but no one can be checked in or
+undone.
+
+Each confirmed booking has a **QR code** under **Bookings** in the
+[member portal](member-portal.md), and in the [guest portal](guest-portal.md) for
+native guests. The code holds a link with a random reference, never the booking's
+identifier. Scanning it with a phone camera opens that booking in **Check-in** for
+signed-in staff who may check people in for that event. Anyone else gets a
+not-found page, and more than 60 scans a minute asks the person to wait. The server
+draws the code itself; no outside service sees it.
+
+Check-in covers native bookings only: Luma bookings are checked in with Luma. It is
+not offered through the API or MCP tools because it happens in person at the event.
+
 ## Authority and privacy
 
 The event manager can publish forms, configure staff notification recipients and
-registration, review/export responses, and cancel registrations for that event.
-An event editor can prepare form drafts but cannot publish or read responses.
+registration, review/export responses, cancel registrations and check people in for
+that event. An event editor can prepare form drafts but cannot publish, read
+responses or check people in.
 The Registration manager assignment permits response review/export, status
-changes and registration cancellation for the assigned event. It cannot edit pages,
+changes, registration cancellation and check-in for the assigned event. It cannot edit pages,
 publish forms, change registration settings or manage the team. Club-wide roles
 remain separate. Every operation reloads current membership and event assignment.
 

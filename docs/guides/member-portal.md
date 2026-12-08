@@ -10,7 +10,7 @@ Clubs that do not want it can turn it off (see below).
 | Area       | What members can do                                                                                                   |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
 | Overview   | See their membership next step, invitations waiting for them, the next activities within 60 days and their next bookings. |
-| Bookings   | Accept invitations, review bookings, filter confirmed or cancelled ones and cancel a place.                           |
+| Bookings   | Accept invitations, review bookings, filter confirmed or cancelled ones, show a booking's QR code and cancel a place. |
 | Forms      | See the forms they sent while signed in, with the date and status. Event booking forms appear under Bookings instead. |
 | My details | Read their membership status, apply when eligible and save their name, phone, language and a short profile.           |
 
@@ -47,7 +47,9 @@ fails. Unsaved edits warn before following a portal, header or footer link,
 signing out or reloading.
 
 Cancelling a booking asks one short question (**Cancel your place?**) naming the
-event, with **Cancel my place** and **Keep my place**. Accepting an invitation
+event, with **Cancel my place** and **Keep my place**. **QR code** on a confirmed
+booking shows the code staff scan at the door
+([check-in](event-registration.md#check-in-at-the-door)). Accepting an invitation
 opens its private booking details inside the portal. Guest-only accounts can use
 their own invitations without becoming club members.
 

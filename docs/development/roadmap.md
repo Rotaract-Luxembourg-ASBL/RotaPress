@@ -40,6 +40,12 @@ bar. Clubs can turn it off in Settings → Features: the portal and its links pa
 while staff sign-in, event registration, guest invitations and website forms keep
 working, and no records are deleted. See [member portal](../guides/member-portal.md).
 
+Event staff who manage responses check people in at the door from a phone: a
+searchable list of confirmed native bookings with arrived counts, undo and light
+refresh between devices. Each confirmed booking shows a QR code with an opaque
+reference that opens its check-in only for that event's staff. See
+[check-in](../guides/event-registration.md#check-in-at-the-door).
+
 Fresh installation supports atomic template/theme setup, platform-wide Google-only
 or email-and-Google sign-in with optional managed-domain configuration, public
 club identity fields,
@@ -206,7 +212,7 @@ See [OAuth setup](../guides/automation-oauth.md) and
 
 ## Deferred product work
 
-- Online check-in and matching, and migration/import from an existing event site.
+- Attendee matching, and migration/import from an existing event site.
 - Native paid checkout, payment processing and issuing refunds.
 - Real paid entry activation and real prize draws; current entry/draw tools are
   explicit demonstrations requiring separate event rules before any real use.
